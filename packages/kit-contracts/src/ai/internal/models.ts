@@ -365,15 +365,8 @@ export function reasoningControl(provider: string, model: string): ReasoningCont
     return effortControl({ light: 'low', standard: 'medium', deep: 'high', max: 'max' }, canTurnOff)
   }
   if (provider === 'workers_ai') {
-    return {
-      kind: 'effort',
-      canTurnOff: false,
-      levels: [
-        { level: 'light', value: 'low' },
-        { level: 'deep', value: 'high' },
-        { level: 'max', value: 'max' },
-      ],
-    }
+    // App edit (Echo): GLM 5.3 has no `medium`, and takes that word for `max`.
+    return effortControl({ light: 'low', standard: 'high', deep: 'high', max: 'max' }, false)
   }
   if (provider === 'openai_compatible') {
     return effortControl(
