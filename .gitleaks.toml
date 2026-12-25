@@ -26,6 +26,8 @@ regexes = [
   '''whsec_b3V0Ym91bmQtdmVuZG9yLXRlc3Qtc2VjcmV0LTAxMjM0NTY3''',
   '''whsec_dGVzdC1zaWduaW5nLXNlY3JldC0wMTIzNDU2Nzg5''',
   '''integrations-previous-key-integrations-previous-45''',
+  # The example subscription printed in RFC 8291, appendix A.
+  '''BTBZMqHH6r4Tts7J_aSIgg''',
   '''rl:auth-email:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08''',
 ]
 # Kept because the scan covers history: these files held fixtures from before the shapes above.
