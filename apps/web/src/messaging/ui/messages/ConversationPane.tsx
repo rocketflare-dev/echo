@@ -7,8 +7,11 @@ import {
   SkeletonRows,
   useAuth,
 } from '@rocketflare/kit-sdk/ui-kit'
+import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
+import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
+import { splitMentions } from '@rocketflare/shared/mentions/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -48,6 +51,11 @@ export interface ConversationPaneProps {
   /** Told whether anything has been said here. */
   onContent?: (some: boolean) => void
 }
+
+const asksEcho = (body: string) => splitMentions(body).some(part => part.kind === 'echo')
+
+/** Writing brings up a keyboard over the messages, so there only a tap puts the cursor in the box. */
+const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches === true
 
 const GROUP_MS = 5 * 60 * 1000
 const EDGE = 200
@@ -198,6 +206,7 @@ export function ConversationPane({
     toBottom()
   }, [newestLoaded, loadNewest, toBottom])
 
+  const box = useRef<HTMLTextAreaElement>(null)
   const shown = useRef(true)
   useEffect(() => {
     shown.current = true
@@ -206,7 +215,7 @@ export function ConversationPane({
     }
   }, [])
   // A question to Echo is answered in its thread, which opens beside it.
-  const opensThread = channel.withEcho ? onReply : undefined
+  const echoOn = useNavGuard()({ domain: ASK_ECHO_ID })
   const onSend = useCallback(
     (body: string, mentions: { id: string; name: string | null }[], files: MessageFile[]) => {
       void goToNewest()
@@ -214,23 +223,25 @@ export function ConversationPane({
         body,
         mentions,
         files,
-        opensThread &&
-          (saved => {
-            if (shown.current) opensThread(saved.id)
-          })
+        onReply && (channel.withEcho || (echoOn && asksEcho(body)))
+          ? saved => {
+              if (!shown.current) return
+              if (isTouch()) box.current?.blur()
+              onReply(saved.id)
+            }
+          : undefined
       )
     },
-    [goToNewest, send, opensThread]
+    [goToNewest, send, onReply, channel.withEcho, echoOn]
   )
 
-  const box = useRef<HTMLTextAreaElement>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Message | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
   const [who, setWho] = useState<string | null>(null)
-  // A thread is opened to be answered.
+  // A thread is opened to be answered, or on a touch screen to be read first.
   useEffect(() => {
-    if (rootId && isLoaded) box.current?.focus()
+    if (rootId && isLoaded && !isTouch()) box.current?.focus()
   }, [rootId, isLoaded])
   const stopEditing = useCallback(() => {
     setEditingId(null)

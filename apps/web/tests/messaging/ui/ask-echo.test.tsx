@@ -82,6 +82,54 @@ describe('the conversation with Echo', () => {
     expect(sent('POST', `${BASE}/messages`)).toHaveLength(1)
   })
 
+  it('R16 on a touch screen the answer is in view: no box is written in until it is tapped', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(pointer: coarse)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    const { user } = show({ props: ECHO, routes: answering([thinking]) })
+    await user.type(await open(), `${QUESTION}{Enter}`)
+    const panel = await thread()
+    await within(panel).findByText('Echo is looking for an answer…')
+    expect(document.activeElement?.tagName).not.toBe('TEXTAREA')
+  })
+
+  it('with a mouse the follow-up box is ready to write in', async () => {
+    const { user } = show({ props: ECHO, routes: answering([thinking]) })
+    await user.type(await open(), `${QUESTION}{Enter}`)
+    const panel = await thread()
+    await waitFor(() =>
+      expect(within(panel).getByRole('combobox', { name: 'Ask a follow-up' })).toHaveFocus()
+    )
+  })
+
+  it('asked with @echo in a channel, its thread opens too', async () => {
+    const { sent, user } = show({ routes: answering([thinking]) })
+    await user.type(
+      await screen.findByRole('combobox', { name: /^Message / }),
+      '@echo when is it?{Enter}'
+    )
+    expect(
+      await within(await thread()).findByText('Echo is looking for an answer…')
+    ).toBeInTheDocument()
+    expect(body(sent('POST', `${BASE}/messages`)[0]?.[1]).body).toBe('<@echo> when is it?')
+  })
+
+  it.each([
+    ['a message that asks nobody', 'hello all{Enter}', undefined],
+    ['@echo while Ask Echo is off', '@echo when?{Enter}', { domains: ['messaging'] }],
+  ])('%s opens no thread', async (_, typed, session) => {
+    const { sent, user } = show({ routes: answering([thinking]), ...(session && { session }) })
+    await user.type(await screen.findByRole('combobox', { name: /^Message / }), typed)
+    await waitFor(() => expect(sent('POST', `${BASE}/messages`)).toHaveLength(1))
+    // Its answer has come: the row is no longer on its way.
+    await act(async () => {
+      await new Promise(done => setTimeout(done, 50))
+    })
+    expect(screen.queryByRole('complementary', { name: 'Thread' })).not.toBeInTheDocument()
+  })
+
   it('R15 starts empty with three example questions, and choosing one sends it', async () => {
     const { sent, user } = show({ props: ECHO, routes: answering([thinking]) })
     const examples = await screen.findByRole('list', { name: 'Example questions' })
