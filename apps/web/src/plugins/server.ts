@@ -16,8 +16,12 @@
 
 import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import { exampleFeatureServer } from './example-feature/server'
+import { globalSearchServer } from './global-search/server'
 
-export const SERVER_PLUGINS = [exampleFeatureServer] as const satisfies readonly AnyServerPlugin[]
+export const SERVER_PLUGINS = [
+  exampleFeatureServer,
+  globalSearchServer,
+] as const satisfies readonly AnyServerPlugin[]
 
 /** The barrel as a plain list. Iterate this; `SERVER_PLUGINS` is for type derivation. */
 export const serverPlugins: readonly AnyServerPlugin[] = SERVER_PLUGINS

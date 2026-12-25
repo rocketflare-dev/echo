@@ -26,3 +26,4 @@
  * `many()` back-reference that cannot be contributed. Re-measure before relaxing this.
  */
 export * from '@rocketflare/plugin-example-feature/schema'
+export * from '@rocketflare/plugin-global-search/schema'

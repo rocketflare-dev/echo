@@ -57,6 +57,33 @@
         "plugins": []
       },
       "history": []
+    },
+    {
+      "id": "global-search",
+      "kind": "plugin",
+      "label": "Global search",
+      "anchor": "packages/plugin-global-search/plugin.json",
+      "package": "@rocketflare/plugin-global-search",
+      "paths": ["packages/plugin-global-search/**", "apps/web/src/plugins/global-search/**"],
+      "registries": [
+        "packages/shared/src/plugins/index.ts",
+        "apps/web/src/plugins/server.ts",
+        "apps/web/src/plugins/ui.ts",
+        "apps/web/src/plugins/schema.ts"
+      ],
+      "source": {
+        "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
+        "subdir": "plugins/global-search",
+        "version": "4.1.0",
+        "commit": "51565b9c9d6ec958fdf7d46709fcea0196cda4ae"
+      },
+      "installedAt": "2026-12-25",
+      "kit": ">=1.0.0 <2",
+      "requires": {
+        "surfaces": ["feature-knowledge"],
+        "plugins": []
+      },
+      "history": []
     }
   ],
   "kitOnlyScripts": [

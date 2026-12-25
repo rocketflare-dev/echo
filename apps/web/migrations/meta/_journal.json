@@ -512,6 +512,13 @@
       "when": 1798184029257,
       "tag": "0072_files_and_search",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798184165432,
+      "tag": "0073_plugin-global-search",
+      "breakpoints": true
     }
   ]
 }

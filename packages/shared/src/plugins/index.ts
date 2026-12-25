@@ -13,8 +13,12 @@
 
 import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
 import { exampleFeatureShared } from '@rocketflare/plugin-example-feature/contracts'
+import { globalSearchShared } from '@rocketflare/plugin-global-search/contracts'
 
-export const SHARED_PLUGINS = [exampleFeatureShared] as const satisfies readonly SharedPlugin[]
+export const SHARED_PLUGINS = [
+  exampleFeatureShared,
+  globalSearchShared,
+] as const satisfies readonly SharedPlugin[]
 
 /** The barrel as a plain list. Iterate this; `SHARED_PLUGINS` is for type derivation. */
 export const sharedPlugins: readonly SharedPlugin[] = SHARED_PLUGINS

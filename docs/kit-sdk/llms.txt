@@ -379,18 +379,18 @@ PublicSiteFormPath plugin-types:471-482 interface
 PublicSitesDeclaration plugin-types:483-498 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
 RouterLoader plugin-types:499-508 type — A router loaded on first use.
 ServerDomain plugin-types:509-527 interface — A domain as the registries see it.
-ServerPlugin plugin-types-2:9-50 interface
-ServerUnit plugin-types-2:51-72 type — One entry of the unit list every server registry iterates (`apps/web/src/units/server.ts`).
-TenantDeletionRefusal plugin-types-2:73-84 interface — A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`.
-TenantSuspendedContext plugin-types-2:85-113 interface — What a unit's `onTenantSuspended` is handed besides the database and the tenant.
-UiDomain plugin-types-2:114-127 interface
-UiPlugin plugin-types-2:128-152 interface
-UiUnit plugin-types-2:153-170 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
-UnitKind plugin-types-2:171-180 type — What a unit is.
-UnitOutsideMount plugin-types-2:181-188 type
-UnitSection plugin-types-2:189-204 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
-UnitSectionProps plugin-types-2:205-218 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
-UserMenuLink plugin-types-2:219-233 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
+ServerPlugin plugin-types-2:9-51 interface
+ServerUnit plugin-types-2:52-73 type — One entry of the unit list every server registry iterates (`apps/web/src/units/server.ts`).
+TenantDeletionRefusal plugin-types-2:74-85 interface — A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`.
+TenantSuspendedContext plugin-types-2:86-114 interface — What a unit's `onTenantSuspended` is handed besides the database and the tenant.
+UiDomain plugin-types-2:115-128 interface
+UiPlugin plugin-types-2:129-153 interface
+UiUnit plugin-types-2:154-171 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
+UnitKind plugin-types-2:172-181 type — What a unit is.
+UnitOutsideMount plugin-types-2:182-189 type
+UnitSection plugin-types-2:190-205 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
+UnitSectionProps plugin-types-2:206-219 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
+UserMenuLink plugin-types-2:220-234 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
 memberCan public:13-22 function — Does this person hold this grant in this tenant RIGHT NOW? For a public callback completing something a signed state started — an OAuth connection, a consent — where the state only proves who minted it, and when.
 PUBLIC_MOUNT_ROOT public:23-32 const — The prefix every public mount lives under; the plugin's id is the next segment.
 PUBLIC_SITE_PAGE_CSP_HEADER public:33-42 const — A router's per-page additions to the public CSP (JSON, `PublicSiteCsp` shape).
