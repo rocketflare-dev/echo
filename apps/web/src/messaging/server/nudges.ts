@@ -10,9 +10,11 @@ import {
   type ChannelHint,
   MESSAGING_CHANNELS_ENTITY,
   MESSAGING_MENTIONS_ENTITY,
+  MESSAGING_TYPING_ENTITY,
   messagingChangesEntity,
   PUSHED_BODY_MAX,
 } from '@rocketflare/shared/messaging/index'
+import type { TypingHint } from '@rocketflare/shared/typing/index'
 import { and, eq } from 'drizzle-orm'
 import { type MessagingChannelRow, messagingChannelMembers } from '../db/schema'
 import { belongsToWorkspace } from './access'
@@ -104,6 +106,21 @@ export async function nudgeArrived(
   if (!open) nudgePeople(ctx, people, changes)
   else if (!pushed) ctx.nudge(changes)
   else nudge(ctx.realtime, realtimeEvent('entity.changed', ctx.tenantId, { entity: changes, rev }))
+}
+
+/** The caller is writing: the others in the channel, never the workspace. */
+export async function nudgeTyping(
+  ctx: RequestCtx,
+  where: Pick<TypingHint, 'channelId' | 'rootId'>
+): Promise<void> {
+  const others = (await memberIds(ctx, where.channelId)).filter(id => id !== ctx.userId)
+  if (!others.length) return
+  const hint: TypingHint = { ...where, person: { id: ctx.userId, name: ctx.user.name } }
+  nudgeUsers(
+    ctx.realtime,
+    others,
+    realtimeEvent('entity.changed', ctx.tenantId, { entity: MESSAGING_TYPING_ENTITY, ...hint })
+  )
 }
 
 /** A mention newly reaches these people, stops reaching them, or they have just read it. */

@@ -8,6 +8,7 @@ import { files } from '@rocketflare/kit-sdk/schema-symbols'
 import { UNSENT_FILE_HOURS } from '@rocketflare/shared/files/index'
 import { and, eq, inArray, isNull, lt } from 'drizzle-orm'
 import { messagingFiles } from '../../db/schema'
+import { deleteStored } from './thumbnail'
 
 /** One run's worth; the rest wait an hour. */
 const BATCH = 500
@@ -29,7 +30,10 @@ export const deleteUnsentFiles = perTenantTask('messaging.delete-unsent-files', 
       .limit(BATCH)
       .for('update')
     if (!stale.length) return
-    await ctx.storage().deleteMany(stale.map(file => file.key))
+    await deleteStored(
+      ctx.storage(),
+      stale.map(file => file.key)
+    )
     await tx.delete(files).where(
       and(
         eq(files.tenantId, ctx.tenantId),

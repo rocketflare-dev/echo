@@ -12,6 +12,8 @@ import {
   type SendMessage,
   sendMessageSchema,
 } from '@rocketflare/shared/messages/index'
+import { type Typing, typingSchema } from '@rocketflare/shared/typing/index'
+import { sayTyping } from '../typing'
 import {
   deleteMessage,
   editMessage,
@@ -60,5 +62,11 @@ messagesRouter.delete('/channels/:id/messages/:messageId', async c => {
 messagesRouter.post('/channels/:id/read', validate('json', markReadSchema), async c => {
   const ctx: RequestCtx = requestCtx(c)
   await markRead(ctx, ctx.valid<MarkRead>('json').seq)
+  return c.body(null, 204)
+})
+
+messagesRouter.post('/channels/:id/typing', validate('json', typingSchema), async c => {
+  const ctx: RequestCtx = requestCtx(c)
+  await sayTyping(ctx, ctx.valid<Typing>('json'))
   return c.body(null, 204)
 })

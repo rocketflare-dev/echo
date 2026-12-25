@@ -240,6 +240,11 @@ binding = "FILES"
 bucket_name = "echo-files-staging"
 jurisdiction = "eu"
 
+# Cloudflare Images: the small copies of pictures shown in conversations (docs/app/images.md). Nothing to
+# create. 5,000 different resizes a month are included, then they are billed. Locally wrangler resizes by itself.
+[images]
+binding = "IMAGES"
+
 # Workers AI: the zero-key floor for chat,
 # embeddings (`@cf/baai/bge-m3`, 1024-dim) and document conversion (`AI.toMarkdown`); billed to this
 # account. Optional in code: the resolver falls through to keys / tenant providers when absent.

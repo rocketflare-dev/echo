@@ -19,6 +19,7 @@ import {
 import {
   MESSAGE_FILE_MAX_BYTES,
   messageFileSchema,
+  THUMBNAIL_MIN_BYTES,
   UNSENT_FILE_HOURS,
 } from '@rocketflare/shared/files/index'
 import {
@@ -397,6 +398,164 @@ describe('deleting', () => {
       .from(messagingFiles)
       .where(eq(messagingFiles.channelId, room))
     expect(left.map(f => f.id).sort()).toEqual([fresh.id, sentFile.id].sort())
+  })
+})
+
+describe('the small copy a conversation shows', () => {
+  const LARGE = new Uint8Array(THUMBNAIL_MIN_BYTES)
+  LARGE.set(PNG)
+  const photo = { ...image, bytes: LARGE }
+  const SMALL = new Uint8Array([1, 2, 3])
+
+  /** Cloudflare Images as it is called: what it was asked for, and a small answer or a refusal. */
+  function images({ refuses = false } = {}) {
+    const asked: object[] = []
+    const binding = {
+      input: (stream: ReadableStream) => ({
+        transform: (box: object) => ({
+          output: async (options: object) => {
+            await new Response(stream).arrayBuffer()
+            asked.push({ ...box, ...options })
+            if (refuses) throw new Error('refused')
+            return { response: () => new Response(SMALL) }
+          },
+        }),
+      }),
+    }
+    return { asked, on: { ...env, IMAGES: binding as unknown as ImagesBinding } }
+  }
+  const small = async (who: Person | null, fileId: string, on: typeof env = env, etag = '') => {
+    const headers = { ...who?.headers, ...(etag && { 'If-None-Match': etag }) }
+    const res = await request(`/api/messaging/files/${fileId}/thumbnail`, { headers }, { env: on })
+    return { res, status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) }
+  }
+  const smallKey = async (fileId: string) => `${await keyOf(fileId)}.thumb-720.webp`
+
+  it('is made once, keeps a GIF moving, and is asked about every time', async () => {
+    const room = await channel(a.tenantId, 'public', [a.ann, a.ben])
+    const file = await upload(a.ann, room, photo)
+    await send(a.ann, room, [file.id])
+    const { asked, on } = images()
+    const first = await small(a.ben, file.id, on)
+    expect(first.bytes).toEqual(SMALL)
+    expect(first.res.headers.get('Content-Type')).toBe('image/webp')
+    expect(first.res.headers.get('Cache-Control')).toBe('private, no-cache')
+    const second = await small(a.cat, file.id, on)
+    expect(second.bytes).toEqual(SMALL)
+    expect(asked).toEqual([
+      expect.objectContaining({ width: 720, height: 512, fit: 'scale-down', anim: true }),
+    ])
+    const etag = first.res.headers.get('ETag') ?? ''
+    expect(second.res.headers.get('ETag')).toBe(etag)
+    expect((await small(a.ben, file.id, on, etag)).status).toBe(304)
+  })
+
+  it('is ready after the upload, before anyone asks', async () => {
+    const room = await channel(a.tenantId, 'public', [a.ann])
+    const { asked, on } = images()
+    const res = await directUpload(on, a.ann.headers, 'messaging.file', photo, {
+      channelId: room,
+      name: photo.name,
+    })
+    const { id } = messageFileSchema.parse(await json(res))
+    const key = await smallKey(id)
+    await vi.waitFor(() => expect(stored(key)).toBe(true))
+    expect(asked).toHaveLength(1)
+  })
+
+  it('opens only for who may read the original', async () => {
+    const room = await channel(a.tenantId, 'private', [a.ann, a.ben])
+    const file = await upload(a.ann, room, photo)
+    const { on } = images()
+    // Not sent yet: its uploader's alone.
+    expect((await small(a.ben, file.id, on)).status).toBe(404)
+    await send(a.ann, room, [file.id])
+    expect((await small(a.ben, file.id, on)).status).toBe(200)
+    const visitor = await person(a.tenantId, null, true)
+    for (const who of [a.cat, a.owner, a.admin, b.owner])
+      expect((await small(who, file.id, on)).status).toBe(404)
+    expect([403, 404]).toContain((await small(visitor, file.id, on)).status)
+    expect((await small(null, file.id, on)).status).toBe(401)
+    await leave(room, a.ben)
+    expect((await small(a.ben, file.id, on)).status).toBe(404)
+  })
+
+  it('goes with the message, and with an upload never sent', async () => {
+    const room = await channel(a.tenantId, 'public', [a.ann])
+    const file = await upload(a.ann, room, photo)
+    const sent = await send(a.ann, room, [file.id])
+    const { on } = images()
+    const etag = (await small(a.ann, file.id, on)).res.headers.get('ETag') ?? ''
+    const key = await smallKey(file.id)
+    expect(stored(key)).toBe(true)
+    await remove(a.ann, room, sent.id)
+    expect((await small(a.ann, file.id, on, etag)).status).toBe(404)
+    await runDeletes()
+    expect(stored(key)).toBe(false)
+
+    const unsent = await upload(a.ann, room, photo)
+    await small(a.ann, unsent.id, on)
+    const left = await smallKey(unsent.id)
+    expect(stored(left)).toBe(true)
+    await db
+      .update(messagingFiles)
+      .set({ createdAt: new Date(Date.now() - (UNSENT_FILE_HOURS + 1) * 3_600_000) })
+      .where(eq(messagingFiles.fileId, unsent.id))
+    const ctx = createExecutionContext()
+    await runCron('16 * * * *', env, ctx, {
+      unit: 'messaging',
+      tasks: ['messaging.delete-unsent-files'],
+      tenants: [a.tenantId],
+    })
+    await waitOnExecutionContext(ctx)
+    expect(stored(left)).toBe(false)
+  })
+
+  it('is not left behind when the message is deleted while it is made', async () => {
+    const room = await channel(a.tenantId, 'public', [a.ann])
+    const file = await upload(a.ann, room, photo)
+    const sent = await send(a.ann, room, [file.id])
+    const key = await smallKey(file.id)
+    const { on } = images()
+    const { input } = on.IMAGES
+    on.IMAGES.input = (...given) => {
+      const made = input(...given)
+      const { transform } = made
+      made.transform = box => {
+        const boxed = transform(box)
+        const { output } = boxed
+        boxed.output = async options => {
+          const result = await output(options)
+          await remove(a.ann, room, sent.id)
+          await runDeletes()
+          return result
+        }
+        return boxed
+      }
+      return made
+    }
+    await small(a.ann, file.id, on)
+    expect(stored(key)).toBe(false)
+  })
+
+  it('is the original when no copy can be made, and nothing is kept', async () => {
+    const room = await channel(a.tenantId, 'public', [a.ann])
+    const file = await upload(a.ann, room, photo)
+    await send(a.ann, room, [file.id])
+    for (const on of [env, images({ refuses: true }).on]) {
+      const shown = await small(a.ann, file.id, on)
+      expect(shown.bytes).toEqual(LARGE)
+      expect(shown.res.headers.get('Content-Type')).toBe('image/png')
+    }
+    expect(stored(await smallKey(file.id))).toBe(false)
+  })
+
+  it('is not there for a file that is no picture', async () => {
+    const room = await channel(a.tenantId, 'public', [a.ann])
+    const page = { bytes: 'x'.repeat(THUMBNAIL_MIN_BYTES), name: 'a.html', type: 'text/html' }
+    const file = await upload(a.ann, room, page)
+    await send(a.ann, room, [file.id])
+    expect((await small(a.ann, file.id, images().on)).status).toBe(404)
   })
 })
 

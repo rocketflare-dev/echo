@@ -6,6 +6,7 @@ import { DELETE_FILES_JOB } from '@rocketflare/shared/messaging/index'
 import { and, asc, eq, exists, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { messagingFiles } from '../../db/schema'
 import type { Db } from '../store'
+import { deleteStored } from './thumbnail'
 
 /**
  * Put the caller's own unsent uploads to this channel in the message, in the order given. One that
@@ -156,7 +157,7 @@ export async function deleteBytes(ctx: RequestCtx, keys: string[]): Promise<void
     ctx.logger.warn({ err }, 'messaging: could not queue file deletion, deleting now')
     ctx.defer(async () => {
       try {
-        await ctx.storage().deleteMany(keys)
+        await deleteStored(ctx.storage(), keys)
       } catch (error) {
         ctx.logger.error({ err: error, keys }, 'messaging: stored files were not deleted')
       }

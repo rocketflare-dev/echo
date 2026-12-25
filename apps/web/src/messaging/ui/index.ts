@@ -14,6 +14,7 @@ import { NotificationsLink } from './notifications/NotificationsLink'
 import { messagingPanel } from './panel'
 import { mentionKeys, messagingQueryKeys } from './query-keys'
 import { messagingCommands } from './search/commands'
+import { takeTyping } from './typing/typing'
 
 export const MESSAGING_GUARD: NavGuard = { action: 'read', subject: MESSAGING_CHANNEL_SUBJECT }
 
@@ -85,7 +86,7 @@ export const messagingUi = defineDomainUi({
     // Mounted by `App.tsx` on every page, signed in or not.
     'app.root': [NotificationsKeeper],
     // Asked first about every live update (`WebSocketProvider`).
-    'realtime.handlers': [takeMessage, takeChannelHint],
+    'realtime.handlers': [takeMessage, takeChannelHint, takeTyping],
     // Sections of the account page (`ui/pages/Profile.tsx`).
     'account.sections': [NotificationsLink],
     'global-search.commands': messagingCommands(MESSAGING_GUARD),

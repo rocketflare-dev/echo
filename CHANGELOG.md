@@ -5,7 +5,12 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.9.0 (2026-12-25)
+
 - Echo has its own logo: a dot with three waves spreading from each side. It is also the tab, phone and notification icon
+- See who is typing in a channel, direct message or thread
+- Conversations load a small copy of each picture, sharp enough for any screen. The original loads when you open or
+  download it. A picture over 20 MB is shown as a file to download
 
 ## 0.8.0 (2026-12-25)
 

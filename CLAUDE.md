@@ -22,6 +22,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
   `apps/web/src/observability/houston-filter.ts`: nothing a person typed or named may leave. After changing a log line,
   regenerate its list (`docs/app/houston.md`)
 - Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`: `docs/app/notifications.md`
+- A conversation shows a small copy of each picture, made by Cloudflare Images (`IMAGES`) and kept in R2: `docs/app/images.md`
+- "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
 - `apps/web/src/ui/App.tsx` and `pages/Profile.tsx` draw what a unit adds through the extensions `app.root` and
   `account.sections`
 - The checkout folder is `quack`; the dev server is on port 3140 (`DEV_PORT` in `apps/web/.dev.vars`)

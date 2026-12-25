@@ -22,6 +22,7 @@ import { messagingFiles } from '../../db/schema'
 import { joinedChannel } from '../access'
 import { messageFileOwner } from './access'
 import { isWhatItSays } from './sniff'
+import { makeThumbnail } from './thumbnail'
 
 /**
  * The type to record, which decides how `/api/files/:id` serves it. Only a true inline image is
@@ -74,6 +75,10 @@ export const messageFileTarget: PluginUploadTarget<MessageFileFields> = {
         .insert(messagingFiles)
         .values({ fileId: file.id, tenantId: ctx.tenantId, channelId, name, ...size })
       return file
+    })
+    // Before the message is sent, or everyone reading the channel would ask for it to be made at once.
+    ctx.defer(async () => {
+      await makeThumbnail(ctx, upload.storage, row)
     })
     const body: MessageFile = {
       id: row.id,

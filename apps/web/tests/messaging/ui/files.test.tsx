@@ -5,7 +5,12 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { jsonResponse } from '@rocketflare/kit-testkit/integration'
-import { fileUrl, MESSAGE_FILE_MAX_BYTES, type MessageFile } from '@rocketflare/shared/files/index'
+import {
+  fileUrl,
+  MESSAGE_FILE_MAX_BYTES,
+  type MessageFile,
+  SHOWN_IMAGE_MAX_BYTES,
+} from '@rocketflare/shared/files/index'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { imageBox, stripBox } from '@/messaging/ui/files/MessageFiles'
@@ -153,6 +158,30 @@ describe('files in messages', () => {
     fireEvent(dialog, new Event('cancel', { cancelable: true }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(opener).toHaveFocus())
+  })
+
+  it('a large picture shows its small copy, and the original only when opened', async () => {
+    const image = { ...picture(), sizeBytes: 5_000_000 }
+    show({ items: [message(1, { body: '', files: [image] })] })
+    const inline = await screen.findByRole('img', { name: 'shot.png' })
+    expect(inline).toHaveAttribute('src', `/api/messaging/files/${image.id}/thumbnail`)
+    fireEvent.click(screen.getByRole('button', { name: 'shot.png' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('img', { name: 'shot.png' })).toHaveAttribute(
+      'src',
+      fileUrl(image.id)
+    )
+    expect(within(dialog).getByRole('link', { name: 'Download' })).toHaveAttribute(
+      'href',
+      fileUrl(image.id)
+    )
+  })
+
+  it('a picture too large to make small is a file to download', async () => {
+    const image = { ...picture(), sizeBytes: SHOWN_IMAGE_MAX_BYTES + 1 }
+    show({ items: [message(1, { files: [image] })] })
+    expect(await screen.findByRole('link', { name: /shot\.png/ })).toHaveAttribute('download')
+    expect(screen.queryByRole('img', { name: 'shot.png' })).not.toBeInTheDocument()
   })
 
   it('R1 an image that no longer loads says so', async () => {
