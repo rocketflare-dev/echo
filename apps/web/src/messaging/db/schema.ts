@@ -161,6 +161,12 @@ export const messagingMessages = pgTable(
     index('messaging_messages_index_due_idx')
       .on(table.tenantId, table.id)
       .where(sql`${table.indexDueRev} is not null and ${table.rootId} is null`),
+    // The hourly look for answers that never came, which is otherwise a read of every message.
+    index('messaging_messages_thinking_idx')
+      .on(table.tenantId, table.createdAt)
+      .where(sql`${table.echoState} = 'thinking'`),
+    // Deleting a person clears their name from what they wrote.
+    index('messaging_messages_author_idx').on(table.authorUserId),
     unique('messaging_messages_echo_question_key').on(
       table.tenantId,
       table.channelId,

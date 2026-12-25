@@ -64,19 +64,19 @@ export async function setReaction(ctx: RequestCtx, { emoji, on }: SetReaction): 
         .returning({ userId: r.userId })
       changed = removed.length > 0
     }
-    if (!changed) return { message: await toMessage(tx, ctx, found), channel, changed }
+    if (!changed) return { channel, changed }
 
-    const { rev } = await takeNext(tx, ctx, channelId, 'change')
+    const { rev } = await takeNext(tx, ctx, channelId)
     await tx
       .update(messagingMessages)
       .set({ rev })
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
-    const after = await findMessage(tx, ctx, channelId, messageId)
-    return { message: await toMessage(tx, ctx, after), channel, changed }
+    return { channel, changed }
   })
 
-  if (result.changed) await nudgeMessages(ctx, result.channel)
-  return result.message
+  if (result.changed) ctx.defer(() => nudgeMessages(ctx, result.channel))
+  // Built after the commit: nobody waits in line for this answer.
+  return toMessage(ctx.db, ctx, await findMessage(ctx.db, ctx, channelId, messageId))
 }
 
 /** Everyone behind each emoji, in the order they reacted. */

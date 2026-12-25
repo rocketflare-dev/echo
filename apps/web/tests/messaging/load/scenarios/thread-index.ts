@@ -1,5 +1,5 @@
-import { INDEX_THREAD_JOB } from '@rocketflare/shared/messaging/index'
 import type { SentMessage } from '@rocketflare/shared/messages/index'
+import { INDEX_THREAD_JOB } from '@rocketflare/shared/messaging/index'
 import type { Scenario } from '../world'
 
 const REPLIES = 10

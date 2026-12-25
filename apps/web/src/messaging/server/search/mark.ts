@@ -19,7 +19,19 @@ export async function markThreadDue(
     .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, rootId)))
 }
 
+/**
+ * Each run embeds the thread's whole text again, so it waits: the first job takes in all that a lively
+ * thread gained meanwhile, and the later ones find no mark. Search reads marked threads itself, so nothing
+ * is missing until then.
+ */
+export const INDEX_DELAY_SECONDS = 30
+
 /** After the commit. A failure is logged, never the sender's problem: the hourly sweep finds the mark. */
 export function queueThread(ctx: RequestCtx, channelId: string, rootId: string): void {
-  ctx.defer(() => ctx.enqueue({ type: INDEX_THREAD_JOB, payload: { channelId, rootId } }))
+  ctx.defer(() =>
+    ctx.enqueue(
+      { type: INDEX_THREAD_JOB, payload: { channelId, rootId } },
+      { delaySeconds: INDEX_DELAY_SECONDS }
+    )
+  )
 }

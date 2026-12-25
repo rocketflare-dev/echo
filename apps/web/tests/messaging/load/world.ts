@@ -84,8 +84,8 @@ export async function openWorld(): Promise<World & { close(): void }> {
   const place = await workspace(db)
 
   const direct = new URL(process.env.DATABASE_URL ?? '')
-  const link: ChildProcess = fork(fileURLToPath(new URL('./slow-link.mjs', import.meta.url)), {
-    env: { PG_PORT: direct.port, RTT_MS: String(size.rttMs) },
+  const link: ChildProcess = fork(fileURLToPath(new URL('./slow-link.mjs', import.meta.url)), [], {
+    env: { ...process.env, PG_PORT: direct.port, RTT_MS: String(size.rttMs) },
     execArgv: [],
   })
   const port = await new Promise<number>((resolve, reject) => {

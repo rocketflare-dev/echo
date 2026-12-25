@@ -1,7 +1,10 @@
 /** The performance page: one HTML file with nothing to load, drawn from the saved runs and the review. */
 
 const esc = value =>
-  String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  String(value).replace(
+    /[&<>"]/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]
+  )
 const number = value =>
   value.toLocaleString('en-GB', { maximumFractionDigits: Math.abs(value) < 100 ? 1 : 0 })
 const shown = (value, unit) =>
@@ -25,7 +28,10 @@ function change(first, last, better) {
   const good = last < first === (better === 'lower')
   const times = ratio > 1 ? ratio : 1 / ratio
   const by = times >= 2 ? `${number(times)}×` : `${Math.round(Math.abs(ratio - 1) * 100)}%`
-  return { word: `${good ? '✓' : '▲'} ${by} ${good ? 'better' : 'worse'}`, tone: good ? 'good' : 'bad' }
+  return {
+    word: `${good ? '✓' : '▲'} ${by} ${good ? 'better' : 'worse'}`,
+    tone: good ? 'good' : 'bad',
+  }
 }
 
 const STATUS = { open: '○ To do', fixed: '✓ Fixed', watch: '◔ Watching' }
@@ -37,7 +43,11 @@ function history(runs) {
     for (const scenario of run.scenarios)
       for (const metric of scenario.metrics) {
         const held = metrics.get(metric.key) ?? { ...metric, points: [] }
-        metrics.set(metric.key, { ...held, ...metric, points: [...held.points, { run, value: metric.value }] })
+        metrics.set(metric.key, {
+          ...held,
+          ...metric,
+          points: [...held.points, { run, value: metric.value }],
+        })
       }
   return metrics
 }
@@ -49,7 +59,10 @@ function bars({ label, unit, better, points }) {
   const { word, tone } = change(few.length > 1 ? few[0].value : undefined, last.value, better)
   const rows = few
     .map(
-      ({ run, value }) => `<li${value === last.value && run === last.run ? ' class="now"' : ''} title="${esc(`${day(run.at)}, ${run.commit}`)}">
+      ({
+        run,
+        value,
+      }) => `<li${value === last.value && run === last.run ? ' class="now"' : ''} title="${esc(`${day(run.at)}, ${run.commit}`)}">
         <span class="run">${esc(run.label)}</span>
         <span class="track"><i style="width:${Math.max(0.5, (value / most) * 100).toFixed(1)}%"></i></span>
         <b>${shown(value, unit)}</b></li>`
@@ -61,7 +74,9 @@ function bars({ label, unit, better, points }) {
 }
 
 function table(runs, metrics) {
-  const head = runs.map(r => `<th scope="col">${esc(r.label)}<small>${day(r.at)}<br>${esc(r.commit)}</small></th>`)
+  const head = runs.map(
+    r => `<th scope="col">${esc(r.label)}<small>${day(r.at)}<br>${esc(r.commit)}</small></th>`
+  )
   const body = [...metrics.values()].map(m => {
     const at = new Map(m.points.map(p => [p.run, p.value]))
     const cells = runs.map(r => `<td>${at.has(r) ? shown(at.get(r), m.unit) : '–'}</td>`)
@@ -84,7 +99,9 @@ export function drawReport(saved, review) {
     const moved = m.points.length > 1
     const { word, tone } = change(first, now, m.better)
     return `<div class="stat"><p>${esc(m.label)}</p><strong>${shown(now, m.unit)}</strong>${
-      moved ? `<span class="tag ${tone}">${word}</span><small>was ${shown(first, m.unit)}</small>` : ''
+      moved
+        ? `<span class="tag ${tone}">${word}</span><small>was ${shown(first, m.unit)}</small>`
+        : ''
     }</div>`
   })
   const findings = review.findings.map(f => {
@@ -92,7 +109,10 @@ export function drawReport(saved, review) {
       const m = metrics.get(key)
       if (!m) return []
       const [first, now] = [m.points[0].value, m.points.at(-1).value]
-      const values = m.points.length > 1 ? `${shown(first, m.unit)} → <b>${shown(now, m.unit)}</b>` : `<b>${shown(now, m.unit)}</b>`
+      const values =
+        m.points.length > 1
+          ? `${shown(first, m.unit)} → <b>${shown(now, m.unit)}</b>`
+          : `<b>${shown(now, m.unit)}</b>`
       return `<li>${esc(m.label)}: ${values}</li>`
     })
     return `<li class="finding"><div><span class="tag ${f.status}">${STATUS[f.status]}</span><h3>${esc(f.title)}</h3>
@@ -100,9 +120,10 @@ export function drawReport(saved, review) {
       <aside><small>Grows with</small><p>${esc(f.grows)}</p>${numbers.length ? `<ul>${numbers.join('')}</ul>` : '<small>Not measured by the load test</small>'}</aside></li>`
   })
   const charts = (last?.scenarios ?? []).map(
-    s => `<section class="scenario"><h3>${esc(s.title)}</h3><p>${esc(s.about)}</p><div class="charts">${s.metrics
-      .map(m => bars(metrics.get(m.key)))
-      .join('')}</div></section>`
+    s =>
+      `<section class="scenario"><h3>${esc(s.title)}</h3><p>${esc(s.about)}</p><div class="charts">${s.metrics
+        .map(m => bars(metrics.get(m.key)))
+        .join('')}</div></section>`
   )
 
   return `<!doctype html>

@@ -12,8 +12,9 @@ for (const name of ['DATABASE_URL', 'APP_DATABASE_URL']) {
   process.env[name] = url.toString()
 }
 
-const api = (base as { test: { projects: { test?: { name?: string }; resolve?: object }[] } }).test
-  .projects.find(project => project.test?.name === 'api')
+const api = (
+  base as { test: { projects: { test?: { name?: string }; resolve?: object }[] } }
+).test.projects.find(project => project.test?.name === 'api')
 
 export default defineConfig({
   resolve: api?.resolve,

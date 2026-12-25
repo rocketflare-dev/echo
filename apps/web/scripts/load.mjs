@@ -121,7 +121,10 @@ if (last) {
       console.log(`  ${m.label}: ${before.get(m.key)} → ${m.value} ${m.unit}`.trimEnd())
 }
 if (flags.save) {
-  const slug = flags.save.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  const slug = flags.save
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
   const name = `${at.slice(0, 16).replace(':', '')}-${slug}.json`
   writeFileSync(path.join(RUNS, name), `${JSON.stringify(run, null, 2)}\n`)
   await draw()

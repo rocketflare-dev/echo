@@ -5,6 +5,7 @@
 import { nudgeUsers, realtimeEvent } from '@rocketflare/kit-sdk/events'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import {
+  type ChannelHint,
   MESSAGING_CHANNELS_ENTITY,
   MESSAGING_MENTIONS_ENTITY,
   MESSAGING_THREADS_ENTITY,
@@ -20,9 +21,13 @@ import {
 /** What a nudge needs: a request has it, and so does the job that fills in Echo's reply. */
 export type Nudger = Pick<RequestCtx, 'db' | 'tenantId' | 'realtime' | 'nudge'>
 
-function nudgePeople(ctx: Nudger, userIds: string[], entity: string): void {
+function nudgePeople(ctx: Nudger, userIds: string[], entity: string, hint?: ChannelHint): void {
   if (userIds.length)
-    nudgeUsers(ctx.realtime, userIds, realtimeEvent('entity.changed', ctx.tenantId, { entity }))
+    nudgeUsers(
+      ctx.realtime,
+      userIds,
+      realtimeEvent('entity.changed', ctx.tenantId, { entity, ...hint })
+    )
 }
 
 async function memberIds(ctx: Nudger, channelId: string): Promise<string[]> {
@@ -39,19 +44,25 @@ async function memberIds(ctx: Nudger, channelId: string): Promise<string[]> {
 }
 
 /**
- * Something with a new `rev`. `list`: a new message in the channel itself, which the channel list
- * must show too. A public channel's readers need not have joined it.
+ * Something with a new `rev`. `list`: the channel list must show it too. `arrived`: so must it, and all it
+ * has to show is this new message, so the tabs are told its number and ask for nothing. A public
+ * channel's readers need not have joined it.
  */
 export async function nudgeMessages(
   ctx: Nudger,
   channel: Pick<MessagingChannelRow, 'id' | 'kind'>,
-  { list = false } = {}
+  { list = false, arrived }: { list?: boolean; arrived?: { seq: number; authorId: string } } = {}
 ): Promise<void> {
   const changes = messagingChangesEntity(channel.id)
-  const people = list || channel.kind !== 'public' ? await memberIds(ctx, channel.id) : []
+  const people =
+    list || arrived || channel.kind !== 'public' ? await memberIds(ctx, channel.id) : []
   if (channel.kind === 'public') ctx.nudge(changes)
   else nudgePeople(ctx, people, changes)
-  if (list) nudgePeople(ctx, people, MESSAGING_CHANNELS_ENTITY)
+  if (arrived)
+    nudgePeople(ctx, people, MESSAGING_CHANNELS_ENTITY, {
+      arrived: { channelId: channel.id, ...arrived },
+    })
+  else if (list) nudgePeople(ctx, people, MESSAGING_CHANNELS_ENTITY)
 }
 
 /** A mention newly reaches these people, stops reaching them, or they have just read it. */
@@ -90,7 +101,7 @@ export async function nudgeMembership(
   nudgePeople(ctx, people, messagingChangesEntity(channel.id))
 }
 
-/** The caller's own other tabs: they read a channel here. */
-export function nudgeOwnChannels(ctx: RequestCtx): void {
-  nudgePeople(ctx, [ctx.userId], MESSAGING_CHANNELS_ENTITY)
+/** The caller's own tabs. `read`: how far they have now read a channel, and nothing else moved. */
+export function nudgeOwnChannels(ctx: RequestCtx, read?: { channelId: string; seq: number }): void {
+  nudgePeople(ctx, [ctx.userId], MESSAGING_CHANNELS_ENTITY, read && { read })
 }

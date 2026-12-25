@@ -13,12 +13,10 @@ export default {
   async run(world) {
     const { members, busyId } = world
     const send = (i: number) =>
-      world.call(
-        members[i % world.size.online] as string,
-        'POST',
-        `/channels/${busyId}/messages`,
-        { clientId: crypto.randomUUID(), body: `Message ${i} of a busy minute` }
-      )
+      world.call(members[i % world.size.online] as string, 'POST', `/channels/${busyId}/messages`, {
+        clientId: crypto.randomUUID(),
+        body: `Message ${i} of a busy minute`,
+      })
     const alone: number[] = []
     const statements = await world.statements(async () => {
       for (let i = 0; i < ALONE; i++) alone.push((await send(i)).ms)

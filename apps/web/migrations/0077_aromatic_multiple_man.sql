@@ -1,0 +1,2 @@
+CREATE INDEX "messaging_messages_thinking_idx" ON "messaging_messages" USING btree ("tenant_id","created_at") WHERE "messaging_messages"."echo_state" = 'thinking';--> statement-breakpoint
+CREATE INDEX "messaging_messages_author_idx" ON "messaging_messages" USING btree ("author_user_id");

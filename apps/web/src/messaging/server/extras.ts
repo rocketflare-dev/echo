@@ -1,7 +1,7 @@
 /**
- * A message as the API answers it: its thread, reactions, files and mentioned names added. Always
- * five queries, run together, however many messages there are, and a sixth when one of them is
- * Echo's and has sources.
+ * A message as the API answers it: its thread, reactions, files and mentioned names added. At
+ * most six queries, run together, however many messages there are: one for what no message has (a mention, a
+ * thread, a source) is not sent.
  */
 import { rows } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
@@ -50,6 +50,7 @@ async function reactionsOf(db: Db, ctx: RequestCtx, messageIds: string[]) {
 
 /** Names of this workspace's members only: an id from elsewhere stays an id. */
 async function namesOf(db: Db, ctx: RequestCtx, userIds: string[]) {
+  if (!userIds.length) return new Map<string, { id: string; name: string | null }>()
   const rows = await db
     .select({ id: users.id, name: users.name })
     .from(tenantUsers)
@@ -66,6 +67,7 @@ async function namesOf(db: Db, ctx: RequestCtx, userIds: string[]) {
 
 /** How far the caller has read in each of these threads they are in. */
 async function threadReads(db: Db, ctx: RequestCtx, rootIds: string[]) {
+  if (!rootIds.length) return new Map<string, number>()
   const t = messagingThreadMembers
   const rows = await db
     .select({ rootId: t.rootId, lastReadSeq: t.lastReadSeq })

@@ -1,7 +1,7 @@
 /** One workspace of the profile's size, made once and found again after. */
 import { rows } from '@rocketflare/kit-sdk/db'
 import { tenants } from '@rocketflare/kit-sdk/schema-symbols'
-import { createTestTenant, setupTestDatabase } from '@rocketflare/kit-testkit/integration'
+import { createTestTenant, type setupTestDatabase } from '@rocketflare/kit-testkit/integration'
 import { eq, sql } from 'drizzle-orm'
 import { profile } from './profiles'
 

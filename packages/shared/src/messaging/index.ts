@@ -17,6 +17,16 @@ export const MESSAGING_CHANNEL_SUBJECT = 'MessagingChannel'
  * or a direct message goes only to the people in it, never to the whole workspace.
  */
 export const MESSAGING_CHANNELS_ENTITY = 'messaging:channels'
+/**
+ * What a nudge of `MESSAGING_CHANNELS_ENTITY` may add when only a number moved, so a tab changes its own
+ * list instead of asking for it: a message arrived, or the person read further. Sent to the channel's
+ * people alone, and never with a word of text or a name. Without one, everything is read again.
+ */
+export const channelHintSchema = z.object({
+  arrived: z.object({ channelId: z.uuid(), seq: z.number().int(), authorId: z.uuid() }).optional(),
+  read: z.object({ channelId: z.uuid(), seq: z.number().int() }).optional(),
+})
+export type ChannelHint = z.infer<typeof channelHintSchema>
 /** The loaded pages of messages. Never nudged: a nudge would read every loaded page again. */
 export const MESSAGING_MESSAGES_ENTITY = 'messaging:messages'
 /** One root per channel, so a message moves only the tabs that have its channel open. */
