@@ -13,9 +13,9 @@ their browsers a push. The rules are the header of `packages/shared/src/notifica
 ## The key
 
 `WEB_PUSH_PRIVATE_KEY` signs what is sent. Without it nobody is notified and the settings page says so.
-`apps/web/.dev.vars.example` has the command that makes one. For production put it in `apps/web/.provision.env`
-and run `pnpm provision secrets production`. Keep the same key: a new one stops each browser's
-notifications until Echo is next opened there.
+`apps/web/.dev.vars.example` has the command that makes one. Production's is in
+`apps/web/.provision.env`, set with `wrangler secret put WEB_PUSH_PRIVATE_KEY`. Keep the same key: a new one stops each
+browser's notifications until Echo is next opened there.
 
 ## Phones
 

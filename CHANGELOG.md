@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.4.0 (2026-12-25)
+
 - Browser notifications for direct messages and mentions, even when Echo is closed. A click opens the message
 - The bell in a conversation sets it to all messages, mentions only or muted. Quiet hours are in your account
 - On an iPhone, add Echo to the home screen to get notifications
