@@ -108,3 +108,20 @@
 - A channel with a guest in it says so to everyone.
 
 **Fog to clear first**: how guests sign in; what guests may do.
+
+## Stage 8: One navigation panel
+
+**Goal**: everything a person uses in Echo is in one wide panel on the left, as in Slack, and nothing the kit brought
+along is in the way. Asked for by the owner on 2026-12-25. Suggested order: straight after Stage 3, because every later
+stage adds something to the navigation.
+
+**Done when**:
+
+- There is one left-hand panel, not a rail of icons beside a list: mentions, threads, channels, direct messages and
+  settings are all in it, with their names and unread counts.
+- The kit's Home, Chat, Knowledge base, Agents and document Search pages are not in the navigation.
+- An owner or admin who needs one of them, such as Agents, reaches it from the settings pages; a member does not see it.
+- On a phone the same panel opens from the menu button.
+
+**Fog to clear first**: which hidden pages are switched off altogether and which move to settings (only Agents was named);
+what a person sees first after signing in, once Home is hidden; where Ask Echo goes when Stage 5 arrives.
