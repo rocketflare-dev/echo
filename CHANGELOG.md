@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.5.2 (2026-12-25)
+
 - Asking @echo in a channel opens the thread it answers in
 - On a phone, opening a thread no longer brings up the keyboard over it
 
