@@ -128,3 +128,23 @@ stage adds something to the navigation.
 **Fog to clear first**: whether members may open the Knowledge base and its search in settings, or only owners and admins,
 as for Agents (assumed); whether someone who has already joined channels lands on Home or on their last channel (the
 last channel is assumed); whether the kit's Chat is hidden until Ask Echo arrives in Stage 5 (assumed).
+
+## Stage 9: People's profiles
+
+**Goal**: anyone can see who they are talking to without leaving the conversation, as in Slack. Asked for by the owner on
+2026-12-25. Suggested order: straight after Stage 5, before Stage 6. It is small.
+
+**Done when**:
+
+- Clicking a person's name, picture or @mention opens their profile in the right-hand panel; on a phone it fills the
+  screen, as a thread does.
+- It shows a larger picture, their name, their email and their role in the workspace.
+- "Message" opens the direct message with them. A person's own profile has "Edit profile" instead.
+- Opened over a thread, it takes the thread's place, and a back button returns to that thread.
+- It shows only people in the same workspace: someone from another workspace cannot be looked up.
+- Someone who has left the workspace has no profile to open.
+
+**Depends on**: Stage 2's thread panel.
+
+**Later, not in this stage**: job title, phone, time zone and local time, a status, and whether they are online. Echo
+stores no title, phone or status today.
