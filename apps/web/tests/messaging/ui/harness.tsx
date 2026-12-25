@@ -1,0 +1,160 @@
+/** The channels page over a small fake of the messaging routes, for threads, reactions and mentions. */
+import {
+  IDS,
+  makeSession,
+  makeTenant,
+  paged,
+  type RouteTable,
+  renderWithProviders,
+  stubFetch,
+} from '@rocketflare/kit-testkit/integration'
+import type { Channel } from '@rocketflare/shared/channels/index'
+import type { Message, MessagePage } from '@rocketflare/shared/messages/index'
+import { act, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Route, Routes, useLocation } from 'react-router'
+import ChannelsPage from '@/messaging/ui/channels/ChannelsPage'
+import MentionsPage from '@/messaging/ui/mentions/MentionsPage'
+import { messageKeys } from '@/messaging/ui/query-keys'
+import ThreadsPage from '@/messaging/ui/threads/ThreadsPage'
+
+export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+export const CHANNEL = uuid(900_001)
+export const API = '/api/messaging'
+export const BASE = `${API}/channels/${CHANNEL}`
+export const SAM = {
+  id: uuid(900_010),
+  name: 'Sam Other',
+  email: 's@example.test',
+  avatarUrl: null,
+}
+
+export const message = (seq: number, patch: Partial<Message> = {}): Message => ({
+  id: uuid(seq),
+  channelId: CHANNEL,
+  clientId: uuid(seq + 100_000),
+  seq,
+  rev: seq,
+  author: { id: SAM.id, name: SAM.name, avatarUrl: null },
+  body: `message ${seq}`,
+  createdAt: new Date(Date.UTC(2026, 0, 1, 10, seq % 60)),
+  editedAt: null,
+  deletedAt: null,
+  rootId: null,
+  thread: null,
+  reactions: [],
+  mentions: [],
+  ...patch,
+})
+export const mine = (seq: number, patch: Partial<Message> = {}) =>
+  message(seq, { author: { id: IDS.user, name: 'Me', avatarUrl: null }, ...patch })
+
+/** An original with replies, and its `n`th reply. */
+export const rootWith = (replies: number, patch: Partial<Message> = {}, unread = false) =>
+  message(1, {
+    body: 'the original',
+    thread: replies
+      ? {
+          replyCount: replies,
+          lastSeq: replies,
+          lastReplyAt: new Date(Date.UTC(2026, 0, 2)),
+          unread,
+        }
+      : null,
+    ...patch,
+  })
+export const reply = (n: number, patch: Partial<Message> = {}) =>
+  message(n, { id: uuid(500 + n), rootId: uuid(1), body: `reply ${n}`, rev: 10 + n, ...patch })
+
+export const channel = (patch: Partial<Channel> = {}): Channel => ({
+  id: CHANNEL,
+  kind: 'public',
+  name: 'general',
+  createdByUserId: SAM.id,
+  createdAt: new Date(),
+  isMember: true,
+  canRemoveMembers: false,
+  lastSeq: 1,
+  lastReadSeq: 1,
+  unread: false,
+  unreadMentions: 0,
+  canMentionChannel: true,
+  people: [],
+  ...patch,
+})
+
+export const page = (items: Message[]): MessagePage => ({
+  items,
+  hasOlder: false,
+  hasNewer: false,
+  rev: Math.max(0, ...items.map(item => item.rev)),
+})
+
+export const place = { id: CHANNEL, kind: 'public' as const, name: 'general', people: [] }
+
+export const body = (init: RequestInit | undefined) =>
+  JSON.parse(String(init?.body)) as Record<string, string> & { body: string; clientId: string }
+
+function Location() {
+  const { pathname, search } = useLocation()
+  return <output data-testid="location">{pathname + search}</output>
+}
+
+export function show({
+  route = `/channels/${CHANNEL}`,
+  items = [] as Message[],
+  replies = [] as Message[],
+  props = {} as Partial<Channel>,
+  people = [] as (typeof SAM)[],
+  members = [] as (typeof SAM)[],
+  routes = {} as RouteTable,
+} = {}) {
+  const server = { changed: [] as Message[] }
+  const root = items[0]
+  const calls: RouteTable = {
+    [`GET ${API}/channels`]: { items: [channel(props)] },
+    [`GET ${BASE}`]: channel(props),
+    [`GET ${BASE}/messages`]: page(items),
+    [`GET ${BASE}/changes`]: () => ({
+      items: server.changed,
+      rev: Math.max(0, ...[...items, ...replies, ...server.changed].map(item => item.rev)),
+      reset: false,
+    }),
+    [`POST ${BASE}/read`]: () => new Response(null, { status: 204 }),
+    [`GET ${BASE}/members`]: { items: members.map(p => ({ ...p, isCreator: false })) },
+    [`GET ${API}/people`]: { items: people },
+    ...(root && {
+      [`GET ${BASE}/messages/${root.id}/thread`]: { ...page(replies), root },
+      [`POST ${BASE}/messages/${root.id}/thread/read`]: () => new Response(null, { status: 204 }),
+    }),
+    ...routes,
+  }
+  const fetchMock = stubFetch(calls)
+  const base = makeSession()
+  const view = renderWithProviders(
+    <>
+      <Routes>
+        <Route path="/channels" element={<ChannelsPage />} />
+        <Route path="/channels/:channelId" element={<ChannelsPage />} />
+        <Route path="/mentions" element={<MentionsPage />} />
+        <Route path="/threads" element={<ThreadsPage />} />
+      </Routes>
+      <Location />
+    </>,
+    { route, session: { ...base, tenant: makeTenant({ role: 'member' }) } }
+  )
+  const nudge = (...changed: Message[]) => {
+    server.changed = changed
+    return act(() => view.queryClient.invalidateQueries({ queryKey: messageKeys.changes(CHANNEL) }))
+  }
+  const sent = (method: string, path: string) =>
+    fetchMock.mock.calls.filter(
+      ([input, init]) =>
+        (init?.method ?? 'GET') === method && new URL(String(input), 'http://x').pathname === path
+    )
+  return { ...view, fetchMock, nudge, sent, user: userEvent.setup() }
+}
+
+export const messages = () => screen.findByRole('list', { name: 'Messages' })
+export const thread = () => screen.findByRole('complementary', { name: 'Thread' })
+export const paginated = <T,>(items: T[], extra: object = {}) => ({ ...paged(items), ...extra })

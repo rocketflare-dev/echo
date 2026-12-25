@@ -94,6 +94,8 @@ export interface CreateTenantForUserInput {
   units: readonly CoreUnit[]
   /** The app's contracts (`kit.contracts`): the new tenant's features resolve over their registry. */
   contracts: KitContractsSlice<'features'>
+  /** Runs last inside the creating transaction: a throw creates nothing. */
+  inTransaction?: (tx: KitDatabase, tenant: Tenant) => Promise<void>
 }
 
 function tenantLimitReached(): ForbiddenError {
@@ -200,6 +202,7 @@ export async function createTenantForUser(
       },
       input.actor
     )
+    await input.inTransaction?.(tx, tenant)
     return tenant
   })
   await onTenantCreated(db, input.config, input, tenant, input.userId)

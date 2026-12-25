@@ -50,6 +50,11 @@ export interface AdmitInput {
    * is a plugin's identity provider, which speaks for one tenant and never for the platform.
    */
   proof: 'kit' | 'plugin'
+  /**
+   * Under `SIGNUP_MODE=approval`: places a new person by the address this sign-in proved
+   * (`address-joining.ts`). `true` means they are in an organisation, so no request is filed.
+   */
+  joinByAddress?: (user: User) => Promise<boolean>
 }
 
 export type AdmitResult =
@@ -87,7 +92,9 @@ export async function findUserByEmail(db: KitDatabase, email: string): Promise<U
 export async function hasPendingInvitation(
   db: KitDatabase,
   roles: RoleMatrix<string>,
-  email: string
+  email: string,
+  /** Only this organisation's invitations. */
+  tenantId?: string
 ): Promise<boolean> {
   const rows = await db
     .select({
@@ -109,6 +116,7 @@ export async function hasPendingInvitation(
     .where(
       and(
         sql`lower(${teamInvitations.email}) = ${email.toLowerCase()}`,
+        tenantId ? eq(teamInvitations.tenantId, tenantId) : undefined,
         eq(tenants.status, 'active'),
         isNull(teamInvitations.acceptedAt),
         isNull(teamInvitations.revokedAt),
@@ -259,7 +267,9 @@ export async function admitUser(
     }
     case 'approval': {
       const user = await createUser(db, { ...input, email }, { isGlobalAdmin: false })
-      await ensureAccessRequest(db, { email, userId: user.id })
+      if (!(await input.joinByAddress?.(user))) {
+        await ensureAccessRequest(db, { email, userId: user.id })
+      }
       return { ok: true, user, created: true }
     }
   }

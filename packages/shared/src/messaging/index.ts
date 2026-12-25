@@ -1,6 +1,6 @@
 /**
  * The `messaging` domain, shared half (docs/design/boundaries.md). Its contracts are in
- * `../channels` and `../messages`.
+ * `../channels`, `../messages`, `../threads`, `../reactions` and `../mentions`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 
@@ -18,6 +18,11 @@ export const MESSAGING_CHANNELS_ENTITY = 'messaging:channels'
 export const MESSAGING_MESSAGES_ENTITY = 'messaging:messages'
 /** One root per channel, so a message moves only the tabs that have its channel open. */
 export const messagingChangesEntity = (channelId: string) => `messaging:changes.${channelId}`
+
+/** The caller's Mentions list and its badge: nudged only to the people a message reaches. */
+export const MESSAGING_MENTIONS_ENTITY = 'messaging:mentions'
+/** The caller's Threads list: nudged only to the people in a thread. */
+export const MESSAGING_THREADS_ENTITY = 'messaging:threads'
 
 export const messagingShared = {
   id: MESSAGING_ID,

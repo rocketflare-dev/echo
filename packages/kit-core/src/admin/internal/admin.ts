@@ -31,6 +31,7 @@ import { queueEmail } from '../../email/internal/outbox'
 import { accessRequestDecidedEmail } from '../../email/outbound'
 import { ConflictError, ForbiddenError, isUniqueViolation, NotFoundError } from '../../http/errors'
 import { asCount, pageWindow } from '../../http/pagination'
+import { tieNewTenantToAddress } from '../../identity/address-joining'
 import { emailDomainAllowed, nameFromEmail } from '../../identity/admission'
 import {
   deleteUserSessions,
@@ -197,6 +198,11 @@ export async function decideAccessRequest(
       })
       tenantId = tenant.id
       tenantName = tenant.name
+      await tieNewTenantToAddress(db, input.units, logger, {
+        tenantId: tenant.id,
+        userId,
+        email: request.email,
+      })
     }
   }
 

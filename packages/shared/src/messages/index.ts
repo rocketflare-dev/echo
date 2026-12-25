@@ -3,8 +3,8 @@
  *
  *   GET    /channels/:id/messages              `messagePageQuerySchema` → `messagePageSchema`
  *   GET    /channels/:id/changes               `messageChangesQuerySchema` → `messageChangesSchema`
- *   POST   /channels/:id/messages              `sendMessageSchema` → 201 `messageSchema` (200 for a retry)
- *   PATCH  /channels/:id/messages/:messageId   `editMessageSchema` → `messageSchema`
+ *   POST   /channels/:id/messages              `sendMessageSchema` → 201 `sentMessageSchema` (200 for a retry)
+ *   PATCH  /channels/:id/messages/:messageId   `editMessageSchema` → `sentMessageSchema`
  *   DELETE /channels/:id/messages/:messageId   → `messageSchema`, its text gone
  *   POST   /channels/:id/read                  `markReadSchema` → 204
  *
@@ -13,10 +13,14 @@
  * - `rev` goes up with every send, edit and delete. A nudge, or a reconnection, asks for what
  *   changed since the last `rev` seen, so a live update never re-reads the pages already loaded
  *
+ * The channel's pages hold no replies; `/changes` holds both. Threads, reactions and mentions: `../threads`,
+ * `../reactions`, `../mentions`.
+ *
  * Who may do what: readers of the channel read; people in it post; the author edits and deletes their
  * own; an owner or admin may also delete, never edit, anyone's in a public channel.
  */
 import { z } from 'zod'
+import { reactionSchema } from '../reactions/index'
 
 export const MESSAGE_BODY_MAX = 8000
 export const MESSAGE_PAGE_DEFAULT = 50
@@ -31,6 +35,9 @@ export const messageSchema = z.object({
   channelId: z.uuid(),
   /** The id the sender's browser made, which joins the message shown at once to the saved one. */
   clientId: z.uuid(),
+  /** The message this one replies to; `null` for a message in the channel itself. */
+  rootId: z.uuid().nullable(),
+  /** Its place in the channel or, for a reply, in its thread. */
   seq: z.number().int(),
   rev: z.number().int(),
   /** `null` once the person's account is gone. */
@@ -42,8 +49,29 @@ export const messageSchema = z.object({
   createdAt: z.coerce.date(),
   editedAt: z.coerce.date().nullable(),
   deletedAt: z.coerce.date().nullable(),
+  /** Its thread; `null` before the first reply, and on a reply. */
+  thread: z
+    .object({
+      /** Deleted replies aside. */
+      replyCount: z.number().int(),
+      lastSeq: z.number().int(),
+      lastReplyAt: z.coerce.date(),
+      /** The caller is in this thread and has not read all of it. */
+      unread: z.boolean(),
+    })
+    .nullable(),
+  reactions: z.array(reactionSchema),
+  /** The people its text mentions, to show each `<@id>` as a name. */
+  mentions: z.array(z.object({ id: z.uuid(), name: z.string().nullable() })),
 })
 export type Message = z.infer<typeof messageSchema>
+
+/** What the author gets back, and nobody else. */
+export const sentMessageSchema = messageSchema.extend({
+  /** People it mentions who are not in the channel, so it has not reached them. */
+  notInChannel: z.array(z.object({ id: z.uuid(), name: z.string().nullable() })),
+})
+export type SentMessage = z.infer<typeof sentMessageSchema>
 
 /** At most one of the three; none gives the newest page. */
 export const messagePageQuerySchema = z
@@ -86,7 +114,12 @@ export const messageBodySchema = z
   .refine(body => body.trim().length > 0, 'Write a message first')
 
 /** A retry sends the same `clientId`, and gets the message already saved. */
-export const sendMessageSchema = z.object({ clientId: z.uuid(), body: messageBodySchema })
+export const sendMessageSchema = z.object({
+  clientId: z.uuid(),
+  body: messageBodySchema,
+  /** Reply in this message's thread. */
+  rootId: z.uuid().optional(),
+})
 export type SendMessage = z.infer<typeof sendMessageSchema>
 
 export const editMessageSchema = z.object({ body: messageBodySchema })

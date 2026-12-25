@@ -8,6 +8,7 @@ import {
   decideAccessRequestSchema,
 } from '@rocketflare/kit-contracts/identity/access-requests'
 import { slugify, type TenantRole } from '@rocketflare/kit-contracts/org/tenants'
+import { useUiExtensions } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 import { FieldError, fieldErrorFor, Modal } from '@rocketflare/kit-ui/components/shared'
 import {
   useApproveAccessRequest,
@@ -16,9 +17,23 @@ import {
 import { useMemberAccess } from '@rocketflare/kit-ui/hooks/useMemberAccess'
 import { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 type Issues = { path: PropertyKey[]; message: string }[] | undefined
+
+/**
+ * The company domain of an address, or `null` for a public mailbox. Contributed by the unit that
+ * ties domains to organisations: core may not import a domain, so it arrives as an extension.
+ */
+type CompanyDomainOf = (email: string) => string | null
+
+/** `big-co.test` → `Big Co`: a first guess, which the approver can change. */
+const workspaceNameFor = (domain: string) =>
+  (domain.split('.')[0] ?? domain)
+    .split('-')
+    .filter(Boolean)
+    .map(word => word[0]?.toUpperCase() + word.slice(1))
+    .join(' ')
 
 export function ApproveRequestModal({
   request,
@@ -46,6 +61,16 @@ export function ApproveRequestModal({
   const roleLabel = useRoleLabel()
   const words = useOrgWords()
   const { offeredRoles } = useMemberAccess()
+  const companyDomainOf = useUiExtensions('approval.company-domain')[0] as
+    | CompanyDomainOf
+    | undefined
+  const domain = companyDomainOf?.(request.email) ?? null
+  const mailbox = request.email.split('@').pop()?.toLowerCase()
+
+  // The kit's hook already names it after the person, which is right for a public mailbox.
+  useEffect(() => {
+    if (domain) setName(workspaceNameFor(domain))
+  }, [domain, setName])
 
   return (
     // ui-allow reflex-modal: an approval decided in place from the request list; the role and tenant picks are one decision, not a page of work
@@ -94,6 +119,16 @@ export function ApproveRequestModal({
               New {words.organisation}
             </button>
           </div>
+        )}
+
+        {(mode === 'join' || companyDomainOf) && (
+          <p className="text-sm text-secondary">
+            {mode === 'join'
+              ? 'Only this person joins.'
+              : domain
+                ? `Colleagues at ${domain} will join this workspace without waiting, unless another workspace already has ${domain}.`
+                : `${mailbox} is a public mailbox, so colleagues will each need approval.`}
+          </p>
         )}
 
         {mode === 'join' ? (

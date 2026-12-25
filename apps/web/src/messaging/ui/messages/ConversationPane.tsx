@@ -3,20 +3,32 @@ import { ConfirmModal, EmptyState, SkeletonRows, useAuth } from '@rocketflare/ki
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { plainText } from '../mentions/draft'
+import { OutsiderNotice } from '../mentions/OutsiderNotice'
+import { EmojiPicker } from '../reactions/EmojiPicker'
+import { ReactionPeople } from '../reactions/ReactionPeople'
+import { useSetReaction } from '../reactions/useReactions'
 import { Composer } from './components/Composer'
 import { authorName, MessageRow, UnsentRow } from './components/MessageRow'
-import { useOutbox } from './hooks/useLocalState'
+import { useOutbox, useOutsiders } from './hooks/useLocalState'
 import { useMarkRead } from './hooks/useMarkRead'
 import { useMessageActions, useMessages } from './hooks/useMessages'
 import { useScrollPlace } from './hooks/useScrollPlace'
 import { messagesOf } from './window'
 
 /**
- * The conversation: the messages of one channel and the box to write in. The channel's page gives it
- * the channel and the space, and draws the header and the Join button; give it `key={channel.id}`.
+ * The conversation: the messages of one channel, or of one thread in it, and the box to write in.
+ * The channel's page gives it the channel and the space, and draws the header and the Join button;
+ * give it `key={channel.id}`, and a thread `key={rootId}`.
  */
 export interface ConversationPaneProps {
   channel: Channel
+  /** The original, to show its thread instead of the channel. */
+  rootId?: string
+  /** The `seq` of a linked message: opened there, and marked. */
+  target?: number
+  /** Opens a message's thread; absent inside one. */
+  onReply?: (messageId: string) => void
 }
 
 const GROUP_MS = 5 * 60 * 1000
@@ -46,18 +58,44 @@ function useOnline() {
   return online
 }
 
-export function ConversationPane({ channel }: ConversationPaneProps) {
+export function ConversationPane({
+  channel,
+  rootId: openRoot,
+  target,
+  onReply,
+}: ConversationPaneProps) {
+  const rootId = openRoot ?? null
   const { user, tenant } = useAuth()
   const me = user?.id
   const moderates = channel.kind === 'public' && ['owner', 'admin'].includes(tenant?.role ?? '')
 
   /** Where the reader had got to when they opened the channel: the "New" line stays there. */
-  const [readOnOpen] = useState(() => (channel.unread ? channel.lastReadSeq : null))
+  const [readOnOpen] = useState(() => (!rootId && channel.unread ? channel.lastReadSeq : null))
   const atBottom = useRef(true)
-  const { pages, newestLoaded, changesFailed, arrived, loadOlder, loadNewer, loadNewest } =
-    useMessages(channel.id, readOnOpen === null ? {} : { around: readOnOpen + 1 }, atBottom)
-  const { unsent, send, retry, forget } = useOutbox(channel.id)
+  const {
+    pages,
+    root,
+    newestLoaded,
+    changesFailed,
+    arrived,
+    loadOlder,
+    loadNewer,
+    loadNewest,
+    loadAt,
+  } = useMessages(
+    channel.id,
+    rootId,
+    target !== undefined
+      ? { around: target }
+      : readOnOpen === null
+        ? {}
+        : { around: readOnOpen + 1 },
+    atBottom
+  )
+  const { unsent, send, retry, forget } = useOutbox(channel.id, rootId)
+  const outsiders = useOutsiders(channel.id, rootId)
   const { edit, remove } = useMessageActions(channel.id, atBottom)
+  const react = useSetReaction(channel.id, user?.name ?? 'You')
   const online = useOnline()
 
   const messages = useMemo(() => messagesOf(pages.data), [pages.data])
@@ -73,13 +111,15 @@ export function ConversationPane({ channel }: ConversationPaneProps) {
   }, [waiting, unsent, saved, forget])
   const pending = newestLoaded ? waiting : []
 
-  const markSeen = useMarkRead(channel)
+  const markSeen = useMarkRead(channel, rootId)
   // Opening a channel clears its unread mark, however long the backlog; the "New" line keeps the
   // reader's place. What arrives after that is read once it has been on screen.
-  const [lastOnOpen] = useState(channel.lastSeq)
   const isLoaded = pages.data !== undefined
+  const lastSeq = rootId ? (root?.thread?.lastSeq ?? 0) : channel.lastSeq
+  const [lastOnOpen, setLastOnOpen] = useState(rootId ? null : channel.lastSeq)
+  if (lastOnOpen === null && isLoaded) setLastOnOpen(lastSeq)
   const markOpened = useCallback(() => {
-    if (isLoaded) markSeen(lastOnOpen)
+    if (isLoaded && lastOnOpen !== null) markSeen(lastOnOpen)
   }, [isLoaded, markSeen, lastOnOpen])
   useEffect(markOpened, [markOpened])
   const rows = useMemo(() => [messages, pending.length], [messages, pending.length])
@@ -90,7 +130,17 @@ export function ConversationPane({ channel }: ConversationPaneProps) {
     content: rows,
     onSeen: markSeen,
   })
-  const { measure, toBottom } = scroll
+  const { measure, toBottom, toTarget } = scroll
+
+  // A link to another message of the conversation that is already open.
+  const goneTo = useRef(target)
+  useEffect(() => {
+    if (!isLoaded || target === goneTo.current) return
+    goneTo.current = target
+    if (target === undefined) return
+    if (messages.some(m => m.seq === target)) requestAnimationFrame(toTarget)
+    else void loadAt({ around: target }).then(() => requestAnimationFrame(toTarget))
+  }, [isLoaded, target, messages, loadAt, toTarget])
 
   useEffect(() => {
     const seen = () => {
@@ -98,12 +148,16 @@ export function ConversationPane({ channel }: ConversationPaneProps) {
       measure()
     }
     document.addEventListener('visibilitychange', seen)
-    return () => document.removeEventListener('visibilitychange', seen)
+    window.addEventListener('focus', seen)
+    return () => {
+      document.removeEventListener('visibilitychange', seen)
+      window.removeEventListener('focus', seen)
+    }
   }, [markOpened, measure])
 
   /** The newest message there is, and the newest the reader has been at the bottom for. */
-  const latest = Math.max(channel.lastSeq, arrived.seq, messages.at(-1)?.seq ?? 0)
-  const [followedTo, setFollowedTo] = useState(channel.lastSeq)
+  const latest = Math.max(lastSeq, arrived.seq, messages.at(-1)?.seq ?? 0)
+  const [followedTo, setFollowedTo] = useState(lastSeq)
   useEffect(() => {
     if (scroll.following) setFollowedTo(latest)
   }, [scroll.following, latest])
@@ -115,9 +169,9 @@ export function ConversationPane({ channel }: ConversationPaneProps) {
   }, [newestLoaded, loadNewest, toBottom])
 
   const onSend = useCallback(
-    (body: string) => {
+    (body: string, mentions: { id: string; name: string | null }[]) => {
       void goToNewest()
-      send(body)
+      send(body, mentions)
     },
     [goToNewest, send]
   )
@@ -125,6 +179,12 @@ export function ConversationPane({ channel }: ConversationPaneProps) {
   const box = useRef<HTMLTextAreaElement>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Message | null>(null)
+  const [adding, setAdding] = useState<string | null>(null)
+  const [who, setWho] = useState<string | null>(null)
+  // A thread is opened to be answered.
+  useEffect(() => {
+    if (rootId && isLoaded) box.current?.focus()
+  }, [rootId, isLoaded])
   const stopEditing = useCallback(() => {
     setEditingId(null)
     box.current?.focus()
@@ -163,11 +223,38 @@ export function ConversationPane({ channel }: ConversationPaneProps) {
     others.length > 1
       ? `${others.length} new messages`
       : others[0]
-        ? `${authorName(others[0].author)}: ${others[0].body.slice(0, 200)}`
+        ? `${authorName(others[0].author)}: ${plainText(others[0].body, others[0].mentions).slice(0, 200)}`
         : ''
 
   const myself = { id: me ?? '', name: user?.name ?? null, avatarUrl: user?.avatarUrl ?? null }
   let previous: { authorId: string | undefined; at: Date } | undefined
+
+  const row = (message: Message, grouped: boolean, isRoot = false) => {
+    const mine = message.author?.id === me && channel.isMember
+    return (
+      <MessageRow
+        channel={channel}
+        message={message}
+        grouped={grouped}
+        isRoot={isRoot}
+        target={!isRoot && message.seq === target}
+        canEdit={mine}
+        canDelete={mine || moderates}
+        editing={editingId === message.id}
+        saving={editingId === message.id && edit.isPending}
+        onEdit={setEditingId}
+        onCancelEdit={stopEditing}
+        onSave={onSave}
+        onDelete={setDeleting}
+        onReply={rootId ? undefined : onReply}
+        onReact={react}
+        onAddReaction={setAdding}
+        onWho={setWho}
+      />
+    )
+  }
+  // A deleted message with no replies takes none.
+  const closed = root?.deletedAt != null && !root.thread?.replyCount
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
@@ -192,13 +279,22 @@ export function ConversationPane({ channel }: ConversationPaneProps) {
             <SkeletonRows rows={5} className="p-3" />
           ) : !pages.data ? (
             <div role="alert" className="p-3 text-sm">
-              <p>The messages did not load.</p>
+              <p>{rootId ? 'The thread did not load.' : 'The messages did not load.'}</p>
               <button type="button" className="btn btn-sm mt-2" onClick={() => pages.refetch()}>
                 Try again
               </button>
             </div>
           ) : (
             <>
+              {root && (
+                <>
+                  <ol aria-label="Original message">{row(root, false, true)}</ol>
+                  <p className="divider my-1 px-3 text-muted text-xs">
+                    {root.thread?.replyCount ?? 0}{' '}
+                    {root.thread?.replyCount === 1 ? 'reply' : 'replies'}
+                  </p>
+                </>
+              )}
               {pages.hasPreviousPage && (
                 <div className="flex justify-center">
                   <button
@@ -211,7 +307,7 @@ export function ConversationPane({ channel }: ConversationPaneProps) {
                   </button>
                 </div>
               )}
-              {messages.length === 0 && pending.length === 0 && (
+              {!rootId && messages.length === 0 && pending.length === 0 && (
                 <EmptyState
                   icon={ChatBubbleLeftIcon}
                   message="No messages yet"
@@ -220,13 +316,12 @@ export function ConversationPane({ channel }: ConversationPaneProps) {
                   }
                 />
               )}
-              <ol aria-label="Messages">
+              <ol aria-label={rootId ? 'Replies' : 'Messages'}>
                 {messages.map(message => {
                   const isNewFrom = message.id === newFrom
                   const grouped =
                     !isNewFrom && follows(previous, message.author?.id, message.createdAt)
                   previous = { authorId: message.author?.id, at: message.createdAt }
-                  const mine = message.author?.id === me && channel.isMember
                   return (
                     <Fragment key={message.id}>
                       {isNewFrom && (
@@ -234,18 +329,7 @@ export function ConversationPane({ channel }: ConversationPaneProps) {
                           New
                         </li>
                       )}
-                      <MessageRow
-                        message={message}
-                        grouped={grouped}
-                        canEdit={mine}
-                        canDelete={mine || moderates}
-                        editing={editingId === message.id}
-                        saving={editingId === message.id && edit.isPending}
-                        onEdit={setEditingId}
-                        onCancelEdit={stopEditing}
-                        onSave={onSave}
-                        onDelete={setDeleting}
-                      />
+                      {row(message, grouped)}
                     </Fragment>
                   )
                 })}
@@ -296,14 +380,28 @@ export function ConversationPane({ channel }: ConversationPaneProps) {
           Connection lost. Messages will catch up when it returns.
         </p>
       )}
-      {channel.isMember && (
+      <OutsiderNotice channel={channel} people={outsiders.people} onDone={outsiders.clear} />
+      {channel.isMember && !closed && (
         <Composer
-          channelId={channel.id}
-          label={`Message ${to}`}
+          channel={channel}
+          rootId={rootId}
+          label={rootId ? 'Reply in thread' : `Message ${to}`}
           inputRef={box}
           onSend={onSend}
           onEditLast={editLast}
         />
+      )}
+      {adding && (
+        <EmojiPicker
+          onClose={() => setAdding(null)}
+          onPick={emoji => {
+            void react(adding, emoji, true)
+            setAdding(null)
+          }}
+        />
+      )}
+      {who && (
+        <ReactionPeople channelId={channel.id} messageId={who} onClose={() => setWho(null)} />
       )}
       <ConfirmModal
         isOpen={deleting !== null}

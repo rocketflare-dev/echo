@@ -33,9 +33,11 @@ import { assertSameOrigin } from '../../http/middleware/csrf'
 import type { Logger } from '../../observability/logger'
 import type { Mailer, RateLimiter } from '../../platform/types'
 import type { CoreUnit } from '../../units/units'
+import { joinByProvedAddress } from '../address-joining'
 import { admitUser, emailDomainAllowed, findUserByEmail } from '../admission'
 import { refusesNonOidcSignIn } from '../idp/internal/idp-tenancy'
 import type { CookieJar } from '../sessions/cookies'
+import type { User } from '../tables/users'
 import { type AuthRedirect, loginError, safeRedirectPath } from './internal/login-redirects'
 import { establishSession, loginRequestMeta } from './login'
 import { consumeMagicLinkToken, issueMagicLinkToken } from './magic-link'
@@ -195,14 +197,21 @@ export async function verifyMagicLinkSignIn(
   const known = await findUserByEmail(db, consumed.email)
   if (await refusesNonOidcSignIn(db, cfg, known)) return loginError('oidc_only')
 
+  // The link reached this mailbox, so the address is theirs now.
+  const join = (user: User) =>
+    joinByProvedAddress(db, cfg, logger, deps, user, {
+      address: consumed.email,
+      by: 'magic_link',
+    })
   const admitted = await admitUser(
     db,
     cfg,
-    { email: consumed.email, verified: true, proof: 'kit' },
+    { email: consumed.email, verified: true, proof: 'kit', joinByAddress: join },
     logger,
     deps
   )
   if (!admitted.ok) return loginError(admitted.reason)
+  await join(admitted.user)
 
   await establishSession(deps, jar, loginRequestMeta(request.headers), admitted.user)
   // 303: the browser follows a POST's redirect with a GET.

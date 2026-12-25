@@ -52,6 +52,7 @@ import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/acc
 import type { Tenant } from '@rocketflare/kit-core/schema'
 import type {
   AfterCommitContext,
+  CoreUnit,
   MembershipEnded,
   TenantDeletionRefusal,
   TenantSuspendedContext,
@@ -372,6 +373,11 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * its binding in BOTH tomls and in the R2 API token's scope; omitted, it is `FILES`.
    */
   uploadTargets?: readonly PluginUploadTarget[]
+  /**
+   * Which organisation an email address a sign-in proved belongs to (`UnitAddressJoining`): the
+   * unit decides, kit-core writes the membership and refuses whoever left or was removed.
+   */
+  addressJoining?: CoreUnit['addressJoining']
   /** Plugin tables with no `tenant_id`, unioned into `RLS_EXCLUDED_TABLES` with a reason each. */
   rlsExcludedTables?: readonly string[]
   /**

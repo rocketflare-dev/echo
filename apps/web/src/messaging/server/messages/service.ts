@@ -9,7 +9,6 @@
 
 import { transaction } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
-import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import {
   type EditMessage,
   MESSAGE_CHANGES_MAX,
@@ -19,111 +18,90 @@ import {
   type MessagePage,
   type MessagePageQuery,
   type SendMessage,
+  type SentMessage,
 } from '@rocketflare/shared/messages/index'
 import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
-import { and, asc, desc, eq, gt, gte, lt, lte, type SQL, sql } from 'drizzle-orm'
-import { messagingChannelMembers, messagingChannels, messagingMessages } from '../../db/schema'
+import { and, asc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
+import { messagingChannelMembers, messagingMessages, messagingReactions } from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
-import { nudgeMessages, nudgeOwnChannels } from '../nudges'
+import { toMessage, toMessages } from '../extras'
+import {
+  addMentions,
+  editMentions,
+  notInChannel,
+  readMentions,
+  removeMentions,
+} from '../mentions/write'
+import {
+  nudgeMentioned,
+  nudgeMessages,
+  nudgeOwnChannels,
+  nudgeThread,
+  nudgeThreadsOf,
+} from '../nudges'
+import {
+  cutPage,
+  type Db,
+  findMessage,
+  inChannel,
+  lockChannel,
+  ownMembership,
+  selectMessages,
+  takeNext,
+  workspaceRole,
+} from '../store'
+import { addThreadMembers, joinAsReplier } from '../threads/members'
 
-type Db = RequestCtx['db']
-
-const inChannel = (tenantId: string, channelId: string) =>
-  and(eq(messagingMessages.tenantId, tenantId), eq(messagingMessages.channelId, channelId))
-
-/** Messages with their authors, in one query. */
-function selectMessages(db: Db, tenantId: string, where: SQL | undefined) {
-  return db
-    .select({
-      message: messagingMessages,
-      author: { id: users.id, name: users.name, avatarUrl: users.avatarUrl },
-    })
-    .from(messagingMessages)
-    .leftJoin(users, eq(users.id, messagingMessages.authorUserId))
-    .where(and(eq(messagingMessages.tenantId, tenantId), where))
+async function sentMessage(db: Db, ctx: RequestCtx, channelId: string, id: string) {
+  const found = await findMessage(db, ctx, channelId, id)
+  const [message, outside] = await Promise.all([
+    toMessage(db, ctx, found),
+    notInChannel(db, ctx, channelId, found.message.body),
+  ])
+  return { ...message, notInChannel: outside }
 }
 
-type Found = Awaited<ReturnType<typeof selectMessages>>[number]
-
-function toMessage({ message, author }: Found): Message {
-  return {
-    id: message.id,
-    channelId: message.channelId,
-    clientId: message.clientId,
-    seq: message.seq,
-    rev: message.rev,
-    author,
-    body: message.body,
-    createdAt: message.createdAt,
-    editedAt: message.editedAt,
-    deletedAt: message.deletedAt,
-  }
-}
-
-async function oneMessage(db: Db, ctx: RequestCtx, channelId: string, id: string) {
-  const [found] = await selectMessages(
-    db,
-    ctx.tenantId,
-    and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, id))
-  )
-  if (!found) ctx.notFound('Message not found')
-  return toMessage(found)
+/** The original a new reply hangs from. A deleted one takes replies only if it already has some. */
+async function threadRoot(tx: Db, ctx: RequestCtx, channelId: string, rootId: string) {
+  const { message } = await findMessage(tx, ctx, channelId, rootId)
+  if (message.rootId) ctx.conflict('A reply has no thread of its own', 'not_a_thread')
+  if (message.deletedAt && !message.lastReplySeq)
+    ctx.conflict('This message was deleted', 'message_deleted')
+  return message
 }
 
 /**
- * Lock the channel until the transaction ends, then read the caller's place in it (locked too, so a
- * removal waits). A private channel or direct message they have left is the 404 an absent one gives.
+ * A reply's place: the channel's next `rev`, shared with its original, and the next `seq` of the
+ * thread. The channel's `lastSeq` stays, so nothing turns unread for people outside the thread.
  */
-async function lockChannel(tx: Db, ctx: RequestCtx, channelId: string) {
-  // `no key update`: adding people to the channel is not held up.
-  const [channel] = await tx
-    .select({ kind: messagingChannels.kind })
-    .from(messagingChannels)
-    .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channelId)))
-    .for('no key update')
-  if (!channel) ctx.notFound('Channel not found')
-  const [member] = await tx
-    .select({ userId: messagingChannelMembers.userId })
-    .from(messagingChannelMembers)
-    .where(ownMembership(ctx.tenantId, ctx, channelId))
-    .for('no key update')
-  if (!member && channel.kind !== 'public') ctx.notFound('Channel not found')
-  return { kind: channel.kind, isMember: Boolean(member) }
-}
-
-const ownMembership = (tenantId: string, ctx: RequestCtx, channelId: string) =>
-  and(
-    eq(messagingChannelMembers.tenantId, tenantId),
-    eq(messagingChannelMembers.channelId, channelId),
-    eq(messagingChannelMembers.userId, ctx.userId)
-  )
-
-/** The channel's next `rev`, and its next `seq` for a new message. */
-async function takeNext(tx: Db, ctx: RequestCtx, channelId: string, what: 'send' | 'change') {
-  const [next] = await tx
-    .update(messagingChannels)
+async function takeReply(tx: Db, ctx: RequestCtx, channelId: string, rootId: string) {
+  const { rev } = await takeNext(tx, ctx, channelId, 'change')
+  const [root] = await tx
+    .update(messagingMessages)
     .set({
-      lastRev: sql`${messagingChannels.lastRev} + 1`,
-      ...(what === 'send' ? { lastSeq: sql`${messagingChannels.lastSeq} + 1` } : {}),
+      rev,
+      lastReplySeq: sql`${messagingMessages.lastReplySeq} + 1`,
+      replyCount: sql`${messagingMessages.replyCount} + 1`,
+      lastReplyAt: new Date(),
     })
-    .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channelId)))
-    .returning({ seq: messagingChannels.lastSeq, rev: messagingChannels.lastRev })
-  if (!next) ctx.notFound('Channel not found')
-  return next
+    .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, rootId)))
+    .returning({ seq: messagingMessages.lastReplySeq })
+  if (!root) ctx.notFound('Message not found')
+  return { seq: root.seq, rev }
 }
 
 /** `created: false`: a retry, answered with the message the first try saved. */
 export async function sendMessage(
   ctx: RequestCtx,
-  { clientId, body }: SendMessage
-): Promise<{ message: Message; created: boolean }> {
+  { clientId, body, rootId }: SendMessage
+): Promise<{ message: SentMessage; created: boolean }> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const channelId = ctx.uuid('id')
-  const { channel } = await joinedChannel(ctx, channelId)
+  await joinedChannel(ctx, channelId)
 
   const sent = await transaction(ctx.db, async tx => {
-    const { isMember } = await lockChannel(tx, ctx, channelId)
-    if (!isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
+    const channel = await lockChannel(tx, ctx, channelId)
+    if (!channel.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
 
     const [saved] = await selectMessages(
       tx,
@@ -134,9 +112,15 @@ export async function sendMessage(
         eq(messagingMessages.clientId, clientId)
       )
     )
-    if (saved) return { message: toMessage(saved), created: false }
+    if (saved) {
+      const message = await sentMessage(tx, ctx, channelId, saved.message.id)
+      return { message, created: false as const }
+    }
 
-    const { seq, rev } = await takeNext(tx, ctx, channelId, 'send')
+    const root = rootId ? await threadRoot(tx, ctx, channelId, rootId) : null
+    const { seq, rev } = root
+      ? await takeReply(tx, ctx, channelId, root.id)
+      : await takeNext(tx, ctx, channelId, 'send')
     const [row] = await tx
       .insert(messagingMessages)
       .values({
@@ -144,35 +128,57 @@ export async function sendMessage(
         channelId,
         authorUserId: ctx.userId,
         clientId,
+        rootId: root?.id ?? null,
         seq,
         rev,
         body,
       })
       .returning({ id: messagingMessages.id })
     if (!row) throw new Error('sendMessage: insert returned no row')
-    await tx
-      .update(messagingChannelMembers)
-      .set({ lastReadSeq: seq })
-      .where(ownMembership(ctx.tenantId, ctx, channelId))
-    return { message: await oneMessage(tx, ctx, channelId, row.id), created: true }
+    const mentions = await addMentions(
+      tx,
+      ctx,
+      { channel, messageId: row.id, rootId: root?.id ?? null, seq },
+      body
+    )
+    if (root) {
+      await joinAsReplier(tx, ctx, root, seq)
+      await addThreadMembers(tx, ctx, channelId, root.id, mentions.named, seq - 1)
+    } else {
+      await tx
+        .update(messagingChannelMembers)
+        .set({ lastReadSeq: seq })
+        .where(ownMembership(ctx.tenantId, ctx, channelId))
+    }
+    return {
+      message: await sentMessage(tx, ctx, channelId, row.id),
+      created: true as const,
+      channel,
+      mentions,
+    }
   })
 
-  if (sent.created) await nudgeMessages(ctx, channel)
-  return sent
+  if (sent.created) {
+    const root = sent.message.rootId
+    await nudgeMessages(ctx, sent.channel, { list: !root })
+    nudgeMentioned(ctx, sent.mentions.reached)
+    if (root) await nudgeThread(ctx, root)
+  }
+  return { message: sent.message, created: sent.created }
 }
 
 /** The author's own, while they are still in the channel. Nobody else, whatever their role. */
-export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promise<Message> {
+export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promise<SentMessage> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const channelId = ctx.uuid('id')
-  const { channel } = await readableChannel(ctx, channelId)
+  await readableChannel(ctx, channelId)
   const messageId = ctx.uuid('messageId')
 
   const edited = await transaction(ctx.db, async tx => {
-    const { isMember } = await lockChannel(tx, ctx, channelId)
-    const message = await oneMessage(tx, ctx, channelId, messageId)
-    if (message.author?.id !== ctx.userId) ctx.forbidden('Only its author can edit a message')
-    if (!isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
+    const channel = await lockChannel(tx, ctx, channelId)
+    const { message } = await findMessage(tx, ctx, channelId, messageId)
+    if (message.authorUserId !== ctx.userId) ctx.forbidden('Only its author can edit a message')
+    if (!channel.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
     if (message.deletedAt) ctx.conflict('This message was deleted', 'message_deleted')
 
     const { rev } = await takeNext(tx, ctx, channelId, 'change')
@@ -180,11 +186,41 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
       .update(messagingMessages)
       .set({ body, rev, editedAt: new Date() })
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
-    return oneMessage(tx, ctx, channelId, messageId)
+    const { rootId, seq } = message
+    const mentions = await editMentions(
+      tx,
+      ctx,
+      { channel, messageId: message.id, rootId, seq },
+      message.body,
+      body
+    )
+    // Named in a thread: in it, unread from this reply, or from the start for its original.
+    const joined =
+      rootId || message.lastReplySeq
+        ? await addThreadMembers(
+            tx,
+            ctx,
+            channelId,
+            rootId ?? message.id,
+            mentions.named,
+            rootId ? seq - 1 : 0
+          )
+        : []
+    return {
+      message: await sentMessage(tx, ctx, channelId, messageId),
+      channel,
+      mentions,
+      joined,
+      hasThread: message.lastReplySeq > 0,
+    }
   })
 
-  await nudgeMessages(ctx, channel)
-  return edited
+  await nudgeMessages(ctx, edited.channel)
+  nudgeMentioned(ctx, [...edited.mentions.reached, ...edited.mentions.lost])
+  // The Threads list shows the original; a reply changes it only for someone it brings in.
+  if (edited.hasThread) await nudgeThread(ctx, messageId)
+  else nudgeThreadsOf(ctx, edited.joined)
+  return edited.message
 }
 
 /**
@@ -194,82 +230,71 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
 export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const channelId = ctx.uuid('id')
-  const { channel } = await readableChannel(ctx, channelId)
+  await readableChannel(ctx, channelId)
   const messageId = ctx.uuid('messageId')
 
   const result = await transaction(ctx.db, async tx => {
-    const { kind, isMember } = await lockChannel(tx, ctx, channelId)
-    const message = await oneMessage(tx, ctx, channelId, messageId)
-    // The workspace's own role: a platform admin has no membership, so no say here.
-    const [person] = await tx
-      .select({ role: tenantUsers.role })
-      .from(tenantUsers)
-      .where(and(eq(tenantUsers.tenantId, ctx.tenantId), eq(tenantUsers.userId, ctx.userId)))
-    const moderates = kind === 'public' && (person?.role === 'owner' || person?.role === 'admin')
+    const channel = await lockChannel(tx, ctx, channelId)
+    const found = await findMessage(tx, ctx, channelId, messageId)
+    const { message } = found
+    const role = await workspaceRole(tx, ctx)
+    const moderates = channel.kind === 'public' && (role === 'owner' || role === 'admin')
     if (!moderates) {
-      if (message.author?.id !== ctx.userId) ctx.forbidden('You cannot delete this message')
-      if (!isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
+      if (message.authorUserId !== ctx.userId) ctx.forbidden('You cannot delete this message')
+      if (!channel.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
     }
-    if (message.deletedAt) return { message, changed: false }
+    if (message.deletedAt) return { message: await toMessage(tx, ctx, found), changed: false }
 
     const { rev } = await takeNext(tx, ctx, channelId, 'change')
     await tx
       .update(messagingMessages)
       .set({ body: '', rev, deletedAt: new Date() })
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
-    return { message: await oneMessage(tx, ctx, channelId, messageId), changed: true }
+    if (message.rootId) {
+      // `lastReplySeq` stays: a place in a thread is never used twice.
+      await tx
+        .update(messagingMessages)
+        .set({ rev, replyCount: sql`${messagingMessages.replyCount} - 1` })
+        .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, message.rootId)))
+    }
+    await tx
+      .delete(messagingReactions)
+      .where(
+        and(
+          eq(messagingReactions.tenantId, ctx.tenantId),
+          eq(messagingReactions.messageId, message.id)
+        )
+      )
+    const lost = await removeMentions(tx, ctx, channelId, message.id)
+    return {
+      message: await toMessage(tx, ctx, await findMessage(tx, ctx, channelId, messageId)),
+      changed: true,
+      channel,
+      lost,
+      threadId: message.rootId ?? (message.lastReplySeq ? message.id : null),
+    }
   })
 
-  if (result.changed) await nudgeMessages(ctx, channel)
+  if (result.changed && result.channel) {
+    await nudgeMessages(ctx, result.channel)
+    nudgeMentioned(ctx, result.lost ?? [])
+    if (result.threadId) await nudgeThread(ctx, result.threadId)
+  }
   return result.message
 }
 
-/** One page, cut by `seq`: each side reads `limit + 1` rows of the index at most. */
-export async function readMessages(
-  ctx: RequestCtx,
-  { before, after, around, limit }: MessagePageQuery
-): Promise<MessagePage> {
+/** A page of the channel's own messages: replies are read with their thread. */
+export async function readMessages(ctx: RequestCtx, query: MessagePageQuery): Promise<MessagePage> {
   const channelId = ctx.uuid('id')
   // Its `lastRev` is read before the messages, so asking from it misses nothing.
   const { channel } = await readableChannel(ctx, channelId)
-  const seq = messagingMessages.seq
-
-  /** Up to `count` messages going one way, oldest first, and whether there are more that way. */
-  async function side(direction: 'older' | 'newer', bound: SQL | undefined, count: number) {
-    const found = await selectMessages(
-      ctx.db,
-      ctx.tenantId,
-      and(inChannel(ctx.tenantId, channelId), bound)
-    )
-      .orderBy(direction === 'older' ? desc(seq) : asc(seq))
-      .limit(count + 1)
-    const items = found.slice(0, count).map(toMessage)
-    if (direction === 'older') items.reverse()
-    return { items, more: found.length > count }
-  }
-  /** Is there any message on the far side of the cursor? */
-  const any = async (bound: SQL) => (await side('older', bound, 0)).more
-
-  const page = (items: Message[], hasOlder: boolean, hasNewer: boolean): MessagePage => ({
-    items,
-    hasOlder,
-    hasNewer,
+  const page = await cutPage(ctx, channelId, isNull(messagingMessages.rootId), query)
+  return {
+    items: await toMessages(ctx.db, ctx, page.found),
+    hasOlder: page.hasOlder,
+    hasNewer: page.hasNewer,
     rev: channel.lastRev,
-  })
-
-  if (around !== undefined) {
-    const half = Math.floor(limit / 2)
-    const older = await side('older', lt(seq, around), half)
-    const newer = await side('newer', gte(seq, around), limit - half)
-    return page([...older.items, ...newer.items], older.more, newer.more)
   }
-  if (after !== undefined) {
-    const newer = await side('newer', gt(seq, after), limit)
-    return page(newer.items, await any(lte(seq, after)), newer.more)
-  }
-  const older = await side('older', before === undefined ? undefined : lt(seq, before), limit)
-  const hasNewer = before === undefined ? false : await any(gte(seq, before))
-  return page(older.items, older.more, hasNewer)
 }
 
 /** What was sent, edited or deleted after `since`, or `reset` when that is too much to replay. */
@@ -287,10 +312,14 @@ export async function readChanges(
     .orderBy(asc(messagingMessages.rev))
     .limit(MESSAGE_CHANGES_MAX + 1)
   const reset = found.length > MESSAGE_CHANGES_MAX
-  return { items: reset ? [] : found.map(toMessage), rev: channel.lastRev, reset }
+  return {
+    items: reset ? [] : await toMessages(ctx.db, ctx, found),
+    rev: channel.lastRev,
+    reset,
+  }
 }
 
-/** Forward only, and never past the newest message. */
+/** Forward only, and never past the newest message. Mentions up to there are read either way. */
 export async function markRead(ctx: RequestCtx, upTo: number): Promise<void> {
   const channelId = ctx.uuid('id')
   const { channel } = await joinedChannel(ctx, channelId)
@@ -302,5 +331,6 @@ export async function markRead(ctx: RequestCtx, upTo: number): Promise<void> {
       and(ownMembership(ctx.tenantId, ctx, channelId), lt(messagingChannelMembers.lastReadSeq, seq))
     )
     .returning({ userId: messagingChannelMembers.userId })
-  if (moved.length) nudgeOwnChannels(ctx)
+  if (await readMentions(ctx, channelId, null, seq)) nudgeMentioned(ctx, [ctx.userId])
+  else if (moved.length) nudgeOwnChannels(ctx)
 }

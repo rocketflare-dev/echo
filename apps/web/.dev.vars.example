@@ -106,6 +106,8 @@ R2_SECRET_ACCESS_KEY=
 EMAIL_SENDER=resend
 RESEND_API_KEY=
 # Comma-separated emails promoted to global admin on their first *verified* login.
+# Echo: one of them who has no workspace, and whose company domain none holds, also gets one, on a
+# magic link or a Google Workspace sign-in (docs/app/joining.md).
 BOOTSTRAP_ADMIN_EMAILS=
 # TENANCY_MODE=single only: comma-separated emails that join the one tenant as `admin` (not the join
 # role) on their first verified sign-in. Never promotes or demotes an existing member (SETUP.md 2.4c).

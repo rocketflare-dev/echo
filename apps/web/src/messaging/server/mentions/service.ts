@@ -1,0 +1,82 @@
+/** The caller's Mentions list: what reaches them in channels they are in now. */
+import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
+import { users } from '@rocketflare/kit-sdk/schema-symbols'
+import type { Mention, MentionListQuery } from '@rocketflare/shared/mentions/index'
+import { and, count, desc, eq, sql } from 'drizzle-orm'
+import {
+  messagingChannelMembers,
+  messagingChannels,
+  messagingMentions,
+  messagingMessages,
+} from '../../db/schema'
+import { requireWorkspaceMember } from '../access'
+import { toMessages } from '../extras'
+import { placesOf } from '../places'
+
+export async function listMentions(
+  ctx: RequestCtx,
+  query: MentionListQuery
+): Promise<{ items: Mention[]; total: number; unreadCount: number }> {
+  await requireWorkspaceMember(ctx)
+  const n = messagingMentions
+  const m = messagingMessages
+  // Someone outside the channel has rows that stay hidden until they are in it.
+  const present = and(
+    eq(messagingChannelMembers.tenantId, n.tenantId),
+    eq(messagingChannelMembers.channelId, n.channelId),
+    eq(messagingChannelMembers.userId, n.userId)
+  )
+  const mine = and(eq(n.tenantId, ctx.tenantId), eq(n.userId, ctx.userId))
+  const { limit, offset } = pageWindow(query)
+  const [found, totals] = await Promise.all([
+    ctx.db
+      .select({
+        message: m,
+        author: { id: users.id, name: users.name, avatarUrl: users.avatarUrl },
+        channel: messagingChannels,
+        viaChannel: n.viaChannel,
+        readAt: n.readAt,
+      })
+      .from(n)
+      .innerJoin(messagingChannelMembers, present)
+      .innerJoin(
+        m,
+        and(eq(m.tenantId, n.tenantId), eq(m.channelId, n.channelId), eq(m.id, n.messageId))
+      )
+      .innerJoin(
+        messagingChannels,
+        and(eq(messagingChannels.tenantId, n.tenantId), eq(messagingChannels.id, n.channelId))
+      )
+      .leftJoin(users, eq(users.id, m.authorUserId))
+      .where(mine)
+      .orderBy(desc(n.createdAt), desc(n.messageId))
+      .limit(limit)
+      .offset(offset),
+    ctx.db
+      .select({
+        total: count(),
+        unread: sql<number>`(count(*) filter (where ${n.readAt} is null))::int`,
+      })
+      .from(n)
+      .innerJoin(messagingChannelMembers, present)
+      .where(mine),
+  ])
+  const [messages, places] = await Promise.all([
+    toMessages(ctx.db, ctx, found),
+    placesOf(
+      ctx,
+      found.map(row => row.channel)
+    ),
+  ])
+  return {
+    items: found.flatMap((row, i) => {
+      const channel = places.get(row.message.channelId)
+      const message = messages[i]
+      return channel && message
+        ? [{ channel, message, viaChannel: row.viaChannel, unread: row.readAt === null }]
+        : []
+    }),
+    total: totals[0]?.total ?? 0,
+    unreadCount: totals[0]?.unread ?? 0,
+  }
+}

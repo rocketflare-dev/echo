@@ -1,0 +1,52 @@
+/** Where channels are and who is in them, for answers that mix channels. */
+import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import { users } from '@rocketflare/kit-sdk/schema-symbols'
+import type { Person } from '@rocketflare/shared/channels/index'
+import type { MessagePlace } from '@rocketflare/shared/threads/index'
+import { and, asc, eq, inArray, ne } from 'drizzle-orm'
+import { type MessagingChannelRow, messagingChannelMembers } from '../db/schema'
+
+/** The other people in each of these direct messages, in one query. */
+export async function otherPeople(
+  ctx: RequestCtx,
+  channelIds: string[]
+): Promise<Map<string, Person[]>> {
+  const byChannel = new Map<string, Person[]>()
+  if (!channelIds.length) return byChannel
+  const rows = await ctx.db
+    .select({
+      channelId: messagingChannelMembers.channelId,
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      avatarUrl: users.avatarUrl,
+    })
+    .from(messagingChannelMembers)
+    .innerJoin(users, eq(users.id, messagingChannelMembers.userId))
+    .where(
+      and(
+        eq(messagingChannelMembers.tenantId, ctx.tenantId),
+        inArray(messagingChannelMembers.channelId, channelIds),
+        ne(messagingChannelMembers.userId, ctx.userId)
+      )
+    )
+    .orderBy(asc(users.name), asc(users.email))
+  for (const { channelId, ...person } of rows) {
+    const list = byChannel.get(channelId)
+    if (list) list.push(person)
+    else byChannel.set(channelId, [person])
+  }
+  return byChannel
+}
+
+export async function placesOf(
+  ctx: RequestCtx,
+  channels: MessagingChannelRow[]
+): Promise<Map<string, MessagePlace>> {
+  const people = await otherPeople(ctx, [
+    ...new Set(channels.filter(c => c.kind === 'dm').map(c => c.id)),
+  ])
+  return new Map(
+    channels.map(({ id, kind, name }) => [id, { id, kind, name, people: people.get(id) ?? [] }])
+  )
+}

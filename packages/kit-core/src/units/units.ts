@@ -207,6 +207,46 @@ export interface UnitHooks {
   ): Promise<void>
 }
 
+/**
+ * Where an address a sign-in has just proved belongs: an organisation to join, or one to create
+ * because there is none yet. `claim` runs inside the creating transaction; `false` means another
+ * sign-in got there first, so nothing is created.
+ */
+export type AddressPlacement =
+  | { readonly join: string }
+  | {
+      readonly found: {
+        readonly name: string
+        claim(tx: Database, tenantId: string): Promise<boolean>
+      }
+    }
+
+/**
+ * A unit that places people by their email address (a company's domain, say). It only decides:
+ * kit-core writes the membership, refuses whoever left or was removed, and closes their request
+ * (`identity/address-joining.ts`). `db` is not scoped to an organisation.
+ */
+export interface UnitAddressJoining {
+  /** A magic link, or Google's Workspace claim, has proved `email`; called before the session. */
+  place(
+    db: Database,
+    proved: { readonly email: string; readonly config: CoreConfig }
+  ): Promise<AddressPlacement | null>
+  /**
+   * An access request was approved into a NEW organisation. `proved`: the address is that of the
+   * account, and a sign-in has verified it at some time.
+   */
+  approvedIntoNewTenant(
+    db: Database,
+    approval: {
+      readonly tenantId: string
+      readonly email: string
+      readonly proved: boolean
+      readonly logger: Pick<Logger, 'info' | 'warn'>
+    }
+  ): Promise<void>
+}
+
 /** The slots kit-core's dispatch reads. A plugin's or domain's `ServerUnit` is assignable to it. */
 export interface CoreUnit {
   readonly id: string
@@ -260,6 +300,8 @@ export interface CoreUnit {
    * the targets are listed.
    */
   readonly uploadTargetHandlers?: readonly UploadTarget[]
+  /** Which organisation a proved email address belongs to ({@link UnitAddressJoining}). */
+  readonly addressJoining?: UnitAddressJoining
   /** What the unit does when an organisation or a person changes ({@link UnitHooks}). */
   readonly hooks?: UnitHooks
   /**

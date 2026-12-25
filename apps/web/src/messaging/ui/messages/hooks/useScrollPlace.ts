@@ -31,7 +31,8 @@ export function useScrollPlace({
 
   const measure = useCallback(() => {
     const el = ref.current
-    if (!el || !landed.current) return
+    // Hidden behind a thread on a phone: nothing in it is being seen.
+    if (!el || !landed.current || el.checkVisibility?.() === false) return
     atBottom.current =
       newestLoaded && el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_SLACK
     setFollowing(atBottom.current)
@@ -55,7 +56,9 @@ export function useScrollPlace({
     const el = ref.current
     if (!el || !loaded) return
     if (!landed.current) {
-      const line = el.querySelector<HTMLElement>('[data-new-line]')
+      const line =
+        el.querySelector<HTMLElement>('[data-target]') ??
+        el.querySelector<HTMLElement>('[data-new-line]')
       el.scrollTop = line ? line.offsetTop : el.scrollHeight
       landed.current = true
     } else if (atBottom.current && newestLoaded) {
@@ -85,5 +88,14 @@ export function useScrollPlace({
     if (el) el.scrollTop = el.scrollHeight
   }, [atBottom])
 
-  return { ref, following, measure, toBottom }
+  /** To the linked message, wherever the reader was. */
+  const toTarget = useCallback(() => {
+    const el = ref.current
+    const target = el?.querySelector<HTMLElement>('[data-target]')
+    if (!el || !target) return
+    el.scrollTop = target.offsetTop
+    measure()
+  }, [measure])
+
+  return { ref, following, measure, toBottom, toTarget }
 }

@@ -35,6 +35,10 @@ const message = (seq: number, patch: Partial<Message> = {}): Message => ({
   createdAt: new Date(Date.UTC(2026, 0, 1, 10, seq % 60)),
   editedAt: null,
   deletedAt: null,
+  rootId: null,
+  thread: null,
+  reactions: [],
+  mentions: [],
   ...patch,
 })
 const mine = (seq: number, patch: Partial<Message> = {}) =>
@@ -51,6 +55,8 @@ const channel = (patch: Partial<Channel> = {}): Channel => ({
   lastSeq: 0,
   lastReadSeq: 0,
   unread: false,
+  unreadMentions: 0,
+  canMentionChannel: true,
   people: [],
   ...patch,
 })
@@ -110,14 +116,14 @@ function holdSends(save: (sent: { clientId: string; body: string }) => Message) 
     bodies.push(sent.body)
     const saved = save(sent)
     return new Promise<Response>(resolve => {
-      answers.push(() => resolve(jsonResponse(saved, 201)))
+      answers.push(() => resolve(jsonResponse({ ...saved, notInChannel: [] }, 201)))
     })
   })
   return { bodies, answer: (n: number) => act(async () => answers[n]?.()) }
 }
 
 const list = () => screen.findByRole('list', { name: 'Messages' })
-const box = () => screen.findByRole('textbox', { name: 'Message #general' })
+const box = () => screen.findByRole('combobox', { name: 'Message #general' })
 const sentBody = (init: RequestInit | undefined) =>
   JSON.parse(String(init?.body)) as { clientId: string; body: string }
 
@@ -218,13 +224,15 @@ describe('conversation', () => {
     const { calls } = show({
       items: [mine(1, { body: 'teh typo' })],
       routes: {
-        [`PATCH ${BASE}/messages/${uuid(1)}`]: () =>
-          mine(1, { body: 'the typo', rev: 2, editedAt: new Date() }),
+        [`PATCH ${BASE}/messages/${uuid(1)}`]: () => ({
+          ...mine(1, { body: 'the typo', rev: 2, editedAt: new Date() }),
+          notInChannel: [],
+        }),
       },
     })
     await list()
     fireEvent.keyDown(await box(), { key: 'ArrowUp' })
-    const editor = await screen.findByRole('textbox', { name: 'Edit your message' })
+    const editor = await screen.findByRole('combobox', { name: 'Edit your message' })
     fireEvent.change(editor, { target: { value: 'the typo' } })
     fireEvent.keyDown(editor, { key: 'Enter' })
     expect(await screen.findByText('(edited)')).toBeVisible()
@@ -266,17 +274,17 @@ describe('conversation', () => {
     })
     await list()
     fireEvent.click(screen.getByRole('button', { name: 'Edit message' }))
-    const editor = await screen.findByRole('textbox', { name: 'Edit your message' })
+    const editor = await screen.findByRole('combobox', { name: 'Edit your message' })
     fireEvent.change(editor, { target: { value: 'new words' } })
     fireEvent.keyDown(editor, { key: 'Enter' })
     expect(await screen.findByText('Message deleted')).toBeVisible()
-    expect(screen.queryByRole('textbox', { name: 'Edit your message' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Edit your message' })).not.toBeInTheDocument()
   })
 
   it('R8 someone who has not joined reads, with no message box and nothing marked read', async () => {
     const { calls } = show({ items: [message(1)], props: { isMember: false } })
     expect(await screen.findByText('message 1')).toBeVisible()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     await new Promise(resolve => setTimeout(resolve, 400))
     expect(calls('POST', `${BASE}/read`)).toHaveLength(0)
   })
@@ -306,7 +314,7 @@ describe('conversation', () => {
           tries.push(clientId)
           return tries.length === 1
             ? errorResponse(500, 'No')
-            : jsonResponse(mine(1, { clientId, body }), 201)
+            : jsonResponse({ ...mine(1, { clientId, body }), notInChannel: [] }, 201)
         },
       },
     })

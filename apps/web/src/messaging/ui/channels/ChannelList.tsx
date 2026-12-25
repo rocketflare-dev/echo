@@ -20,6 +20,14 @@ function Row({ channel, current }: { channel: Channel; current: boolean }) {
       >
         <ChannelIcon kind={channel.kind} />
         <span className="min-w-0 flex-1 truncate">{channelTitle(channel)}</span>
+        {channel.unreadMentions > 0 && (
+          <span className="badge badge-primary badge-sm shrink-0 tabular-nums">
+            {channel.unreadMentions}{' '}
+            <span className="sr-only">
+              unread {channel.unreadMentions === 1 ? 'mention' : 'mentions'}
+            </span>
+          </span>
+        )}
         {/* Weight, a dot and a word: never colour alone. */}
         {channel.unread && (
           <>

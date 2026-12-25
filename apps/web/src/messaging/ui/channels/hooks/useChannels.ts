@@ -91,8 +91,9 @@ export function useBrowseChannels(q: string, page: number) {
   })
 }
 
-export function usePeople(q: string) {
+export function usePeople(q: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: channelKeys.people(q),
     queryFn: () =>
       api.get(`${BASE}/people${q ? `?${new URLSearchParams({ q })}` : ''}`, {

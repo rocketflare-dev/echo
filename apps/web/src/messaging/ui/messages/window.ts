@@ -32,18 +32,18 @@ export const revOf = (data: MessageWindow): number => Math.min(...data.pages.map
  * A full window drops its oldest for a reader at the bottom. Someone reading further up loses
  * nothing: the window stops growing and says there is more below.
  */
-export function mergeMessages(
-  data: MessageWindow,
+export function mergeMessages<T extends MessagePage>(
+  data: InfiniteData<T>,
   incoming: readonly Message[],
   { atBottom }: { atBottom: boolean }
-): MessageWindow {
+): InfiniteData<T> {
   const pages = data.pages.slice()
   const pageParams = data.pageParams.slice()
   let changed = false
   let count = pages.reduce((sum, page) => sum + page.items.length, 0)
 
   const put = (index: number, patch: Partial<MessagePage>) => {
-    pages[index] = { ...(pages[index] as MessagePage), ...patch }
+    pages[index] = { ...(pages[index] as T), ...patch }
     changed = true
   }
 
@@ -95,7 +95,11 @@ export function mergeMessages(
 }
 
 /** The pages asked from `since` are now up to date with `rev`. */
-export function raiseRev(data: MessageWindow, since: number, rev: number): MessageWindow {
+export function raiseRev<T extends MessagePage>(
+  data: InfiniteData<T>,
+  since: number,
+  rev: number
+): InfiniteData<T> {
   if (!data.pages.some(page => page.rev >= since && page.rev < rev)) return data
   return {
     ...data,

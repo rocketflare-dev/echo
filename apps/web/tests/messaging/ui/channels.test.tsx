@@ -41,6 +41,8 @@ function channel(n: number, over: Partial<Channel> = {}): Channel {
     lastSeq: 0,
     lastReadSeq: 0,
     unread: false,
+    unreadMentions: 0,
+    canMentionChannel: true,
     people: [],
     ...over,
   }

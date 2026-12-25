@@ -1,6 +1,8 @@
 import {
   MESSAGING_CHANNELS_ENTITY,
+  MESSAGING_MENTIONS_ENTITY,
   MESSAGING_MESSAGES_ENTITY,
+  MESSAGING_THREADS_ENTITY,
   messagingChangesEntity,
 } from '@rocketflare/shared/messaging/index'
 
@@ -15,12 +17,29 @@ export const channelKeys = {
 
 export const messageKeys = {
   all: [MESSAGING_MESSAGES_ENTITY] as const,
+  /** The channel's own pages. Its threads sit under it, so dropping it drops them too. */
   pages: (channelId: string) => [MESSAGING_MESSAGES_ENTITY, channelId] as const,
+  threads: (channelId: string) => [MESSAGING_MESSAGES_ENTITY, channelId, 'thread'] as const,
+  thread: (channelId: string, rootId: string) =>
+    [MESSAGING_MESSAGES_ENTITY, channelId, 'thread', rootId] as const,
   /** Refetched by the nudge: asks for what changed and merges it into `pages`. */
   changes: (channelId: string) => [messagingChangesEntity(channelId)] as const,
+}
+
+export const mentionKeys = {
+  all: [MESSAGING_MENTIONS_ENTITY] as const,
+  list: (page: number) => [MESSAGING_MENTIONS_ENTITY, 'list', page] as const,
+  unreadCount: () => [MESSAGING_MENTIONS_ENTITY, 'count'] as const,
+}
+
+export const threadKeys = {
+  all: [MESSAGING_THREADS_ENTITY] as const,
+  list: (page: number) => [MESSAGING_THREADS_ENTITY, 'list', page] as const,
 }
 
 export const messagingQueryKeys = {
   [MESSAGING_CHANNELS_ENTITY]: channelKeys,
   [MESSAGING_MESSAGES_ENTITY]: messageKeys,
+  [MESSAGING_MENTIONS_ENTITY]: mentionKeys,
+  [MESSAGING_THREADS_ENTITY]: threadKeys,
 } as const

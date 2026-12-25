@@ -6,10 +6,16 @@ import { nudgeUsers, realtimeEvent } from '@rocketflare/kit-sdk/events'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import {
   MESSAGING_CHANNELS_ENTITY,
+  MESSAGING_MENTIONS_ENTITY,
+  MESSAGING_THREADS_ENTITY,
   messagingChangesEntity,
 } from '@rocketflare/shared/messaging/index'
 import { and, eq } from 'drizzle-orm'
-import { type MessagingChannelRow, messagingChannelMembers } from '../db/schema'
+import {
+  type MessagingChannelRow,
+  messagingChannelMembers,
+  messagingThreadMembers,
+} from '../db/schema'
 
 function nudgePeople(ctx: RequestCtx, userIds: string[], entity: string): void {
   if (userIds.length)
@@ -29,13 +35,43 @@ async function memberIds(ctx: RequestCtx, channelId: string): Promise<string[]> 
   return rows.map(row => row.userId)
 }
 
-/** A message was sent, edited or deleted. A public channel's readers need not have joined it. */
-export async function nudgeMessages(ctx: RequestCtx, channel: MessagingChannelRow): Promise<void> {
-  const people = await memberIds(ctx, channel.id)
+/**
+ * Something with a new `rev`. `list`: a new message in the channel itself, which the channel list
+ * must show too. A public channel's readers need not have joined it.
+ */
+export async function nudgeMessages(
+  ctx: RequestCtx,
+  channel: Pick<MessagingChannelRow, 'id' | 'kind'>,
+  { list = false } = {}
+): Promise<void> {
   const changes = messagingChangesEntity(channel.id)
+  const people = list || channel.kind !== 'public' ? await memberIds(ctx, channel.id) : []
   if (channel.kind === 'public') ctx.nudge(changes)
   else nudgePeople(ctx, people, changes)
-  nudgePeople(ctx, people, MESSAGING_CHANNELS_ENTITY)
+  if (list) nudgePeople(ctx, people, MESSAGING_CHANNELS_ENTITY)
+}
+
+/** A mention newly reaches these people, stops reaching them, or they have just read it. */
+export function nudgeMentioned(ctx: RequestCtx, userIds: string[]): void {
+  nudgePeople(ctx, userIds, MESSAGING_MENTIONS_ENTITY)
+  nudgePeople(ctx, userIds, MESSAGING_CHANNELS_ENTITY)
+}
+
+export function nudgeThreadsOf(ctx: RequestCtx, userIds: string[]): void {
+  nudgePeople(ctx, userIds, MESSAGING_THREADS_ENTITY)
+}
+
+/** Everyone in a thread: their Threads list shows it differently. */
+export async function nudgeThread(ctx: RequestCtx, rootId: string): Promise<void> {
+  const t = messagingThreadMembers
+  const people = await ctx.db
+    .select({ userId: t.userId })
+    .from(t)
+    .where(and(eq(t.tenantId, ctx.tenantId), eq(t.rootId, rootId)))
+  nudgeThreadsOf(
+    ctx,
+    people.map(row => row.userId)
+  )
 }
 
 /**

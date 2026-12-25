@@ -48,6 +48,7 @@ import type { Logger } from '../../observability/logger'
 import type { Platform } from '../../platform/types'
 import type { Realtime } from '../../realtime/internal/realtime'
 import type { CoreUnit } from '../../units/units'
+import { joinByProvedAddress, type ProvedAddress } from '../address-joining'
 import { admitUser, emailDomainAllowed, findUserByEmail, isBootstrapAdmin } from '../admission'
 import {
   idpClaimsAdmit,
@@ -66,6 +67,7 @@ import {
   readFlowCookie,
   setFlowCookie,
 } from '../sessions/cookies'
+import type { User } from '../tables/users'
 import {
   type AuthRedirect,
   type LoginErrorCode,
@@ -339,6 +341,17 @@ export async function finishOAuthSignIn(
   const managed = def.id === 'oidc' && isIdpManaged(cfg)
   const claims = managed ? readIdpClaims(cfg, profile.idTokenClaims, logger) : null
 
+  // Only Google's Workspace claim for that very domain proves the address is theirs now: a personal
+  // Google account may hold a work address it has long lost, and Microsoft and OIDC say less.
+  const proved: ProvedAddress | null =
+    def.id === 'google' &&
+    profile.emailVerified === true &&
+    !!profile.hostedDomain &&
+    profile.hostedDomain === email.slice(email.lastIndexOf('@') + 1)
+      ? { address: email, by: 'google' }
+      : null
+  const join = (person: User) => joinByProvedAddress(db, cfg, logger, deps, person, proved)
+
   // 2. Else by verified email (existing user is linked; a new one goes through sign-up gating —
   //    or, under IdP-managed tenancy, is admitted by the claims).
   if (!user) {
@@ -352,6 +365,7 @@ export async function finishOAuthSignIn(
         avatarUrl: profile.avatarUrl,
         admittedBy: claims && idpClaimsAdmit(claims) ? 'idp' : undefined,
         proof: 'kit',
+        joinByAddress: join,
       },
       logger,
       deps
@@ -389,6 +403,7 @@ export async function finishOAuthSignIn(
     }
   }
 
+  await join(user)
   await establishSession(deps, jar, loginRequestMeta(input.headers), user, null)
   return { location: flow.redirectTo, status: 302 }
 }

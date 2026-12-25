@@ -71,6 +71,10 @@ export const channelSchema = z.object({
   lastReadSeq: z.number().int(),
   /** `isMember` and `lastSeq > lastReadSeq`: compared, never counted. */
   unread: z.boolean(),
+  /** Unread mentions of the caller here, those in its threads included. */
+  unreadMentions: z.number().int(),
+  /** The caller may use `@channel` here (`../mentions`). */
+  canMentionChannel: z.boolean(),
   /** The other people in a direct message; empty for a channel. */
   people: z.array(personSchema),
 })

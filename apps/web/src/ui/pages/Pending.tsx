@@ -1,7 +1,8 @@
 /**
  * `/pending` (approval mode): the holding page for a signed-in person with no organisation.
  * Shows the access request's status; lets them lodge one (or add a note) via
- * `POST /api/access-requests` with the shared `createAccessRequestSchema`.
+ * `POST /api/access-requests` with the shared `createAccessRequestSchema`. While it waits, the
+ * session is asked again, so an approval lets them in without signing out.
  */
 
 import { ClockIcon, NoSymbolIcon, PaperAirplaneIcon } from '@heroicons/react/24/outline'
@@ -13,8 +14,9 @@ import {
 } from '@rocketflare/kit-ui/components/identity/AuthCard'
 import { FieldError, fieldErrorFor } from '@rocketflare/kit-ui/components/shared'
 import { useCreateAccessRequest } from '@rocketflare/kit-ui/hooks/useAccessRequests'
-import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { sessionQueryOptions, useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Navigate } from 'react-router'
 
@@ -25,6 +27,12 @@ export default function Pending() {
   const [message, setMessage] = useState('')
   const [fieldError, setFieldError] = useState<string | undefined>()
   const [showNote, setShowNote] = useState(false)
+  // TanStack pauses the interval while the tab is hidden, and `always` refetches on the way back.
+  useQuery({
+    ...sessionQueryOptions(),
+    refetchInterval: session?.accessRequest?.status === 'rejected' ? false : 30_000,
+    refetchOnWindowFocus: 'always',
+  })
 
   if (tenant) return <Navigate to="/" replace />
   if (tenants.length > 0) return <Navigate to="/select-tenant" replace />
@@ -74,10 +82,11 @@ export default function Pending() {
             </>
           ) : pending ? (
             <>
-              <h1 className="text-lg font-semibold mb-1">Your request is with us</h1>
+              <h1 className="text-lg font-semibold mb-1">Your request is waiting</h1>
               <p className="text-sm text-secondary">
-                You're signed in, but not part of {words.anOrganisation} yet. An administrator will
-                review your request — you'll get an email as soon as you're in.
+                The request for <strong className="break-all">{user.email}</strong> is waiting for
+                approval. You'll get {words.anOrganisation} once it's approved, and this page will
+                let you in.
               </p>
             </>
           ) : (

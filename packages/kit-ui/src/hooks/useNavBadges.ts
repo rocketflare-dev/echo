@@ -81,6 +81,8 @@ export function useNavBadges(nav?: NavConfig): NavBadges {
       queryFn: () => api.get<unknown>(source.path),
       enabled: named.has(key) && canAccess(source.guard),
       select: source.count ?? paginatedTotal(key, source.path),
+      // Nudges missed while the connection was down are not sent again.
+      meta: { refetchOnSocketOpen: true },
     })),
   })
   const badges: NavBadges = {}

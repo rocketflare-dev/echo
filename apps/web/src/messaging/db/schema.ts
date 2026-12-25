@@ -7,7 +7,8 @@
  * row lock makes them commit in order, so "everything after N" never misses a message still being
  * written. Unread is `last_seq > last_read_seq`, with nothing to count.
  *
- * Threads (Stage 2) add a nullable parent to `messaging_messages`; replies share both counters.
+ * A reply takes the channel's next `rev` but its `seq` from its original message (`last_reply_seq`), so
+ * it marks no channel unread. A thread is unread as a channel is: `last_reply_seq > last_read_seq`.
  */
 import {
   tenantIsolation,
@@ -20,9 +21,11 @@ import {
 import { sql } from 'drizzle-orm'
 import {
   bigint,
+  boolean,
   check,
   foreignKey,
   index,
+  integer,
   pgEnum,
   pgTable,
   primaryKey,
@@ -102,16 +105,33 @@ export const messagingMessages = pgTable(
     channelId: uuid('channel_id').notNull(),
     authorUserId: uuid('author_user_id').references(() => users.id, { onDelete: 'set null' }),
     clientId: uuid('client_id').notNull(),
+    /** The message this one replies to. */
+    rootId: uuid('root_id'),
     seq: bigint('seq', { mode: 'number' }).notNull(),
     rev: bigint('rev', { mode: 'number' }).notNull(),
     body: text('body').notNull(),
     editedAt: timestamp('edited_at', { withTimezone: true }),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    /** The three below: on the original message of a thread. Deleted replies are not counted. */
+    replyCount: integer('reply_count').notNull().default(0),
+    lastReplySeq: bigint('last_reply_seq', { mode: 'number' }).notNull().default(0),
+    lastReplyAt: timestamp('last_reply_at', { withTimezone: true }),
     ...timestamps(),
   },
   table => [
-    // A page of the channel, read from either end.
-    unique('messaging_messages_seq_key').on(table.tenantId, table.channelId, table.seq),
+    unique('messaging_messages_channel_id_key').on(table.tenantId, table.channelId, table.id),
+    // A page of the channel, and one of a thread, read from either end.
+    uniqueIndex('messaging_messages_channel_seq_key')
+      .on(table.tenantId, table.channelId, table.seq)
+      .where(sql`${table.rootId} is null`),
+    uniqueIndex('messaging_messages_thread_seq_key')
+      .on(table.tenantId, table.channelId, table.rootId, table.seq)
+      .where(sql`${table.rootId} is not null`),
+    foreignKey({
+      name: 'messaging_messages_root_fk',
+      columns: [table.tenantId, table.channelId, table.rootId],
+      foreignColumns: [table.tenantId, table.channelId, table.id],
+    }).onDelete('cascade'),
     // What changed since a `rev`.
     index('messaging_messages_rev_idx').on(table.tenantId, table.channelId, table.rev),
     // A retried send finds the message it already made.
@@ -131,6 +151,112 @@ export const messagingMessages = pgTable(
       sql`${table.deletedAt} is null or ${table.body} = ''`
     ),
     tenantIsolation('messaging_messages'),
+  ]
+)
+
+/** Who is in a thread, and how far each has read. Leaving the channel leaves its threads. */
+export const messagingThreadMembers = pgTable(
+  'messaging_thread_members',
+  {
+    tenantId: tenantRef(tenants),
+    channelId: uuid('channel_id').notNull(),
+    rootId: uuid('root_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    lastReadSeq: bigint('last_read_seq', { mode: 'number' }).notNull().default(0),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.rootId, table.userId] }),
+    index('messaging_thread_members_user_idx').on(table.tenantId, table.userId, table.channelId),
+    foreignKey({
+      name: 'messaging_thread_members_root_fk',
+      columns: [table.tenantId, table.channelId, table.rootId],
+      foreignColumns: [
+        messagingMessages.tenantId,
+        messagingMessages.channelId,
+        messagingMessages.id,
+      ],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'messaging_thread_members_member_fk',
+      columns: [table.tenantId, table.channelId, table.userId],
+      foreignColumns: [
+        messagingChannelMembers.tenantId,
+        messagingChannelMembers.channelId,
+        messagingChannelMembers.userId,
+      ],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_thread_members'),
+  ]
+)
+
+export const messagingReactions = pgTable(
+  'messaging_reactions',
+  {
+    tenantId: tenantRef(tenants),
+    channelId: uuid('channel_id').notNull(),
+    messageId: uuid('message_id').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    emoji: text('emoji').notNull(),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.messageId, table.emoji, table.userId] }),
+    index('messaging_reactions_user_idx').on(table.userId),
+    foreignKey({
+      name: 'messaging_reactions_message_fk',
+      columns: [table.tenantId, table.channelId, table.messageId],
+      foreignColumns: [
+        messagingMessages.tenantId,
+        messagingMessages.channelId,
+        messagingMessages.id,
+      ],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_reactions'),
+  ]
+)
+
+/**
+ * One row per person a message reaches. A row for someone outside the channel is kept and never shown:
+ * every read joins `messaging_channel_members`, so it appears once they are in, and goes if they leave.
+ */
+export const messagingMentions = pgTable(
+  'messaging_mentions',
+  {
+    tenantId: tenantRef(tenants),
+    channelId: uuid('channel_id').notNull(),
+    messageId: uuid('message_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    /** The message's own `root_id` and `seq`, so reading up to N needs no join. */
+    rootId: uuid('root_id'),
+    seq: bigint('seq', { mode: 'number' }).notNull(),
+    viaChannel: boolean('via_channel').notNull(),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.messageId, table.userId] }),
+    index('messaging_mentions_user_idx').on(table.tenantId, table.userId, table.createdAt),
+    index('messaging_mentions_unread_idx')
+      .on(table.tenantId, table.userId, table.channelId)
+      .where(sql`${table.readAt} is null`),
+    foreignKey({
+      name: 'messaging_mentions_message_fk',
+      columns: [table.tenantId, table.channelId, table.messageId],
+      foreignColumns: [
+        messagingMessages.tenantId,
+        messagingMessages.channelId,
+        messagingMessages.id,
+      ],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'messaging_mentions_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_mentions'),
   ]
 )
 

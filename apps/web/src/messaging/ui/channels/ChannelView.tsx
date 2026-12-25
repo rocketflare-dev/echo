@@ -1,9 +1,10 @@
 import { ArrowRightStartOnRectangleIcon, UsersIcon } from '@heroicons/react/24/outline'
 import { ConfirmModal, EmptyState, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useCallback, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ConversationPane } from '../messages/ConversationPane'
+import { ThreadPanel } from '../threads/ThreadPanel'
 import { ChannelIcon } from './ChannelIcon'
 import { ColumnHeader } from './ColumnHeader'
 import { CreatedDetail } from './CreatedDetail'
@@ -20,67 +21,102 @@ function OpenChannel({ channel }: { channel: Channel }) {
   const join = useJoinChannel()
   const leave = useLeaveChannel(() => navigate('/channels'))
   const title = channelTitle(channel)
+  const [params, setParams] = useSearchParams()
+  const thread = params.get('thread')
+  // With a thread open, the linked message is one of its replies.
+  const linked = Number(params.get('message') ?? Number.NaN)
+  const target = Number.isInteger(linked) && linked > 0 ? linked : undefined
+
+  const showThread = useCallback(
+    (id: string | null) =>
+      setParams(current => {
+        const next = new URLSearchParams(current)
+        next.delete('message')
+        if (id) next.set('thread', id)
+        else next.delete('thread')
+        return next
+      }),
+    [setParams]
+  )
+  const closeThread = useCallback(() => showThread(null), [showThread])
 
   return (
-    <>
-      <ColumnHeader
-        actions={
-          <>
-            <button type="button" className={HEADER_BUTTON} onClick={() => setShowMembers(true)}>
-              <UsersIcon aria-hidden="true" className="h-4 w-4" />
-              Members
-            </button>
-            {channel.kind !== 'dm' && channel.isMember && (
-              <button type="button" className={HEADER_BUTTON} onClick={() => setLeaving(true)}>
-                <ArrowRightStartOnRectangleIcon aria-hidden="true" className="h-4 w-4" />
-                Leave
+    <div className="flex min-h-0 flex-1">
+      {/* On a phone, the thread takes the screen. */}
+      <div className={`min-h-0 min-w-0 flex-1 flex-col ${thread ? 'hidden md:flex' : 'flex'}`}>
+        <ColumnHeader
+          actions={
+            <>
+              <button type="button" className={HEADER_BUTTON} onClick={() => setShowMembers(true)}>
+                <UsersIcon aria-hidden="true" className="h-4 w-4" />
+                Members
               </button>
-            )}
-          </>
-        }
-      >
-        <ChannelIcon kind={channel.kind} />
-        <div className="min-w-0">
-          <h1 className="truncate text-base font-semibold" title={title}>
-            {title}
-          </h1>
-          {channel.kind !== 'dm' && <CreatedDetail channel={channel} />}
-        </div>
-      </ColumnHeader>
+              {channel.kind !== 'dm' && channel.isMember && (
+                <button type="button" className={HEADER_BUTTON} onClick={() => setLeaving(true)}>
+                  <ArrowRightStartOnRectangleIcon aria-hidden="true" className="h-4 w-4" />
+                  Leave
+                </button>
+              )}
+            </>
+          }
+        >
+          <ChannelIcon kind={channel.kind} />
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-semibold" title={title}>
+              {title}
+            </h1>
+            {channel.kind !== 'dm' && <CreatedDetail channel={channel} />}
+          </div>
+        </ColumnHeader>
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        <ConversationPane key={channel.id} channel={channel} />
+        <div className="flex min-h-0 flex-1 flex-col">
+          <ConversationPane
+            key={channel.id}
+            channel={channel}
+            target={thread ? undefined : target}
+            onReply={showThread}
+          />
+        </div>
+
+        {!channel.isMember && channel.kind === 'public' && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[color:var(--border-subtle)] px-3 py-3">
+            <p className="text-sm text-muted">Join this channel to post in it.</p>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm pointer-coarse:min-h-11"
+              disabled={join.isPending}
+              onClick={() => join.mutate(channel.id)}
+            >
+              Join channel
+            </button>
+          </div>
+        )}
+
+        {showMembers && <MembersModal channel={channel} onClose={() => setShowMembers(false)} />}
+        <ConfirmModal
+          isOpen={leaving}
+          title={`Leave ${title}?`}
+          message={
+            channel.kind === 'private'
+              ? 'You lose access at once, and need someone in it to add you back.'
+              : 'You can still read it, and join again when you like.'
+          }
+          confirmText="Leave channel"
+          isLoading={leave.isPending}
+          onCancel={() => setLeaving(false)}
+          onConfirm={() => leave.mutate(channel, { onSettled: () => setLeaving(false) })}
+        />
       </div>
-
-      {!channel.isMember && channel.kind === 'public' && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[color:var(--border-subtle)] px-3 py-3">
-          <p className="text-sm text-muted">Join this channel to post in it.</p>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm pointer-coarse:min-h-11"
-            disabled={join.isPending}
-            onClick={() => join.mutate(channel.id)}
-          >
-            Join channel
-          </button>
-        </div>
+      {thread && (
+        <ThreadPanel
+          key={thread}
+          channel={channel}
+          rootId={thread}
+          target={target}
+          onClose={closeThread}
+        />
       )}
-
-      {showMembers && <MembersModal channel={channel} onClose={() => setShowMembers(false)} />}
-      <ConfirmModal
-        isOpen={leaving}
-        title={`Leave ${title}?`}
-        message={
-          channel.kind === 'private'
-            ? 'You lose access at once, and need someone in it to add you back.'
-            : 'You can still read it, and join again when you like.'
-        }
-        confirmText="Leave channel"
-        isLoading={leave.isPending}
-        onCancel={() => setLeaving(false)}
-        onConfirm={() => leave.mutate(channel, { onSettled: () => setLeaving(false) })}
-      />
-    </>
+    </div>
   )
 }
 

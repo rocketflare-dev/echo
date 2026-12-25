@@ -76,6 +76,10 @@ to get one. Invited people join the workspace that invited them, with no approva
 | Any Rocketflare staff | a per-person right the kit lacks | rejected |
 | Open sign-up | abuse limits, billing | rejected for now |
 
+**One approval per company** (owner, 2026-12-25): approving the first person from a company ties their workspace to
+their email domain. Colleagues with a verified address on that domain then join it as members, without waiting.
+Public domains such as gmail.com never count. Someone removed from the workspace is not added back.
+
 **Rocketflare staff** skip the request: a verified `@rocketflare.dev` sign-in joins the Rocketflare workspace
 as a member. The kit does this only for a single workspace, so Echo adds the step. Someone removed from the
 workspace is not added back.
@@ -88,8 +92,9 @@ workspace is not added back.
 **Sign-in:** Google for everyone, with email links for people without a Google account. Rejected: email links
 alone. `ALLOWED_EMAIL_DOMAINS` stays empty, because it would shut out every other workspace.
 
-Echo gets its own Google client, open to outside accounts. Rocketcrm's is not reused: its consent screen and
-return addresses belong to that app.
+Echo reuses the Google client that Houston and rocketcrm use, with Echo's return addresses added. Decided by the
+owner on 2026-12-25, replacing "Echo gets its own". The three apps share one secret and one consent screen, which
+must be open to outside accounts.
 
 | On screen | Kit role | Differs |
 |---|---|---|
@@ -137,7 +142,7 @@ All defaults:
 
 **Decision:** Cloudflare, in the same account as rocketcrm, with a Neon database in London
 (`aws-eu-west-2`) like rocketcrm's. The provisioning tokens come from rocketcrm's `.provision.env`: the
-Cloudflare, Neon and Resend tokens only. Echo's Google client is its own.
+Cloudflare, Neon and Resend tokens only, beside the shared Google client. Production only: no staging copy.
 
 **How live updates work:** the kit's hub sends a nudge to named people and the app then reads from the
 database. The alternative, one live object per channel holding its messages, scales further but is a second

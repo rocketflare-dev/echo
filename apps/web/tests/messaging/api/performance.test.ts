@@ -25,12 +25,14 @@ import type {
   BrowseChannelsResponse,
   ChannelListResponse,
 } from '@rocketflare/shared/channels/index'
+import type { MentionListResponse } from '@rocketflare/shared/mentions/index'
 import {
   MESSAGE_CHANGES_MAX,
   MESSAGE_PAGE_DEFAULT,
   type MessageChanges,
   type MessagePage,
 } from '@rocketflare/shared/messages/index'
+import type { ThreadListResponse, ThreadPage } from '@rocketflare/shared/threads/index'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { PostgresJsPreparedQuery } from 'drizzle-orm/postgres-js/session'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -123,6 +125,7 @@ async function measure<T>(label: string, path: string, body?: unknown) {
   const ms = performance.now() - started
   expect(res.status, label).toBeLessThan(300)
   const answer = await json<T>(res)
+  const count = sent.length
   const statements = sent.filter(s => s.text.includes('"messaging_'))
   expect(statements.length, label).toBeGreaterThan(0)
 
@@ -153,7 +156,7 @@ async function measure<T>(label: string, path: string, body?: unknown) {
       `most blocks ${Math.max(...queries.map(q => q.blocks))}`
   )
   expect(ms, `${label}: wall clock`).toBeLessThan(DESIGN_LIMIT_MS)
-  return { answer, queries }
+  return { answer, queries, count }
 }
 
 /** No statement scans the messages, and none reads more of them than `rows`. */
@@ -262,6 +265,85 @@ async function seed() {
     where c.tenant_id = ${tenantId} and c.id = m.channel_id`)
 }
 
+const THREADED = 60
+const REPLIES_EACH = 3
+const REACTORS = 30
+const LONG_THREAD = 10_000
+const MY_THREADS = 500
+const MY_MENTIONS = 2000
+let longRootId = ''
+
+/**
+ * Conversation on top of the year: the newest messages with threads, reactions and mentions, one
+ * very long thread, and a person in many threads and often mentioned. Replies take an old `rev`, so
+ * the measurements of what changed lately stand.
+ */
+async function seedConversations() {
+  const me = userIds[0] as string
+  const newest = BUSY_MESSAGES - THREADED
+  await db.execute(sql`
+    update messaging_messages set body = ${`<@${userIds[2]}> and <@${userIds[3]}> words`}
+    where tenant_id = ${tenantId} and channel_id = ${busyId} and seq > ${newest}`)
+  const reply = (roots: ReturnType<typeof sql>, each: number) =>
+    db.execute(sql`
+      insert into messaging_messages
+        (tenant_id, channel_id, author_user_id, client_id, root_id, seq, rev, body)
+      select r.tenant_id, r.channel_id, ${userIds[1]}, gen_random_uuid(), r.id, g, 1, 'a reply'
+      from messaging_messages r, generate_series(1, ${each}::int) g
+      where r.tenant_id = ${tenantId} and r.channel_id = ${busyId} and r.root_id is null
+        and ${roots}`)
+  await reply(sql`r.seq > ${newest}`, REPLIES_EACH)
+  await reply(sql`r.seq = 1000`, LONG_THREAD)
+  await reply(sql`r.seq between 2001 and ${2000 + MY_THREADS}`, 1)
+  await db.execute(sql`
+    update messaging_messages r
+    set reply_count = x.n, last_reply_seq = x.n, last_reply_at = now() - (r.seq % 1000) * interval '1 s'
+    from (
+      select root_id, count(*)::int as n from messaging_messages
+      where tenant_id = ${tenantId} and channel_id = ${busyId} and root_id is not null
+      group by root_id
+    ) x
+    where r.tenant_id = ${tenantId} and r.channel_id = ${busyId} and r.id = x.root_id`)
+  await db.execute(sql`
+    insert into messaging_thread_members (tenant_id, channel_id, root_id, user_id)
+    select tenant_id, channel_id, id, ${me} from messaging_messages
+    where tenant_id = ${tenantId} and channel_id = ${busyId} and root_id is null
+      and last_reply_seq > 0`)
+  const reactors = sql.join(
+    userIds.slice(1, REACTORS + 1).map(id => sql`${id}`),
+    sql`, `
+  )
+  await db.execute(sql`
+    insert into messaging_reactions (tenant_id, channel_id, message_id, user_id, emoji)
+    select m.tenant_id, m.channel_id, m.id, person, emoji
+    from messaging_messages m, unnest(array[${reactors}]::uuid[]) person,
+      unnest(array['👍', '🎉']) emoji
+    where m.tenant_id = ${tenantId} and m.channel_id = ${busyId} and m.root_id is null
+      and m.seq > ${newest}`)
+  // Reactions elsewhere too, so a page's are not the whole table.
+  await db.execute(sql`
+    insert into messaging_reactions (tenant_id, channel_id, message_id, user_id, emoji)
+    select tenant_id, channel_id, id, ${me}, '👍' from messaging_messages
+    where tenant_id = ${tenantId} and channel_id = ${busyId} and root_id is null
+      and seq between 10001 and 30000`)
+  await db.execute(sql`
+    insert into messaging_mentions
+      (tenant_id, channel_id, message_id, user_id, seq, via_channel, created_at)
+    select tenant_id, channel_id, id, ${me}, seq, false, created_at
+    from messaging_messages
+    where tenant_id = ${tenantId} and channel_id = ${busyId} and root_id is null
+      and seq between 3001 and ${3000 + MY_MENTIONS}`)
+  await db.execute(
+    sql`analyze messaging_messages, messaging_thread_members, messaging_reactions, messaging_mentions`
+  )
+  const [long] = rows<{ id: string }>(
+    await db.execute(sql`
+      select id from messaging_messages
+      where tenant_id = ${tenantId} and channel_id = ${busyId} and root_id is null and seq = 1000`)
+  )
+  longRootId = long?.id ?? ''
+}
+
 beforeAll(async () => {
   let t = performance.now()
   const lap = (what: string) => {
@@ -270,6 +352,8 @@ beforeAll(async () => {
   }
   await seed()
   lap('seed')
+  await seedConversations()
+  lap('seed conversations')
   // The app is built at its first request: not part of what is timed.
   await request('/api/messaging/channels', { headers }, { env })
   // Every statement the app's handle runs, scoped ones and transactions' included.
@@ -383,5 +467,82 @@ describe('a channel with a year of messages', () => {
       body: 'one more',
     })
     expectBounded(queries, 1)
+  })
+})
+
+describe('threads, reactions and mentions on top of it', () => {
+  const before = `before=${BUSY_MESSAGES + 1}`
+
+  it('R1 R2 R3: a page costs the same number of queries for 5 messages as for 50', async () => {
+    const path = `/channels/${busyId}/messages?${before}`
+    const few = await measure<MessagePage>('page of 5', `${path}&limit=5`)
+    const many = await measure<MessagePage>('page of 50', `${path}&limit=${PAGE}`)
+    expect(many.answer.items).toHaveLength(PAGE)
+    for (const message of many.answer.items) {
+      expect(message.thread?.replyCount).toBe(REPLIES_EACH)
+      expect(message.reactions.map(r => [r.count, r.names.length])).toEqual([
+        [REACTORS, 10],
+        [REACTORS, 10],
+      ])
+      expect(message.mentions).toHaveLength(2)
+    }
+    expect(many.count).toBe(few.count)
+    expectBounded(many.queries, PAGE + 1)
+    for (const q of many.queries)
+      expect(rowsRead(q, 'messaging_reactions'), q.text).toBeLessThanOrEqual(PAGE * REACTORS * 2)
+  })
+
+  it.each([
+    ['newest', '', LONG_THREAD - PAGE + 1],
+    ['middle', `?around=${LONG_THREAD / 2}`, LONG_THREAD / 2 - PAGE / 2],
+    ['start', '?after=0', 1],
+  ])('R1: the %s of a 10,000-reply thread reads one page', async (label, query, first) => {
+    const { answer, queries } = await measure<ThreadPage>(
+      `thread, ${label}`,
+      `/channels/${busyId}/messages/${longRootId}/thread${query}`
+    )
+    expect(answer.items).toHaveLength(PAGE)
+    expect(answer.items[0]?.seq).toBe(first)
+    expectBounded(queries, PAGE + 1)
+  })
+
+  it('R3: the Mentions list reads one page of messages', async () => {
+    const few = await measure<MentionListResponse>('mentions, 5', '/mentions?pageSize=5')
+    const many = await measure<MentionListResponse>('mentions, 50', '/mentions?pageSize=50')
+    expect(many.answer.pagination.total).toBe(MY_MENTIONS)
+    expect(many.answer.unreadCount).toBe(MY_MENTIONS)
+    expect(many.answer.items).toHaveLength(50)
+    expect(many.count).toBe(few.count)
+    expectBounded(many.queries, 51)
+  })
+
+  it('R13: the Threads list reads no more than the caller’s threads', async () => {
+    const few = await measure<ThreadListResponse>('threads, 5', '/threads?pageSize=5')
+    const many = await measure<ThreadListResponse>('threads, 50', '/threads?pageSize=50')
+    const mine = THREADED + 1 + MY_THREADS
+    expect(many.answer.pagination.total).toBe(mine)
+    expect(many.answer.items).toHaveLength(50)
+    expect(many.count).toBe(few.count)
+    for (const q of many.queries) {
+      expect(scansWholeTable(q, 'messaging_messages'), q.text).toBe(false)
+      expect(rowsRead(q, 'messaging_messages'), q.text).toBeLessThanOrEqual(mine)
+    }
+  })
+
+  it('R11: says who may use @channel counting at most 51 members of each channel', async () => {
+    // Someone else's channels, so nothing but the count settles it.
+    const mine = headers
+    headers = sessionCookieHeader(await createTestSession(db, userIds[1] as string, tenantId))
+    const { answer, queries } = await measure<ChannelListResponse>(
+      'channel list, not the creator',
+      '/channels'
+    )
+    headers = mine
+    expect(answer.items.length).toBeGreaterThan(300)
+    expect(answer.items.every(c => c.kind === 'dm' || !c.canMentionChannel)).toBe(true)
+    for (const q of queries)
+      expect(rowsRead(q, 'messaging_channel_members'), q.text).toBeLessThanOrEqual(
+        answer.items.length * 52
+      )
   })
 })

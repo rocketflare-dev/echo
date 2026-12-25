@@ -35,8 +35,8 @@ EMAIL_SENDER = "resend"                # resend | cloudflare (docs/DEPLOY.md § 
                                        # resend: the RESEND_API_KEY Worker secret.
                                        # cloudflare: the [[send_email]] block below, no key. Never both: no fallback.
 TENANCY_MODE = "multi"                 # multi | single   (docs/CONCEPTS.md → Tenancy)
-SIGNUP_MODE = "invite_only"            # open | invite_only | approval
-#   TENANT_CREATION = "admin_only"     # self_service (default) | admin_only: only a global admin creates an organisation by hand
+SIGNUP_MODE = "approval"               # open | invite_only | approval (docs/app/joining.md)
+TENANT_CREATION = "admin_only"         # self_service (default) | admin_only: only a global admin creates an organisation by hand
 # TENANT_SCOPE_MODE = "off"            # off | enforce    (docs/RLS.md; unset: enforce for "multi", off for "single")
 DATABASE_DRIVER = "neon"               # neon | postgres (docs/DEPLOY.md § Database driver). Missing = postgres.
                                        # neon: the DATABASE_URL Worker secret (pooled Neon URI), no Hyperdrive.
