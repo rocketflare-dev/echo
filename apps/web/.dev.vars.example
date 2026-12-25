@@ -177,6 +177,12 @@ OTEL_EXPORTER_OTLP_HEADERS=
 # Link-out for `traces show`: {traceId} is substituted.
 OBSERVABILITY_TRACE_URL=
 
+# houston (docs/app/houston.md): logs, spans and metrics, without content. The tomls carry the
+# endpoint, so a key here sends this machine's traffic to the live houston: leave it blank.
+HOUSTON_API_KEY=
+# HOUSTON_ENABLED=false sends nothing with the key set, HOUSTON_DB_QUERY_TEXT=false drops the SQL
+# text, HOUSTON_METRICS=false sends no metrics.
+
 # Echo's browser notifications: the P-256 private key the server signs push messages with, as a JWK,
 # base64url-encoded. Blank = nobody is notified. A new key signs every browser up again. Generate:
 # node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(k=>crypto.subtle.exportKey('jwk',k.privateKey)).then(j=>console.log(Buffer.from(JSON.stringify(j)).toString('base64url')))"

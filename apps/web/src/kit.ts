@@ -34,6 +34,12 @@ import { CHAT_ON } from './chat-switch'
 import { type AppConfig, loadConfig } from './config'
 import { registeredSchema } from './db/registered-schema'
 import type { AppBindings } from './env'
+import {
+  dbInstrumentationFor,
+  telemetryFor,
+  tracedSelf,
+  withRunTraceparent,
+} from './observability/houston'
 import { type AppUnit, serverUnits } from './units/server'
 
 /**
@@ -100,12 +106,19 @@ export const kit = {
    * because the Workflow class `worker.ts` builds from this host is part of `AppBindings`' own type
    * (`AGENT_RUN_WORKFLOW`): inferred, it would be circular.
    */
-  platform: (env: AppBindings, config: AppConfig): Platform =>
-    platformWithContracts(cloudflarePlatform(env, config), contracts),
+  platform: (env: AppBindings, config: AppConfig): Platform => {
+    const platform = platformWithContracts(
+      cloudflarePlatform(tracedSelf(env, config), config),
+      contracts
+    )
+    // Echo: logs and spans go to houston too (`observability/houston.ts`; nothing without its key).
+    const telemetry = telemetryFor(config)
+    return telemetry ? { ...withRunTraceparent(platform, config), telemetry } : platform
+  },
   /**
    * A database handle for one invocation over the app's whole schema (`db/schema`): the driver
    * `DATABASE_DRIVER` picks, over Hyperdrive.
    */
   database: (env: AppBindings, config: AppConfig) =>
-    cloudflareDatabase(env, config, registeredSchema),
+    cloudflareDatabase(env, config, registeredSchema, { instrument: dbInstrumentationFor(config) }),
 } satisfies CoreHost & EnvHost<AppBindings> & { readonly roles: RoleMatrix }

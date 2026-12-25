@@ -68,6 +68,8 @@ DATA_JURISDICTION = "eu"                 # eu | us | fedramp: where R2, KV and t
                                        # writes it from the database region, identical in both files (docs/DEPLOY.md § Data residency)
 OBSERVABILITY_CAPTURE_CONTENT = "false"  # Tracing: "true" records prompts/completions/tool I/O in the export AND ai_spans
 OBSERVABILITY_SPAN_RETENTION_DAYS = "14"   # Tracing: days of ai_spans the nightly prune keeps
+HOUSTON_OTLP_ENDPOINT = "https://houston.rocketflare.dev"  # logs, spans and metrics, without content (docs/app/houston.md); on only with the HOUSTON_API_KEY secret
+HOUSTON_DB_QUERY_TEXT = "true"           # houston: "false" leaves the SQL text (placeholders, never values) off SQL spans
 # Tracing backend — add these to BOTH files when you pick one (docs/DEPLOY.md § Tracing):
 #   OBSERVABILITY_PRESET = "langfuse"    # langfuse | phoenix | generic (unset + Langfuse keys = langfuse)
 #   OTEL_EXPORTER_OTLP_ENDPOINT = "https://…"   # unset + Langfuse keys = <LANGFUSE_BASE_URL>/api/public/otel

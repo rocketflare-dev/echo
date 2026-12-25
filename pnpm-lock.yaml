@@ -176,6 +176,9 @@ importers:
       '@neondatabase/serverless':
         specifier: ^1.2.0
         version: 1.2.0
+      '@rocketflare/houston-otel':
+        specifier: 0.4.0
+        version: 0.4.0(hono@4.13.16)(pino@10.4.0)
       '@rocketflare/kit-agents':
         specifier: workspace:*
         version: link:../../packages/kit-agents
@@ -2293,6 +2296,18 @@ packages:
   '@protobuf-ts/protoc@2.11.1':
     resolution: {integrity: sha512-mUZJaV0daGO6HUX90o/atzQ6A7bbN2RSuHtdwo8SSF2Qoe3zHwa4IHyCN1evftTeHfLmdz+45qo47sL+5P8nyg==}
     hasBin: true
+
+  '@rocketflare/houston-otel@0.4.0':
+    resolution: {integrity: sha512-YITUWrA88/OSx9AcH5RyixpWSvsg8RZsAk1RKkxxAFUWW07e0eeo0Ehk6t0LJzheibS1tbbs1VsV0Nw0Whja5Q==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      hono: ^4.6.0
+      pino: '>=9'
+    peerDependenciesMeta:
+      hono:
+        optional: true
+      pino:
+        optional: true
 
   '@rolldown/binding-android-arm-eabi@1.2.16':
     resolution: {integrity: sha512-ia3DwAs0OsMGS7+IConptSiyk9pEXkOx/AbJ2n/lAGxH3QkWQus1t8d7gnAT38FCU2sQu8lUbeR6AiZFv4JxaA==}
@@ -5863,6 +5878,11 @@ snapshots:
   '@poppinss/exception@1.2.3': {}
 
   '@protobuf-ts/protoc@2.11.1': {}
+
+  '@rocketflare/houston-otel@0.4.0(hono@4.13.16)(pino@10.4.0)':
+    optionalDependencies:
+      hono: 4.13.16
+      pino: 10.4.0
 
   '@rolldown/binding-android-arm-eabi@1.2.16':
     optional: true

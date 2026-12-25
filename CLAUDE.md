@@ -18,6 +18,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
   (`docs/design/02-shape.md`, "Private conversations and search")
 - Production only, no staging. Publishing a GitHub Release deploys it: `docs/app/releasing.md`. The Worker runs beside the
   database in London and reaches Neon through Hyperdrive (`echo-production`, the `postgres` driver)
+- Logs, spans and metrics go to houston when `HOUSTON_API_KEY` is set, all through the allowlist in
+  `apps/web/src/observability/houston-filter.ts`: nothing a person typed or named may leave. After changing a log line,
+  regenerate its list (`docs/app/houston.md`)
 - Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`: `docs/app/notifications.md`
 - `apps/web/src/ui/App.tsx` and `pages/Profile.tsx` draw what a unit adds through the extensions `app.root` and
   `account.sections`

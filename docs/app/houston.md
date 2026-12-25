@@ -1,0 +1,44 @@
+# houston: logs, traces and metrics
+
+With the secret `HOUSTON_API_KEY` set, the live Worker posts its logs, spans and metrics to houston
+(`HOUSTON_OTLP_ENDPOINT` in both tomls) after each response. Without the key nothing is sent. The code
+is `apps/web/src/observability/`; the client is `@rocketflare/houston-otel`.
+
+houston is read by people who are not in Echo's private conversations. So every POST to it is rebuilt
+from an allowlist in `houston-filter.ts`, the one way out: a field nobody listed is dropped, and a
+listed one leaves only in the shape listed with it.
+
+## What is sent
+
+- One span a request, cron tick, queue batch, relayed job and Workflow step: route template, method,
+  status, duration, request id, workspace id
+- One span a SQL statement: operation, table, row count and the text with placeholders
+- One span a model or tool call: model, token counts, agent, and the tool if it is one Echo has
+- Log lines at `LOG_LEVEL` and above, with their ids, counts and states
+- Errors: type, code, SQLSTATE and the places in the code from the stack
+- Metrics made from the spans: durations, tokens and cost
+
+## What never is
+
+Message text, searches, questions and answers, names of people, channels and files, email addresses,
+notification text and push addresses, tokens, cookies, paths and query strings. An error's message is
+never sent either, since it can quote any of them: it reads `message withheld`. The full line is in
+Cloudflare's own Workers Logs, found by the request id.
+
+## Adding a log line
+
+A log message is sent only if it is written out in the source, so put values in the fields, not in the
+message. The list of messages (`log-messages.ts`) is generated: after adding, changing or merging a log
+line, or a kit upgrade, run
+`pnpm test config tests/config/houston-log-messages.test.ts -u`; the gate fails until then. A new field
+is dropped until it is listed in `houston-filter.ts`: list ids, counts and names the code gives, never
+anything a person typed. The same goes for a new tool of an agent's (`TOOLS`).
+
+The tests are `tests/config/houston-filter.test.ts` and `tests/messaging/api/houston.test.ts`, which
+uses the app with a mark in every word typed and looks for it in everything posted.
+
+## Turning it off
+
+Set `HOUSTON_ENABLED = "false"` in `[vars]` and release, or delete the secret, which acts at once.
+`HOUSTON_DB_QUERY_TEXT = "false"` drops only the SQL text, and `HOUSTON_METRICS = "false"` only the
+metrics.
