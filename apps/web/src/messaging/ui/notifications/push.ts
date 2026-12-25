@@ -10,6 +10,7 @@ import { api } from '@rocketflare/kit-sdk/ui-kit'
 import {
   notificationSettingsSchema,
   type RegisterDevice,
+  testTag,
 } from '@rocketflare/shared/notifications/index'
 import { recall, remember } from '../remember'
 
@@ -113,6 +114,53 @@ export async function turnOff() {
     await api.post(`${NOTIFICATIONS_API}/devices/remove`, { endpoint: subscription.endpoint })
   } finally {
     await subscription.unsubscribe()
+  }
+}
+
+/** The computer or phone itself, whose own settings can hide what the browser was sent. */
+export function hiddenBy(): string {
+  const { userAgent } = navigator
+  if (/iPad|iPhone|iPod/.test(userAgent))
+    return 'In Settings, open Notifications, then Echo, and allow them. Check that Focus is off.'
+  if (/Macintosh/.test(userAgent))
+    return 'In System Settings, open Notifications, then your browser, and allow them. Check that Focus is off.'
+  if (/Windows/.test(userAgent))
+    return 'In Settings, open System, then Notifications, and turn on your browser. Check that Do not disturb is off.'
+  return "Allow notifications for your browser in this device's settings, and check that Do not disturb is off."
+}
+
+const TEST_WAIT_MS = 20_000
+
+/** Sends a test here. `true` once this browser has it; `false` when it has not come in time. */
+export async function testDevice(): Promise<boolean> {
+  const subscription = await heldSubscription()
+  if (!subscription) throw new Error('This browser is not signed up')
+  // The worker may be the one of an earlier release, which does not answer.
+  await (await navigator.serviceWorker.getRegistration())?.update?.().catch(() => {})
+  const nonce = crypto.randomUUID()
+  const { serviceWorker } = navigator
+  const waiting = new AbortController()
+  const arrived = new Promise<boolean>(resolve => {
+    serviceWorker.addEventListener(
+      'message',
+      ({ data }: MessageEvent) => {
+        if (data?.type === 'echo:arrived' && data.tag === testTag(nonce)) resolve(true)
+      },
+      { signal: waiting.signal }
+    )
+    serviceWorker.startMessages?.()
+    const timer = setTimeout(() => resolve(false), TEST_WAIT_MS)
+    waiting.signal.addEventListener('abort', () => clearTimeout(timer))
+  })
+  try {
+    await api.post(
+      `${NOTIFICATIONS_API}/test`,
+      { endpoint: subscription.endpoint, nonce },
+      { showErrorToast: false }
+    )
+    return await arrived
+  } finally {
+    waiting.abort()
   }
 }
 

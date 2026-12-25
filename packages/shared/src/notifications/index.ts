@@ -6,6 +6,7 @@
  *   PUT    /channels/:id/notify         `setChannelNotifySchema` → `channelSchema`; 403 `not_in_channel`
  *   POST   /notifications/devices       `registerDeviceSchema` → 204, new or already there
  *   POST   /notifications/devices/remove  `removeDeviceSchema` → 204, there or not
+ *   POST   /notifications/test          `testDeviceSchema` → 202; 404 for a browser that is not the caller's
  *
  * What notifies a person, their own messages never:
  * - every message of a direct message, replies in its threads included, unless they muted it
@@ -92,6 +93,11 @@ export const registerDeviceSchema = z.object({
 export type RegisterDevice = z.infer<typeof registerDeviceSchema>
 export const removeDeviceSchema = z.object({ endpoint: endpointSchema })
 export type RemoveDevice = z.infer<typeof removeDeviceSchema>
+
+/** Sends one notification to the caller's own browser. The page knows its arrival by `testTag(nonce)`. */
+export const testDeviceSchema = removeDeviceSchema.extend({ nonce: z.uuid() })
+export type TestDevice = z.infer<typeof testDeviceSchema>
+export const testTag = (nonce: string) => `test:${nonce}`
 
 /** What the service worker receives, encrypted for that one browser. */
 export const pushPayloadSchema = z.object({

@@ -19,13 +19,14 @@ import {
 } from '@rocketflare/kit-testkit/integration'
 import { channelSchema } from '@rocketflare/shared/channels/index'
 import { sentMessageSchema } from '@rocketflare/shared/messages/index'
-import { PUSH_MESSAGE_JOB } from '@rocketflare/shared/messaging/index'
+import { PUSH_MESSAGE_JOB, PUSH_TEST_JOB } from '@rocketflare/shared/messaging/index'
 import {
   type NotifyLevel,
   notificationSettingsSchema,
   openMessagePath,
   type PushPayload,
   pushPayloadSchema,
+  testTag,
 } from '@rocketflare/shared/notifications/index'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -729,6 +730,21 @@ describe('the push service', () => {
     expect(toBase64Url(body)).toBe(
       'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN'
     )
+  })
+
+  it('R1: a test reaches the one browser its owner names, and nobody else’s', async () => {
+    const r = await room()
+    const { ben, cat } = r.devices
+    const nonce = crypto.randomUUID()
+    const ask = (who: Person, on: Browser) =>
+      api(who, 'POST', '/notifications/test', { endpoint: on.endpoint, nonce })
+    expect((await ask(r.cat, ben)).status).toBe(404)
+    expect((await ask(r.ben, ben)).status).toBe(202)
+    await runQueuedJobs(env, db, PUSH_TEST_JOB)
+    expect(await received(ben, cat)).toEqual([
+      [expect.objectContaining({ title: 'Echo', tag: testTag(nonce) })],
+      [],
+    ])
   })
 
   it('R1: a browser the service no longer knows is forgotten; a refusal is not retried', async () => {

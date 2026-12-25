@@ -26,17 +26,23 @@ function payload(data) {
   return { title: 'Echo', body: 'New message' }
 }
 
+/** The settings page waits for its test: the browser got it, whatever the computer shows. */
+async function arrived(tag) {
+  const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  for (const tab of tabs) tab.postMessage({ type: 'echo:arrived', tag })
+}
+
 self.addEventListener('push', event => {
   const { title, body, tag, url } = payload(event.data)
-  event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      tag: typeof tag === 'string' ? tag : undefined,
-      icon: '/icon-192.png',
-      badge: '/badge-96.png',
-      data: { url: appPath(url) },
-    })
-  )
+  const shown = self.registration.showNotification(title, {
+    body,
+    tag: typeof tag === 'string' ? tag : undefined,
+    icon: '/icon-192.png',
+    badge: '/badge-96.png',
+    data: { url: appPath(url) },
+  })
+  const isTest = typeof tag === 'string' && tag.startsWith('test:')
+  event.waitUntil(isTest ? shown.then(() => arrived(tag)) : shown)
 })
 
 /** The tab in front, or any of Echo's, is told where to go: it gets there without a reload. */

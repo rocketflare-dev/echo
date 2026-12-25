@@ -8,6 +8,7 @@ import {
   MESSAGING_ID,
   messagingShared,
   PUSH_MESSAGE_JOB,
+  PUSH_TEST_JOB,
 } from '@rocketflare/shared/messaging/index'
 import { messageFileTarget } from './server/files/target'
 import { deleteUnsentFiles } from './server/files/unsent'
@@ -30,6 +31,7 @@ export const messaging = defineDomain({
       () => import('./server/notifications/job'),
       'handlePushMessage'
     ),
+    [PUSH_TEST_JOB]: lazyHandler(() => import('./server/notifications/job'), 'handlePushTest'),
   },
   // Hourly, with the kit's own hourly run.
   scheduledTasks: { '16 * * * *': [deleteUnsentFiles, indexDueThreads] },

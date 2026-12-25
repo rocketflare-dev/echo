@@ -1,5 +1,5 @@
 /** `/api/messaging`, notifications: the paths in `@rocketflare/shared/notifications/index`. */
-import { createRouter, requestCtx, validate } from '@rocketflare/kit-sdk/http'
+import { createRouter, rateLimit, requestCtx, validate } from '@rocketflare/kit-sdk/http'
 import {
   type RegisterDevice,
   type RemoveDevice,
@@ -7,6 +7,8 @@ import {
   removeDeviceSchema,
   type SetChannelNotify,
   setChannelNotifySchema,
+  type TestDevice,
+  testDeviceSchema,
   type UpdateNotificationSettings,
   updateNotificationSettingsSchema,
 } from '@rocketflare/shared/notifications/index'
@@ -15,6 +17,7 @@ import {
   registerDevice,
   removeDevice,
   setChannelNotify,
+  testDevice,
   updateSettings,
 } from './service'
 
@@ -59,5 +62,16 @@ notificationsRouter.post(
     const ctx = requestCtx(c)
     await removeDevice(ctx, ctx.valid<RemoveDevice>('json'))
     return c.body(null, 204)
+  }
+)
+
+notificationsRouter.post(
+  '/notifications/test',
+  rateLimit({ name: 'push-test', limit: 10, window: 60 }),
+  validate('json', testDeviceSchema),
+  async c => {
+    const ctx = requestCtx(c)
+    await testDevice(ctx, ctx.valid<TestDevice>('json'))
+    return c.body(null, 202)
   }
 )

@@ -10,8 +10,12 @@
 import { tenantDatabase } from '@rocketflare/kit-sdk/db'
 import { type JobCtx, type JobHandler, jobCtx } from '@rocketflare/kit-sdk/jobs'
 import { tenants, users } from '@rocketflare/kit-sdk/schema-symbols'
-import { PUSH_MESSAGE_JOB, type PushMessagePayload } from '@rocketflare/shared/messaging/index'
-import { isPushEndpoint } from '@rocketflare/shared/notifications/index'
+import {
+  PUSH_MESSAGE_JOB,
+  type PUSH_TEST_JOB,
+  type PushMessagePayload,
+} from '@rocketflare/shared/messaging/index'
+import { isPushEndpoint, openMessagePath, testTag } from '@rocketflare/shared/notifications/index'
 import { and, asc, eq } from 'drizzle-orm'
 import {
   messagingChannels,
@@ -105,7 +109,7 @@ type Outcome = 'sent' | 'gone' | 'retry' | 'refused'
 
 async function deliver(
   ctx: JobCtx,
-  device: Device,
+  device: Pick<Device, 'endpoint' | 'p256dh' | 'auth'>,
   payload: Uint8Array<ArrayBuffer>,
   key: PushKey
 ): Promise<Outcome> {
@@ -219,4 +223,27 @@ export const handlePushMessage: JobHandler<typeof PUSH_MESSAGE_JOB> = async (job
       { delaySeconds }
     )
     .catch(() => ctx.logger.warn('messaging: a notification retry could not be queued'))
+}
+
+/** `messaging.push-test`: tried once. The person is watching, and presses again. */
+export const handlePushTest: JobHandler<typeof PUSH_TEST_JOB> = async (job, raw) => {
+  const base = jobCtx(raw)
+  const key = pushKey(base.config)
+  const actor = job.actor?.kind === 'person' ? job.actor : null
+  if (!key || !actor?.tenantId) return
+  const { tenantId, userId } = actor
+  const ctx = { ...base, db: tenantDatabase(base.db, tenantId) }
+  const d = messagingPushDevices
+  const [device] = await ctx.db
+    .select()
+    .from(d)
+    .where(and(eq(d.tenantId, tenantId), eq(d.userId, userId), eq(d.id, job.payload.deviceId)))
+  if (!device) return
+  const payload = {
+    title: 'Echo',
+    body: 'Notifications work in this browser.',
+    tag: testTag(job.payload.nonce),
+    url: openMessagePath(tenantId, '/notification-settings'),
+  }
+  await deliver(ctx, device, new TextEncoder().encode(JSON.stringify(payload)), key)
 }

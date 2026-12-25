@@ -11,10 +11,12 @@ import {
   updateNotificationSettingsSchema,
 } from '@rocketflare/shared/notifications/index'
 import { useState } from 'react'
+import { hiddenBy } from './push'
 import {
   type PushState,
   useNotificationSettings,
   useSaveNotificationSettings,
+  useTestDevice,
   useThisBrowser,
 } from './useNotifications'
 
@@ -25,6 +27,37 @@ const SAYS: Record<Exclude<PushState, 'loading' | 'ios'>, string> = {
     "Blocked in your browser's settings. Allow notifications for this site there, then come back.",
   unsupported: "Not supported: this browser can't show notifications.",
   'no-server': "This server can't send notifications.",
+}
+
+/** Tells a notification that never came from one the computer hides. */
+function TestThisBrowser() {
+  const test = useTestDevice()
+  return (
+    <div className="mt-3 space-y-2 border-[color:var(--border-subtle)] border-t pt-3 text-sm">
+      <p className="text-muted">
+        Echo stays quiet about a conversation you have open on screen, even beside another window.
+      </p>
+      <button
+        type="button"
+        className="btn btn-outline btn-sm pointer-coarse:min-h-11"
+        disabled={test.isPending}
+        onClick={() => test.mutate()}
+      >
+        {test.isPending ? 'Sending a test…' : 'Send a test notification'}
+      </button>
+      <div role="status" className="space-y-1">
+        {!test.isPending && test.data === true && (
+          <>
+            <p className="font-medium">It reached this browser.</p>
+            <p>Didn't see it? This device is hiding it. {hiddenBy()}</p>
+          </>
+        )}
+        {!test.isPending && (test.data === false || test.isError) && (
+          <p>It didn't arrive. Turn notifications off and on again here, then send another test.</p>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function ThisBrowser() {
@@ -77,6 +110,7 @@ function ThisBrowser() {
           )}
         </div>
       )}
+      {state === 'on' && <TestThisBrowser />}
       {failed && (
         <p role="alert" className="mt-2 text-sm">
           That didn't work. Try again.

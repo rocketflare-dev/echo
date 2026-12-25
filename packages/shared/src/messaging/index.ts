@@ -68,6 +68,11 @@ export const messagingConfigShape = {
   ),
 }
 
+/** One notification to one browser, asked for by its owner. */
+export const PUSH_TEST_JOB = 'messaging.push-test'
+export const pushTestPayloadSchema = z.object({ deviceId: z.uuid(), nonce: z.uuid() })
+export type PushTestPayload = z.infer<typeof pushTestPayloadSchema>
+
 export const messagingShared = {
   id: MESSAGING_ID,
   label: 'Messaging',
@@ -77,5 +82,6 @@ export const messagingShared = {
     z.object({ type: z.literal(INDEX_THREAD_JOB), payload: indexThreadPayloadSchema }),
     z.object({ type: z.literal(DELETE_FILES_JOB), payload: deleteFilesPayloadSchema }),
     z.object({ type: z.literal(PUSH_MESSAGE_JOB), payload: pushMessagePayloadSchema }),
+    z.object({ type: z.literal(PUSH_TEST_JOB), payload: pushTestPayloadSchema }),
   ],
 } as const satisfies SharedDomain

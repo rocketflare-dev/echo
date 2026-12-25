@@ -12,7 +12,7 @@ import {
 } from '@rocketflare/shared/notifications/index'
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { channelKeys, notificationKeys } from '../query-keys'
-import { deviceState, NOTIFICATIONS_API, pushSupport, turnOff, turnOn } from './push'
+import { deviceState, NOTIFICATIONS_API, pushSupport, testDevice, turnOff, turnOn } from './push'
 
 export function useNotificationSettings(enabled = true) {
   return useQuery({
@@ -65,6 +65,8 @@ export function useThisBrowser({ enabled = true } = {}) {
 
   return { state, on, off, error: settings.error ?? device.error, retry: settings.refetch }
 }
+
+export const useTestDevice = () => useMutation({ mutationFn: testDevice })
 
 function setLevel(queryClient: QueryClient, id: string, notify: NotifyLevel) {
   queryClient.setQueryData<Channel | null>(channelKeys.detail(id), channel =>

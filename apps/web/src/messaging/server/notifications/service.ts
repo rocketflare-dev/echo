@@ -4,11 +4,13 @@
  */
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import { PUSH_TEST_JOB } from '@rocketflare/shared/messaging/index'
 import type {
   NotificationSettings,
   NotifyLevel,
   RegisterDevice,
   RemoveDevice,
+  TestDevice,
   UpdateNotificationSettings,
 } from '@rocketflare/shared/notifications/index'
 import { and, eq } from 'drizzle-orm'
@@ -82,6 +84,18 @@ export async function removeDevice(ctx: RequestCtx, { endpoint }: RemoveDevice) 
   await ctx.db
     .delete(d)
     .where(and(eq(d.tenantId, ctx.tenantId), eq(d.userId, ctx.userId), eq(d.endpoint, endpoint)))
+}
+
+/** The caller's own browser, by its address: anyone else's is the 404 an unknown one gives. */
+export async function testDevice(ctx: RequestCtx, { endpoint, nonce }: TestDevice) {
+  await requireWorkspaceMember(ctx)
+  const d = messagingPushDevices
+  const [device] = await ctx.db
+    .select({ id: d.id })
+    .from(d)
+    .where(and(eq(d.tenantId, ctx.tenantId), eq(d.userId, ctx.userId), eq(d.endpoint, endpoint)))
+  if (!device || !pushKey(ctx.config)) ctx.notFound('This browser is not signed up')
+  await ctx.enqueue({ type: PUSH_TEST_JOB, payload: { deviceId: device.id, nonce } })
 }
 
 export async function setChannelNotify(ctx: RequestCtx, level: NotifyLevel): Promise<Channel> {

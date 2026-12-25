@@ -191,6 +191,32 @@ describe('turning it on in this browser', () => {
       { session }
     )
 
+  it('R1 a test says whether it reached this browser, and what may hide it', async () => {
+    const browser = fakeBrowser({ permission: 'granted', subscribed: true })
+    localStorage.setItem('echo.push', 'on')
+    const fetchMock = stubFetch({
+      ...routes(),
+      [`POST ${API}/test`]: () => new Response(null, { status: 202 }),
+    })
+    page()
+    await userEvent.click(await screen.findByRole('button', { name: 'Send a test notification' }))
+    const { nonce, endpoint } = await waitFor(
+      () => requestBody(fetchMock, `POST ${API}/test`) as { nonce: string; endpoint: string }
+    )
+    expect(endpoint).toBe(ENDPOINT)
+    const tell = (tag: string) =>
+      act(() => {
+        browser.worker.dispatchEvent(
+          new MessageEvent('message', { data: { type: 'echo:arrived', tag } })
+        )
+      })
+    tell('test:another')
+    expect(screen.queryByText('It reached this browser.')).toBeNull()
+    tell(`test:${nonce}`)
+    expect(await screen.findByText('It reached this browser.')).toBeVisible()
+    expect(screen.getByText(/This device is hiding it/)).toBeVisible()
+  })
+
   it('R1 asks the browser only on a click, then subscribes with the server key', async () => {
     const browser = fakeBrowser()
     const fetchMock = stubFetch(routes())
