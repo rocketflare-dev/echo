@@ -1,14 +1,33 @@
 /**
- * @echo: contracts. The assistant, called from a conversation. It has no route: it answers a message
- * sent through `../messages`, and its reply is a message there, with `echo` set.
+ * Echo, the assistant: contracts. It answers a message sent through `../messages`, and its reply is a
+ * message there, with `echo` set. There are two ways to ask it.
+ *
+ * **Ask Echo**, the person's own conversation with it: a direct message (`channelSchema.withEcho`) with
+ * nobody else in it, made on first use, one per person.
+ *
+ *   POST  /direct-messages/echo         → `channelSchema` (200 when it exists, else 201)
+ *   POST  /direct-messages/echo/clear   → 204: every message in it is deleted for good
+ *
+ * - Both are 404 `domain_unavailable` while Ask Echo is off, and so is sending there. It is never in
+ *   `GET /channels`, nor in a list of threads, mentions or search results
+ * - Every message in it asks Echo: one in the conversation starts a thread, and each reply there asks
+ *   again. Echo knows that thread and nothing of the others, so what it is given does not grow
+ * - It reads everything the asker may read, because only they see the answer. Nothing said in it is
+ *   indexed, searched or given as a source
+ *
+ * **@echo**, in any other conversation:
  *
  * - `<@echo>` in a message by a person in the channel or direct message asks it. It replies in that
  *   message's thread. An edit asks nothing
  * - In a thread it has replied in, the person it last answered asks again without the mention, as long
  *   as nobody else has posted since and the message mentions nobody
- * - The reply is saved at once, `thinking`, and filled in later: one per question
  * - It reads public channels and the conversation it was asked in, whoever asked, and only what the
- *   asker may read. Its own messages are never searched, indexed or given as a source
+ *   asker may read
+ *
+ * Either way:
+ *
+ * - The reply is saved at once, `thinking`, and filled in later: one per question
+ * - Its own messages are never searched, indexed or given as a source
  * - Only the asker may open the run behind an answer
  */
 import { z } from 'zod'
@@ -18,8 +37,8 @@ export const ECHO_NAME = 'Echo'
 
 export const ECHO_AGENT = 'messaging.echo'
 export const ECHO_PROMPT = 'messaging-echo'
-/** What @echo may spend for one organisation in a UTC day. Ask Echo has its own: `CHAT_TENANT_DAILY_COST_USD`. */
-export const ECHO_DAILY_COST_USD = 10
+/** What Echo may spend for one organisation in a UTC day, however it is asked. */
+export const ECHO_DAILY_COST_USD = 20
 export const ECHO_SOURCES_MAX = 5
 
 /** Start the run that answers one message. Safe to run twice. */

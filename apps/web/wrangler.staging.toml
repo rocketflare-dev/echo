@@ -47,11 +47,11 @@ CHAT_KNOWLEDGE_TOOLS = "true"          # AI: chat may call its tools, knowledge 
 CHAT_HISTORY_MAX_CHARS = "24000"       # AI: history a chat turn replays; older turns are summarised
 AGENT_INTERRUPT_TIMEOUT = "168 hours"   # Agents (#17): how long a run parked on a human waits (step.waitForEvent timeout)
 AGENT_MAX_ACTIVE_RUNS_PER_TENANT = "50"  # Agents: runs one tenant may have queued/running/parked at once (429 above)
-CHAT_TENANT_DAILY_COST_USD = "10"      # AI: Ask Echo, per organisation per UTC day (@echo has its own $10)
 # Agent budgets — unset = no cap; add to BOTH files to turn one on (docs/CONCEPTS.md §9):
 #   AGENT_RUN_MAX_TOKENS = "200000"       # per run, every call and decision, cached tokens included (meta.budget overrides)
 #   AGENT_RUN_MAX_COST_USD = "1.00"       # per run, priced calls only (meta.budget overrides)
 #   AGENT_TENANT_DAILY_COST_USD = "50"    # per tenant per UTC day, checked at enqueue and per call
+#   CHAT_TENANT_DAILY_COST_USD = "20"     # the kit chat, per tenant per UTC day, checked before a turn
 #   CHAT_USER_DAILY_COST_USD = "2"        # the kit chat, per person per tenant per UTC day
 # Knowledge — unset = 20 candidates, no threshold, no cap; add to BOTH files to set one (docs/CONCEPTS.md §9):
 #   RERANK_CANDIDATES = "50"              # chunks sent to the reranker (5-100, default 20); more = slower

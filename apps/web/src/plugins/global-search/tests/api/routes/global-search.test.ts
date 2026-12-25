@@ -40,6 +40,7 @@ import {
   type SearchProvider,
   setExtraProvidersForTests,
 } from '@rocketflare/plugin-global-search/public'
+import { globalSearchEngine } from '@rocketflare/plugin-global-search/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 /** What the registry adds on top of the installed plugins' contributions (`setExtraProvidersForTests`). */
@@ -71,6 +72,14 @@ async function search(headers: Record<string, string>, params: Record<string, st
   expect(res.status).toBe(200)
   return json<GlobalSearchResult>(res)
 }
+
+/**
+ * The engine's chats provider, which Echo leaves out while the kit's Chat is off
+ * (`../../../server.ts`): added back where a test is about it, so it stays right for its return.
+ */
+const chats = globalSearchEngine.extensions['global-search.providers'].filter(
+  p => p.id === 'global-search:chats'
+)
 
 function acme(
   over: Partial<SearchProvider> & Pick<SearchProvider, 'id' | 'search'>
@@ -196,6 +205,7 @@ describe('the search route', () => {
   })
 
   it('narrows to the kinds asked for', async () => {
+    extra.contributions = chats
     const out = await search(memberCookie, { q: 'heron', kinds: 'chat' })
     expect(out.items.length).toBeGreaterThan(0)
     expect(out.items.every(h => h.kind === 'chat')).toBe(true)
@@ -253,6 +263,7 @@ describe('entities by name', () => {
   })
 
   it("finds the reader's own chats and never a colleague's, owner or not", async () => {
+    extra.contributions = chats
     const owner = await search(ownerCookie, { q: `heron`, kinds: 'chat' })
     expect(owner.items.map(h => h.title)).toEqual([`Heron plans ${TAG}`])
     expect(owner.items[0]?.href).toMatch(/^\/chat\/[0-9a-f-]+$/)
@@ -272,6 +283,7 @@ describe('tenant isolation', () => {
   })
 
   it("never shows one organisation's members or chats to another", async () => {
+    extra.contributions = chats
     const mine = await search(ownerCookie, { q: 'zebedee' })
     expect(mine.items.map(h => h.title)).toContain(MEMBER_NAME)
     expect(mine.items.map(h => h.title)).not.toContain(OUTSIDER_NAME)
@@ -284,6 +296,7 @@ describe('tenant isolation', () => {
   })
 
   it("never shows a person's chats from their OTHER organisation", async () => {
+    extra.contributions = chats
     // One person, a member of both organisations, with a chat in each: the user predicate alone
     // would offer both; the tenant predicate keeps each where it was started.
     const both = await createTestUser(db)
@@ -349,6 +362,7 @@ describe('providers registered through extensions', () => {
     const seen: { tenantId: string; userId: string; actor: unknown }[] = []
     extra.sources = ['acme']
     extra.contributions = [
+      ...chats,
       acme({
         id: 'acme:tickets',
         kinds: [{ kind: 'ticket', label: 'Tickets', badge: 'ticket', tone: 'warning', order: 20 }],
@@ -506,6 +520,7 @@ describe('providers registered through extensions', () => {
   // The host's REAL installed set (whatever plugins this app has): a plugin whose registration the
   // registry would refuse at request time fails the host's gate here first.
   it('every installed provider parses, this plugin’s own three among them', async () => {
+    extra.contributions = chats
     const { installedProviders } = await import('@rocketflare/plugin-global-search/public')
     const ids = installedProviders(makeJobCtx({ db })).map(p => p.id)
     expect(ids).toEqual(

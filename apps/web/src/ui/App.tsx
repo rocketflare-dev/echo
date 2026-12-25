@@ -129,9 +129,6 @@ const ReactQueryDevtools =
       )
     : null
 
-// The `ask-echo` domain's id, written out: the app's shell imports no domain.
-const ASK_ECHO_GUARD = [{ domain: 'ask-echo' }, CHAT_GUARD] as const
-
 /**
  * Routes contributed by the units (installed plugins and the app's domains), for one tier. Rendered from the SAME `RequireGuard`
  * the nav item uses, so a plugin link can no more point at a page its reader cannot open than a
@@ -273,12 +270,12 @@ const SHELL_ROUTES = (
   <>
     <Route path="/profile" element={<Profile />} />
     <Route path="/notifications" element={<Notifications />} />
-    {/* Ask Echo. Not found where the workspace has turned the `ask-echo` domain off. */}
+    {/* Off until Stage 5 (`chat-switch.ts`): `/chat` and every old link fall to the not-found page. */}
     {CHAT_ON && (
       <Route
         path="/chat/:conversationId?"
         element={
-          <RequireGuard guard={ASK_ECHO_GUARD} fallback={<NotFound />}>
+          <RequireGuard guard={CHAT_GUARD}>
             <ChatPage />
           </RequireGuard>
         }

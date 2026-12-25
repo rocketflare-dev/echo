@@ -5,7 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
-- Ask Echo: ask a question and get an answer from the messages you can read, with links to them
+- Ask Echo: a direct message with Echo. Each question starts a thread, and the answer comes from the messages you can
+  read, with links to them. Clear deletes the conversation
 - @echo: mention it in a channel, thread or direct message and it replies in the thread. It uses only public channels and
   the conversation it was asked in. Settings, Domains turns both off for a workspace
 - Fixed: a picture waiting to be sent shows its preview

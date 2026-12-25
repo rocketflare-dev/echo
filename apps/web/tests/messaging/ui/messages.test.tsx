@@ -60,6 +60,7 @@ const channel = (patch: Partial<Channel> = {}): Channel => ({
   unreadMentions: 0,
   canMentionChannel: true,
   notify: 'mentions',
+  withEcho: false,
   people: [],
   ...patch,
 })

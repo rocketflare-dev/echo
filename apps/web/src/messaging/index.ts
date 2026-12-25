@@ -11,7 +11,6 @@ import {
   PUSH_MESSAGE_JOB,
   PUSH_TEST_JOB,
 } from '@rocketflare/shared/messaging/index'
-import { askEchoTools } from './server/assistant/tools'
 import { echoAgent } from './server/echo/agent'
 import { echoPrompt } from './server/echo/prompt'
 import { echoRunSettled } from './server/echo/settled'
@@ -28,9 +27,6 @@ export const messaging = defineDomain({
   dependsOn: ['ask-echo'],
   mounts: [['/api/messaging', messagingRouter]],
   // Ask Echo's search, for the chat alone (docs/app/chat.md).
-  tools: askEchoTools,
-  knowledgeDescription:
-    'Conversations in Echo channels and direct messages, which are searched and linked with `messaging_search_messages`, not with this tool.',
   uploadTargets: [messageFileTarget],
   agents: { [ECHO_AGENT]: echoAgent },
   prompts: { [ECHO_PROMPT]: echoPrompt },

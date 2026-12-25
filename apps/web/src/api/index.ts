@@ -70,9 +70,7 @@ import { wsRouter } from '@rocketflare/kit-core/realtime/ws-router'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { assertMcpPrompts, mcpDeploymentGate, mcpRouter } from '@rocketflare/kit-mcp/mcp-router'
 import { oauthRouter, wellKnownRouter } from '@rocketflare/kit-mcp/oauth-router'
-import { extensionSources } from '@rocketflare/kit-sdk/units'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
-import { every } from 'hono/combine'
 import { kit } from '../kit'
 import type { AppUnit } from '../units/server'
 import { APP_CSP_SOURCES } from './csp-sources'
@@ -275,9 +273,6 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   // authentication. Its own rate limit (per endpoint and IP), body cap and flag gate run in the
   // service, and every miss is one 404 (`routes/integrations-hooks.ts`).
   app.route('/api/hooks/integrations', integrationsHooksRouter)
-  // The door of any unit that says chat is part of it (`app.chat-door`): 404 `domain_unavailable`
-  // where that unit is turned off, or closed to the person.
-  const chatDoor = every(...extensionSources({ units }, 'app.chat-door').map(unitDoorMiddleware))
   const mounts: readonly (readonly [string, MountedRouter, MiddlewareHandler?, string?])[] = [
     ['/api/me', meRouter],
     ['/api/tenant', tenantRouter],
@@ -314,8 +309,8 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
     // list is the enumerable auth surface.
     ...(units.some(u => u.id === KIT_UNIT_IDS.chat)
       ? ([
-          ['/api/chat', chatRouter, chatDoor],
-          ['/api/agui', aguiRouter, chatDoor],
+          ['/api/chat', chatRouter],
+          ['/api/agui', aguiRouter],
         ] as const)
       : []),
     ['/api/agents', agentsRouter],

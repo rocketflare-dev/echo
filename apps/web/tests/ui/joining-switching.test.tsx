@@ -35,6 +35,7 @@ function channel(n: number, name: string): Channel {
     unreadMentions: 0,
     canMentionChannel: true,
     notify: 'mentions',
+    withEcho: false,
     people: [],
   }
 }

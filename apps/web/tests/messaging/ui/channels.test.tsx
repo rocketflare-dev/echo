@@ -45,6 +45,7 @@ function channel(n: number, over: Partial<Channel> = {}): Channel {
     unreadMentions: 0,
     canMentionChannel: true,
     notify: 'mentions',
+    withEcho: false,
     people: [],
     ...over,
   }

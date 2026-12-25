@@ -38,6 +38,7 @@ import {
   requireWorkspaceMember,
 } from '../access'
 import { joinAccessGroup, removeFromChannel } from '../access-group'
+import { isEchoConversation } from '../echo/conversation'
 import { mentionableChannels } from '../mentions/permission'
 import { nudgeMembership, nudgeMentioned, nudgeThreadsOf } from '../nudges'
 import { otherPeople } from '../places'
@@ -75,6 +76,7 @@ function toChannel(
   return {
     id: channel.id,
     kind: channel.kind,
+    withEcho: isEchoConversation(channel),
     name: channel.name,
     createdByUserId: channel.createdByUserId,
     createdAt: channel.createdAt,

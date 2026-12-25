@@ -21,6 +21,7 @@
  * - Anyone in a public or private channel may add people. Only a private channel's creator removes
  *   people or, once the creator has left it, whoever has been in it longest. Nobody removes
  *   themselves that way: they leave
+ * - The conversation with Echo is served by its own two routes (`../at-echo`)
  * - A direct message has a fixed set of people: nobody is added, removed, or leaves
  */
 import { paginatedResponse, paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
@@ -78,6 +79,8 @@ export const channelSchema = z.object({
   canMentionChannel: z.boolean(),
   /** What notifies the caller here; `mentions` until they change it, and for someone not in it. */
   notify: notifyLevelSchema,
+  /** The caller's own conversation with Echo (`../at-echo`): a direct message with nobody in `people`. */
+  withEcho: z.boolean(),
   /** The other people in a direct message; empty for a channel. */
   people: z.array(personSchema),
 })
