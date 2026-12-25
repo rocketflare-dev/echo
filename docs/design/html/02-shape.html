@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="generator" content="rocketflare design-docs">
-<title>Shape · Rocketflare design</title>
+<title>Shape · Echo design</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Variable:wght@400;600;700&amp;family=JetBrains+Mono+Variable:wght@400;600;700&amp;display=swap">
@@ -15,7 +15,7 @@
 <div class="shell">
   <aside class="rail">
     <div class="rail-inner">
-      <a class="brand" href="index.html"><img src="logo.svg" alt="" width="30" height="30"><span>Rocketflare<small>Design</small></span></a>
+      <a class="brand" href="index.html"><img src="logo.svg" alt="" width="30" height="30"><span>Echo<small>Design</small></span></a>
       <nav aria-label="Design pages">
         <ul>
           <li><a href="index.html">Destination</a></li>
@@ -114,6 +114,9 @@ to get one. Invited people join the workspace that invited them, with no approva
 <tr><td>Open sign-up</td><td>abuse limits, billing</td><td>rejected for now</td></tr>
 </tbody>
 </table></div>
+<p><strong>One approval per company</strong> (owner, 2026-12-25): approving the first person from a company ties their workspace to
+their email domain. Colleagues with a verified address on that domain then join it as members, without waiting.
+Public domains such as gmail.com never count. Someone removed from the workspace is not added back.</p>
 <p><strong>Rocketflare staff</strong> skip the request: a verified <code>@rocketflare.dev</code> sign-in joins the Rocketflare workspace
 as a member. The kit does this only for a single workspace, so Echo adds the step. Someone removed from the
 workspace is not added back.</p>
@@ -125,8 +128,9 @@ remembers it by id: its short name can change.</li>
 </ul>
 <p><strong>Sign-in:</strong> Google for everyone, with email links for people without a Google account. Rejected: email links
 alone. <code>ALLOWED_EMAIL_DOMAINS</code> stays empty, because it would shut out every other workspace.</p>
-<p>Echo gets its own Google client, open to outside accounts. Rocketcrm&#39;s is not reused: its consent screen and
-return addresses belong to that app.</p>
+<p>Echo reuses the Google client that Houston and rocketcrm use, with Echo&#39;s return addresses added. Decided by the
+owner on 2026-12-25, replacing &quot;Echo gets its own&quot;. The three apps share one secret and one consent screen, which
+must be open to outside accounts.</p>
 <div class="table-wrap"><table>
 <thead><tr><th scope="col">On screen</th><th scope="col">Kit role</th><th scope="col">Differs</th></tr></thead>
 <tbody>
@@ -175,7 +179,7 @@ channel takes under a second with a year of messages.</li>
 <h2 id="where-it-runs">Where it runs</h2>
 <p><strong>Decision:</strong> Cloudflare, in the same account as rocketcrm, with a Neon database in London
 (<code>aws-eu-west-2</code>) like rocketcrm&#39;s. The provisioning tokens come from rocketcrm&#39;s <code>.provision.env</code>: the
-Cloudflare, Neon and Resend tokens only. Echo&#39;s Google client is its own.</p>
+Cloudflare, Neon and Resend tokens only, beside the shared Google client. Production only: no staging copy.</p>
 <p><strong>How live updates work:</strong> the kit&#39;s hub sends a nudge to named people and the app then reads from the
 database. The alternative, one live object per channel holding its messages, scales further but is a second
 source of truth to build. There is one hub per
