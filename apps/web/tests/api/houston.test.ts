@@ -251,12 +251,12 @@ describe('work outside a request', () => {
     expect(sent[0]?.get('x-kept')).toBe('yes')
   })
 
-  it('a Workflow step is a span in the trace that started the run, with its SQL under it', async () => {
+  it('a Workflow step is a span in the run’s own trace, with its SQL under it', async () => {
     const workflow = new AgentRunWorkflow(createExecutionContext(), houstonEnv())
     const runId = crypto.randomUUID()
     const outcome = await workflow.run(
       {
-        payload: { runId, tenantId: crypto.randomUUID(), traceparent } as AgentRunParams,
+        payload: { runId, tenantId: crypto.randomUUID() } as AgentRunParams,
         timestamp: new Date(),
         instanceId: runId,
         workflowName: 'echo-agent-run',
@@ -265,9 +265,10 @@ describe('work outside a request', () => {
     )
     expect(outcome.status).toBe('skipped')
     const claim = spansPosted().find(s => s.name === 'step claim')
-    expect(claim).toMatchObject({ traceId, parentSpanId })
+    const run = runId.replaceAll('-', '')
+    expect(claim).toMatchObject({ traceId: run, parentSpanId: run.slice(0, 16) })
     const statements = spansPosted().filter(s => s.kind === 3)
     expect(statements.length).toBeGreaterThan(0)
-    for (const statement of statements) expect(statement.traceId).toBe(traceId)
+    for (const statement of statements) expect(statement.traceId).toBe(run)
   })
 })

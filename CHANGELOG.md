@@ -5,6 +5,11 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.7.1 (2026-12-25)
+
+- In houston, each answer of Echo's is a trace of its own, named after the agent, with its searches and model calls inside
+- In houston, a finished job's log line says which job, and the line that only said jobs were starting is gone
+
 ## 0.7.0 (2026-12-25)
 
 - People's profiles: click a name, a picture or a mention to see who someone is, with their email and role, beside the

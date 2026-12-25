@@ -34,12 +34,7 @@ import { CHAT_ON } from './chat-switch'
 import { type AppConfig, loadConfig } from './config'
 import { registeredSchema } from './db/registered-schema'
 import type { AppBindings } from './env'
-import {
-  dbInstrumentationFor,
-  telemetryFor,
-  tracedSelf,
-  withRunTraceparent,
-} from './observability/houston'
+import { dbInstrumentationFor, telemetryFor, tracedSelf } from './observability/houston'
 import { type AppUnit, serverUnits } from './units/server'
 
 /**
@@ -113,7 +108,7 @@ export const kit = {
     )
     // Echo: logs and spans go to houston too (`observability/houston.ts`; nothing without its key).
     const telemetry = telemetryFor(config)
-    return telemetry ? { ...withRunTraceparent(platform, config), telemetry } : platform
+    return telemetry ? { ...platform, telemetry } : platform
   },
   /**
    * A database handle for one invocation over the app's whole schema (`db/schema`): the driver
