@@ -15,7 +15,12 @@
  */
 
 import type { AnyServerDomain } from '@rocketflare/kit-sdk/plugin-types'
+import { askEcho } from './ask-echo'
 import { joining } from './joining'
 import { messaging } from './messaging'
 
-export const APP_DOMAINS = [messaging, joining] as const satisfies readonly AnyServerDomain[]
+export const APP_DOMAINS = [
+  messaging,
+  joining,
+  askEcho,
+] as const satisfies readonly AnyServerDomain[]

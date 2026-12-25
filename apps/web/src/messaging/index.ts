@@ -20,6 +20,7 @@ import { indexDueThreads } from './server/search/sweep'
 export const messaging = defineDomain({
   id: MESSAGING_ID,
   shared: messagingShared,
+  dependsOn: ['ask-echo'],
   mounts: [['/api/messaging', messagingRouter]],
   uploadTargets: [messageFileTarget],
   jobHandlers: {

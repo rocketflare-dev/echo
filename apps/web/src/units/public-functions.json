@@ -1,4 +1,16 @@
 {
   "generatedBy": "node packages/kit-tools/bin/unit-doors.mjs",
-  "units": []
+  "units": [
+    {
+      "unit": "ask-echo",
+      "kind": "domain",
+      "file": "apps/web/src/ask-echo/public.ts",
+      "functions": [
+        {
+          "name": "assertEchoOn",
+          "callers": []
+        }
+      ]
+    }
+  ]
 }

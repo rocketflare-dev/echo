@@ -17,12 +17,14 @@
  */
 
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
+import { askEchoShared } from './ask-echo/index'
 import { joiningShared } from './joining/index'
 import { messagingShared } from './messaging/index'
 
 export const SHARED_DOMAINS = [
   messagingShared,
   joiningShared,
+  askEchoShared,
 ] as const satisfies readonly SharedDomain[]
 
 /** The list widened for iteration; `SHARED_DOMAINS` is for type derivation. */
