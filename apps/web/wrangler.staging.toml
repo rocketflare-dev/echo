@@ -31,7 +31,7 @@ NO_INDEX = "true"                     # true = X-Robots-Tag: noindex, nofollow o
 RELEASE_VERSION = "dev"
 LOG_LEVEL = "info"
 EMAIL_FROM = "Echo <noreply@rocketflare.dev>"
-EMAIL_SENDER = "resend"                # resend | cloudflare (docs/DEPLOY.md § Email sender). Missing = resend.
+EMAIL_SENDER = "cloudflare"            # resend | cloudflare (docs/DEPLOY.md § Email sender). Missing = resend.
                                        # resend: the RESEND_API_KEY Worker secret.
                                        # cloudflare: the [[send_email]] block below, no key. Never both: no fallback.
 TENANCY_MODE = "multi"                 # multi | single   (docs/CONCEPTS.md → Tenancy)
@@ -64,7 +64,7 @@ FEATURES_DISABLED = ""                 # Feature flags off here for everyone, wh
 # secrets come from `provision secrets <env>` (docs/DEPLOY.md § Direct uploads).
 R2_ACCOUNT_ID = ""                     # the account id; blank = uploads go through the Worker (≤ 10 MB)
 FILES_BUCKET_NAME = "echo-files-staging"     # the FILES bucket's S3 name — keep it equal to its bucket_name
-DATA_JURISDICTION = ""                 # eu | us | fedramp: where R2, KV and the hub rest; blank = none. `pnpm provision neon`
+DATA_JURISDICTION = "eu"                 # eu | us | fedramp: where R2, KV and the hub rest; blank = none. `pnpm provision neon`
                                        # writes it from the database region, identical in both files (docs/DEPLOY.md § Data residency)
 OBSERVABILITY_CAPTURE_CONTENT = "false"  # Tracing: "true" records prompts/completions/tool I/O in the export AND ai_spans
 OBSERVABILITY_SPAN_RETENTION_DAYS = "14"   # Tracing: days of ai_spans the nightly prune keeps
@@ -92,7 +92,7 @@ OBSERVABILITY_SPAN_RETENTION_DAYS = "14"   # Tracing: days of ai_spans the night
 # Secrets are NOT here: `wrangler secret put <NAME>` for every non-var in .dev.vars.example
 
 [placement]
-mode = "smart"                          # `pnpm provision neon` writes region = "aws:…" here (docs/DEPLOY.md § Topology)
+region = "aws:eu-west-2"                # the database’s region (docs/DEPLOY.md); never jobs or crons
 
 # [limits]
 # cpu_ms = 30000   # Default. NOTE: Workflows bound CPU *per step* by this value too; if you
@@ -163,8 +163,8 @@ run_worker_first = [
 # Email (docs/DEPLOY.md § Email sender). Under EMAIL_SENDER = "resend" there is no [[send_email]]
 # block. Cloudflare Email Sending needs the sending domain onboarded in THIS account, then the block
 # below in BOTH files (the parity test wants both or neither) and EMAIL_SENDER = "cloudflare":
-#   [[send_email]]
-#   name = "EMAIL"
+[[send_email]]
+name = "EMAIL"
 
 # KV for auth rate limiting + per-tenant operation locks. Create: wrangler kv namespace create RATE_LIMIT_STAGING
 # (provisioning creates it in DATA_JURISDICTION; a namespace never changes jurisdiction)
@@ -227,6 +227,7 @@ new_sqlite_classes = ["NotificationsHub"]
 [[r2_buckets]]
 binding = "FILES"
 bucket_name = "echo-files-staging"
+jurisdiction = "eu"
 
 # Workers AI: the zero-key floor for chat,
 # embeddings (`@cf/baai/bge-m3`, 1024-dim) and document conversion (`AI.toMarkdown`); billed to this

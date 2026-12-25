@@ -178,8 +178,8 @@ channel takes under a second with a year of messages.</li>
 <section class="panel prose" aria-labelledby="where-it-runs">
 <h2 id="where-it-runs">Where it runs</h2>
 <p><strong>Decision:</strong> Cloudflare, in the same account as rocketcrm, with a Neon database in London
-(<code>aws-eu-west-2</code>) like rocketcrm&#39;s. The provisioning tokens come from rocketcrm&#39;s <code>.provision.env</code>: the
-Cloudflare, Neon and Resend tokens only, beside the shared Google client. Production only: no staging copy.</p>
+(<code>aws-eu-west-2</code>) like rocketcrm&#39;s. Email goes through
+Cloudflare Email Sending from rocketflare.dev, as rocketcrm&#39;s does. Production only: no staging copy.</p>
 <p><strong>How live updates work:</strong> the kit&#39;s hub sends a nudge to named people and the app then reads from the
 database. The alternative, one live object per channel holding its messages, scales further but is a second
 source of truth to build. There is one hub per

@@ -141,8 +141,8 @@ All defaults:
 ## Where it runs
 
 **Decision:** Cloudflare, in the same account as rocketcrm, with a Neon database in London
-(`aws-eu-west-2`) like rocketcrm's. The provisioning tokens come from rocketcrm's `.provision.env`: the
-Cloudflare, Neon and Resend tokens only, beside the shared Google client. Production only: no staging copy.
+(`aws-eu-west-2`) like rocketcrm's. Email goes through
+Cloudflare Email Sending from rocketflare.dev, as rocketcrm's does. Production only: no staging copy.
 
 **How live updates work:** the kit's hub sends a nudge to named people and the app then reads from the
 database. The alternative, one live object per channel holding its messages, scales further but is a second
