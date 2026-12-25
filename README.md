@@ -54,7 +54,7 @@ pnpm gate                        # everything; it must pass before a push
 | `packages/shared/src/` | the contracts the API and the screens share |
 | `packages/kit-*/` | Rocketflare's code; [`CLAUDE.md`](CLAUDE.md) lists the files Echo has changed |
 | [`docs/design/`](docs/design) | what Echo is, the decisions behind it, and the rules for its screens |
-| [`docs/DEPLOY.md`](docs/DEPLOY.md) | deploying, releasing and rolling back |
+| [`docs/app/releasing.md`](docs/app/releasing.md) | how a release reaches production |
 
 Working with a coding agent? It starts at [`CLAUDE.md`](CLAUDE.md).
 

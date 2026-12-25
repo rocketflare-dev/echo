@@ -7,4 +7,8 @@
  */
 import { defineKitChecks } from '@rocketflare/kit-contracts/checks'
 
-export default defineKitChecks({})
+export default defineKitChecks({
+  unprovisionedEnvironments: {
+    staging: 'Echo deploys production only (docs/app/releasing.md)',
+  },
+})

@@ -15,6 +15,7 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - The kit's "Chat" is the AI assistant, "Ask Echo" on screen. It is not Echo's messaging
 - Nobody, platform admins included, may read a private channel or direct message they are not in
   (`docs/design/02-shape.md`, "Private conversations and search")
+- Production only, no staging. Publishing a GitHub Release deploys it: `docs/app/releasing.md`
 - The checkout folder is `quack`; the dev server is on port 3140 (`DEV_PORT` in `apps/web/.dev.vars`)
 - `packages/kit-ui/src/components/shell/WebSocketProvider.tsx` is edited: when the live connection opens, it
   refetches the queries marked `meta: { refetchOnSocketOpen: true }`, and a burst of events runs one refetch

@@ -1,5 +1,10 @@
 name: Deploy
 
+# ECHO DEPLOYS PRODUCTION ONLY (docs/app/releasing.md). Publishing a GitHub Release deploys its tag to
+# production, once that commit has passed CI: an earlier green run counts, otherwise the gate runs here.
+# Pushing a tag does nothing. The `staging` and `release-bundle` jobs are the kit's, left in place so an
+# upgrade merges cleanly; nothing triggers them. The kit's description follows and is right about the rest.
+
 # "The release dance" (SETUP.md 3.7):
 #
 #   1. Push a version tag  X.Y.Z          →  job `staging`     apps/web/wrangler.staging.toml
@@ -72,9 +77,6 @@ name: Deploy
 # verification fails the job.
 
 on:
-  push:
-    tags:
-      - "[0-9]+.[0-9]+.[0-9]+"
   release:
     types: [published]
   workflow_dispatch:
@@ -82,8 +84,8 @@ on:
       environment:
         description: "Environment to deploy (uses the ref you dispatch from)"
         type: choice
-        options: [staging, production]
-        default: staging
+        options: [production]
+        default: production
 
 concurrency:
   group: deploy-${{ github.event_name == 'release' && github.event.release.tag_name || github.ref }}
@@ -132,11 +134,7 @@ jobs:
   gated:
     name: Already gated?
     needs: guard
-    if: |
-      needs.guard.outputs.deployable == 'true' && (
-        (github.event_name == 'push' && github.ref_type == 'tag') ||
-        (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
-      )
+    if: needs.guard.outputs.deployable == 'true'
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -162,10 +160,7 @@ jobs:
     needs: [guard, gated]
     if: |
       !cancelled() && needs.guard.outputs.deployable == 'true' &&
-      needs.gated.outputs.gated != 'true' && (
-        (github.event_name == 'push' && github.ref_type == 'tag') ||
-        (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
-      )
+      needs.gated.outputs.gated != 'true'
     # ci.yml's `Gate` job declares this; a called workflow may not ask for more than its caller
     # grants, so without it the call fails to start.
     permissions:
@@ -384,11 +379,16 @@ jobs:
   # on staging, so the CI gate is not re-run here.
   production:
     name: Deploy to production
-    needs: guard
+    # Echo: no staging has validated this commit, so production needs the proof staging would have:
+    # `ci` passed here, or was skipped because `gated` found a green run.
+    needs: [guard, gated, ci]
     if: |
-      needs.guard.outputs.deployable == 'true' && (
+      !cancelled() && needs.guard.outputs.deployable == 'true' && (
         github.event_name == 'release' ||
         (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
+      ) && (
+        needs.ci.result == 'success' ||
+        (needs.ci.result == 'skipped' && needs.gated.outputs.gated == 'true')
       )
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
