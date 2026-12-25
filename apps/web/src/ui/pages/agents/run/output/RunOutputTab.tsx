@@ -30,7 +30,7 @@ export function RunOutputTab({
   const [raw, setRaw] = useState(false)
   const hasOutput = output !== null && output !== undefined
   // The run's output is an answer like any chat reply, and a thumbs-down here is a candidate
-  // for `rocketflare evals promote`.
+  // for `echo evals promote`.
   const { data: myVotes } = useMyFeedback('agent_run', hasOutput ? [runId] : [])
   if (output === null || output === undefined) {
     return (

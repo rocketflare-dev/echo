@@ -6,9 +6,7 @@ export default defineConfig({
   out: './migrations',
   dialect: 'postgresql',
   dbCredentials: {
-    url:
-      process.env.DATABASE_URL ||
-      'postgresql://rocketflare:rocketflare_pass@localhost:5432/rocketflare_dev',
+    url: process.env.DATABASE_URL || 'postgresql://echo:echo_pass@localhost:5432/echo_dev',
   },
   verbose: true,
   strict: true,

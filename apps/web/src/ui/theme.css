@@ -72,61 +72,61 @@
 
 /* ------------------------------------------------ Semantic surface tokens */
 [data-theme="rocketflare-light"] {
-  --surface-app: oklch(0.962 0.006 35); /* canvas: lightly tinted, a hair under the panels */
-  --surface-nav: oklch(0.995 0.002 35); /* light chrome (menus, panes); the rail is --rail-* */
-  --surface-header: oklch(0.962 0.006 35); /* the top bar sits on the canvas */
-  --surface-panel: oklch(0.995 0.002 35); /* content panels: near-white */
-  --surface-raised: oklch(0.998 0.001 35); /* popovers / modals */
-  --surface-inset: oklch(0.945 0.008 35); /* inset boxes, table heads, neutral tags */
-  --surface-hover: oklch(0.962 0.006 35); /* row / card hover on a panel */
-  --surface-nav-hover: oklch(0.952 0.008 35);
-  --surface-active: oklch(0.95 0.02 35); /* a primary tint: the selected row or item */
+  --surface-app: oklch(0.962 0.006 118); /* canvas: lightly tinted, a hair under the panels */
+  --surface-nav: oklch(0.995 0.002 118); /* light chrome (menus, panes); the rail is --rail-* */
+  --surface-header: oklch(0.962 0.006 118); /* the top bar sits on the canvas */
+  --surface-panel: oklch(0.995 0.002 118); /* content panels: near-white */
+  --surface-raised: oklch(0.998 0.001 118); /* popovers / modals */
+  --surface-inset: oklch(0.945 0.008 118); /* inset boxes, table heads, neutral tags */
+  --surface-hover: oklch(0.962 0.006 118); /* row / card hover on a panel */
+  --surface-nav-hover: oklch(0.952 0.008 118);
+  --surface-active: oklch(0.95 0.02 118); /* a primary tint: the selected row or item */
 
-  --border-subtle: oklch(0.925 0.008 35); /* separators */
-  --border-default: oklch(0.885 0.01 35);
-  --border-strong: oklch(0.75 0.013 35); /* active / selected */
+  --border-subtle: oklch(0.925 0.008 118); /* separators */
+  --border-default: oklch(0.885 0.01 118);
+  --border-strong: oklch(0.75 0.013 118); /* active / selected */
   /* WCAG 1.4.11 wants ≥3:1 for the boundary that IDENTIFIES a control. Cards and separators
      stay quiet; inputs, selects and checkboxes use this. */
-  --border-control: oklch(0.6 0.016 35);
+  --border-control: oklch(0.6 0.016 118);
 
-  --text-primary: oklch(0.3 0.016 35); /* the ink */
-  --text-secondary: oklch(0.43 0.016 35);
-  --text-muted: oklch(0.505 0.014 35); /* still ≥4.5:1 on the inset */
+  --text-primary: oklch(0.3 0.016 118); /* the ink */
+  --text-secondary: oklch(0.43 0.016 118);
+  --text-muted: oklch(0.505 0.014 118); /* still ≥4.5:1 on the inset */
 
   /* The rail: the deepest tone of the hue, light text, the primary marking the current page. */
-  --rail-surface: oklch(0.285 0.032 35);
-  --rail-border: oklch(0.355 0.032 35);
-  --rail-text: oklch(0.95 0.008 35);
-  --rail-text-muted: oklch(0.78 0.02 35);
-  --rail-hover: oklch(0.335 0.036 35);
-  --rail-active: oklch(0.5 0.108 35); /* = --color-primary */
-  --rail-active-text: oklch(0.99 0.003 35);
-  --rail-focus-ring: oklch(0.78 0.08 35); /* the page's ring is too dark to see on the rail */
+  --rail-surface: oklch(0.285 0.032 118);
+  --rail-border: oklch(0.355 0.032 118);
+  --rail-text: oklch(0.95 0.008 118);
+  --rail-text-muted: oklch(0.78 0.02 118);
+  --rail-hover: oklch(0.335 0.036 118);
+  --rail-active: oklch(0.5 0.108 118); /* = --color-primary */
+  --rail-active-text: oklch(0.99 0.003 118);
+  --rail-focus-ring: oklch(0.78 0.08 118); /* the page's ring is too dark to see on the rail */
 
   /* Chart series: the hue first, then its neighbours, alternating light and deep. */
-  --series-1: oklch(0.5 0.104 35);
-  --series-2: oklch(0.6 0.08 345);
-  --series-3: oklch(0.53 0.104 80);
-  --series-4: oklch(0.62 0.048 15);
-  --series-5: oklch(0.42 0.064 50);
+  --series-1: oklch(0.5 0.104 118);
+  --series-2: oklch(0.6 0.08 68);
+  --series-3: oklch(0.53 0.104 163);
+  --series-4: oklch(0.62 0.048 98);
+  --series-5: oklch(0.42 0.064 133);
 
   --flare: oklch(0.8 0.15 85); /* the one bright note: the logo's gold, the flame */
 
-  --focus-ring: oklch(0.5 0.108 35); /* solid, never a diluted mix — a wash cannot reach 3:1 */
-  --selection-surface: oklch(0.88 0.048 35);
+  --focus-ring: oklch(0.5 0.108 118); /* solid, never a diluted mix — a wash cannot reach 3:1 */
+  --selection-surface: oklch(0.88 0.048 118);
   /* An assistant chat turn: a light step off the panel, so links and muted text keep 4.5:1 and
      a selection still shows on it */
-  --surface-bubble: oklch(0.952 0.008 35);
-  --selection-bubble: oklch(0.8 0.07 35);
-  --overlay: color-mix(in srgb, oklch(0.3 0.016 35) 40%, transparent);
+  --surface-bubble: oklch(0.952 0.008 118);
+  --selection-bubble: oklch(0.8 0.07 118);
+  --overlay: color-mix(in srgb, oklch(0.3 0.016 118) 40%, transparent);
   /* Elevation, declared once: a soft offset shadow, no border. */
-  --shadow-panel: 0 1px 2px oklch(0.3 0.016 35 / 0.06), 0 4px 14px -6px oklch(0.3 0.016 35 / 0.12);
-  --shadow-popover: 0 12px 32px -10px oklch(0.3 0.016 35 / 0.24), 0 2px 6px -2px oklch(0.3 0.016 35 / 0.1);
+  --shadow-panel: 0 1px 2px oklch(0.3 0.016 118 / 0.06), 0 4px 14px -6px oklch(0.3 0.016 118 / 0.12);
+  --shadow-popover: 0 12px 32px -10px oklch(0.3 0.016 118 / 0.24), 0 2px 6px -2px oklch(0.3 0.016 118 / 0.1);
 
   /* Status tints: explicit tones (100 surface / 300 border), not `color-mix(<semantic> 12%)`,
      which tints towards the surface and pushes the label under the floor in dark mode. */
-  --tone-primary-surface: oklch(0.955 0.02 35);
-  --tone-primary-border: oklch(0.82 0.056 35);
+  --tone-primary-surface: oklch(0.955 0.02 118);
+  --tone-primary-border: oklch(0.82 0.056 118);
   --tone-info-surface: #e0f2fe; /* sky-100 */
   --tone-info-border: #7dd3fc; /* sky-300 */
   --tone-success-surface: #dcfce7; /* green-100 */
@@ -140,56 +140,56 @@
 [data-theme="rocketflare-dark"] {
   /* Same STRUCTURE as light, raised by lightness instead of shadow: the rail is the deepest
      plane, then the canvas, then panels, then popovers. Nothing approaches black. */
-  --surface-app: oklch(0.195 0.01 35); /* canvas */
-  --surface-nav: oklch(0.245 0.011 35);
-  --surface-header: oklch(0.195 0.01 35);
-  --surface-panel: oklch(0.245 0.011 35); /* content panels */
-  --surface-raised: oklch(0.29 0.013 35); /* popovers / modals */
-  --surface-inset: oklch(0.215 0.01 35); /* table heads, inset boxes: just below panel */
-  --surface-hover: oklch(0.29 0.013 35);
-  --surface-nav-hover: oklch(0.29 0.013 35);
-  --surface-active: oklch(0.32 0.04 35);
+  --surface-app: oklch(0.195 0.01 118); /* canvas */
+  --surface-nav: oklch(0.245 0.011 118);
+  --surface-header: oklch(0.195 0.01 118);
+  --surface-panel: oklch(0.245 0.011 118); /* content panels */
+  --surface-raised: oklch(0.29 0.013 118); /* popovers / modals */
+  --surface-inset: oklch(0.215 0.01 118); /* table heads, inset boxes: just below panel */
+  --surface-hover: oklch(0.29 0.013 118);
+  --surface-nav-hover: oklch(0.29 0.013 118);
+  --surface-active: oklch(0.32 0.04 118);
 
-  --border-subtle: oklch(0.3 0.011 35); /* separators */
-  --border-default: oklch(0.34 0.013 35);
-  --border-strong: oklch(0.46 0.014 35); /* active / selected */
-  --border-control: oklch(0.58 0.016 35);
+  --border-subtle: oklch(0.3 0.011 118); /* separators */
+  --border-default: oklch(0.34 0.013 118);
+  --border-strong: oklch(0.46 0.014 118); /* active / selected */
+  --border-control: oklch(0.58 0.016 118);
 
-  --text-primary: oklch(0.95 0.005 35);
-  --text-secondary: oklch(0.84 0.01 35);
-  --text-muted: oklch(0.73 0.013 35); /* ≥4.5:1 on raised / hover */
+  --text-primary: oklch(0.95 0.005 118);
+  --text-secondary: oklch(0.84 0.01 118);
+  --text-muted: oklch(0.73 0.013 118); /* ≥4.5:1 on raised / hover */
 
-  --rail-surface: oklch(0.17 0.019 35);
-  --rail-border: oklch(0.24 0.016 35);
-  --rail-text: oklch(0.93 0.006 35);
-  --rail-text-muted: oklch(0.74 0.016 35);
-  --rail-hover: oklch(0.215 0.018 35);
-  --rail-active: oklch(0.38 0.072 35);
-  --rail-active-text: oklch(0.97 0.005 35);
-  --rail-focus-ring: oklch(0.75 0.088 35);
+  --rail-surface: oklch(0.17 0.019 118);
+  --rail-border: oklch(0.24 0.016 118);
+  --rail-text: oklch(0.93 0.006 118);
+  --rail-text-muted: oklch(0.74 0.016 118);
+  --rail-hover: oklch(0.215 0.018 118);
+  --rail-active: oklch(0.38 0.072 118);
+  --rail-active-text: oklch(0.97 0.005 118);
+  --rail-focus-ring: oklch(0.75 0.088 118);
 
-  --series-1: oklch(0.74 0.088 35);
-  --series-2: oklch(0.78 0.072 345);
-  --series-3: oklch(0.74 0.088 80);
-  --series-4: oklch(0.66 0.04 15);
-  --series-5: oklch(0.85 0.048 50);
+  --series-1: oklch(0.74 0.088 118);
+  --series-2: oklch(0.78 0.072 68);
+  --series-3: oklch(0.74 0.088 163);
+  --series-4: oklch(0.66 0.04 98);
+  --series-5: oklch(0.85 0.048 133);
 
   --flare: oklch(0.84 0.14 88);
 
-  --focus-ring: oklch(0.75 0.088 35);
-  --selection-surface: oklch(0.42 0.064 35);
-  --surface-bubble: oklch(0.29 0.013 35);
-  --selection-bubble: oklch(0.48 0.085 35);
-  --overlay: color-mix(in srgb, oklch(0.12 0.008 35) 65%, transparent);
+  --focus-ring: oklch(0.75 0.088 118);
+  --selection-surface: oklch(0.42 0.064 118);
+  --surface-bubble: oklch(0.29 0.013 118);
+  --selection-bubble: oklch(0.48 0.085 118);
+  --overlay: color-mix(in srgb, oklch(0.12 0.008 118) 65%, transparent);
   /* Raised by lightness: panels cast no shadow. A popover keeps a short one, because it floats
      over content of the same lightness. */
   --shadow-panel: none;
-  --shadow-popover: 0 12px 32px -10px oklch(0.1 0.008 35 / 0.7);
+  --shadow-popover: 0 12px 32px -10px oklch(0.1 0.008 118 / 0.7);
 
   /* Tone 950 sits BELOW the panel so a badge reads as an inset well, keeping its tone-300
      label at the same contrast its light-theme twin gets. */
-  --tone-primary-surface: oklch(0.27 0.048 35);
-  --tone-primary-border: oklch(0.42 0.08 35);
+  --tone-primary-surface: oklch(0.27 0.048 118);
+  --tone-primary-border: oklch(0.42 0.08 118);
   --tone-info-surface: #082f49; /* sky-950 */
   --tone-info-border: #0369a1; /* sky-700 */
   --tone-success-surface: #052e16; /* green-950 */

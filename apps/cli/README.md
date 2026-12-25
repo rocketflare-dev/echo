@@ -1,7 +1,7 @@
-# @rocketflare/cli
+# @echo/cli
 
 The app's command-line client. It signs in through the browser, keeps an API key under
-`~/.rocketflare/`, and works in one organisation at a time.
+`~/.echo/`, and works in one organisation at a time.
 
 ```bash
 pnpm cli --help                 # every command (runs src/cli.ts with tsx, from the repository root)
@@ -25,23 +25,23 @@ Each command has its own `--help`. Global options: `--server <url>` and `--json`
 
 ## Config
 
-`login` writes `~/.rocketflare/config.json` (file `0600`, directory `0700`): `serverUrl`, `apiKey`,
+`login` writes `~/.echo/config.json` (file `0600`, directory `0700`): `serverUrl`, `apiKey`,
 `tenantId`, `tenantName`, `user`. `logout` removes everything but `serverUrl`. A key is only ever printed
 as its prefix and four more characters.
 
 | Variable | Effect |
 |---|---|
-| `ROCKETFLARE_API_KEY` | used instead of the file's key |
-| `ROCKETFLARE_URL` | the server |
-| `ROCKETFLARE_CONFIG_DIR` | the directory of `config.json` (default `$HOME/.rocketflare`) |
-| `ROCKETFLARE_DEBUG` | debug lines and stack traces on stderr |
+| `ECHO_API_KEY` | used instead of the file's key |
+| `ECHO_URL` | the server |
+| `ECHO_CONFIG_DIR` | the directory of `config.json` (default `$HOME/.echo`) |
+| `ECHO_DEBUG` | debug lines and stack traces on stderr |
 
-The server is the first of `--server`, `ROCKETFLARE_URL`, the file's `serverUrl`, then
+The server is the first of `--server`, `ECHO_URL`, the file's `serverUrl`, then
 `http://localhost:3000`. No production URL is built in: tell people to pass `--server`, or run
 `config set serverUrl <url>`.
 
 **CI, agents, no browser**: skip `login`. Create an API key in Settings → API keys, export
-`ROCKETFLARE_API_KEY` and `ROCKETFLARE_URL`, and check with `pnpm cli whoami`.
+`ECHO_API_KEY` and `ECHO_URL`, and check with `pnpm cli whoami`.
 
 The command's name, the env prefix, the config directory and the key prefix are the `NAMES` literal in
 `src/cli.ts`; the rename writes them.
@@ -60,7 +60,7 @@ with the files: `.claude/rules/kit/cli.md`. An app's test may not import a packa
 
 ## Build and test
 
-- `pnpm --filter @rocketflare/cli build` bundles `src/cli.ts` into `dist/cli.js` with esbuild. Check it with
+- `pnpm --filter @echo/cli build` bundles `src/cli.ts` into `dist/cli.js` with esbuild. Check it with
   `node apps/cli/dist/cli.js --help`
-- `pnpm --filter @rocketflare/cli test` needs no server and no database. The kit's commands are tested in
+- `pnpm --filter @echo/cli test` needs no server and no database. The kit's commands are tested in
   `packages/kit-cli/tests/cli/`

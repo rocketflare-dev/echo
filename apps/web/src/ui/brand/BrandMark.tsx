@@ -1,5 +1,5 @@
 /**
- * The app's mark (`brand.Mark`, `./index.ts`): the Rocketflare rocket launching from a cloud,
+ * The app's mark (`brand.Mark`, `./index.ts`): the Echo rocket launching from a cloud,
  * inlined so it needs no request and scales with `className`. The kit's `LogoMark` draws it
  * wherever the app's logo goes (the side nav, the sign-in card), unless the deployment sets
  * `APP_LOGO_URL`. Replace the drawing with the app's own, keeping the `className` prop.

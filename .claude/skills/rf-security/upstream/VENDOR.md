@@ -7,7 +7,7 @@
   The validators' `*.test.cjs` files are left out.
 
 To update: review the upstream diff, replace the files, and refresh the commit and the hashes.
-`../SKILL.md` carries Rocketflare's overrides. Change that file, never these.
+`../SKILL.md` carries Echo's overrides. Change that file, never these.
 
 ## SHA-256
 

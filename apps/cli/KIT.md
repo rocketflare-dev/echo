@@ -1,4 +1,4 @@
-# apps/cli — @rocketflare/cli
+# apps/cli — @echo/cli
 
 The app's CLI. The framework and every kit command are `@rocketflare/kit-cli`
 (`packages/kit-cli/README.md`); this folder assembles them (`src/cli.ts`) and adds the app's own.

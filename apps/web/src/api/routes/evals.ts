@@ -1,6 +1,6 @@
 /**
  * `/api/evals`: `GET /export?messageId=|runId=` turns one real answer into a draft
- * `EvalCase` for `rocketflare evals promote`. Thin: `exportEvalCaseAs` (`services/evals.ts`)
+ * `EvalCase` for `echo evals promote`. Thin: `exportEvalCaseAs` (`services/evals.ts`)
  * asserts `read Feedback` (admin-level) — the draft is another member's question, the passages
  * retrieved for it and the answer they got, tenant data, which the response says out loud
  * (`containsTenantData: true`) so no reader can forget it.

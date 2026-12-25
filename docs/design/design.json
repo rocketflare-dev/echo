@@ -24,23 +24,17 @@
     {
       "screen": "Owner",
       "kitRole": "owner",
-      "differs": [
-        "private conversations they are not in: no access"
-      ]
+      "differs": ["private conversations they are not in: no access"]
     },
     {
       "screen": "Admin",
       "kitRole": "admin",
-      "differs": [
-        "private conversations they are not in: no access"
-      ]
+      "differs": ["private conversations they are not in: no access"]
     },
     {
       "screen": "Member",
       "kitRole": "member",
-      "differs": [
-        "Echo's groups are left out of the member list, for every role"
-      ]
+      "differs": ["Echo's groups are left out of the member list, for every role"]
     },
     {
       "screen": "Guest",

@@ -4,7 +4,7 @@
  * where `:id` is a trace id, an agent run id or an assistant message id. Thin: `listTracesAs` /
  * `getTraceAs` (`services/traces.ts`) assert `read Trace` — admin-level: a span carries other
  * people's prompts and tool results, so this is not a member surface even for their own runs. The
- * CLI's `rocketflare traces list|show` is the main reader.
+ * CLI's `echo traces list|show` is the main reader.
  */
 
 import { getTraceAs, listTracesAs } from '@rocketflare/kit-agents/evals/traces'

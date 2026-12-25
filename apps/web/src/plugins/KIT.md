@@ -43,7 +43,7 @@ CLI commands and their tests) is copied here under `<id>/` and is the app's.
 
 ## Namespacing
 
-The id matches `^[a-z][a-z0-9-]*$`, never contains `rocketflare`, and is never `api` or a barrel's file
+The id matches `^[a-z][a-z0-9-]*$`, never contains `echo`, and is never `api` or a barrel's file
 name. Everything carries it:
 
 | Thing | Form |

@@ -3,7 +3,7 @@
 The reference for a deployed app. The steps to follow, in order, are `SETUP.md` Part 3. Rules for editing a toml, a
 binding, a Workflow or a queue: `.claude/rules/kit/cloudflare.md`.
 
-`wr` below stands for `pnpm --filter @rocketflare/web exec wrangler`: wrangler runs in `apps/web`, and
+`wr` below stands for `pnpm --filter @echo/web exec wrangler`: wrangler runs in `apps/web`, and
 `pnpm exec wrangler` at the root does not exist. Only `apps/web` is deployed. CI builds the CLI (`apps/cli`) and does
 not publish it.
 
@@ -18,11 +18,11 @@ not publish it.
 
 ## Running somewhere other than Cloudflare
 
-Rocketflare runs on Cloudflare only: realtime, queues, workflows, files, rate limits, cron and the default AI are
+Echo runs on Cloudflare only: realtime, queues, workflows, files, rate limits, cron and the default AI are
 Cloudflare services.
 
 To run on your own servers or another cloud, use **[Rocketpod](https://github.com/rocketflare-dev/rocketpod)**, the
-container fork: Node, Postgres for everything, S3, Docker Compose and Helm. It often lags behind Rocketflare, so check
+container fork: Node, Postgres for everything, S3, Docker Compose and Helm. It often lags behind Echo, so check
 its changelog for the features you need before choosing it.
 
 ## Topology

@@ -3,31 +3,31 @@
 # URLs/APP_ENV, and resource ids. packages/kit-testkit/checks/config/wrangler-parity.test.ts enforces this and
 # fails while any <PLACEHOLDER> remains. See docs/DEPLOY.md and packages/kit-tools/bin/cf-provision.sh.
 #
-# ADAPTING: rename `rocketflare` → your app (worker name, queue/workflow names, buckets).
+# ADAPTING: rename `echo` → your app (worker name, queue/workflow names, buckets).
 
-name = "rocketflare"
+name = "echo"
 main = "src/worker.ts"
 compatibility_date = "2026-06-01"
 compatibility_flags = ["nodejs_compat"]
 
 # Custom domain (wrangler creates the DNS record on deploy). Uncomment once the zone exists.
-# routes = [{ pattern = "app.rocketflare.dev", custom_domain = true }]
+# routes = [{ pattern = "echo.rocketflare.dev", custom_domain = true }]
 
 [vars]
 APP_ENV = "production"                 # development | staging | production
-APP_URL = "https://app.rocketflare.dev"    # public origin; derives OAuth redirect URIs, magic links, CSRF
-APP_NAME = "Rocketflare"
+APP_URL = "https://echo.rocketflare.dev"    # public origin; derives OAuth redirect URIs, magic links, CSRF
+APP_NAME = "Echo"
 # Branding (docs/CONCEPTS.md §7) — per deployment, no rebuild; unset = the bundled fallback. The
 # exception: the build writes the page's <title> and meta description from APP_NAME / APP_TAGLINE here.
-APP_TAGLINE = "Your team's work, its knowledge and its agents, in one place."   # one line, shown on the type-only sign-in panel
-LOGIN_PANEL_ART = "rocket"             # rocket | type | none   (the drawing, the name and tagline set large, or no panel)
+APP_TAGLINE = "Everything your team said, and where to find it."   # one line, shown on the type-only sign-in panel
+LOGIN_PANEL_ART = "type"             # rocket | type | none   (the drawing, the name and tagline set large, or no panel)
 #   APP_LOGO_URL = "/brand/logo.svg"        # https:// URL or a path under src/ui/public/; unset = the bundled mark
 #   APP_FAVICON_URL = "/brand/favicon.svg"  # same rule; unset = the bundled favicon.svg
 NO_INDEX = "false"                    # true = X-Robots-Tag: noindex, nofollow on every response the Worker answers
 # Overridden at deploy time by CI: `wrangler deploy --var RELEASE_VERSION:<tag>`
 RELEASE_VERSION = "dev"
 LOG_LEVEL = "info"
-EMAIL_FROM = "Rocketflare <noreply@rocketflare.dev>"
+EMAIL_FROM = "Echo <noreply@rocketflare.dev>"
 EMAIL_SENDER = "resend"                # resend | cloudflare (docs/DEPLOY.md § Email sender). Missing = resend.
                                        # resend: the RESEND_API_KEY Worker secret.
                                        # cloudflare: the [[send_email]] block below, no key. Never both: no fallback.
@@ -60,7 +60,7 @@ FEATURES_DISABLED = ""                 # Feature flags off here for everyone, wh
 # `pnpm provision cloudflare <env>` writes both; the R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY Worker
 # secrets come from `provision secrets <env>` (docs/DEPLOY.md § Direct uploads).
 R2_ACCOUNT_ID = ""                     # the account id; blank = uploads go through the Worker (≤ 10 MB)
-FILES_BUCKET_NAME = "rocketflare-files"     # the FILES bucket's S3 name — keep it equal to its bucket_name
+FILES_BUCKET_NAME = "echo-files"     # the FILES bucket's S3 name — keep it equal to its bucket_name
 DATA_JURISDICTION = ""                 # eu | us | fedramp: where R2, KV and the hub rest; blank = none. `pnpm provision neon`
                                        # writes it from the database region, identical in both files (docs/DEPLOY.md § Data residency)
 OBSERVABILITY_CAPTURE_CONTENT = "false"  # Tracing: "true" records prompts/completions/tool I/O in the export AND ai_spans
@@ -72,7 +72,7 @@ OBSERVABILITY_SPAN_RETENTION_DAYS = "14"   # Tracing: days of ai_spans the night
 #   Headers are a SECRET: `wrangler secret put OTEL_EXPORTER_OTLP_HEADERS` (k=v,k=v)
 # Single sign-on through any OIDC issuer — add these to BOTH files (SETUP.md "Sign in with any OIDC issuer"):
 #   OIDC_ISSUER = "https://idp.example.com/realms/acme"   # exactly the issuer's `issuer`; redirect URI {APP_URL}/auth/oidc/callback
-#   OIDC_CLIENT_ID = "rocketflare"
+#   OIDC_CLIENT_ID = "echo"
 #   OIDC_LABEL = "Acme SSO"                 # button text (default "Single sign-on")
 #   OIDC_SCOPES = "openid email profile"    # default; add "groups" if your issuer needs it
 #   AUTH_OIDC_ONLY = "false"                # "true" = login page shows only the SSO button, other methods hidden
@@ -189,22 +189,22 @@ crons = [
 # Background jobs: one queue, one consumer; kit-core's jobs/internal/consumer.ts dispatches on `batch.queue`.
 # The name must start `<APP_SLUG>-jobs` (APP_SLUG is `src/brand.ts` `slug`), or the consumer acks
 # every batch as an unknown queue. `packages/kit-testkit/checks/config/runtime-names.test.ts` checks it.
-# Create: wrangler queues create rocketflare-jobs && wrangler queues create rocketflare-jobs-dlq
+# Create: wrangler queues create echo-jobs && wrangler queues create echo-jobs-dlq
 # (`pnpm provision cloudflare` creates both). A message whose handler threw on every one of its
 # `max_retries` attempts lands in the dead-letter queue instead of vanishing. NO consumer is bound
 # to it, deliberately: its name shares the `<APP_SLUG>-jobs` prefix the consumer dispatches on, so a
-# consumer would reprocess it. Inspect it from the dashboard (Queues → rocketflare-jobs-dlq → Messages).
+# consumer would reprocess it. Inspect it from the dashboard (Queues → echo-jobs-dlq → Messages).
 [[queues.producers]]
 binding = "JOBS_QUEUE"
-queue = "rocketflare-jobs"
+queue = "echo-jobs"
 
 [[queues.consumers]]
-queue = "rocketflare-jobs"
+queue = "echo-jobs"
 max_batch_size = 10
 max_batch_timeout = 5
 max_retries = 3
 retry_delay = 60
-dead_letter_queue = "rocketflare-jobs-dlq"
+dead_letter_queue = "echo-jobs-dlq"
 
 # Realtime: stateless WebSocket hub Durable Object, one instance per tenant
 # (`idFromName(tenantId)`, inside DATA_JURISDICTION when set), hibernation API. Implementing a DO
@@ -219,11 +219,11 @@ class_name = "NotificationsHub"
 tag = "v1"
 new_sqlite_classes = ["NotificationsHub"]
 
-# File storage: R2 behind `services/storage.ts`. Create: wrangler r2 bucket create rocketflare-files
+# File storage: R2 behind `services/storage.ts`. Create: wrangler r2 bucket create echo-files
 # Under DATA_JURISDICTION provisioning creates the bucket there and writes `jurisdiction = "<it>"` below.
 [[r2_buckets]]
 binding = "FILES"
-bucket_name = "rocketflare-files"
+bucket_name = "echo-files"
 
 # Workers AI: the zero-key floor for chat,
 # embeddings (`@cf/baai/bge-m3`, 1024-dim) and document conversion (`AI.toMarkdown`); billed to this
@@ -240,7 +240,7 @@ remote = true
 # ACCOUNT-scoped (staging uses `-staging`); binding and class_name are identical in both tomls.
 # Nothing to create: `wrangler deploy` registers the Workflow. Instance id = agent_runs.id.
 [[workflows]]
-name = "rocketflare-agent-run"
+name = "echo-agent-run"
 binding = "AGENT_RUN_WORKFLOW"
 class_name = "AgentRunWorkflow"
 
@@ -257,7 +257,7 @@ binding = "CF_VERSION_METADATA"
 # § Topology).
 [[services]]
 binding = "SELF"
-service = "rocketflare"
+service = "echo"
 
 # ---- Added in later phases (keep this list in sync with wrangler.staging.toml) ----------
 # Optional [[analytics_engine_datasets]] for product telemetry — not wired yet

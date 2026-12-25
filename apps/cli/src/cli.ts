@@ -75,10 +75,10 @@ if (process.env.npm_lifecycle_event === 'cli' && process.env.INIT_CWD) {
  * entry is the app's file: nothing below it reads a `package.json`.
  */
 const NAMES: CliNames = {
-  bin: 'rocketflare',
-  envPrefix: 'ROCKETFLARE',
-  configDir: '.rocketflare',
-  apiKeyPrefix: 'rocketflare_',
+  bin: 'echo',
+  envPrefix: 'ECHO',
+  configDir: '.echo',
+  apiKeyPrefix: 'echo_',
   version: pkg.version,
 }
 const ENV = envNames(NAMES)

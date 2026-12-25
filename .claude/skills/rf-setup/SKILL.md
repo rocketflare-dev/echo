@@ -29,7 +29,7 @@ undone: never do it unasked.**
 git log --reverse --oneline | head -1; git log --oneline | wc -l; git remote -v
 ```
 
-Offer it only when there is more than one commit, the first is not `Start from Rocketflare`, and `origin` is
+Offer it only when there is more than one commit, the first is not `Start from Echo`, and `origin` is
 the kit's own repository. Ask (`AskUserQuestion`), saying that every commit is replaced by one of their own,
 and name both cases:
 

@@ -42,7 +42,7 @@ private.
 
 Build a context with `testContext` (a fake `fetch`, a memory output, a temp config directory), call the
 command function, and assert `CliError.exitCode` and the parsed `--json`. Never touch the real
-`~/.rocketflare`.
+`~/.echo`.
 
 ## A domain's or a plugin's commands
 

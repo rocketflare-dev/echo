@@ -1,6 +1,6 @@
 ---
 name: rf-plugin
-description: Installs, upgrades, removes, audits and converts Rocketflare plugins, which are git repositories copied into this app and not npm packages. Use when someone asks to add a plugin or a capability such as analytics or sign-in with their identity provider, see which plugins exist, take a plugin's later release, uninstall one, check the installed set, or write a plugin of their own.
+description: Installs, upgrades, removes, audits and converts Echo plugins, which are git repositories copied into this app and not npm packages. Use when someone asks to add a plugin or a capability such as analytics or sign-in with their identity provider, see which plugins exist, take a plugin's later release, uninstall one, check the installed set, or write a plugin of their own.
 argument-hint: "[add [<id|repo|path>] | upgrade <id> | remove <id> | list [--available] | check | convert <id>]"
 ---
 
@@ -152,7 +152,7 @@ Read `apps/web/src/plugins/KIT.md` first, then `.claude/rules/kit/plugin-server.
 `apps/web/src/plugins/example-feature/`.
 
 ```bash
-pnpm plugin add ../rocketflare-plugin-<id> --apply     # a local path is read directly
+pnpm plugin add ../echo-plugin-<id> --apply     # a local path is read directly
 # edit packages/plugin-<id>/ in place
 pnpm test --kit plugin-<id>                             # its package tests
 pnpm plugin export <id> --in-place                      # plugin.json `uses` and release.json

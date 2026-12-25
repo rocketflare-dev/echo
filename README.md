@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="apps/web/src/ui/public/logo.svg" alt="Rocketflare" width="160" />
+  <img src="apps/web/src/ui/public/logo.svg" alt="Echo" width="160" />
 </p>
 
-<h1 align="center">Rocketflare</h1>
+<h1 align="center">Echo</h1>
 
 <p align="center"><strong>The kit for agentic business applications: one multi-tenant app holding every process as a domain, with agents acting on its records under each user's permissions.</strong></p>
 
@@ -16,7 +16,7 @@ connect to it over MCP, as the person who signed in and with that person's permi
 The first local run needs no accounts and no keys. The code is written to be worked on with a coding agent.
 
 > Not on Cloudflare? **[Rocketpod](https://github.com/rocketflare-dev/rocketpod)** runs in containers, with Postgres for
-> everything. It often lags behind Rocketflare in features.
+> everything. It often lags behind Echo in features.
 
 ## Getting started
 
@@ -25,7 +25,7 @@ You need git, Node 26, pnpm 10 and Docker, on macOS, Linux, or Windows through W
 **With Claude Code**, paste this in the folder where you keep your projects:
 
 ```
-I want to build an app with Rocketflare.
+I want to build an app with Echo.
 Clone https://github.com/rocketflare-dev/rocketflare into a folder I name
 (default my-app), read its CLAUDE.md, then run the rf-start skill with me.
 Follow its steps in order, and don't settle anything about the app's

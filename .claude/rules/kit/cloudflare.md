@@ -17,7 +17,7 @@ paths:
 One Worker holds the API, the UI, the `NotificationsHub` Durable Object, the `AgentRunWorkflow` and the
 queue, cron and email handlers (`apps/web/src/worker.ts`). Deploying and provisioning: `docs/DEPLOY.md`.
 Each binding's implementation: `packages/kit-platform-cloudflare/README.md`. Run wrangler as
-`pnpm --filter @rocketflare/web exec wrangler …`, never at the root.
+`pnpm --filter @echo/web exec wrangler …`, never at the root.
 
 ## Two tomls, one shape
 
@@ -122,8 +122,8 @@ curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=0+4+*+*+*"
 # Inbound mail:
 curl -X POST 'http://localhost:3000/cdn-cgi/handler/email?from=a@x.test&to=b@y.test' --data-binary @m.eml
 # Deployed logs, and one Workflow instance:
-pnpm --filter @rocketflare/web exec wrangler tail [-c wrangler.staging.toml]
-pnpm --filter @rocketflare/web exec wrangler workflows instances describe rocketflare-agent-run <runId>
+pnpm --filter @echo/web exec wrangler tail [-c wrangler.staging.toml]
+pnpm --filter @echo/web exec wrangler workflows instances describe echo-agent-run <runId>
 ```
 
 A queue has no local trigger: call a route that enqueues, or `processJobsBatch` in a test.

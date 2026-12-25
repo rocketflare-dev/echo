@@ -130,7 +130,7 @@ pnpm seed --feature <flag>                     # turn a feature flag on for the 
 pnpm seed --feature <flag>=off@<tenant-slug>   # or set it for another one (repeatable)
 ```
 It creates `owner@`, `admin@` and `member@example.test`, an invitation for `invited@example.test` and the global
-admin `admin@rocketflare.local` (its domain is `devAccountDomain` in `apps/web/src/brand.ts`). It is safe to re-run.
+admin `admin@echo.dev` (its domain is `devAccountDomain` in `apps/web/src/brand.ts`). It is safe to re-run.
 It writes to `DATABASE_URL` and refuses a database that is not on this machine unless `SEED_ALLOW_REMOTE=1`.
 Verify: the output lists the users, and prints the key once, on the first run, on a line labelled `api key:`.
 
@@ -171,10 +171,10 @@ pnpm cli login --server http://localhost:3000   # opens the browser: sign in, pi
 pnpm cli whoami
 ```
 `login` listens on `127.0.0.1:8765–8770`, and stores an API key named `cli:<hostname>` in
-`~/.rocketflare/config.json` (mode 0600).
+`~/.echo/config.json` (mode 0600).
 Verify: `whoami` prints your email, the organisation and a key prefix; `pnpm cli members list --json` prints JSON.
 
-**No browser** (CI, an agent): set `ROCKETFLARE_API_KEY` and `ROCKETFLARE_URL` instead of logging in. Create the key
+**No browser** (CI, an agent): set `ECHO_API_KEY` and `ECHO_URL` instead of logging in. Create the key
 in Settings → API keys. Locally you can also sign in through `/auth/dev-login` with a cookie jar and
 `POST /auth/cli/confirm` with `{"redirectUri":"http://127.0.0.1:8765/callback"}`: the answer's `redirectTo` carries
 the key as `key=`.

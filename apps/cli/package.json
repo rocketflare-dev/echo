@@ -1,12 +1,12 @@
 {
-  "name": "@rocketflare/cli",
+  "name": "@echo/cli",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
-  "description": "Rocketflare command-line interface (login via browser → API key, whoami, tenant-scoped commands)",
+  "license": "UNLICENSED",
+  "description": "Echo command-line interface (login via browser → API key, whoami, tenant-scoped commands)",
   "type": "module",
   "bin": {
-    "rocketflare": "./dist/cli.js"
+    "echo": "./dist/cli.js"
   },
   "files": [
     "dist"

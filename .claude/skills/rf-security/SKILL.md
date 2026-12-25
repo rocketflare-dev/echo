@@ -29,7 +29,7 @@ workflow with the overrides below. **Where they differ, this file wins.** Every 
 4. **Agents read source and write proofs.** They never run pnpm, npm, npx, docker or a repository script on the
    host. The one exception is a check you run yourself, named in the audit plan, on a local dev server whose
    `.dev.vars` holds no credentials, for behaviour that needs workerd or a browser.
-5. **Never read `.dev.vars`, `.provision.env` or `~/.rocketflare/config.json`. Never probe a deployed environment**,
+5. **Never read `.dev.vars`, `.provision.env` or `~/.echo/config.json`. Never probe a deployed environment**,
    in a validation plan either.
 6. **Findings, proofs and reports stay in `~/.rocketflare/security-runs/<repo>/run-<N>`**: never in the repository,
    an issue, a pull request or a commit message. A fix commit describes the behaviour, not the attack.
@@ -114,6 +114,6 @@ report.md]` renders it:
 
 `confirmed` is what each run confirmed, and `fixed_in` the releases that fixed it; `fixed` has one entry per
 repository and release. `critical` may be added to any count. **Set `contact`**: without it the report names the
-kit's address, `security@rocketflare.dev`. `scope` says what was audited, never an issue. It refuses the whole file,
+kit's address, `security@echo.dev`. `scope` says what was audited, never an issue. It refuses the whole file,
 listing every problem, on a field that could describe an issue, an unknown or missing field, or a count with no
 fixing release.

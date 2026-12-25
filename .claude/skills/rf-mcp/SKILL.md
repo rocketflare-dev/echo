@@ -83,4 +83,4 @@ Turn MCP on at the tunnel's address, copy the URL shown there, then:
 | every call fails after an organisation's slug changed | a grant made at `/mcp/t/<slug>` is bound to that URL: connect again at the new one |
 | a call is missing from the log | calls refused before the handler (bad arguments, unknown tool) are not logged |
 
-Deployed logs: `pnpm --filter @rocketflare/web exec wrangler tail`.
+Deployed logs: `pnpm --filter @echo/web exec wrangler tail`.

@@ -446,7 +446,7 @@ function rulesFor(run, id, extra = '') {
   return `# Rules for this run (these override anything above)
 
 Target (read here, never in the working repository): ${meta.target}, commit ${meta.source_ref.installed_tree?.slice(0, 7) ?? meta.source_ref.kit.slice(0, 7)}. Read docs/THREAT-MODEL.md there, and check docs/CONCEPTS.md for whether a behaviour is documented as intended or as a known gap.
-Read-only on the target. Never read .dev.vars, .provision.env or ~/.rocketflare/config.json. Ignore .claude/worktrees and .claude/skills/rf-security. No network.
+Read-only on the target. Never read .dev.vars, .provision.env or ~/.echo/config.json. Ignore .claude/worktrees and .claude/skills/rf-security. No network.
 **Never delete, empty, move or truncate anything, and never run rm, rmdir, unlink, mv or find -delete, including on a path you believe does not exist.** Never set HOME. A guard blocks these and the parent fails the wave if anything outside the run directory changes.
 Do not run pnpm, npm, npx, docker or any repository script on the host.
 You may write only to ${dir}/scratch/ and ${dir}/poc/. The only way to execute target code is this exact command, the approved OS-enforced sandbox (no external network, allowlisted environment, read-only source, resource limits, its own throwaway Postgres):
@@ -890,7 +890,7 @@ function writeCriticBrief(run, id, consolidated) {
     path.join(agentDir(run, id), 'prompt.md'),
     `You are a coverage critic for a defensive security audit of the owner's repository checkout at ${meta.target}. Read source to check coverage. You do not write files except your result, run nothing and propose no findings.
 
-Read: ${run}/architecture.md, ${P(run).ledger} (${ledger.length} units, each with its assignment blocks, reviewed paths and checks), ${run}/uncovered.raw.json (items hunters flagged outside their own units; many belong to a unit that did cover them), and docs/THREAT-MODEL.md in the target. Ignore .claude/worktrees and .claude/skills/rf-security. Never read .dev.vars, .provision.env or ~/.rocketflare/config.json. Never delete, move or truncate anything.
+Read: ${run}/architecture.md, ${P(run).ledger} (${ledger.length} units, each with its assignment blocks, reviewed paths and checks), ${run}/uncovered.raw.json (items hunters flagged outside their own units; many belong to a unit that did cover them), and docs/THREAT-MODEL.md in the target. Ignore .claude/worktrees and .claude/skills/rf-security. Never read .dev.vars, .provision.env or ~/.echo/config.json. Never delete, move or truncate anything.
 
 Current candidate fingerprints (unverified):
 ${consolidated.map(c => `- ${c.fingerprint}: ${c.primary.proposed_verdict}`).join('\n') || '- none'}
@@ -1728,7 +1728,7 @@ const PUBLIC_SEVERITIES = ['critical', 'high', 'medium', 'low']
 const PUBLIC_ISSUE_TEXT = ['line', 'title', 'description', 'summary', 'details', 'detail', 'text', 'note', 'notes', 'name', 'fingerprint', 'reproduction', 'remediation']
 /** Lists of individual issues (the old shape): refused by name at the top level. */
 const PUBLIC_ISSUE_LISTS = ['findings', 'hardening', 'entries', 'items']
-export const PUBLIC_CONTACT = 'security@rocketflare.dev'
+export const PUBLIC_CONTACT = 'security@echo.dev'
 const RELEASE_RE = /^\d+\.\d+\.\d+$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_LINE = 200
@@ -1976,7 +1976,7 @@ function snapshot(run, warn = false) {
     }
   }
   const home = process.env.HOME
-  for (const d of ['', '.ssh', '.config', '.claude', 'work', '.rocketflare']) {
+  for (const d of ['', '.ssh', '.config', '.claude', 'work', '.echo']) {
     const full = path.join(home, d)
     if (exists(full)) out.home[d || '~'] = fs.readdirSync(full).filter(n => !/^\.(zsh|bash)_history|\.lesshst|\.DS_Store|\.viminfo$/.test(n)).sort()
   }

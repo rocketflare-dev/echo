@@ -1,4 +1,4 @@
-# Rocketflare
+# Echo
 
 The kit for agentic business applications: one multi-tenant app holding every process as a domain, with
 agents acting on its records under each user's permissions. A **pnpm workspace**: a Hono API and React UI

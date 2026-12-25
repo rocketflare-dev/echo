@@ -35,22 +35,22 @@
   default: true;
   color-scheme: light;
 
-  --color-primary: oklch(0.5 0.108 35); /* the one action colour: buttons, links, selection */
-  --color-primary-content: oklch(0.99 0.003 35);
+  --color-primary: oklch(0.5 0.108 118); /* the one action colour: buttons, links, selection */
+  --color-primary-content: oklch(0.99 0.003 118);
   /* Same tone as --text-secondary. DaisyUI generates a `text-secondary` UTILITY from this,
      which sorts after `@layer components` and therefore wins over the `.text-secondary` class
      in ui/styles/kit.css — so the two are made to agree rather than left to fight. */
-  --color-secondary: oklch(0.43 0.016 35);
-  --color-secondary-content: oklch(0.99 0.003 35);
-  --color-accent: oklch(0.5 0.068 340); /* automation / AI affordances: the hue turned −55°, a muted magenta */
-  --color-accent-content: oklch(0.99 0.003 35);
-  --color-neutral: oklch(0.3 0.016 35); /* the ink */
-  --color-neutral-content: oklch(0.97 0.005 35);
+  --color-secondary: oklch(0.43 0.016 118);
+  --color-secondary-content: oklch(0.99 0.003 118);
+  --color-accent: oklch(0.5 0.068 63); /* automation / AI affordances: the hue turned −55°, a muted magenta */
+  --color-accent-content: oklch(0.99 0.003 118);
+  --color-neutral: oklch(0.3 0.016 118); /* the ink */
+  --color-neutral-content: oklch(0.97 0.005 118);
 
-  --color-base-100: oklch(0.995 0.002 35); /* card / panel surface: near-white */
-  --color-base-200: oklch(0.995 0.002 35); /* cards (bg-base-200) render as panels too */
-  --color-base-300: oklch(0.885 0.01 35); /* borders / hover / lines */
-  --color-base-content: oklch(0.3 0.016 35); /* the ink: a softened warm charcoal, never black */
+  --color-base-100: oklch(0.995 0.002 118); /* card / panel surface: near-white */
+  --color-base-200: oklch(0.995 0.002 118); /* cards (bg-base-200) render as panels too */
+  --color-base-300: oklch(0.885 0.01 118); /* borders / hover / lines */
+  --color-base-content: oklch(0.3 0.016 118); /* the ink: a softened warm charcoal, never black */
 
   --color-info: #0369a1; /* sky-700 */
   --color-info-content: #ffffff;
@@ -75,19 +75,19 @@
   prefersdark: true;
   color-scheme: dark;
 
-  --color-primary: oklch(0.75 0.088 35);
-  --color-primary-content: oklch(0.22 0.032 35);
-  --color-secondary: oklch(0.84 0.01 35); /* matches --text-secondary, see the light block */
-  --color-secondary-content: oklch(0.22 0.016 35);
-  --color-accent: oklch(0.8 0.068 340);
-  --color-accent-content: oklch(0.22 0.032 340);
-  --color-neutral: oklch(0.84 0.01 35);
-  --color-neutral-content: oklch(0.22 0.016 35);
+  --color-primary: oklch(0.75 0.088 118);
+  --color-primary-content: oklch(0.22 0.032 118);
+  --color-secondary: oklch(0.84 0.01 118); /* matches --text-secondary, see the light block */
+  --color-secondary-content: oklch(0.22 0.016 118);
+  --color-accent: oklch(0.8 0.068 63);
+  --color-accent-content: oklch(0.22 0.032 63);
+  --color-neutral: oklch(0.84 0.01 118);
+  --color-neutral-content: oklch(0.22 0.016 118);
 
-  --color-base-100: oklch(0.245 0.011 35); /* card / panel surface, lifted off the canvas */
-  --color-base-200: oklch(0.245 0.011 35);
-  --color-base-300: oklch(0.37 0.014 35); /* borders / hover / lines */
-  --color-base-content: oklch(0.95 0.005 35);
+  --color-base-100: oklch(0.245 0.011 118); /* card / panel surface, lifted off the canvas */
+  --color-base-200: oklch(0.245 0.011 118);
+  --color-base-300: oklch(0.37 0.014 118); /* borders / hover / lines */
+  --color-base-content: oklch(0.95 0.005 118);
 
   /* Tone 300 of the SAME hue rows the light theme reads tone 700 from; `-content` is tone 950. */
   --color-info: #7dd3fc; /* sky-300 */

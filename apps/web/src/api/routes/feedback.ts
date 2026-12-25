@@ -8,7 +8,7 @@
  * - `DELETE /:target/:targetId` — withdraw your own vote (204, idempotent).
  * - `GET /mine?target=&targetIds=` — your own votes on those targets, for the thumbs' state.
  * - `GET /` — every vote in the tenant (`read Feedback`, admin+): the promotion queue behind
- *   `rocketflare feedback list`.
+ *   `echo feedback list`.
  */
 
 import {

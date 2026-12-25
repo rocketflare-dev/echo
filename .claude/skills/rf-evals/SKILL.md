@@ -47,7 +47,7 @@ Deterministic judges first: free, instant, never flaky. An LLM judge only for wh
    `output`). Explain each in a sentence.
 3. Write `apps/evals/suites/<surface>/<name>.eval.ts` with `describeCases(…)`, copying
    `apps/evals/suites/chat/knowledge.eval.ts`.
-4. `pnpm --filter @rocketflare/evals test`, then `pnpm eval <name>`.
+4. `pnpm --filter @echo/evals test`, then `pnpm eval <name>`.
 
 ## Run and interpret
 

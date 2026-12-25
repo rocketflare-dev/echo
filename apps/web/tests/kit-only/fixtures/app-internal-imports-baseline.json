@@ -1,4 +1,0 @@
-{
-  "$purpose": "App files (apps/**) that still import a kit-internal module of a kit package: each file, why it still does, and the modules. It only shrinks: delete a module when its import is fixed, and the file when it has none; never add one.",
-  "survivors": {}
-}

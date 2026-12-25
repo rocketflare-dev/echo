@@ -8,7 +8,11 @@
     "version": "1.16.1",
     "commit": "c1d2e420b8b53831fe47ea07e300b5b260ba2cee"
   },
-  "app": null,
+  "app": {
+    "slug": "echo",
+    "display": "Echo",
+    "domain": "rocketflare.dev"
+  },
   "$defaultPlugins": "The plugins a FRESH clone installs before the app is first run (D31, docs/CONCEPTS.md §16). `packages/kit-tools/bin/bootstrap.mjs`'s `plugins` step reads it, skips every id already recorded as a surface, runs `pnpm plugin add <repo>[@ref] --apply` for the rest and then generates and applies their migration; `pnpm bootstrap --no-plugins` skips it. Each entry is { \"id\", \"repo\", \"ref\"?, \"subdir\"? } — the id is what answers \"is this one already here?\" without fetching anything. The kit ships it EMPTY: analytics is opt-in (`/rf-plugin add analytics`). An app may list the plugins its own fresh clones should get.",
   "defaultPlugins": [],
   "$secrets": "The Worker secrets the APP and its domains read (a plugin declares its own in its plugin.json): `[{ \"name\": \"PAYMENTS_API_KEY\", \"description\": \"what it is for and what breaks without it\", \"required\"?: true, \"unit\"?: \"<domain id>\" }]`. `pnpm provision secrets <env>` reads each from apps/web/.provision.env (or a hidden prompt), never the environment, and refuses to finish while a required one is missing; `pnpm bootstrap` adds a blank line for each to apps/web/.dev.vars and `pnpm preflight` warns about an unset one. Names only: a value never goes here, in a toml or in output. The app's key: `kit:upgrade` never changes it.",
@@ -54,5 +58,18 @@
       },
       "history": []
     }
+  ],
+  "kitOnlyScripts": [
+    "ci:local",
+    "kit:boundaries",
+    "kit:divergent",
+    "kit:ledger",
+    "kit:manifest",
+    "kit:models-smoke",
+    "kit:regen",
+    "kit:release",
+    "kit:thin-pages",
+    "mcp:conformance",
+    "test:kit-only"
   ]
 }

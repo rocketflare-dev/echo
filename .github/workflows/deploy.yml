@@ -14,7 +14,7 @@ name: Deploy
 # Workspace note: this is a pnpm workspace. The tag must equal the version in the ROOT package.json
 # (one tag ships apps/web and apps/cli together; the apps/* versions are informational). Only
 # apps/web is deployed — the CLI is private and not published from here. Steps run at the repo
-# root and reach the web package with the root scripts or `pnpm --filter @rocketflare/web …`. The
+# root and reach the web package with the root scripts or `pnpm --filter @echo/web …`. The
 # build is `vite build` (`@cloudflare/vite-plugin`): the UI to `dist/ui`, the Worker and its
 # deployable config to `dist/api/wrangler.json`, which every `wrangler deploy` below names with
 # `-c` (run INSIDE apps/web via `--filter … exec`). The staging build reads `wrangler.staging.toml`
@@ -51,7 +51,7 @@ name: Deploy
 #   CLOUDFLARE_API_TOKEN   scoped token (docs/DEPLOY.md → Token scopes); may be shared
 #   CLOUDFLARE_ACCOUNT_ID
 # Runtime Worker secrets (OAUTH_ENCRYPTION_KEY, RESEND_API_KEY, …) are NOT
-# managed here: `pnpm --filter @rocketflare/web exec wrangler secret put <NAME> [-c wrangler.staging.toml]`
+# managed here: `pnpm --filter @echo/web exec wrangler secret put <NAME> [-c wrangler.staging.toml]`
 # once per worker.
 #
 # Deploying through an external deployer (.claude/skills/rf-provision/deployer.md, off by default): set the repository
@@ -238,7 +238,7 @@ jobs:
       # ONLY the parity test: the whole config project also reads git history
       # (upgrade-lib's mirror tests), which this job's depth-1 checkout does not have.
       - name: Wrangler parity (provisioned)
-        run: pnpm --filter @rocketflare/web test:config packages/kit-testkit/checks/config/wrangler-parity.test.ts
+        run: pnpm --filter @echo/web test:config packages/kit-testkit/checks/config/wrangler-parity.test.ts
         env:
           REQUIRE_PROVISIONED: "1"
 
@@ -258,11 +258,11 @@ jobs:
       # Both paths: the UI to dist/ui and the Worker with its deployable config to dist/api, from
       # wrangler.staging.toml. It must precede the dry run below, and the upload sends what it built.
       - name: Build
-        run: pnpm --filter @rocketflare/web build:staging
+        run: pnpm --filter @echo/web build:staging
 
       - name: Build the Worker (dry run, no credentials)
         if: vars.DEPLOYER_URL != ''
-        run: pnpm --filter @rocketflare/web exec wrangler deploy --dry-run --outdir dist/deploy -c dist/api/wrangler.json
+        run: pnpm --filter @echo/web exec wrangler deploy --dry-run --outdir dist/deploy -c dist/api/wrangler.json
 
       # Build once: the exact outdir and dist/ui the upload below sends, packed with a manifest
       # binding them to this tag, commit and tree. Only on a tag — a branch dispatch has no release.
@@ -306,7 +306,7 @@ jobs:
       # wrangler.staging.toml) names the Worker it wrote and `[assets]` as `../ui`.
       - name: Deploy with wrangler (no deployer)
         if: vars.DEPLOYER_URL == ''
-        run: pnpm --filter @rocketflare/web exec node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
+        run: pnpm --filter @echo/web exec node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -452,7 +452,7 @@ jobs:
       # ONLY the parity test: the whole config project also reads git history
       # (upgrade-lib's mirror tests), which this job's depth-1 checkout does not have.
       - name: Wrangler parity (provisioned)
-        run: pnpm --filter @rocketflare/web test:config packages/kit-testkit/checks/config/wrangler-parity.test.ts
+        run: pnpm --filter @echo/web test:config packages/kit-testkit/checks/config/wrangler-parity.test.ts
         env:
           REQUIRE_PROVISIONED: "1"
 
@@ -468,11 +468,11 @@ jobs:
 
       - name: Build
         if: vars.DEPLOYER_URL == '' || steps.bundle.outputs.source != 'bundle'
-        run: pnpm --filter @rocketflare/web build
+        run: pnpm --filter @echo/web build
 
       - name: Build the Worker (dry run, no credentials)
         if: vars.DEPLOYER_URL != '' && steps.bundle.outputs.source != 'bundle'
-        run: pnpm --filter @rocketflare/web exec wrangler deploy --dry-run --outdir dist/deploy -c dist/api/wrangler.json
+        run: pnpm --filter @echo/web exec wrangler deploy --dry-run --outdir dist/deploy -c dist/api/wrangler.json
 
       # `DEPLOYER_SOURCE=bundle` tells the deployer these are staging's bytes, so it may refuse a
       # digest that differs from the staging deploy's (with a 409); `build` is only warned about.
@@ -495,7 +495,7 @@ jobs:
 
       - name: Deploy with wrangler (no deployer)
         if: vars.DEPLOYER_URL == ''
-        run: pnpm --filter @rocketflare/web exec node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
+        run: pnpm --filter @echo/web exec node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

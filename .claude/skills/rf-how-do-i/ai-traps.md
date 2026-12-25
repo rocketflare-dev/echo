@@ -26,7 +26,7 @@ which wins there. Never a vendor's own field. Deeper costs more.
 Ask how many cases a day, and whether two may run at once for one organisation.
 
 - **`exclusive: true`** only when two runs would step on each other. Only a non-exclusive agent can be
-  batched (`rocketflare agents run <key> --batch cases.jsonl`). Past `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` the
+  batched (`echo agents run <key> --batch cases.jsonl`). Past `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` the
   answer is a 429, not a queue.
 - **Fan out inside a run with `ctx.map`, never `Promise.all` over `ctx`**: two items sharing a key get each
   other's answer, silently. Return ids and scalars from an item.

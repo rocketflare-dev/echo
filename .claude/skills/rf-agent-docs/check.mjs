@@ -413,7 +413,7 @@ const kitOnlyScripts = (() => {
   }
 })()
 
-const webDir = () => byName.get('@rocketflare/web') ?? 'apps/web'
+const webDir = () => byName.get('@echo/web') ?? 'apps/web'
 function checkScript(f, at, own, flags, script, rest) {
   const fail = refFail(f)
   if (PNPM_BUILTINS.has(script) || /^(-|\d)/.test(script) || /[*]|:$/.test(script)) return

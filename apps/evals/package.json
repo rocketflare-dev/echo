@@ -1,8 +1,8 @@
 {
-  "name": "@rocketflare/evals",
+  "name": "@echo/evals",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "UNLICENSED",
   "description": "Developer-run eval suites for the app's chat and agents (vitest-evals on vitest 4, in-process targets over apps/web). Run locally with `pnpm eval`; never part of the gate.",
   "type": "module",
   "scripts": {

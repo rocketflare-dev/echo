@@ -31,9 +31,9 @@
  * drawings (the mark, the sign-in panel's art) are `ui/brand/`.
  */
 export const BRAND = Object.freeze({
-  slug: 'rocketflare',
-  name: 'Rocketflare',
-  tagline: "Your team's work, its knowledge and its agents, in one place.",
-  devAccountDomain: 'rocketflare.local',
-  words: { organisation: 'organisation', organisations: 'organisations' },
+  slug: 'echo',
+  name: 'Echo',
+  tagline: 'Everything your team said, and where to find it.',
+  devAccountDomain: 'rocketflare.dev',
+  words: { organisation: 'workspace', organisations: 'workspaces' },
 })

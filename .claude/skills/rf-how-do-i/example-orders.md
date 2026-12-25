@@ -48,7 +48,7 @@ an approval like this one.
 | Nudge | `ctx.nudge('orders:order', id)` in the service, after the commit | none | `example-hr` | `stubs(env).hub.broadcasts` |
 | Hook and page | `ui/hooks/useOrders.ts`, `ui/pages/OrdersPage.tsx` | `routes`, `nav`, `queryKeys` | `packages/kit-examples/src/example-hr/web/ui/` | `pnpm test ui` |
 | Cube | `server/cubes.ts`, `where: eq(orders.tenantId, tenantIdOf(ctx))` | `extensions: analyticsExtensions({ cubes, cubeIsolationCases })` | the analytics plugin | its own tenant-isolation case |
-| CLI (optional) | `apps/cli/src/orders/index.ts`, with `--json` | `register` | `packages/kit-examples/src/example-sales/cli/index.ts` | `pnpm --filter @rocketflare/cli test` |
+| CLI (optional) | `apps/cli/src/orders/index.ts`, with `--json` | `register` | `packages/kit-examples/src/example-sales/cli/index.ts` | `pnpm --filter @echo/cli test` |
 
 ## The traps that apply here (step 3)
 

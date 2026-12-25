@@ -93,7 +93,22 @@
       "!packages/kit-tools/plugin-surface.json",
       "!packages/kit-tools/ledger",
       "!packages/kit-tools/api.json",
-      "!**/dist"
+      "!**/dist",
+      "!packages/kit-agents",
+      "!packages/kit-ai",
+      "!packages/kit-cli",
+      "!packages/kit-contracts",
+      "!packages/kit-core",
+      "!packages/kit-evals",
+      "!packages/kit-examples",
+      "!packages/kit-integrations",
+      "!packages/kit-mcp",
+      "!packages/kit-platform-cloudflare",
+      "!packages/kit-sdk",
+      "!packages/kit-testkit",
+      "!packages/kit-tools",
+      "!packages/kit-ui",
+      "!packages/plugin-example-feature"
     ]
   },
   "overrides": [

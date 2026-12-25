@@ -308,7 +308,7 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
     // list is the enumerable auth surface.
     ['/api/agui', aguiRouter],
     ['/api/agents', agentsRouter],
-    // The local AI trace store, read by `rocketflare traces` — admin+ (`read Trace`).
+    // The local AI trace store, read by `echo traces` — admin+ (`read Trace`).
     ['/api/traces', tracesRouter],
     // Thumbs on AI answers (member create; admin+ read) and the eval-case export (admin+).
     ['/api/feedback', feedbackRouter],

@@ -48,7 +48,7 @@ packages/kit-evals/                   targets, judges, scoring: import from '@ro
 | `--concurrency 2` | Suite files run at once; provider rate limits are the ceiling |
 | `pnpm eval:baseline [suite…] [--from <run.json>]` | Write `apps/evals/baselines/<suite>.json` from the latest (or named) run |
 | `pnpm eval:view [a.json [b.json]] [--compare …]` | Print the score diff, then serve the report UI |
-| `pnpm --filter @rocketflare/evals test` | The datasets parse (no model, no database) |
+| `pnpm --filter @echo/evals test` | The datasets parse (no model, no database) |
 | `pnpm cli feedback list [--rating up\|down] [--target message\|agent_run] [--json]` | The thumbs queue (admin+) |
 | `pnpm cli evals promote <id> --dataset <name> [--run] [--id <caseId>] [--dir <path>] [--yes]` | Append a draft case from a real message or run (admin+). Refuses to write tenant data unconfirmed |
 
@@ -177,7 +177,7 @@ many passages are reordered. Scores differ by model, so set `RERANK_MIN_SCORE` f
 
 ## Run file
 
-A vitest JSON report plus a `rocketflare` header: `{ sha, dirty, createdAt, filters, model,
+A vitest JSON report plus a `echo` header: `{ sha, dirty, createdAt, filters, model,
 modelsObserved, judgeModel, promptHashes: { <promptKey>: [hash] } }`. Per case:
 `testResults[].assertionResults[]` → `title` (the case id), `status`, `meta.eval.{avgScore, scores[]}`
 (each with `metadata.rationale`) and `meta.harness.run` (`session.events`, `usage`, `timings`,

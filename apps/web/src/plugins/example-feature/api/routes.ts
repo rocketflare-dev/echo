@@ -50,7 +50,7 @@ export const exampleFeatureRouter = createRouter()
 
 // ---- The smoke job --------------------------------------------------------------------------
 
-/** All the CLI's `rocketflare example-feature ping` does: enqueue, answer 202 with the job. */
+/** All the CLI's `echo example-feature ping` does: enqueue, answer 202 with the job. */
 exampleFeatureRouter.post('/ping', async c => {
   const job = await pingExampleQueueAs(requestCtx(c))
   return c.json({ jobId: job.id, type: job.type, enqueuedAt: job.enqueuedAt }, 202)

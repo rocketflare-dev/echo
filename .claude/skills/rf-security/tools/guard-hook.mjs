@@ -6,7 +6,7 @@
  * A skill's own frontmatter hooks do not reach the subagents it spawns, but settings hooks do, so
  * the guard lives here. While an audit runs it refuses, for the parent and every subagent:
  *   - deleting, moving or truncating anything (rm, rmdir, unlink, mv, find -delete, git clean …)
- *   - resetting HOME, reading .dev.vars / .provision.env / ~/.rocketflare/config.json
+ *   - resetting HOME, reading .dev.vars / .provision.env / ~/.echo/config.json
  *   - Write/Edit outside the run directory (a subagent: outside agents/<id>/scratch|poc)
  *   - output redirection or tee outside the run directory
  *   - for a subagent: pnpm, npm, npx, docker (target code runs only through the sandbox script)
@@ -582,7 +582,7 @@ export function decide(input, active) {
     const r = resolve(p)
     return new RegExp(`^${run.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/agents/[a-z0-9][a-z0-9_-]{0,63}/(scratch|poc)/`).test(r)
   }
-  const secret = /(^|[\s/'"=])(\.dev\.vars|\.provision\.env)\b|\.rocketflare\/config\.json/
+  const secret = /(^|[\s/'"=])(\.dev\.vars|\.provision\.env)\b|\.echo\/config\.json/
 
   if (tool === 'Bash') {
     const cmd = String(args.command ?? '')

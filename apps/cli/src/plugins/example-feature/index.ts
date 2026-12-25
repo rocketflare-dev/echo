@@ -1,10 +1,10 @@
 /**
- * `rocketflare example-feature …` — the reference plugin's CLI half.
+ * `echo example-feature …` — the reference plugin's CLI half.
  *
  * Two commands, one per pattern an app usually needs:
  *
- *   rocketflare example-feature ping          POST /api/example-feature/ping  — enqueue the smoke job
- *   rocketflare example-feature notes list    GET  /api/example-feature/notes — the read-list shape
+ *   echo example-feature ping          POST /api/example-feature/ping  — enqueue the smoke job
+ *   echo example-feature notes list    GET  /api/example-feature/notes — the read-list shape
  *
  * **The CLI never owns a second copy of the contract.** It builds no job envelope of its own — the
  * ping command calls the route that enqueues, so producer validation, the envelope stamp and the

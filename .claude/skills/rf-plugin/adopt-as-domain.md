@@ -25,7 +25,7 @@ names it in `requires.plugins`, moves with it or first. Start from a clean branc
    surface. **Skip the human step it prints**: there is no drop migration, because the tables come back under the same
    names. Never edit the barrels by hand.
 3. **Rewrite the imports**:
-   - `@rocketflare/plugin-<id>/contracts` → `@rocketflare/shared/<id>`;
+   - `@echo/plugin-<id>/contracts` → `@rocketflare/shared/<id>`;
    - the package's other subpaths → a relative path inside the domain;
    - in any other unit → `@/<id>/public`, or `@/<id>/ui/public` for a page. `public.ts` holds types, contracts and
      functions that take the caller's context, never module state.

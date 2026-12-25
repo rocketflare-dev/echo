@@ -1,7 +1,7 @@
 /**
  * The inspector (admins): every record the run left, merged by time — events, model turns, tool
  * calls, `ctx.once` effects, decisions, asks, child runs — with the versions it ran under and its
- * spend against its budget. The same contract as `rocketflare agents inspect <runId>`. The
+ * spend against its budget. The same contract as `echo agents inspect <runId>`. The
  * Timeline panel beside it tells the run's story for whoever asked; this tells an operator what
  * actually happened, row by row.
  */
