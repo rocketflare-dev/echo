@@ -29,7 +29,7 @@ import { Composer } from './components/Composer'
 import { authorName, MessageRow, UnsentRow } from './components/MessageRow'
 import { useOutbox, useOutsiders } from './hooks/useLocalState'
 import { useMarkRead } from './hooks/useMarkRead'
-import { useMessageActions, useMessages } from './hooks/useMessages'
+import { openingAt, useMessageActions, useMessages } from './hooks/useMessages'
 import { useScrollPlace } from './hooks/useScrollPlace'
 import { messagesOf } from './window'
 
@@ -125,11 +125,7 @@ export function ConversationPane({
   } = useMessages(
     channel.id,
     rootId,
-    target !== undefined
-      ? { around: target }
-      : readOnOpen === null
-        ? {}
-        : { around: readOnOpen + 1 },
+    openingAt({ unread: readOnOpen !== null, lastReadSeq: readOnOpen ?? 0 }, target),
     atBottom
   )
   const { unsent, send, retry, forget } = useOutbox(channel.id, rootId)

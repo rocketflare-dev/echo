@@ -6,7 +6,7 @@ import { useEchoConversation } from './useEcho'
 
 export default function OpenEcho() {
   const conversation = useEchoConversation()
-  if (conversation.data === null) return <NotThere />
+  if (conversation.data === null && !conversation.isFetching) return <NotThere />
   if (conversation.data) return <Navigate to={`/channels/${conversation.data.id}`} replace />
   if (conversation.isError)
     return (

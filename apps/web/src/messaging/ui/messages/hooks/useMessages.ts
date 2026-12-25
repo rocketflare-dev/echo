@@ -4,6 +4,7 @@
  * folds what moved into them and into every loaded thread.
  */
 import { ApiError, api, showToast } from '@rocketflare/kit-sdk/ui-kit'
+import type { Channel } from '@rocketflare/shared/channels/index'
 import {
   type Message,
   type MessagePage,
@@ -29,6 +30,7 @@ import {
   MAX_PAGES,
   type MessageWindow,
   messagesOf,
+  opensAt,
   type PageParam,
   raiseRev,
   revOf,
@@ -50,6 +52,38 @@ function fetchPage(
   return rootId
     ? api.get(url, { schema: threadPageSchema })
     : api.get(url, { schema: messagePageSchema })
+}
+
+/** Where to open a conversation: a linked message, the first unread one, or the newest. */
+export const openingAt = (
+  channel: Pick<Channel, 'unread' | 'lastReadSeq'>,
+  target?: number
+): PageParam =>
+  target !== undefined
+    ? { around: target }
+    : channel.unread
+      ? { around: channel.lastReadSeq + 1 }
+      : {}
+
+/** The first page, asked for while the server is still saying whether the channel may be shown. */
+export const loadAhead = (client: QueryClient, channelId: string, param: PageParam) =>
+  client.prefetchInfiniteQuery({
+    queryKey: messageKeys.pages(channelId),
+    queryFn: () => fetchPage(channelId, null, param),
+    initialPageParam: param,
+    staleTime: Number.POSITIVE_INFINITY,
+  })
+
+/** Forget what an earlier visit left, with its threads, when it does not reach where this one opens. */
+export function dropUnlessOpensAt(
+  client: QueryClient,
+  channelId: string,
+  rootId: string | null,
+  param: PageParam
+) {
+  const queryKey = pagesKey(channelId, rootId)
+  const held = client.getQueryData<MessageWindow>(queryKey)
+  if (held && !opensAt(held, param)) client.removeQueries({ queryKey, type: 'inactive' })
 }
 
 const pagesKey = (channelId: string, rootId: string | null) =>
@@ -90,7 +124,10 @@ export function useMessages(
   atBottom: RefObject<boolean>
 ) {
   const client = useQueryClient()
-  const [firstParam] = useState(openAt)
+  const [firstParam] = useState(() => {
+    dropUnlessOpensAt(client, channelId, rootId, openAt)
+    return openAt
+  })
 
   const pages = useInfiniteQuery({
     queryKey: pagesKey(channelId, rootId),
@@ -107,8 +144,8 @@ export function useMessages(
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnReconnect: false,
     refetchOnMount: false,
-    // Opening a channel again loads it afresh, around where the reader now is.
-    gcTime: 0,
+    // Kept for a while after the reader leaves (the client's own `gcTime`), so coming back shows it
+    // at once and asks only for what changed.
     // Keeps each message's object through a merge, so only changed rows redraw.
     structuralSharing: false,
   })
@@ -171,7 +208,13 @@ export function useMessages(
             await client.resetQueries({ queryKey: messageKeys.thread(channelId, root) })
             return null
           })
-        const all = await Promise.all([loadAt({}, null), ...threads.map(t => reload(t.rootId))])
+        // One nobody is reading is forgotten rather than read again.
+        const open = threads.filter(t =>
+          client.getQueryCache().find({ queryKey: t.key })?.isActive()
+        )
+        for (const t of threads)
+          if (!open.includes(t)) client.removeQueries({ queryKey: t.key, exact: true })
+        const all = await Promise.all([loadAt({}, null), ...open.map(t => reload(t.rootId))])
         fresh = all.flatMap(page => page?.items ?? [])
       } else {
         foldMessages(client, channelId, result.items, root =>

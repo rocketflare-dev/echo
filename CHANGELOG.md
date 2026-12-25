@@ -5,6 +5,13 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.7.2 (2026-12-25)
+
+- Going back to a conversation shows it at once, and loads only what changed since. A private channel is still shown only
+  after the server confirms you are in it
+- Opening a channel for the first time loads its messages without waiting for the channel's own details
+- Reading a conversation no longer loads the channel list and the mentions twice
+
 ## 0.7.1 (2026-12-25)
 
 - In houston, each answer of Echo's is a trace of its own, named after the agent, with its searches and model calls inside
