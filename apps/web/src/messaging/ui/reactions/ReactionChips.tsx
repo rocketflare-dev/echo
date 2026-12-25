@@ -29,7 +29,7 @@ export function ReactionChips({
           <button
             key={reaction.emoji}
             type="button"
-            className="reaction btn btn-xs gap-1 tabular-nums pointer-coarse:min-h-11"
+            className="reaction btn btn-xs gap-1 tabular-nums pointer-coarse:min-h-8"
             aria-pressed={reaction.mine}
             aria-disabled={!canReact || undefined}
             aria-label={`${reaction.emoji} ${reaction.count}: ${who}`}
@@ -43,7 +43,7 @@ export function ReactionChips({
       })}
       <button
         type="button"
-        className="btn btn-ghost btn-xs btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        className="btn btn-ghost btn-xs btn-square pointer-coarse:min-h-8 pointer-coarse:min-w-8"
         aria-label="See who reacted"
         title="See who reacted"
         onClick={onWho}

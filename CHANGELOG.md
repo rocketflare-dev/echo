@@ -6,6 +6,7 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 ## Unreleased
 
 - Web addresses in messages are links that open in a new tab
+- On a phone, messages sit close together, and a message's buttons show over it when you tap it
 
 ## 0.3.0 (2026-12-25)
 

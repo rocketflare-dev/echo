@@ -215,7 +215,9 @@ export const MessageRow = memo(function MessageRow({
       data-seq={isRoot ? undefined : message.seq}
       data-target={target ? '' : undefined}
       aria-current={target ? 'location' : undefined}
-      className={`group relative px-3 py-0.5 motion-safe:transition-colors motion-safe:duration-700 ${target ? 'bg-[color:var(--message-target)]' : ''}`}
+      // A finger has no hover: a tap focuses the message, which shows its buttons over it.
+      tabIndex={-1}
+      className={`group relative px-3 py-0.5 outline-none pointer-coarse:focus-within:bg-[color:var(--message-active)] motion-safe:transition-colors motion-safe:duration-700 ${target ? 'bg-[color:var(--message-target)]' : ''}`}
       title={grouped ? formatDateTime(message.createdAt) : undefined}
     >
       <Frame author={message.author} at={message.createdAt} grouped={grouped} />
@@ -250,8 +252,9 @@ export const MessageRow = memo(function MessageRow({
       {onReply && message.thread && message.thread.replyCount > 0 && (
         <Replies thread={message.thread} onOpen={() => onReply(message.id)} />
       )}
+      {/* Hidden, it takes no tap: a finger on the corner of a message must not delete it. */}
       {!deleted && !editing && (canReact || canReply || canEdit || canDelete) && (
-        <div className="surface-panel absolute top-0 right-2 flex opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:static pointer-coarse:justify-end pointer-coarse:opacity-100">
+        <div className="surface-panel pointer-events-none absolute top-0 right-2 z-10 flex rounded-lg! p-0.5! opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
           {canReact && (
             <button
               type="button"

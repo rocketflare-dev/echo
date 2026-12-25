@@ -156,6 +156,7 @@
   --mention-text: oklch(0.4 0.09 118);
   --mention-me-surface: oklch(0.5 0.108 118);
   --mention-me-text: oklch(0.99 0.003 118);
+  --message-active: oklch(0.96 0.012 118); /* the message tapped on a touch screen */
   --message-target: oklch(0.92 0.055 118); /* the message a link points at */
   /* The search field in the top bar, a step up from the olive it sits on. */
   --field-surface: oklch(0.45 0.06 118);
@@ -255,6 +256,7 @@
   --mention-text: oklch(0.88 0.08 118);
   --mention-me-surface: oklch(0.78 0.11 118);
   --mention-me-text: oklch(0.22 0.032 118);
+  --message-active: oklch(0.27 0.012 118);
   --message-target: oklch(0.35 0.055 118);
   --field-surface: oklch(0.33 0.045 118);
   --field-hover: oklch(0.38 0.05 118);
