@@ -5,6 +5,13 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Files in messages, up to 100 MB each and ten to a message: pictures show inline, other files download
+- One search box (⌘K) for channels, people, messages and files. A message opens where it was said
+- Nobody finds a private conversation they are not in, owners and platform admins included
+- Deleting a message removes its files for good
+- Threads open in a panel of their own that can be resized
+- More colour: an olive frame, a colour for each person, and tinted mentions and reactions
+
 ## 0.1.0 (2026-12-25)
 
 The first release of Echo, at echo.rocketflare.dev.
