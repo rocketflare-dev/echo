@@ -46,15 +46,11 @@ import {
 } from './observability/houston'
 
 export class NotificationsHub extends createNotificationsHub<AppBindings>() {}
-/**
- * Echo: each step is its own houston invocation, in the trace that started the run. The
- * `traceparent` `withRunTraceparent` put in the params is taken out before the kit reads them.
- */
+/** Echo: each step is its own houston invocation, in the run's trace. */
 export class AgentRunWorkflow extends createAgentRunWorkflow(kit) {
   override async run(event: WorkflowEvent<AgentRunParams>, step: WorkflowStep) {
-    const { traceparent, ...payload } = event.payload as AgentRunParams & { traceparent?: string }
     const houston = houstonFor(kit.config(this.env))
-    return super.run({ ...event, payload }, houstonWorkflowStep(houston, step, traceparent))
+    return super.run(event, houstonWorkflowStep(houston, step, event.payload.runId))
   }
 }
 export * from './plugins/worker-exports'

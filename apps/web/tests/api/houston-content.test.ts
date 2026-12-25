@@ -278,11 +278,30 @@ describe('what houston is sent while people talk', () => {
     expect([...names].some(name => name.startsWith('chat '))).toBe(true)
     const lines = logsPosted().map(l => l.body.stringValue)
     expect(lines).toContain('POST /api/messaging/channels/:id/messages 201')
-    expect(lines).toContain('jobs: done')
+    expect(lines).toContain('jobs: done messaging.push-message')
+    expect(lines).not.toContain('queue: processing jobs batch')
     expect(lines).toContain('Unhandled error')
     expect(metricsPosted()).toContain('gen_ai.client.token.usage')
     const failed = logsPosted().find(l => l.body.stringValue === 'Unhandled error')
     expect(attrs(failed?.attributes)['exception.type']).toBe('Error')
+  })
+
+  it('each question to Echo is one whole trace, which starts with the agent', () => {
+    const spans = spansPosted()
+    const tops = spans.filter(s => s.name.startsWith('invoke_agent '))
+    expect(tops).toHaveLength(2)
+    for (const top of tops) {
+      expect(top.parentSpanId).toBeUndefined()
+      const run = spans.filter(s => s.traceId === top.traceId)
+      const ids = new Set(run.map(s => s.spanId))
+      expect(ids.size).toBe(run.length)
+      expect(run.filter(s => s.parentSpanId && !ids.has(s.parentSpanId))).toEqual([])
+      expect(run.filter(s => !s.parentSpanId)).toEqual([top])
+      // The second question's AI fails before its model is called.
+      const failed = top.status.code === 2
+      expect(run.some(s => s.name.startsWith('chat '))).toBe(!failed)
+    }
+    expect(tops.map(s => s.status.code === 2)).toEqual([false, true])
   })
 
   it('none of it holds a word anybody typed, a name, an address or a credential', () => {

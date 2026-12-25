@@ -7,7 +7,7 @@
  * Everything sent goes through `./houston-filter.ts`, which decides what may leave.
  *
  * It reaches the kit through its public seams, in `src/kit.ts` (`telemetryFor`,
- * `dbInstrumentationFor`, `withRunTraceparent`, `tracedSelf`), `api/index.ts` (`houstonRequests`)
+ * `dbInstrumentationFor`, `tracedSelf`), `api/index.ts` (`houstonRequests`)
  * and `src/worker.ts` (the cron, queue, Workflow and relay entries).
  */
 import type { WorkflowStep } from 'cloudflare:workers'
@@ -30,7 +30,6 @@ import type { DatabaseInstrumentation } from '@rocketflare/kit-core/db/client'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import type { LogTransmit } from '@rocketflare/kit-core/observability/logger'
 import type { Telemetry } from '@rocketflare/kit-core/observability/telemetry'
-import type { Platform, RunEngine } from '@rocketflare/kit-core/platform/types'
 import { DISPATCH_HOST, DISPATCH_PATH } from '@rocketflare/kit-platform-cloudflare/dispatch'
 import type { MiddlewareHandler } from 'hono'
 import { type AppConfig, loadConfig } from '../config'
@@ -98,27 +97,13 @@ export function dbInstrumentationFor(cfg: AppConfig): DatabaseInstrumentation | 
 }
 
 /**
- * `platform` whose durable runs carry the active span's `traceparent` in their params, so a run's
- * steps join the trace of the request or job that started it (`AgentRunWorkflow`, `src/worker.ts`).
+ * An agent run's own trace and the id of its top span, made from the run's id: its steps are
+ * separate invocations with nothing else in common. A run is not in the trace of the request that
+ * asked for it, where houston's list of traces would show only that request.
  */
-export function withRunTraceparent(platform: Platform, cfg: AppConfig): Platform {
-  const { runs } = platform
-  const houston = houstonFor(cfg)
-  if (!runs || !houston.enabled) return platform
-  const traced = <T extends { params?: unknown }>(options: T): T => {
-    const traceparent = houston.traceparent()
-    const { params } = options
-    return traceparent && params && typeof params === 'object'
-      ? { ...options, params: { ...params, traceparent } }
-      : options
-  }
-  const createBatch = runs.createBatch?.bind(runs)
-  const engine: RunEngine = {
-    create: options => runs.create(traced(options)),
-    get: id => runs.get(id),
-    ...(createBatch && { createBatch: batch => createBatch(batch.map(traced)) }),
-  }
-  return { ...platform, runs: engine }
+function runTrace(runId: string) {
+  const traceId = runId.replaceAll('-', '').toLowerCase()
+  return { traceId, spanId: traceId.slice(0, 16) }
 }
 
 /**
@@ -184,15 +169,17 @@ export const houstonRoute: MiddlewareHandler<AppEnv> = async (c, next) => {
 }
 
 /**
- * A Workflow's `step` with each `do` run as an invocation of its own, in the trace of `traceparent`.
+ * A run's Workflow `step` with each `do` run as an invocation of its own, in the run's trace.
  * Every call is made as a method of `step`, which in production is an RPC stub.
  */
 export function houstonWorkflowStep(
   houston: Houston,
   step: WorkflowStep,
-  traceparent: string | undefined
+  runId: string
 ): WorkflowStep {
   if (!houston.enabled) return step
+  const { traceId, spanId } = runTrace(runId)
+  const traceparent = `00-${traceId}-${spanId}-01`
   const traced = (name: string, fn: unknown) => () =>
     withStep(houston, name, fn as () => Promise<unknown>, { traceparent })
   const stub = step as unknown as { do(name: string, ...rest: unknown[]): Promise<unknown> }
@@ -224,12 +211,16 @@ function errorFields(error: unknown): Record<string, unknown> {
   }
 }
 
-/** Every log line to houston, with an error's code beside its type. */
+/** Says only that jobs are about to run: each of them has a line and a span of its own. */
+const UNSAID = 'queue: processing jobs batch'
+
+/** Every log line but that one to houston, with an error's code beside its type. */
 function logTransmit(houston: Houston): LogTransmit {
   const { send } = pinoTransmit(houston, { omit: ['env', 'release'] })
   return {
     send(level, event) {
       const [first, ...rest] = event.messages as unknown[]
+      if (first === UNSAID || rest[0] === UNSAID) return
       const error =
         first && typeof first === 'object' ? (first as { err?: unknown }).err : undefined
       send(
@@ -251,8 +242,17 @@ export function telemetryFor(cfg: AppConfig): Telemetry | null {
   if (!houston.enabled) return null
   return {
     spanSink(origin) {
-      // The run's own two spans are recorded outside any step: here the run is its steps' spans.
-      if (origin.kind === 'agent-run') return null
+      // The run's own spans: the top one, `invoke_agent <key>`, sent when it settles. The other only
+      // marks that it started, which its steps say.
+      if (origin.kind === 'agent-run') {
+        const send = genAiSpanSink(houston, { parent: null })
+        return spans =>
+          send(
+            spans.flatMap(span =>
+              span.runId && !span.parentSpanId ? [{ ...span, ...runTrace(span.runId) }] : []
+            )
+          )
+      }
       const sink = genAiSpanSink(houston)
       const root = origin.remoteParentSpanId
       // A step's spans name the run's root, which never arrives: they hang under the step instead.

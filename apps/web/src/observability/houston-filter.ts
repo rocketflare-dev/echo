@@ -265,6 +265,12 @@ function requestLine(attributes: Map<string, Value>) {
   }
 }
 
+/** Which job is done, in the line itself. */
+const ofJob = (message: string, attributes: Map<string, Value>) =>
+  message === 'jobs: done' && attributes.has('jobType')
+    ? `${message} ${attributes.get('jobType')}`
+    : message
+
 function log(record: Json): Json {
   const attributes = read(record.attributes)
   const out = withException(attributes, kept(attributes))
@@ -276,7 +282,7 @@ function log(record: Json): Json {
     observedTimeUnixNano: nanos(record.observedTimeUnixNano),
     severityNumber: finite(record.severityNumber),
     severityText: SEVERITIES.test(string(record.severityText)) ? record.severityText : 'INFO',
-    body: { stringValue: safeMessage(string(decode(record.body))) },
+    body: { stringValue: ofJob(safeMessage(string(decode(record.body))), out) },
     ...request,
     attributes: written(out),
     ...(traceId && spanId && { traceId, spanId }),

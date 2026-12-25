@@ -14,6 +14,8 @@ listed one leaves only in the shape listed with it.
   status, duration, request id, workspace id
 - One span a SQL statement: operation, table, row count and the text with placeholders
 - One span a model or tool call: model, token counts, agent, and the tool if it is one Echo has
+- One trace an answer of Echo's, apart from the request that asked: `invoke_agent <agent>` at its top, then its steps,
+  searches and model calls
 - Log lines at `LOG_LEVEL` and above, with their ids, counts and states. A request's own line reads
   `GET /api/messaging/channels/:id 200`: the route as the code writes it, never the path. A refused one (4xx)
   is a warning
