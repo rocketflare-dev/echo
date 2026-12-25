@@ -72,7 +72,7 @@ import { assertMcpPrompts, mcpDeploymentGate, mcpRouter } from '@rocketflare/kit
 import { oauthRouter, wellKnownRouter } from '@rocketflare/kit-mcp/oauth-router'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { kit } from '../kit'
-import { houstonRequests } from '../observability/houston'
+import { houstonRequests, houstonRoute } from '../observability/houston'
 import type { AppUnit } from '../units/server'
 import { APP_CSP_SOURCES } from './csp-sources'
 import { APP_RESPONSE_HEADERS } from './response-headers'
@@ -160,8 +160,14 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   //    bindings to it), the app's units and its contracts → security headers (wraps everything below).
   //    The logger reads the platform only for the app's telemetry (its log transmit).
   // Echo: the houston request span (off without its key) goes before the logger, so the logger's
-  //    line and everything `onError` logs are inside it.
-  app.use('*', requestIdMiddleware, houstonRequests, requestLogger(kit.config, kit.platform))
+  //    line and everything `onError` logs are inside it. `houstonRoute` names the route on that line.
+  app.use(
+    '*',
+    requestIdMiddleware,
+    houstonRequests,
+    requestLogger(kit.config, kit.platform),
+    houstonRoute
+  )
   app.use('*', configMiddleware(kit.config))
   app.use(
     '*',

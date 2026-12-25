@@ -277,7 +277,7 @@ describe('what houston is sent while people talk', () => {
     }
     expect([...names].some(name => name.startsWith('chat '))).toBe(true)
     const lines = logsPosted().map(l => l.body.stringValue)
-    expect(lines).toContain('Request completed')
+    expect(lines).toContain('POST /api/messaging/channels/:id/messages 201')
     expect(lines).toContain('jobs: done')
     expect(lines).toContain('Unhandled error')
     expect(metricsPosted()).toContain('gen_ai.client.token.usage')

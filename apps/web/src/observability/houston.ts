@@ -19,7 +19,7 @@ import {
   withStep,
 } from '@rocketflare/houston-otel'
 import { genAiSpanSink } from '@rocketflare/houston-otel/genai'
-import { houstonMiddleware } from '@rocketflare/houston-otel/hono'
+import { houstonMiddleware, routeOf } from '@rocketflare/houston-otel/hono'
 import { pinoTransmit } from '@rocketflare/houston-otel/pino'
 import {
   instrumentNeonHttp,
@@ -176,6 +176,12 @@ export const houstonRequests: MiddlewareHandler<AppEnv> = houstonMiddleware(
     },
   }
 ) as unknown as MiddlewareHandler<AppEnv>
+
+/** The matched route on the request's own log line. It goes right after the request logger. */
+export const houstonRoute: MiddlewareHandler<AppEnv> = async (c, next) => {
+  await next()
+  c.get('logger').assign({ 'http.route': routeOf(c) })
+}
 
 /**
  * A Workflow's `step` with each `do` run as an invocation of its own, in the trace of `traceparent`.

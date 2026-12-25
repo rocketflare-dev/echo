@@ -248,8 +248,27 @@ const FROM_VARIABLES = new Set([
 const safeMessage = (body: string) =>
   messages.has(body) || FROM_VARIABLES.has(body) || TASK_FAILED.test(body) ? body : WITHHELD
 
+/**
+ * The one line a request writes (`requestLogger`), said by its method, route and status: its own
+ * message is `Request completed` or an error's, and its path is one a person may have typed. A
+ * refused request is a warning: the logger calls a 401 an error, as it does a failure of Echo's.
+ */
+function requestLine(attributes: Map<string, Value>) {
+  const status = attributes.get('res.status')
+  if (typeof status !== 'number') return undefined
+  const [verb, at] = [attributes.get('req.method'), attributes.get('http.route')]
+  if (verb) attributes.set('http.request.method', verb)
+  attributes.set('http.response.status_code', status)
+  return {
+    body: { stringValue: [verb, at, status].filter(Boolean).join(' ') },
+    ...(status >= 400 && status < 500 && { severityNumber: 13, severityText: 'WARN' }),
+  }
+}
+
 function log(record: Json): Json {
   const attributes = read(record.attributes)
+  const out = withException(attributes, kept(attributes))
+  const request = requestLine(out)
   const traceId = hex(record.traceId, 32)
   const spanId = hex(record.spanId, 16)
   return {
@@ -258,7 +277,8 @@ function log(record: Json): Json {
     severityNumber: finite(record.severityNumber),
     severityText: SEVERITIES.test(string(record.severityText)) ? record.severityText : 'INFO',
     body: { stringValue: safeMessage(string(decode(record.body))) },
-    attributes: written(withException(attributes, kept(attributes))),
+    ...request,
+    attributes: written(out),
     ...(traceId && spanId && { traceId, spanId }),
   }
 }
