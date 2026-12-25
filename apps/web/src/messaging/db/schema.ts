@@ -11,6 +11,8 @@
  * it marks no channel unread. A thread is unread as a channel is: `last_reply_seq > last_read_seq`.
  */
 import {
+  files,
+  groups,
   tenantIsolation,
   tenantRef,
   tenants,
@@ -52,6 +54,8 @@ export const messagingChannels = pgTable(
     }),
     lastSeq: bigint('last_seq', { mode: 'number' }).notNull().default(0),
     lastRev: bigint('last_rev', { mode: 'number' }).notNull().default(0),
+    /** The kit group its threads are shared with in the index. It follows the member list. */
+    accessGroupId: uuid('access_group_id').references(() => groups.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
   table => [
@@ -116,6 +120,12 @@ export const messagingMessages = pgTable(
     replyCount: integer('reply_count').notNull().default(0),
     lastReplySeq: bigint('last_reply_seq', { mode: 'number' }).notNull().default(0),
     lastReplyAt: timestamp('last_reply_at', { withTimezone: true }),
+    /**
+     * On an original: the channel's `rev` at the thread's last change the index has not taken in yet;
+     * null when it has. The indexer clears it only if it still holds the value it read. Starts at 0, so
+     * a thread is due from its first message, and every one from before search existed is too.
+     */
+    indexDueRev: bigint('index_due_rev', { mode: 'number' }).default(0),
     ...timestamps(),
   },
   table => [
@@ -132,6 +142,9 @@ export const messagingMessages = pgTable(
       columns: [table.tenantId, table.channelId, table.rootId],
       foreignColumns: [table.tenantId, table.channelId, table.id],
     }).onDelete('cascade'),
+    index('messaging_messages_index_due_idx')
+      .on(table.tenantId, table.id)
+      .where(sql`${table.indexDueRev} is not null and ${table.rootId} is null`),
     // What changed since a `rev`.
     index('messaging_messages_rev_idx').on(table.tenantId, table.channelId, table.rev),
     // A retried send finds the message it already made.
@@ -257,6 +270,47 @@ export const messagingMentions = pgTable(
       foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
     }).onDelete('cascade'),
     tenantIsolation('messaging_mentions'),
+  ]
+)
+
+/** A file shared in a channel. `message_id` is null between its upload and the send that attaches it. */
+export const messagingFiles = pgTable(
+  'messaging_files',
+  {
+    /** The kit's `files` row: its name, type, size and bytes. */
+    fileId: uuid('file_id')
+      .primaryKey()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    tenantId: tenantRef(tenants),
+    channelId: uuid('channel_id').notNull(),
+    messageId: uuid('message_id'),
+    /** Its place among the message's files. */
+    position: integer('position').notNull().default(0),
+    width: integer('width'),
+    height: integer('height'),
+    ...timestamps(),
+  },
+  table => [
+    index('messaging_files_message_idx').on(table.tenantId, table.messageId),
+    index('messaging_files_channel_idx').on(table.tenantId, table.channelId),
+    index('messaging_files_unsent_idx')
+      .on(table.tenantId, table.createdAt)
+      .where(sql`${table.messageId} is null`),
+    foreignKey({
+      name: 'messaging_files_channel_fk',
+      columns: [table.tenantId, table.channelId],
+      foreignColumns: [messagingChannels.tenantId, messagingChannels.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'messaging_files_message_fk',
+      columns: [table.tenantId, table.channelId, table.messageId],
+      foreignColumns: [
+        messagingMessages.tenantId,
+        messagingMessages.channelId,
+        messagingMessages.id,
+      ],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_files'),
   ]
 )
 

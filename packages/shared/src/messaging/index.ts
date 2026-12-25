@@ -1,8 +1,9 @@
 /**
  * The `messaging` domain, shared half (docs/design/boundaries.md). Its contracts are in
- * `../channels`, `../messages`, `../threads`, `../reactions` and `../mentions`.
+ * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files` and `../search`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
+import { z } from 'zod'
 
 export const MESSAGING_ID = 'messaging'
 
@@ -24,8 +25,22 @@ export const MESSAGING_MENTIONS_ENTITY = 'messaging:mentions'
 /** The caller's Threads list: nudged only to the people in a thread. */
 export const MESSAGING_THREADS_ENTITY = 'messaging:threads'
 
+/** Bring one thread's document in the index up to date, or remove it. Safe to run twice. */
+export const INDEX_THREAD_JOB = 'messaging.index-thread'
+export const indexThreadPayloadSchema = z.object({ channelId: z.uuid(), rootId: z.uuid() })
+export type IndexThreadPayload = z.infer<typeof indexThreadPayloadSchema>
+
+/** Remove the stored bytes of files whose rows are gone. Safe to run twice. */
+export const DELETE_FILES_JOB = 'messaging.delete-files'
+export const deleteFilesPayloadSchema = z.object({ keys: z.array(z.string().min(1)).min(1) })
+export type DeleteFilesPayload = z.infer<typeof deleteFilesPayloadSchema>
+
 export const messagingShared = {
   id: MESSAGING_ID,
   label: 'Messaging',
   subjects: [MESSAGING_CHANNEL_SUBJECT],
+  jobs: [
+    z.object({ type: z.literal(INDEX_THREAD_JOB), payload: indexThreadPayloadSchema }),
+    z.object({ type: z.literal(DELETE_FILES_JOB), payload: deleteFilesPayloadSchema }),
+  ],
 } as const satisfies SharedDomain

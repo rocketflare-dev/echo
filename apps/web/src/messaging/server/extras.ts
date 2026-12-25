@@ -105,6 +105,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
             }
           : null,
       reactions: reactions.get(message.id) ?? [],
+      files: [],
       mentions: (mentioned[i] ?? []).flatMap(id => names.get(id) ?? []),
     }
   })

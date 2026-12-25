@@ -43,6 +43,7 @@ export const message = (seq: number, patch: Partial<Message> = {}): Message => (
   rootId: null,
   thread: null,
   reactions: [],
+  files: [],
   mentions: [],
   ...patch,
 })

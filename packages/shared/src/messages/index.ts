@@ -14,12 +14,13 @@
  *   changed since the last `rev` seen, so a live update never re-reads the pages already loaded
  *
  * The channel's pages hold no replies; `/changes` holds both. Threads, reactions and mentions: `../threads`,
- * `../reactions`, `../mentions`.
+ * `../reactions`, `../mentions`. Files: `../files`.
  *
  * Who may do what: readers of the channel read; people in it post; the author edits and deletes their
  * own; an owner or admin may also delete, never edit, anyone's in a public channel.
  */
 import { z } from 'zod'
+import { MESSAGE_FILES_MAX, messageFileSchema } from '../files/index'
 import { reactionSchema } from '../reactions/index'
 
 export const MESSAGE_BODY_MAX = 8000
@@ -61,6 +62,8 @@ export const messageSchema = z.object({
     })
     .nullable(),
   reactions: z.array(reactionSchema),
+  /** In the order they were attached; empty once deleted. */
+  files: z.array(messageFileSchema),
   /** The people its text mentions, to show each `<@id>` as a name. */
   mentions: z.array(z.object({ id: z.uuid(), name: z.string().nullable() })),
 })
@@ -114,12 +117,24 @@ export const messageBodySchema = z
   .refine(body => body.trim().length > 0, 'Write a message first')
 
 /** A retry sends the same `clientId`, and gets the message already saved. */
-export const sendMessageSchema = z.object({
-  clientId: z.uuid(),
-  body: messageBodySchema,
-  /** Reply in this message's thread. */
-  rootId: z.uuid().optional(),
-})
+export const sendMessageSchema = z
+  .object({
+    clientId: z.uuid(),
+    /** May be empty when there are files. */
+    body: z.string().max(MESSAGE_BODY_MAX),
+    /** Reply in this message's thread. */
+    rootId: z.uuid().optional(),
+    /** The caller's own confirmed uploads to this channel, not yet in a message. */
+    fileIds: z
+      .array(z.uuid())
+      .max(MESSAGE_FILES_MAX)
+      .refine(ids => new Set(ids).size === ids.length, 'Each file once')
+      .optional(),
+  })
+  .refine(m => m.body.trim().length > 0 || Boolean(m.fileIds?.length), {
+    path: ['body'],
+    message: 'Write a message first',
+  })
 export type SendMessage = z.infer<typeof sendMessageSchema>
 
 export const editMessageSchema = z.object({ body: messageBodySchema })
