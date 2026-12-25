@@ -111,11 +111,8 @@
 :root {
   /* The logo mark's illustration colours (`ui/brand/BrandMark.tsx`): one set for
      both themes, because a mark keeps its colours. */
-  --logo-body: #3B82C4;
-  --logo-gold: #F2C94C;
-  --logo-window-rim: #F4F1E8;
-  --logo-window: #91D4E8;
-  --logo-fin: #E65A3A;
-  --logo-engine: #5D6670;
-  --logo-cloud: #E8872F;
+  --logo-dot: #E65A3A;
+  --logo-wave-1: #E8872F;
+  --logo-wave-2: #F2C94C;
+  --logo-wave-3: #A9B25A;
 }

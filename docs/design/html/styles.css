@@ -108,10 +108,17 @@
   --mention-text: light-dark(oklch(40.12% 0.0904 117.99), oklch(87.91% 0.08 118.01));
   --mention-me-surface: light-dark(oklch(50% 0.1083 118.1), oklch(77.97% 0.1103 117.87));
   --mention-me-text: light-dark(oklch(98.98% 0.0028 128.49), oklch(22.1% 0.0325 119.41));
+  --message-active: light-dark(oklch(96.02% 0.0121 116.81), oklch(26.95% 0.0109 114.82));
   --message-target: light-dark(oklch(91.97% 0.0549 117.54), oklch(34.9% 0.0549 117.37));
   --field-surface: light-dark(oklch(45% 0.0608 118.16), oklch(33.1% 0.0459 118.88));
   --field-hover: light-dark(oklch(49.92% 0.0639 117.38), oklch(38% 0.0493 117.76));
   --field-border: light-dark(oklch(68.1% 0.0705 118.4), oklch(57.92% 0.0586 117.47));
+  --head-surface: light-dark(oklch(91.6% 0.0458 118.07), oklch(32.1% 0.0401 118.32));
+  --head-border: light-dark(oklch(82.93% 0.0602 118.13), oklch(41.98% 0.0504 118.68));
+  --head-text-muted: light-dark(oklch(42.09% 0.031 119.72), oklch(79.96% 0.0252 117.15));
+  --head-mark: light-dark(oklch(44.99% 0.0997 117.71), oklch(82.02% 0.1098 117.71));
+  --composer-surface: light-dark(oklch(99.57% 0.0028 128.49), oklch(31.05% 0.0195 119.94));
+  --composer-border: light-dark(oklch(55.06% 0.0508 117.55), oklch(60.07% 0.0502 118.69));
   --thread-surface: light-dark(oklch(95.83% 0.0175 117.29), oklch(29.04% 0.0198 120.03));
 
   /* Names the diagrams may use, over the DaisyUI ones above */

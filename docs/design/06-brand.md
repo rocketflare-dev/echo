@@ -14,4 +14,5 @@ warning, so those two always come with an icon or a word, never colour alone.
 
 - **Tagline (default):** "Everything your team said, and where to find it."
 - **Sign-in panel:** the name in large type instead of the kit's rocket.
-- **Left for later:** a logo and tab icon.
+- **Logo:** a rocket-red dot with three waves spreading from each side, orange, gold, then light olive: the colours of the
+  Rocketflare rocket, and Echo's own. Chosen by the owner on 2026-12-25. The same drawing is the tab icon and phone icon.

@@ -118,6 +118,8 @@
 <li>An admin can create a webhook for a channel, and a Slack-style text post to it appears there under the webhook&#39;s name.</li>
 <li>An admin can revoke a webhook, and the next post to it is refused.</li>
 <li>An admin can upload a Slack export and see how many channels, people and messages it will bring before saying yes.</li>
+<li>The admin can leave out what bots posted, for the whole import or channel by channel, and the counts follow. Bot posts
+come along unless they do. Asked for by the owner on 2026-12-25.</li>
 <li>Imported messages show their original author, time and thread, and can be found in search.</li>
 <li>Running the same import twice creates no duplicates.</li>
 </ul>
@@ -142,7 +144,7 @@ along is in the way. Asked for by the owner on 2026-12-25. Suggested order: stra
 stage adds something to the navigation.</p>
 <p><strong>Done when</strong>:</p>
 <ul>
-<li>There is one left-hand panel, not a rail of icons beside a list: mentions, threads, channels, direct messages and
+<li>There is one left-hand panel, not a rail of icons beside a list: mentions, channels, direct messages and
 settings are all in it, with their names and unread counts.</li>
 <li>The kit&#39;s Chat, Knowledge base, Agents and document Search pages are not in the navigation.</li>
 <li>Agents, the Knowledge base and its document search are reached from the settings pages.</li>
@@ -153,6 +155,24 @@ default content.</li>
 <p><strong>Fog to clear first</strong>: whether members may open the Knowledge base and its search in settings, or only owners and admins,
 as for Agents (assumed); whether someone who has already joined channels lands on Home or on their last channel (the
 last channel is assumed); whether the kit&#39;s Chat is hidden until Ask Echo arrives in Stage 5 (assumed).</p>
+</section>
+<section class="panel prose" aria-labelledby="stage-9-peoples-profiles">
+<h2 id="stage-9-peoples-profiles">Stage 9: People&#39;s profiles</h2>
+<p><strong>Goal</strong>: anyone can see who they are talking to without leaving the conversation, as in Slack. Asked for by the owner on
+2026-12-25. Suggested order: straight after Stage 5, before Stage 6. It is small.</p>
+<p><strong>Done when</strong>:</p>
+<ul>
+<li>Clicking a person&#39;s name, picture or @mention opens their profile in the right-hand panel; on a phone it fills the
+screen, as a thread does.</li>
+<li>It shows a larger picture, their name, their email and their role in the workspace.</li>
+<li>&quot;Message&quot; opens the direct message with them. A person&#39;s own profile has &quot;Edit profile&quot; instead.</li>
+<li>Opened over a thread, it takes the thread&#39;s place, and a back button returns to that thread.</li>
+<li>It shows only people in the same workspace: someone from another workspace cannot be looked up.</li>
+<li>Someone who has left the workspace has no profile to open.</li>
+</ul>
+<p><strong>Depends on</strong>: Stage 2&#39;s thread panel.</p>
+<p><strong>Later, not in this stage</strong>: job title, phone, time zone and local time, a status, and whether they are online. Echo
+stores no title, phone or status today.</p>
 </section>
 <nav class="next" aria-label="Previous and next page"><a href="03-glossary.html">← Glossary</a><a class="go" href="05-fog.html">Fog →</a></nav>
     </main>

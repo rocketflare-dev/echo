@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Echo has its own logo: a dot with three waves spreading from each side. It is also the tab, phone and notification icon
+
 ## 0.8.0 (2026-12-25)
 
 - The Threads page is gone. Threads themselves stay: open one from its message
