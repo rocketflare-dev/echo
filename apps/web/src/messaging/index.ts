@@ -1,6 +1,7 @@
 /** Echo's own domain: channels, direct messages and what is said in them (docs/design/). */
 import { defineDomain } from '@rocketflare/kit-sdk/domain'
 import { lazyHandler } from '@rocketflare/kit-sdk/units'
+import { ASK_ECHO_JOB } from '@rocketflare/shared/at-echo/index'
 import {
   DELETE_FILES_JOB,
   INDEX_THREAD_JOB,
@@ -22,6 +23,7 @@ export const messaging = defineDomain({
   mounts: [['/api/messaging', messagingRouter]],
   uploadTargets: [messageFileTarget],
   jobHandlers: {
+    [ASK_ECHO_JOB]: lazyHandler(() => import('./server/echo/job'), 'handleAskEcho'),
     [DELETE_FILES_JOB]: lazyHandler(() => import('./server/files/job'), 'handleDeleteFiles'),
     [INDEX_THREAD_JOB]: lazyHandler(
       () => import('./server/search/index-thread'),

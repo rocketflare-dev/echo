@@ -3,6 +3,7 @@
  * whom it means, so two people of one name stay apart and a name that is edited stops being one.
  * Pure.
  */
+import { ECHO_MENTION } from '@rocketflare/shared/at-echo/index'
 import { CHANNEL_MENTION, personMention, splitMentions } from '@rocketflare/shared/mentions/index'
 
 export interface Span {
@@ -40,8 +41,8 @@ export function fromWire(body: string, names: readonly Named[]): Draft {
       text += part.text
       continue
     }
-    const target = part.kind === 'channel' ? 'channel' : part.userId
-    const label = part.kind === 'channel' ? '@channel' : mentionLabel(names, part.userId)
+    const target = part.kind === 'person' ? part.userId : part.kind
+    const label = part.kind === 'person' ? mentionLabel(names, part.userId) : `@${part.kind}`
     mentions.push({ start: text.length, end: text.length + label.length, target })
     text += label
   }
@@ -56,7 +57,12 @@ export function toWire({ text, mentions }: Draft): string {
     // Letters added to the end of a name make it another word.
     if (/^[\p{L}\p{N}_]/u.test(text.slice(span.end))) continue
     body += text.slice(from, span.start)
-    body += span.target === 'channel' ? CHANNEL_MENTION : personMention(span.target)
+    body +=
+      span.target === 'channel'
+        ? CHANNEL_MENTION
+        : span.target === 'echo'
+          ? ECHO_MENTION
+          : personMention(span.target)
     from = span.end
   }
   return body + text.slice(from)

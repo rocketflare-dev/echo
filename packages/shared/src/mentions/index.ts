@@ -28,16 +28,22 @@ export type MentionPart =
   | { kind: 'text'; text: string }
   | { kind: 'person'; userId: string }
   | { kind: 'channel' }
+  /** `<@echo>`, the assistant: `../at-echo`. It reaches nobody. */
+  | { kind: 'echo' }
 
 /** The text cut at its mentions, in order. The server, the message list and the editor all use it. */
 export function splitMentions(body: string): MentionPart[] {
-  const token = /<@(channel|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})>/g
+  const token = /<@(channel|echo|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})>/g
   const parts: MentionPart[] = []
   let from = 0
   for (const match of body.matchAll(token)) {
     if (match.index > from) parts.push({ kind: 'text', text: body.slice(from, match.index) })
     const target = match[1] ?? ''
-    parts.push(target === 'channel' ? { kind: 'channel' } : { kind: 'person', userId: target })
+    parts.push(
+      target === 'channel' || target === 'echo'
+        ? { kind: target }
+        : { kind: 'person', userId: target }
+    )
     from = match.index + match[0].length
   }
   if (from < body.length) parts.push({ kind: 'text', text: body.slice(from) })

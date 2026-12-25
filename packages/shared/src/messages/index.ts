@@ -20,6 +20,7 @@
  * own; an owner or admin may also delete, never edit, anyone's in a public channel.
  */
 import { z } from 'zod'
+import { echoReplySchema } from '../at-echo/index'
 import { MESSAGE_FILES_MAX, messageFileSchema } from '../files/index'
 import { reactionSchema } from '../reactions/index'
 
@@ -47,8 +48,10 @@ export const messageSchema = z.object({
   /** Its place in the channel or, for a reply, in its thread. */
   seq: z.number().int(),
   rev: z.number().int(),
-  /** `null` once the person's account is gone. */
+  /** `null` once the person's account is gone, and when Echo wrote it. */
   author: personSchema.nullable(),
+  /** Set when Echo wrote it (`../at-echo`). */
+  echo: echoReplySchema.nullable(),
   /** Plain text; empty once deleted. */
   body: z.string(),
   createdAt: z.coerce.date(),

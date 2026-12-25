@@ -37,6 +37,7 @@ const message = (seq: number, patch: Partial<Message> = {}): Message => ({
   deletedAt: null,
   rootId: null,
   thread: null,
+  echo: null,
   reactions: [],
   files: [],
   mentions: [],

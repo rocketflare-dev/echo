@@ -42,6 +42,13 @@ export const messagingChannelKind = pgEnum('messaging_channel_kind', ['public', 
 
 export const messagingNotifyLevel = pgEnum('messaging_notify_level', ['all', 'mentions', 'muted'])
 
+export const messagingEchoState = pgEnum('messaging_echo_state', [
+  'thinking',
+  'answered',
+  'failed',
+  'limit',
+])
+
 export const messagingChannels = pgTable(
   'messaging_channels',
   {
@@ -129,6 +136,12 @@ export const messagingMessages = pgTable(
      * a thread is due from its first message, and every one from before search existed is too.
      */
     indexDueRev: bigint('index_due_rev', { mode: 'number' }).default(0),
+    /** The three below: on a message Echo wrote, which has no author. Null on a person's. */
+    echoState: messagingEchoState('echo_state'),
+    /** The question it answers: one reply each. */
+    echoQuestionId: uuid('echo_question_id'),
+    /** The messages the answer came from. Who may see each is asked when it is read. */
+    echoSourceIds: uuid('echo_source_ids').array(),
     ...timestamps(),
   },
   table => [
@@ -148,6 +161,20 @@ export const messagingMessages = pgTable(
     index('messaging_messages_index_due_idx')
       .on(table.tenantId, table.id)
       .where(sql`${table.indexDueRev} is not null and ${table.rootId} is null`),
+    unique('messaging_messages_echo_question_key').on(
+      table.tenantId,
+      table.channelId,
+      table.echoQuestionId
+    ),
+    foreignKey({
+      name: 'messaging_messages_echo_question_fk',
+      columns: [table.tenantId, table.channelId, table.echoQuestionId],
+      foreignColumns: [table.tenantId, table.channelId, table.id],
+    }).onDelete('cascade'),
+    check(
+      'messaging_messages_echo_whole',
+      sql`(${table.echoState} is null) = (${table.echoQuestionId} is null) and (${table.echoState} is null or ${table.authorUserId} is null)`
+    ),
     // What changed since a `rev`.
     index('messaging_messages_rev_idx').on(table.tenantId, table.channelId, table.rev),
     // A retried send finds the message it already made.

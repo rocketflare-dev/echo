@@ -1,9 +1,11 @@
 /**
  * The `messaging` domain, shared half (docs/design/boundaries.md). Its contracts are in
- * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search` and `../notifications`.
+ * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search`,
+ * `../notifications` and `../at-echo`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
+import { ASK_ECHO_JOB, askEchoPayloadSchema } from '../at-echo/index'
 
 export const MESSAGING_ID = 'messaging'
 
@@ -83,5 +85,6 @@ export const messagingShared = {
     z.object({ type: z.literal(DELETE_FILES_JOB), payload: deleteFilesPayloadSchema }),
     z.object({ type: z.literal(PUSH_MESSAGE_JOB), payload: pushMessagePayloadSchema }),
     z.object({ type: z.literal(PUSH_TEST_JOB), payload: pushTestPayloadSchema }),
+    z.object({ type: z.literal(ASK_ECHO_JOB), payload: askEchoPayloadSchema }),
   ],
 } as const satisfies SharedDomain

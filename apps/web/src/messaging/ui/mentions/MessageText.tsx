@@ -42,7 +42,7 @@ export function MessageText({
       // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text have no other identity
       return <span key={i}>{text}</span>
     }
-    const forMe = part.kind === 'channel' || part.userId === user?.id
+    const forMe = part.kind === 'channel' || (part.kind === 'person' && part.userId === user?.id)
     return (
       <span
         // biome-ignore lint/suspicious/noArrayIndexKey: as above
@@ -50,7 +50,7 @@ export function MessageText({
         data-mention={forMe ? 'me' : 'other'}
         className={`mention rounded px-1 ${forMe ? 'font-semibold' : 'font-medium'}`}
       >
-        {part.kind === 'channel' ? '@channel' : mentionLabel(mentions, part.userId)}
+        {part.kind === 'person' ? mentionLabel(mentions, part.userId) : `@${part.kind}`}
       </span>
     )
   })

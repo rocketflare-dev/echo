@@ -32,6 +32,7 @@ export async function plainText(
       .map(part => {
         if (part.kind === 'text') return part.text
         if (part.kind === 'channel') return CHANNEL_MENTION.slice(1, -1)
+        if (part.kind === 'echo') return ''
         const name = names.get(part.userId)
         return name ? `@${name}` : ''
       })

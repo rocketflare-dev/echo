@@ -137,6 +137,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
       seq: message.seq,
       rev: message.rev,
       author,
+      echo: null,
       body: message.body,
       createdAt: message.createdAt,
       editedAt: message.editedAt,
