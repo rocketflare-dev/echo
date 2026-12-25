@@ -67,6 +67,14 @@ export default {
         better: 'lower',
       },
       {
+        key: 'fan-out.hub-calls',
+        label: 'Calls to the live connection hub per message',
+        unit: '',
+        // Cloudflare bills each call, and nothing for what the hub then sends to the tabs.
+        value: told.length + read.length,
+        better: 'lower',
+      },
+      {
         key: 'fan-out.settled',
         label: 'Until every tab is up to date',
         unit: 'ms',

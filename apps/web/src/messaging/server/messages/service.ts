@@ -40,13 +40,7 @@ import {
   removeMentions,
 } from '../mentions/write'
 import { pushKey } from '../notifications/key'
-import {
-  nudgeMentioned,
-  nudgeMessages,
-  nudgeOwnChannels,
-  nudgeThread,
-  nudgeThreadsOf,
-} from '../nudges'
+import { nudgeArrived, nudgeMentioned, nudgeMessages, nudgeOwnChannels } from '../nudges'
 import { markThreadDue, queueThread } from '../search/mark'
 import {
   cutPage,
@@ -218,7 +212,7 @@ export async function sendMessage(
         { seq: place.lastReplySeq, rev: replyRev }
       )
     }
-    return { id: row.id, rootId: root?.id ?? null, seq, channel, mentions, asked }
+    return { id: row.id, rootId: root?.id ?? null, seq, rev, channel, mentions, asked }
   }).catch(err => {
     if (err instanceof AlreadySent) return null
     throw err
@@ -236,17 +230,18 @@ export async function sendMessage(
   const thread = sent.rootId ?? sent.id
   if (!own) queueThread(ctx, channelId, thread)
   queuePush(ctx, channelId, sent.id)
-  ctx.defer(async () => {
-    const arrived = sent.rootId ? undefined : { seq: sent.seq, authorId: ctx.userId }
-    await nudgeMessages(ctx, sent.channel, { arrived })
-    if (sent.rootId || sent.asked) await nudgeThread(ctx, thread)
-  })
   nudgeMentioned(ctx, sent.mentions.reached)
   // Only an Echo conversation asks with no text: files alone, which it cannot read.
   if (sent.asked && !body.trim()) await endReply(ctx, channelId, sent.id, { kind: 'textOnly' })
   else if (sent.asked) ctx.defer(() => startEcho(ctx, channelId, sent.id))
   // Built after the commit: nobody waits in line for this answer.
-  return { message: await sentMessage(ctx.db, ctx, channelId, sent.id, own), created: true }
+  const answer = sentMessage(ctx.db, ctx, channelId, sent.id, own)
+  ctx.defer(() =>
+    sent.rootId
+      ? nudgeMessages(ctx, sent.channel)
+      : nudgeArrived(ctx, sent.channel, { ...sent, authorId: ctx.userId }, answer)
+  )
+  return { message: await answer, created: true }
 }
 
 /** The author's own, while they are still in the channel. Nobody else, whatever their role. */
@@ -280,27 +275,20 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
           body
         )
     // Named in a thread: in it, unread from this reply, or from the start for its original.
-    const joined =
-      rootId || message.lastReplySeq
-        ? await addThreadMembers(
-            tx,
-            ctx,
-            channelId,
-            rootId ?? message.id,
-            mentions.named,
-            rootId ? seq - 1 : 0
-          )
-        : []
-    return { channel, mentions, joined, rootId, hasThread: message.lastReplySeq > 0 }
+    if (rootId || message.lastReplySeq)
+      await addThreadMembers(
+        tx,
+        ctx,
+        channelId,
+        rootId ?? message.id,
+        mentions.named,
+        rootId ? seq - 1 : 0
+      )
+    return { channel, mentions, rootId }
   })
 
   queueThread(ctx, channelId, edited.rootId ?? messageId)
-  ctx.defer(async () => {
-    await nudgeMessages(ctx, edited.channel)
-    // The Threads list shows the original; a reply changes it only for someone it brings in.
-    if (edited.hasThread) await nudgeThread(ctx, messageId)
-    else nudgeThreadsOf(ctx, edited.joined)
-  })
+  ctx.defer(() => nudgeMessages(ctx, edited.channel))
   nudgeMentioned(ctx, [...edited.mentions.reached, ...edited.mentions.lost])
   return sentMessage(ctx.db, ctx, channelId, messageId, isEchoConversation(edited.channel))
 }
@@ -358,22 +346,13 @@ export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
     await markThreadDue(tx, ctx, channelId, message.rootId ?? message.id, rev)
     const lost = await removeMentions(tx, ctx, channelId, message.id)
     const keys = await removeFiles(tx, ctx, message.id)
-    return {
-      channel,
-      lost,
-      keys,
-      rootId: message.rootId,
-      threadId: message.rootId ?? (message.lastReplySeq ? message.id : null),
-    }
+    return { channel, lost, keys, rootId: message.rootId }
   })
 
   if (deleted) {
     queueThread(ctx, channelId, deleted.rootId ?? messageId)
     await deleteBytes(ctx, deleted.keys)
-    ctx.defer(async () => {
-      await nudgeMessages(ctx, deleted.channel)
-      if (deleted.threadId) await nudgeThread(ctx, deleted.threadId)
-    })
+    ctx.defer(() => nudgeMessages(ctx, deleted.channel))
     nudgeMentioned(ctx, deleted.lost)
   }
   return toMessage(ctx.db, ctx, await findMessage(ctx.db, ctx, channelId, messageId))

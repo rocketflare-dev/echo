@@ -54,14 +54,16 @@ th:first-child{text-align:left}tbody th{font-weight:400}thead small{display:bloc
 </style>
 </head>
 <body><main>
-<header><h1>Echo as it grows</h1><p class="lead">The number of messages is not the problem: pages and unread marks stay quick at a million. People are. Each message made every online member’s tab ask for its channels again, and each send kept its channel to itself while it was saved. Both are fixed. What is left of a message’s cost comes from the people reading the channel.</p>
-<p><small>Sized for one workspace of 500 people: 200 of a busy channel’s 300 members online, 40 of them reading it, a million messages. Last measured 25 Dec 2026 (After the first fixes).</small></p>
-<div class="stats"><div class="stat"><p>Requests per message</p><strong>79</strong><span class="tag good">✓ 7.1× better</span><small>was 557</small></div><div class="stat"><p>Sends one channel takes a second</p><strong>41.2/s</strong><span class="tag good">✓ 6.4× better</span><small>was 6.4/s</small></div><div class="stat"><p>One send, nobody else sending (median)</p><strong>122 ms</strong><span class="tag good">✓ 2× better</span><small>was 245 ms</small></div><div class="stat"><p>Until every tab is up to date</p><strong>346 ms</strong><span class="tag good">✓ 6.7× better</span><small>was 2.3 s</small></div></div></header>
+<header><h1>Echo as it grows</h1><p class="lead">The number of messages is not the problem: pages and unread marks stay quick at a million. People are. Each message made every online member’s tab ask for its channels again, and each send kept its channel to itself while it was saved. Both are fixed, and a public channel’s readers are now sent each new message instead of asking for it. What is left is each reader reporting that they have read it.</p>
+<p><small>Sized for one workspace of 500 people: 200 of a busy channel’s 300 members online, 40 of them reading it, a million messages. Last measured 25 Dec 2026 (Sending the message itself).</small></p>
+<div class="stats"><div class="stat"><p>Requests per message</p><strong>39</strong><span class="tag good">✓ 14.3× better</span><small>was 557</small></div><div class="stat"><p>Sends one channel takes a second</p><strong>43.3/s</strong><span class="tag good">✓ 6.8× better</span><small>was 6.4/s</small></div><div class="stat"><p>One send and telling everyone, nobody else sending (median)</p><strong>120 ms</strong><span class="tag good">✓ 2× better</span><small>was 245 ms</small></div><div class="stat"><p>Until every tab is up to date</p><strong>181 ms</strong><span class="tag good">✓ 12.8× better</span><small>was 2.3 s</small></div></div></header>
 <section><h2>What was found</h2><ol class="findings"><li class="finding"><div><span class="tag fixed">✓ Fixed</span><h3>Every message made every online member ask for their channels again</h3>
       <p>A new message told each member “your channels changed”, and their tab read the whole channel list and the open channel again. Each reader then said how far they had read, and their own tab read both once more.</p><p><b>What changed:</b> The nudge says which channel and which message number, and the tab moves its own list. If it is unsure of anything, it still asks.</p></div>
-      <aside><small>Grows with</small><p>People online × messages</p><ul><li>Requests per message: 557 → <b>79</b></li><li>Until every tab is up to date: 2.3 s → <b>346 ms</b></li></ul></aside></li><li class="finding"><div><span class="tag fixed">✓ Fixed</span><h3>A send kept its channel locked while it did everything else</h3>
+      <aside><small>Grows with</small><p>People online × messages</p><ul><li>Requests per message: 557 → <b>39</b></li></ul></aside></li><li class="finding"><div><span class="tag fixed">✓ Fixed</span><h3>Everyone reading a channel asked for each new message</h3>
+      <p>Readers were told “something changed”, and each asked what. All of them got the same answer.</p><p><b>What changed:</b> In a public channel the new message is sent to its members down the live connection, as Slack routes its events. A tab that missed the one before still asks. Private channels and direct messages always ask: someone removed a moment earlier must not be sent the text. Replies, edits, reactions and messages over 2,000 characters are asked for too.</p></div>
+      <aside><small>Grows with</small><p>People reading × messages</p><ul><li>Requests per message: 557 → <b>39</b></li><li>Until every tab is up to date: 2.3 s → <b>181 ms</b></li><li>Calls to the live connection hub per message: <b>41</b></li></ul></aside></li><li class="finding"><div><span class="tag fixed">✓ Fixed</span><h3>A send kept its channel locked while it did everything else</h3>
       <p>The lock keeps messages in order. It was also held while the answer for the sender is put together, so sends, edits, reactions and joins in that channel queued behind it.</p><p><b>What changed:</b> The lock, the membership check and the next number are one statement, and the answer is built after the message is saved. Edits, deletions and reactions build theirs afterwards too.</p></div>
-      <aside><small>Grows with</small><p>Activity in one channel</p><ul><li>Channel held by each send: 156 ms → <b>24.2 ms</b></li><li>Sends one channel takes a second: 6.4/s → <b>41.2/s</b></li><li>One send, 10 people sending (p95): 9.1 s → <b>418 ms</b></li><li>Database statements per send: 15 → <b>8</b></li></ul></aside></li><li class="finding"><div><span class="tag fixed">✓ Fixed</span><h3>Every reply indexed its whole thread again</h3>
+      <aside><small>Grows with</small><p>Activity in one channel</p><ul><li>Channel held by each send: 156 ms → <b>23.1 ms</b></li><li>Sends one channel takes a second: 6.4/s → <b>43.3/s</b></li><li>One send, 10 people sending (p95): 9.1 s → <b>359 ms</b></li><li>Database statements per send: 15 → <b>8</b></li></ul></aside></li><li class="finding"><div><span class="tag fixed">✓ Fixed</span><h3>Every reply indexed its whole thread again</h3>
       <p>Any change sends all of a thread’s text to the AI model again. A lively thread paid for that once a reply.</p><p><b>What changed:</b> Indexing waits 30 seconds, so a burst of replies is indexed together. Word search finds them meanwhile.</p></div>
       <aside><small>Grows with</small><p>Length of threads</p><ul><li>Times indexed for 10 replies: 10 → <b>1</b></li></ul></aside></li><li class="finding"><div><span class="tag fixed">✓ Fixed</span><h3>Two background jobs read through every message</h3>
       <p>The hourly check for unfinished answers from Echo, and deleting a person’s account, had no index to use.</p><p><b>What changed:</b> Each has its index, added before the Slack import makes the table large.</p></div>
@@ -72,108 +74,155 @@ th:first-child{text-align:left}tbody th{font-weight:400}thead small{display:bloc
       <aside><small>Grows with</small><p>Busy channels</p><small>Not measured by the load test</small></aside></li><li class="finding"><div><span class="tag fixed">✓ Fixed</span><h3>The Mentions badge loaded a whole mention to show a number</h3>
       <p>The badge asked for the Mentions list, with its message, files and reactions, and read only the count.</p><p><b>What changed:</b> It asks for the count alone.</p></div>
       <aside><small>Grows with</small><p>Mentions a person has ever had</p><small>Not measured by the load test</small></aside></li></ol></section>
-<section><h2>What to do next</h2><p>How others keep fast-moving conversations cheap, and what that would mean here. Best first.</p><ol class="findings"><li class="finding"><div><h3>Send the message itself to the people looking at the channel</h3><p>Readers are now told “something changed” and each asks for it. Slack routes each event down the live connection, channel by channel. Echo could do the same for a new message, and keep today’s request for when a tab has missed one.</p><p><b>Take care:</b> Start with public channels. In a private one, someone removed a moment earlier could still be sent the text, so removals must reach the live connection first.</p></div>
-      <aside><small>Would save (estimate)</small><p>About 40 of the remaining 79 requests.</p><small>Who does it</small><p><a href="https://slack.engineering/real-time-messaging/">Slack</a></p></aside></li><li class="finding"><div><h3>Say “I have read this” less often</h3><p>Each reader reports after every message. The mark can clear on screen at once and be reported every few seconds. Discord also saves read marks late.</p><p><b>Take care:</b> A notification is held back 4 seconds and is not sent for a message already read. So reports must come sooner than that, or people are notified of what they are looking at.</p></div>
-      <aside><small>Would save (estimate)</small><p>In a fast channel, most of the other 39. In a quiet one, nothing.</p><small>Who does it</small><p><a href="https://discord.com/blog/why-discord-is-switching-from-go-to-rust">Discord</a></p></aside></li><li class="finding"><div><h3>Join events that come close together into one</h3><p>Cloudflare advises sending what arrives within 50 to 100 ms as one frame. A new message also sends two events today, which could be one.</p><p><b>Take care:</b> Worth it once channels are busy enough to need it.</p></div>
+<section><h2>What to do next</h2><p>How others keep fast-moving conversations cheap, and what that would mean here. Best first.</p><ol class="findings"><li class="finding"><div><h3>Say “I have read this” less often</h3><p>Each reader reports after every message. The mark can clear on screen at once and be reported every few seconds. Discord also saves read marks late.</p><p><b>Take care:</b> A notification is held back 4 seconds and is not sent for a message already read. So reports must come sooner than that, or people are notified of what they are looking at.</p></div>
+      <aside><small>Would save (estimate)</small><p>In a fast channel, most of the 39 requests a message still causes, and most of its calls to the hub: Cloudflare bills each call ($0.15 a million), and nothing for what the hub sends to tabs. In a quiet channel, nothing.</p><small>Who does it</small><p><a href="https://discord.com/blog/why-discord-is-switching-from-go-to-rust">Discord</a></p></aside></li><li class="finding"><div><h3>Join events that come close together into one</h3><p>Cloudflare advises sending what arrives within 50 to 100 ms as one frame. A new message also sends two events today, which could be one.</p><p><b>Take care:</b> Worth it once channels are busy enough to need it.</p></div>
       <aside><small>Would save (estimate)</small><p>No requests in a quiet channel. Fewer in bursts of reactions and edits.</p><small>Who does it</small><p><a href="https://developers.cloudflare.com/durable-objects/best-practices/websockets/">Cloudflare</a></p></aside></li><li class="finding"><div><h3>Put relays between the hub and the tabs</h3><p>Discord does this for its largest communities, and Cloudflare describes the same shape for its own platform. One hub for each workspace is enough until then.</p><p><b>Take care:</b> Only when a measurement shows that one hub delivers too slowly, likely with thousands online.</p></div>
       <aside><small>Would save (estimate)</small><p>Nothing at this size.</p><small>Who does it</small><p><a href="https://discord.com/blog/maxjourney-pushing-discords-limits-with-a-million-plus-online-users-in-a-single-server">Discord</a>, <a href="https://developers.cloudflare.com/durable-objects/best-practices/architecture-guidance/">Cloudflare</a></p></aside></li></ol></section>
-<section><h2>Measurements</h2><p>Each bar is one saved run, oldest first; the darkest is the latest. They were taken on a developer’s machine, with 6 ms added to each trip to the database, as in the live app. Compare them with each other, not with the live site.</p><section class="scenario"><h3>What one message sets off</h3><p>One person posts in the busy channel. Every member with Echo open is told, and their tabs ask the server for what they need. This counts those requests and runs them all.</p><div class="charts"><figure><figcaption>Requests per message<span class="tag good">✓ 7.1× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
+<section><h2>Measurements</h2><p>Each bar is one saved run, oldest first; the darkest is the latest. They were taken on a developer’s machine, with 6 ms added to each trip to the database, as in the live app. Compare them with each other, not with the live site.</p><section class="scenario"><h3>What one message sets off</h3><p>One person posts in the busy channel. Every member with Echo open is told, and their tabs ask the server for what they need. This counts those requests and runs them all.</p><div class="charts"><figure><figcaption>Requests per message<span class="tag good">✓ 14.3× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>557</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>557</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
         <span class="track"><i style="width:14.2%"></i></span>
-        <b>79</b></li></ul></figure><figure><figcaption>Until every tab is up to date<span class="tag good">✓ 6.7× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
+        <b>79</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:7.0%"></i></span>
+        <b>39</b></li></ul></figure><figure><figcaption>Calls to the live connection hub per message<small>Lower is better</small></figcaption><ul><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:100.0%"></i></span>
+        <b>41</b></li></ul></figure><figure><figcaption>Until every tab is up to date<span class="tag good">✓ 12.8× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>2.3 s</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>2.3 s</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
         <span class="track"><i style="width:14.9%"></i></span>
-        <b>346 ms</b></li></ul></figure><figure><figcaption>Slowest of those requests (p95)<span class="tag good">✓ 30% better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
+        <b>346 ms</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:7.8%"></i></span>
+        <b>181 ms</b></li></ul></figure><figure><figcaption>Slowest of those requests (p95)<span class="tag good">✓ 30% better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>255 ms</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>255 ms</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
         <span class="track"><i style="width:70.4%"></i></span>
+        <b>179 ms</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:70.1%"></i></span>
         <b>179 ms</b></li></ul></figure></div></section><section class="scenario"><h3>Opening things</h3><p>The requests behind the screens people look at most, one at a time, in a workspace with a million messages.</p><div class="charts"><figure><figcaption>Channel list (median)<span class="tag same">About the same</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
-        <span class="track"><i style="width:100.0%"></i></span>
-        <b>91.8 ms</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <span class="track"><i style="width:93.7%"></i></span>
+        <b>91.8 ms</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
-        <span class="track"><i style="width:98.9%"></i></span>
-        <b>90.8 ms</b></li></ul></figure><figure><figcaption>One channel’s details (median)<span class="tag same">About the same</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
+        <span class="track"><i style="width:92.7%"></i></span>
+        <b>90.8 ms</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:100.0%"></i></span>
+        <b>98 ms</b></li></ul></figure><figure><figcaption>One channel’s details (median)<span class="tag bad">▲ 15% worse</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
+        <span class="run">Before (0.7.2)</span>
+        <span class="track"><i style="width:87.1%"></i></span>
+        <b>74.5 ms</b></li><li title="25 Dec 2026, 8661590, with changes">
+        <span class="run">After the first fixes</span>
+        <span class="track"><i style="width:86.2%"></i></span>
+        <b>73.7 ms</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:100.0%"></i></span>
+        <b>85.5 ms</b></li></ul></figure><figure><figcaption>Newest page of messages (median)<span class="tag same">About the same</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>74.5 ms</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
-        <span class="run">After the first fixes</span>
-        <span class="track"><i style="width:98.9%"></i></span>
-        <b>73.7 ms</b></li></ul></figure><figure><figcaption>Newest page of messages (median)<span class="tag same">About the same</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
-        <span class="run">Before (0.7.2)</span>
-        <span class="track"><i style="width:100.0%"></i></span>
-        <b>78.9 ms</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>78.9 ms</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
         <span class="track"><i style="width:98.5%"></i></span>
-        <b>77.7 ms</b></li></ul></figure><figure><figcaption>What changed (median)<span class="tag same">About the same</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
+        <b>77.7 ms</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:94.4%"></i></span>
+        <b>74.5 ms</b></li></ul></figure><figure><figcaption>What changed (median)<span class="tag same">About the same</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>76.3 ms</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>76.3 ms</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
         <span class="track"><i style="width:98.2%"></i></span>
-        <b>74.9 ms</b></li></ul></figure></div></section><section class="scenario"><h3>Sending into a busy channel</h3><p>Messages in one channel are saved one after another, so the time each send holds the channel sets how many it can take a second. Edits, reactions and joins wait in the same line.</p><div class="charts"><figure><figcaption>Sends one channel takes a second<span class="tag good">✓ 6.4× better</span><small>Higher is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
+        <b>74.9 ms</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:99.7%"></i></span>
+        <b>76.1 ms</b></li></ul></figure></div></section><section class="scenario"><h3>Sending into a busy channel</h3><p>Messages in one channel are saved one after another, so the time each send holds the channel sets how many it can take a second. Edits, reactions and joins wait in the same line.</p><div class="charts"><figure><figcaption>Sends one channel takes a second<span class="tag good">✓ 6.8× better</span><small>Higher is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
-        <span class="track"><i style="width:15.5%"></i></span>
-        <b>6.4/s</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <span class="track"><i style="width:14.8%"></i></span>
+        <b>6.4/s</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
+        <span class="track"><i style="width:95.2%"></i></span>
+        <b>41.2/s</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>41.2/s</b></li></ul></figure><figure><figcaption>Channel held by each send<span class="tag good">✓ 6.5× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
+        <b>43.3/s</b></li></ul></figure><figure><figcaption>Channel held by each send<span class="tag good">✓ 6.8× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>156 ms</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>156 ms</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
         <span class="track"><i style="width:15.5%"></i></span>
-        <b>24.2 ms</b></li></ul></figure><figure><figcaption>One send, nobody else sending (median)<span class="tag good">✓ 2× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
+        <b>24.2 ms</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:14.8%"></i></span>
+        <b>23.1 ms</b></li></ul></figure><figure><figcaption>One send and telling everyone, nobody else sending (median)<span class="tag good">✓ 2× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>245 ms</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>245 ms</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
         <span class="track"><i style="width:49.6%"></i></span>
-        <b>122 ms</b></li></ul></figure><figure><figcaption>One send, 10 people sending (p95)<span class="tag good">✓ 21.7× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
+        <b>122 ms</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:48.8%"></i></span>
+        <b>120 ms</b></li></ul></figure><figure><figcaption>One send, 10 people sending (p95)<span class="tag good">✓ 25.2× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>9.1 s</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>9.1 s</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
         <span class="track"><i style="width:4.6%"></i></span>
-        <b>418 ms</b></li></ul></figure><figure><figcaption>Database statements per send<span class="tag good">✓ 47% better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
+        <b>418 ms</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:4.0%"></i></span>
+        <b>359 ms</b></li></ul></figure><figure><figcaption>Database statements per send<span class="tag good">✓ 47% better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>15</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>15</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
+        <span class="track"><i style="width:53.3%"></i></span>
+        <b>8</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
         <span class="track"><i style="width:53.3%"></i></span>
         <b>8</b></li></ul></figure></div></section><section class="scenario"><h3>Keeping a lively thread searchable</h3><p>Each time a thread is indexed, all of its text goes to the AI model again. 10 replies, one every 3 seconds: how many times is that? Worked out from when the queued jobs would start.</p><div class="charts"><figure><figcaption>Times indexed for 10 replies<span class="tag good">✓ 10× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>10</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>10</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
+        <span class="track"><i style="width:10.0%"></i></span>
+        <b>1</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
         <span class="track"><i style="width:10.0%"></i></span>
         <b>1</b></li></ul></figure></div></section><section class="scenario"><h3>Work behind the scenes</h3><p>How much of the database two background jobs read: the hourly check for answers from Echo that never finished, and removing a person’s account. A block is 8 KB.</p><div class="charts"><figure><figcaption>Hourly check of Echo’s answers<span class="tag good">✓ 16,867× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>33,733 blocks</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>33,733 blocks</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
+        <span class="track"><i style="width:0.5%"></i></span>
+        <b>2 blocks</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
         <span class="track"><i style="width:0.5%"></i></span>
         <b>2 blocks</b></li></ul></figure><figure><figcaption>Finding a deleted person’s messages<span class="tag good">✓ 11,244× better</span><small>Lower is better</small></figcaption><ul><li title="25 Dec 2026, 68a5dd9, with changes">
         <span class="run">Before (0.7.2)</span>
         <span class="track"><i style="width:100.0%"></i></span>
-        <b>33,733 blocks</b></li><li class="now" title="25 Dec 2026, 8661590, with changes">
+        <b>33,733 blocks</b></li><li title="25 Dec 2026, 8661590, with changes">
         <span class="run">After the first fixes</span>
         <span class="track"><i style="width:0.5%"></i></span>
+        <b>3 blocks</b></li><li class="now" title="25 Dec 2026, c5c3e37">
+        <span class="run">Sending the message itself</span>
+        <span class="track"><i style="width:0.5%"></i></span>
         <b>3 blocks</b></li></ul></figure></div></section></section>
-<section class="later"><h2>Fine for now</h2><p>These grow too, but hold at this size. Each says what should bring us back to it.</p><ul><li><h3>One live connection hub for each workspace</h3><p>Thousands online in one workspace. Cloudflare’s guide figure is 1,000 requests a second for one hub.</p></li><li><h3>The Threads list sorts every thread a person was ever in</h3><p>People with several thousand threads. The page may be removed first.</p></li><li><h3>A channel’s member list is sent whole</h3><p>Channels of more than about 1,000 people.</p></li><li><h3>One index holds every workspace’s text for search by meaning</h3><p>Many large workspaces: searches in small ones slow down.</p></li><li><h3>Word search also reads threads that are waiting to be indexed, up to 10,000</h3><p>Just after a large import, such as the one from Slack.</p></li><li><h3>Hourly jobs take workspaces one after another</h3><p>Hundreds of workspaces.</p></li><li><h3>The database’s size and connection limit</h3><p>Now: they could not be read from here. Check Neon’s compute size and Hyperdrive’s connection limit before 500 people arrive.</p></li></ul></section>
+<section class="later"><h2>Fine for now</h2><p>These grow too, but hold at this size. Each says what should bring us back to it.</p><ul><li><h3>One live connection hub for each workspace</h3><p>Thousands online in one workspace. Cloudflare’s guide figure is 1,000 requests a second for one hub.</p></li><li><h3>A channel’s member list is sent whole</h3><p>Channels of more than about 1,000 people.</p></li><li><h3>One index holds every workspace’s text for search by meaning</h3><p>Many large workspaces: searches in small ones slow down.</p></li><li><h3>Word search also reads threads that are waiting to be indexed, up to 10,000</h3><p>Just after a large import, such as the one from Slack.</p></li><li><h3>Hourly jobs take workspaces one after another</h3><p>Hundreds of workspaces.</p></li><li><h3>The database’s size and connection limit</h3><p>Now: they could not be read from here. Check Neon’s compute size and Hyperdrive’s connection limit before 500 people arrive.</p></li></ul></section>
 <section class="how"><h2>Measuring again</h2>
 <p>Run <code>pnpm load</code> to compare your working copy with the last saved run. The first run builds the test workspace; after that it takes about a minute.</p>
 <ul><li><code>pnpm load --save "Name of the change"</code> keeps the run and redraws this page.</li>
 <li>To measure something new, add a file to <code>apps/web/tests/messaging/load/scenarios/</code>. It is picked up by itself.</li>
 <li>To measure a bigger workspace, add a size to <code>profiles.ts</code> beside it and pass <code>--profile</code>.</li>
 <li>The findings are in <code>docs/app/performance/review.mjs</code>. <code>pnpm load --report</code> redraws the page after an edit.</li></ul>
-<details><summary>Every number from every run</summary><div class="scroll"><table><thead><tr><th scope="col">Measured</th><th scope="col">Before (0.7.2)<small>25 Dec 2026<br>68a5dd9, with changes</small></th><th scope="col">After the first fixes<small>25 Dec 2026<br>8661590, with changes</small></th></tr></thead><tbody><tr><th scope="row">Requests per message</th><td>557</td><td>79</td></tr><tr><th scope="row">Until every tab is up to date</th><td>2.3 s</td><td>346 ms</td></tr><tr><th scope="row">Slowest of those requests (p95)</th><td>255 ms</td><td>179 ms</td></tr><tr><th scope="row">Channel list (median)</th><td>91.8 ms</td><td>90.8 ms</td></tr><tr><th scope="row">One channel’s details (median)</th><td>74.5 ms</td><td>73.7 ms</td></tr><tr><th scope="row">Newest page of messages (median)</th><td>78.9 ms</td><td>77.7 ms</td></tr><tr><th scope="row">What changed (median)</th><td>76.3 ms</td><td>74.9 ms</td></tr><tr><th scope="row">Sends one channel takes a second</th><td>6.4/s</td><td>41.2/s</td></tr><tr><th scope="row">Channel held by each send</th><td>156 ms</td><td>24.2 ms</td></tr><tr><th scope="row">One send, nobody else sending (median)</th><td>245 ms</td><td>122 ms</td></tr><tr><th scope="row">One send, 10 people sending (p95)</th><td>9.1 s</td><td>418 ms</td></tr><tr><th scope="row">Database statements per send</th><td>15</td><td>8</td></tr><tr><th scope="row">Times indexed for 10 replies</th><td>10</td><td>1</td></tr><tr><th scope="row">Hourly check of Echo’s answers</th><td>33,733 blocks</td><td>2 blocks</td></tr><tr><th scope="row">Finding a deleted person’s messages</th><td>33,733 blocks</td><td>3 blocks</td></tr></tbody></table></div></details></section>
+<details><summary>Every number from every run</summary><div class="scroll"><table><thead><tr><th scope="col">Measured</th><th scope="col">Before (0.7.2)<small>25 Dec 2026<br>68a5dd9, with changes</small></th><th scope="col">After the first fixes<small>25 Dec 2026<br>8661590, with changes</small></th><th scope="col">Sending the message itself<small>25 Dec 2026<br>c5c3e37</small></th></tr></thead><tbody><tr><th scope="row">Requests per message</th><td>557</td><td>79</td><td>39</td></tr><tr><th scope="row">Until every tab is up to date</th><td>2.3 s</td><td>346 ms</td><td>181 ms</td></tr><tr><th scope="row">Slowest of those requests (p95)</th><td>255 ms</td><td>179 ms</td><td>179 ms</td></tr><tr><th scope="row">Channel list (median)</th><td>91.8 ms</td><td>90.8 ms</td><td>98 ms</td></tr><tr><th scope="row">One channel’s details (median)</th><td>74.5 ms</td><td>73.7 ms</td><td>85.5 ms</td></tr><tr><th scope="row">Newest page of messages (median)</th><td>78.9 ms</td><td>77.7 ms</td><td>74.5 ms</td></tr><tr><th scope="row">What changed (median)</th><td>76.3 ms</td><td>74.9 ms</td><td>76.1 ms</td></tr><tr><th scope="row">Sends one channel takes a second</th><td>6.4/s</td><td>41.2/s</td><td>43.3/s</td></tr><tr><th scope="row">Channel held by each send</th><td>156 ms</td><td>24.2 ms</td><td>23.1 ms</td></tr><tr><th scope="row">One send and telling everyone, nobody else sending (median)</th><td>245 ms</td><td>122 ms</td><td>120 ms</td></tr><tr><th scope="row">One send, 10 people sending (p95)</th><td>9.1 s</td><td>418 ms</td><td>359 ms</td></tr><tr><th scope="row">Database statements per send</th><td>15</td><td>8</td><td>8</td></tr><tr><th scope="row">Times indexed for 10 replies</th><td>10</td><td>1</td><td>1</td></tr><tr><th scope="row">Hourly check of Echo’s answers</th><td>33,733 blocks</td><td>2 blocks</td><td>2 blocks</td></tr><tr><th scope="row">Finding a deleted person’s messages</th><td>33,733 blocks</td><td>3 blocks</td><td>3 blocks</td></tr><tr><th scope="row">Calls to the live connection hub per message</th><td>–</td><td>–</td><td>41</td></tr></tbody></table></div></details></section>
 </main></body></html>

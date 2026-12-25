@@ -16,7 +16,12 @@ import {
   stubs,
 } from '@rocketflare/kit-testkit/integration'
 import type { SentMessage } from '@rocketflare/shared/messages/index'
-import { INDEX_THREAD_JOB, MESSAGING_CHANNELS_ENTITY } from '@rocketflare/shared/messaging/index'
+import {
+  INDEX_THREAD_JOB,
+  MESSAGING_CHANNELS_ENTITY,
+  messagingChangesEntity,
+  PUSHED_BODY_MAX,
+} from '@rocketflare/shared/messaging/index'
 import { eq } from 'drizzle-orm'
 import { PostgresJsPreparedQuery } from 'drizzle-orm/postgres-js/session'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -104,6 +109,39 @@ describe('what a new message says', () => {
     const all = JSON.stringify(stubs(env).hub.broadcasts)
     expect(all).not.toContain(admin.id)
     expect(all).not.toContain('secret words')
+  })
+
+  it('sends a public channel’s message to its members, and to the rest only its number', async () => {
+    const id = await channel('public', [ann, ben])
+    const env = createTestEnv()
+    const saved = await json<SentMessage>(
+      await send(ann, id, { body: `secret words <@${admin.id}>` }, env)
+    )
+    const { notInChannel, ...message } = saved
+    expect(notInChannel.map(p => p.id)).toEqual([admin.id])
+    const all = stubs(env).hub.broadcasts.map(({ args }) => args)
+    const withText = all.filter(args => JSON.stringify(args.at(-1)).includes('secret words'))
+    expect(withText).toHaveLength(1)
+    expect([withText[0]?.[1]].flat().map(String).sort()).toEqual([ann.id, ben.id].sort())
+    expect(JSON.parse(JSON.stringify(withText[0]?.at(-1))).payload.arrived.message).toEqual(message)
+    // Everyone else in the workspace: that something has this `rev`, after the message itself.
+    expect(all.at(-1)?.at(-1)).toMatchObject({
+      payload: { entity: messagingChangesEntity(id), rev: message.rev },
+    })
+    expect(all.at(-1)).toHaveLength(2)
+  })
+
+  it('has a long message, a reply and an edit asked for', async () => {
+    const id = await channel('public', [ann, ben])
+    const env = createTestEnv()
+    const root = await json<SentMessage>(
+      await send(ann, id, { body: 'x'.repeat(PUSHED_BODY_MAX + 1) }, env)
+    )
+    await send(ann, id, { rootId: root.id }, env)
+    await call(ann, 'PATCH', `/channels/${id}/messages/${root.id}`, { body: 'secret words' }, env)
+    const said = stubs(env).hub.broadcasts.map(({ args }) => JSON.stringify(args))
+    expect(said.filter(s => /xxxx|secret words|"rev"/.test(s))).toEqual([])
+    expect(said.filter(s => s.includes(messagingChangesEntity(id)))).toHaveLength(3)
   })
 
   it('leaves the lists alone for a reply, and has them read again for a mention', async () => {

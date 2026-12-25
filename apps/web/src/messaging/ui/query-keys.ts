@@ -2,7 +2,6 @@ import {
   MESSAGING_CHANNELS_ENTITY,
   MESSAGING_MENTIONS_ENTITY,
   MESSAGING_MESSAGES_ENTITY,
-  MESSAGING_THREADS_ENTITY,
   messagingChangesEntity,
 } from '@rocketflare/shared/messaging/index'
 
@@ -36,11 +35,6 @@ export const mentionKeys = {
   unreadCount: () => [MESSAGING_MENTIONS_ENTITY, 'count'] as const,
 }
 
-export const threadKeys = {
-  all: [MESSAGING_THREADS_ENTITY] as const,
-  list: (page: number) => [MESSAGING_THREADS_ENTITY, 'list', page] as const,
-}
-
 const NOTIFICATIONS = 'messaging:notifications'
 export const notificationKeys = {
   all: [NOTIFICATIONS] as const,
@@ -54,5 +48,4 @@ export const messagingQueryKeys = {
   [MESSAGING_CHANNELS_ENTITY]: channelKeys,
   [MESSAGING_MESSAGES_ENTITY]: messageKeys,
   [MESSAGING_MENTIONS_ENTITY]: mentionKeys,
-  [MESSAGING_THREADS_ENTITY]: threadKeys,
 } as const

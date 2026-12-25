@@ -14,7 +14,7 @@ import { assertEchoOn } from '../../../ask-echo/public'
 import { messagingChannelMembers, messagingChannels, messagingMessages } from '../../db/schema'
 import { requireWorkspaceMember } from '../access'
 import { deleteBytes, removeSentFiles } from '../files/service'
-import { nudgeMessages, nudgeThreadsOf } from '../nudges'
+import { nudgeMessages } from '../nudges'
 import { inChannel, ownMembership } from '../store'
 import { echoDmKey } from './conversation'
 
@@ -76,5 +76,4 @@ export async function clearEchoConversation(ctx: RequestCtx): Promise<void> {
   for (let at = 0; at < cleared.keys.length; at += KEYS_PER_JOB)
     await deleteBytes(ctx, cleared.keys.slice(at, at + KEYS_PER_JOB))
   await nudgeMessages(ctx, cleared.channel, { list: true })
-  nudgeThreadsOf(ctx, [ctx.userId])
 }

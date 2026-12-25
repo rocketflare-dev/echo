@@ -24,7 +24,7 @@ export default defineConfig({
     fsModuleCache: false,
     pool: 'forks',
     environment: 'node',
-    globalSetup: ['./tests/test-app.ts', './tests/messaging/load/setup.ts'],
+    globalSetup: ['./tests/test-app.ts', './tests/load-setup.ts'],
     setupFiles: [
       './tests/test-app.ts',
       '../../packages/kit-testkit/src/setup/api-setup.ts',

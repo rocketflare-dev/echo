@@ -1,4 +1,4 @@
-import { AtSymbolIcon, ChatBubbleBottomCenterTextIcon } from '@heroicons/react/24/outline'
+import { AtSymbolIcon } from '@heroicons/react/24/outline'
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { unreadMentionsResponseSchema } from '@rocketflare/shared/mentions/index'
@@ -8,6 +8,7 @@ import {
   messagingShared,
 } from '@rocketflare/shared/messaging/index'
 import { takeChannelHint } from './channels/live'
+import { takeMessage } from './messages/live'
 import { NotificationsKeeper } from './notifications/NotificationsKeeper'
 import { NotificationsLink } from './notifications/NotificationsLink'
 import { messagingPanel } from './panel'
@@ -43,12 +44,6 @@ export const messagingUi = defineDomainUi({
       guard: MESSAGING_GUARD,
     },
     {
-      path: '/threads',
-      tier: 'workspace',
-      load: () => import('./threads/ThreadsPage'),
-      guard: MESSAGING_GUARD,
-    },
-    {
       path: '/notification-settings',
       load: () => import('./notifications/NotificationSettingsPage'),
       guard: MESSAGING_GUARD,
@@ -74,12 +69,6 @@ export const messagingUi = defineDomainUi({
           badgeTone: 'accent',
           badgeLabel: 'unread',
         },
-        {
-          to: '/threads',
-          label: 'Threads',
-          icon: ChatBubbleBottomCenterTextIcon,
-          guard: MESSAGING_GUARD,
-        },
       ],
     },
   ],
@@ -96,7 +85,7 @@ export const messagingUi = defineDomainUi({
     // Mounted by `App.tsx` on every page, signed in or not.
     'app.root': [NotificationsKeeper],
     // Asked first about every live update (`WebSocketProvider`).
-    'realtime.handlers': [takeChannelHint],
+    'realtime.handlers': [takeMessage, takeChannelHint],
     // Sections of the account page (`ui/pages/Profile.tsx`).
     'account.sections': [NotificationsLink],
     'global-search.commands': messagingCommands(MESSAGING_GUARD),

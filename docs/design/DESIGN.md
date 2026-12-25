@@ -32,7 +32,7 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 
 - Three columns: the navigation panel, the conversation, and the open thread or profile. On a phone, one at a time,
   and the panel opens from the menu button.
-- One panel holds everything a person uses: Home, Mentions and Threads, then Channels and Direct messages, which fold,
+- One panel holds everything a person uses: Home and Mentions, then Channels and Direct messages, which fold,
   then Settings. Unread conversations come first, and no row moves while the pointer is over the list. Its right edge
   drags, from 220 to 480px.
 - Several pictures in a message are one row at one height, which scrolls sideways. One alone keeps its shape.

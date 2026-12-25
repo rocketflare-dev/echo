@@ -8,7 +8,7 @@ const CONVERSATIONS: NavGuard = [
   { action: 'read', subject: 'MessagingChannel' },
 ]
 
-// This is the conversation's row in the panel, after Threads. The assembly hides it where the domain is off.
+// This is the conversation's row in the panel, after Mentions. The assembly hides it where the domain is off.
 export const askEchoUi = defineDomainUi({
   id: ASK_ECHO_ID,
   shared: askEchoShared,

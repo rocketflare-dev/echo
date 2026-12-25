@@ -1,6 +1,6 @@
 /**
  * The palette's commands for messaging, declared under `extensions['global-search.commands']`.
- * Mentions and Threads need none: they are nav items, so the palette's "Go to" has them.
+ * Mentions needs none: it is a nav item, so the palette's "Go to" has it.
  * Plain data: this ships in the main bundle.
  */
 import type { NavGuard } from '@rocketflare/kit-sdk/ui-wiring'

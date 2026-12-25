@@ -8,14 +8,33 @@ import {
   makeTenant,
   renderWithProviders,
 } from '@rocketflare/kit-testkit/integration'
-import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
+import {
+  type RealtimeHandler,
+  WebSocketProvider,
+} from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
 import type { Channel } from '@rocketflare/shared/channels/index'
-import type { InfiniteData } from '@tanstack/react-query'
+import {
+  MESSAGING_CHANNELS_ENTITY,
+  messagingChangesEntity,
+} from '@rocketflare/shared/messaging/index'
+import type { InfiniteData, QueryClient } from '@tanstack/react-query'
 import { act, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChannelList } from '@/messaging/ui/channels/ChannelList'
+import { messagingUi } from '@/messaging/ui/index'
+import type { MessageWindow } from '@/messaging/ui/messages/window'
 import { channelKeys, messageKeys } from '@/messaging/ui/query-keys'
-import { CHANNEL, channel, message, messages, type page, SAM, show, uuid } from './harness'
+import {
+  BASE,
+  CHANNEL,
+  channel,
+  message,
+  messages,
+  type page,
+  SAM,
+  show,
+  uuid,
+} from '../messaging/ui/harness'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -163,4 +182,72 @@ it('draws only the new message when one arrives', async () => {
   expect(await screen.findByText('message 3')).toBeVisible()
   expect(drawn).toBe(0)
   unmount()
+})
+
+/** As `WebSocketProvider` offers it: `true` once nothing is left to ask for. */
+const offer = (client: QueryClient, payload: object) => {
+  const [first] = (messagingUi.extensions?.['realtime.handlers'] ?? []) as RealtimeHandler[]
+  let taken = false
+  act(() => {
+    taken = (first as RealtimeHandler)(
+      { type: 'entity.changed', tenantId: IDS.tenant, at: '', payload } as never,
+      {
+        queryClient: client,
+        userId: IDS.user,
+      }
+    )
+  })
+  return taken
+}
+/** The two nudges of one new message, the way they come over the wire. */
+function arrives(client: QueryClient, sent: ReturnType<typeof message>) {
+  const { seq, rev } = sent
+  offer(client, {
+    entity: MESSAGING_CHANNELS_ENTITY,
+    arrived: JSON.parse(
+      JSON.stringify({ channelId: CHANNEL, seq, authorId: SAM.id, message: sent })
+    ),
+  })
+  return offer(client, { entity: messagingChangesEntity(CHANNEL), rev })
+}
+
+const revHeld = (client: QueryClient) =>
+  client.getQueryData<MessageWindow>(messageKeys.pages(CHANNEL))?.pages[0]?.rev ?? 0
+
+it('shows a message that came with its nudge, and asks for nothing', async () => {
+  const { queryClient, sent, unmount } = show({ items: [message(1), message(2)] })
+  await messages()
+  await waitFor(() => expect(sent('GET', `${BASE}/changes`)).not.toHaveLength(0))
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  const asked = sent('GET', `${BASE}/changes`).length
+  const rev = revHeld(queryClient)
+
+  expect(arrives(queryClient, message(3, { rev: rev + 1 }))).toBe(true)
+  expect(await screen.findByText('message 3')).toBeVisible()
+  // The same one again changes nothing.
+  expect(arrives(queryClient, message(3, { rev: rev + 1 }))).toBe(true)
+  expect(screen.getAllByText('message 3')).toHaveLength(1)
+  expect(sent('GET', `${BASE}/changes`)).toHaveLength(asked)
+
+  // One was missed: this one is not shown out of turn, and the tab is left to ask for both.
+  expect(arrives(queryClient, message(5, { rev: rev + 3 }))).toBe(false)
+  expect(screen.queryByText('message 5')).toBeNull()
+  unmount()
+})
+
+it('leaves a message to be asked for while an answer is on its way, or the channel is closed', async () => {
+  const { queryClient, unmount } = show({ items: [message(1)] })
+  await messages()
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  const rev = revHeld(queryClient)
+  let answer = (_: number) => {}
+  const out = queryClient.fetchQuery({
+    queryKey: [...messageKeys.pages(CHANNEL), 'older'],
+    queryFn: () => new Promise<number>(resolve => (answer = resolve)),
+  })
+  expect(arrives(queryClient, message(2, { rev: rev + 1 }))).toBe(false)
+  answer(1)
+  await out
+  unmount()
+  expect(arrives(queryClient, message(2, { rev: rev + 1 }))).toBe(false)
 })

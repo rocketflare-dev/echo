@@ -2,7 +2,7 @@
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { Person } from '@rocketflare/shared/channels/index'
-import type { MessagePlace } from '@rocketflare/shared/threads/index'
+import type { MessagePlace } from '@rocketflare/shared/mentions/index'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import { type MessagingChannelRow, messagingChannelMembers } from '../db/schema'
 

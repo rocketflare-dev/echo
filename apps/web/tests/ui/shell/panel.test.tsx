@@ -106,7 +106,6 @@ describe('one panel', () => {
     expect(names).toEqual([
       'Home',
       'Mentions3 unread',
-      'Threads',
       'Ask Echo',
       'Browse channels',
       'Create channel',
@@ -125,11 +124,11 @@ describe('one panel', () => {
   })
 
   it('R1 shows Settings and Activity only to those who may open them, and marks the open page', async () => {
-    show({ role: 'member', route: '/threads' })
+    show({ role: 'member', route: '/mentions' })
     await section('Channels')
     expect(nav().queryByRole('link', { name: 'Settings' })).toBeNull()
     expect(nav().queryByRole('link', { name: 'Activity' })).toBeNull()
-    expect(nav().getByRole('link', { current: 'page' })).toHaveTextContent('Threads')
+    expect(nav().getByRole('link', { current: 'page' })).toHaveTextContent('Mentions')
   })
 
   it("R2 names none of the kit's Knowledge, Agents and Search, even to an owner", async () => {

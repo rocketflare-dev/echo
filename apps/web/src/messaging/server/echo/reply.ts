@@ -13,7 +13,7 @@ import { MESSAGE_BODY_MAX } from '@rocketflare/shared/messages/index'
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingChannels, messagingMessages } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
-import { type Nudger, nudgeMessages, nudgeThread } from '../nudges'
+import { type Nudger, nudgeMessages } from '../nudges'
 import { readableBy, type Searcher } from '../search/readable'
 import { type Db, inChannel } from '../store'
 import { echoIsOn } from './ask'
@@ -194,7 +194,6 @@ export async function endReply(
     nudge: entity => nudgeEntity(step.realtime, tenantId, entity),
   }
   await nudgeMessages(nudger, ended.channel)
-  if (ended.rootId) await nudgeThread(nudger, ended.rootId)
   await step.settle()
   return { id: ended.id, state: ended.state }
 }

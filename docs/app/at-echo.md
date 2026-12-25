@@ -37,7 +37,7 @@ A direct message with one member, made on first use (`POST /api/messaging/direct
 - Echo searches everything the asker may read (`askedReach` in `conversation.ts`, read from the
   database in the query). Elsewhere it searches public channels and that conversation. An answer that
   drew on a channel the asker has since left is not posted.
-- Nothing said in it is indexed, searched, listed under Mentions or Threads, or counted as unread.
+- Nothing said in it is indexed, searched, listed under Mentions, or counted as unread.
 - Clear (`POST …/echo/clear`) deletes its messages, replies, reactions and files for good and keeps
   the conversation. There is no column for it: `lastRev` jumps to the next multiple of 10⁹, and
   `/changes` answers `reset` to a tab that last read before it (`clear.ts`). The agent runs, which

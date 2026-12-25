@@ -25,11 +25,11 @@ import {
 import { type RefObject, useCallback, useEffect, useState } from 'react'
 import { messageKeys } from '../../query-keys'
 import { foldMessages, heldThreads, type ThreadWindow } from '../cache'
+import { type Arrived, arrivedKey, NOTHING, noteArrived, openLists } from '../live'
 import {
   holdsNewest,
   MAX_PAGES,
   type MessageWindow,
-  messagesOf,
   opensAt,
   type PageParam,
   raiseRev,
@@ -89,33 +89,6 @@ export function dropUnlessOpensAt(
 const pagesKey = (channelId: string, rootId: string | null) =>
   rootId ? messageKeys.thread(channelId, rootId) : messageKeys.pages(channelId)
 
-/** Where the reader of each open thread is, for the merge that happens in the channel's query. */
-const threadBottoms = new Map<string, RefObject<boolean>>()
-
-interface Arrived {
-  messages: Message[]
-  seq: number
-}
-const NOTHING: Arrived = { messages: [], seq: 0 }
-const arrivedKey = (channelId: string, rootId: string | null) =>
-  [...messageKeys.pages(channelId), 'arrived', rootId ?? 'channel'] as const
-
-/** Note what these changes brought that the reader of one list had not seen. */
-function noteArrived(
-  client: QueryClient,
-  channelId: string,
-  rootId: string | null,
-  held: MessageWindow,
-  fresh: Message[]
-) {
-  const key = arrivedKey(channelId, rootId)
-  const before = client.getQueryData<Arrived>(key) ?? NOTHING
-  const known = Math.max(before.seq, messagesOf(held).at(-1)?.seq ?? 0)
-  const messages = fresh.filter(m => m.rootId === rootId && m.seq > known && !m.deletedAt)
-  if (messages.length)
-    client.setQueryData<Arrived>(key, { messages, seq: Math.max(...messages.map(m => m.seq)) })
-}
-
 export function useMessages(
   channelId: string,
   rootId: string | null,
@@ -154,10 +127,14 @@ export function useMessages(
   const loadAt = useCallback(
     async (param: PageParam, root: string | null = rootId) => {
       const page = await fetchPage(channelId, root, param)
+      const held = client.getQueryData<MessageWindow>(pagesKey(channelId, root))
       client.setQueryData<MessageWindow>(pagesKey(channelId, root), {
         pages: [page],
         pageParams: [param],
       })
+      // Something came in while it was on its way, and it does not hold it.
+      if (held && revOf(held) > page.rev)
+        void client.invalidateQueries({ queryKey: messageKeys.changes(channelId) })
       return page
     },
     [client, channelId, rootId]
@@ -166,19 +143,19 @@ export function useMessages(
 
   const loaded = pages.data !== undefined
   useEffect(() => {
-    if (!rootId) return
-    threadBottoms.set(rootId, atBottom)
+    const id = rootId ?? channelId
+    openLists.set(id, atBottom)
     return () => {
-      threadBottoms.delete(rootId)
+      openLists.delete(id)
     }
-  }, [rootId, atBottom])
+  }, [channelId, rootId, atBottom])
   // The thread may have been read before changes the channel has already taken in.
   useEffect(() => {
     if (rootId && loaded)
       void client.invalidateQueries({ queryKey: messageKeys.changes(channelId) })
   }, [client, channelId, rootId, loaded])
 
-  const arrived = useQuery({
+  const arrived = useQuery<Arrived>({
     queryKey: arrivedKey(channelId, rootId),
     queryFn: () => NOTHING,
     initialData: NOTHING,
@@ -218,7 +195,7 @@ export function useMessages(
         fresh = all.flatMap(page => page?.items ?? [])
       } else {
         foldMessages(client, channelId, result.items, root =>
-          root ? (threadBottoms.get(root)?.current ?? true) : atBottom.current
+          root ? (openLists.get(root)?.current ?? true) : atBottom.current
         )
         client.setQueryData<MessageWindow>(
           messageKeys.pages(channelId),

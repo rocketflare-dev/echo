@@ -3,7 +3,6 @@ import { createTestEnv, json, setupTestDatabase } from '@rocketflare/kit-testkit
 import { messageSchema } from '@rocketflare/shared/messages/index'
 import {
   MESSAGING_CHANNELS_ENTITY,
-  MESSAGING_THREADS_ENTITY,
   messagingChangesEntity,
 } from '@rocketflare/shared/messaging/index'
 import { eq } from 'drizzle-orm'
@@ -138,10 +137,9 @@ describe('unread in a thread', () => {
     ])
     expect((await t.view(a.cat, id)).unread).toBe(false)
     expect((await t.view(a.ann, id)).unread).toBe(false)
-    expect((await t.threads(a.ann)).items.map(i => i.root.id)).toContain(root.id)
-    expect((await t.threads(a.cat)).items.map(i => i.root.id)).not.toContain(root.id)
+    expect(await t.threads(a.ann)).toContain(root.id)
+    expect(await t.threads(a.cat)).not.toContain(root.id)
 
-    expect(told(env, MESSAGING_THREADS_ENTITY)).toEqual(ids(a.ann, a.ben))
     expect(told(env, MESSAGING_CHANNELS_ENTITY)).toEqual([])
     expect(told(env, messagingChangesEntity(id))).toEqual(['everyone'])
 
@@ -149,7 +147,7 @@ describe('unread in a thread', () => {
     expect(await unread(a.ann)).toBe(false)
     // Reading a thread does not join it, and never goes back.
     expect((await readThread(a.cat, id, root.id, reply.seq)).status).toBe(204)
-    expect((await t.threads(a.cat)).items.map(i => i.root.id)).not.toContain(root.id)
+    expect(await t.threads(a.cat)).not.toContain(root.id)
     expect((await readThread(a.ann, id, root.id, 0)).status).toBe(204)
     expect(await unread(a.ann)).toBe(false)
   })
@@ -159,26 +157,10 @@ describe('unread in a thread', () => {
     const root = await t.send(a.ann, id, `for <@${a.admin.id}>`)
     await t.send(a.ann, id, `look <@${a.cat.id}>`, root.id)
     for (const who of [a.admin, a.cat]) {
-      const [item] = (await t.threads(who)).items.filter(i => i.root.id === root.id)
-      expect(item?.root.thread?.unread).toBe(true)
+      expect(await t.threads(who)).toContain(root.id)
+      expect((await t.thread(who, id, root.id)).root.thread?.unread).toBe(true)
     }
-    expect((await t.threads(a.ben)).items.map(i => i.root.id)).not.toContain(root.id)
-  })
-
-  it('R13: lists unread threads first, then by newest reply', async () => {
-    const who = await t.person(a.tenantId)
-    const id = await channel('public', [who, a.ann])
-    const made = []
-    for (const body of ['one', 'two', 'three']) {
-      const root = await t.send(who, id, body)
-      await t.send(a.ann, id, 'r', root.id)
-      made.push(root)
-    }
-    await readThread(who, id, made[2]?.id ?? '', 1)
-    const list = await t.threads(who)
-    expect(list.items.map(i => i.root.body)).toEqual(['two', 'one', 'three'])
-    expect(list.pagination.total).toBe(3)
-    expect(list.items[0]?.channel).toMatchObject({ id, kind: 'public', people: [] })
+    expect(await t.threads(a.ben)).not.toContain(root.id)
   })
 })
 
@@ -207,7 +189,7 @@ describe('deleting', () => {
     ).toEqual([])
     await t.send(a.ben, id, 'still going', root.id)
     expect((await t.thread(a.ann, id, root.id)).items).toHaveLength(2)
-    expect((await t.threads(a.ann)).items.map(i => i.root.id)).toContain(root.id)
+    expect(await t.threads(a.ann)).toContain(root.id)
   })
 
   it('R14: a deleted message with no replies takes none', async () => {
@@ -245,13 +227,12 @@ describe('who can reach a thread', () => {
       expect(res.status).toBe(404)
       expect((await readThread(who, id, root.id, 1)).status).toBe(404)
       expect((await t.post(who, id, 'in', root.id)).status).toBe(404)
-      expect((await t.threads(who)).items.map(i => i.root.id)).not.toContain(root.id)
+      expect(await t.threads(who)).not.toContain(root.id)
     }
-    expect((await t.call(visitor, 'GET', '/api/messaging/threads')).status).toBe(403)
     expect((await t.call(visitor, 'GET', t.url(id, `messages/${root.id}/thread`))).status).toBe(403)
 
     await t.leave(id, a.ann)
-    expect((await t.threads(a.ann)).items.map(i => i.root.id)).not.toContain(root.id)
+    expect(await t.threads(a.ann)).not.toContain(root.id)
     expect((await t.call(a.ann, 'GET', t.url(id, `messages/${root.id}/thread`))).status).toBe(404)
   })
 
@@ -264,8 +245,9 @@ describe('who can reach a thread', () => {
     expect((await t.post(b.owner, id, 'in', root.id)).status).toBe(404)
     const theirs = await t.channel(b.tenantId, 'public', [b.ann])
     expect((await t.post(b.ann, theirs, 'in', root.id)).status).toBe(404)
-    expect((await t.threads(b.ann)).items).toEqual([])
-    expect((await t.call({ ...a.ann, headers: {} }, 'GET', '/api/messaging/threads')).status).toBe(
+    expect(await t.threads(b.ann)).toEqual([])
+    const signedOut = { ...a.ann, headers: {} }
+    expect((await t.call(signedOut, 'GET', t.url(id, `messages/${root.id}/thread`))).status).toBe(
       401
     )
   })

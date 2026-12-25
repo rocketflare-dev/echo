@@ -18,7 +18,6 @@ import ChannelsPage from '@/messaging/ui/channels/ChannelsPage'
 import OpenEcho from '@/messaging/ui/echo/OpenEcho'
 import MentionsPage from '@/messaging/ui/mentions/MentionsPage'
 import { messageKeys } from '@/messaging/ui/query-keys'
-import ThreadsPage from '@/messaging/ui/threads/ThreadsPage'
 
 export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 export const CHANNEL = uuid(900_001)
@@ -153,7 +152,6 @@ export function show({
         <Route path="/channels" element={<ChannelsPage />} />
         <Route path="/channels/:channelId" element={<ChannelsPage />} />
         <Route path="/mentions" element={<MentionsPage />} />
-        <Route path="/threads" element={<ThreadsPage />} />
       </Routes>
       <Location />
     </>,

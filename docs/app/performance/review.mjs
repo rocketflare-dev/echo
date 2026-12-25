@@ -9,7 +9,7 @@ export const review = {
   target:
     'Sized for one workspace of 500 people: 200 of a busy channel’s 300 members online, 40 of them reading it, a million messages.',
   summary:
-    'The number of messages is not the problem: pages and unread marks stay quick at a million. People are. Each message made every online member’s tab ask for its channels again, and each send kept its channel to itself while it was saved. Both are fixed. What is left of a message’s cost comes from the people reading the channel.',
+    'The number of messages is not the problem: pages and unread marks stay quick at a million. People are. Each message made every online member’s tab ask for its channels again, and each send kept its channel to itself while it was saved. Both are fixed, and a public channel’s readers are now sent each new message instead of asking for it. What is left is each reader reporting that they have read it.',
   /** Shown large at the top. */
   headline: ['fan-out.requests', 'send.per-second', 'send.p50', 'fan-out.settled'],
   findings: [
@@ -19,7 +19,15 @@ export const review = {
       grows: 'People online × messages',
       what: 'A new message told each member “your channels changed”, and their tab read the whole channel list and the open channel again. Each reader then said how far they had read, and their own tab read both once more.',
       fix: 'The nudge says which channel and which message number, and the tab moves its own list. If it is unsure of anything, it still asks.',
-      metrics: ['fan-out.requests', 'fan-out.settled'],
+      metrics: ['fan-out.requests'],
+    },
+    {
+      title: 'Everyone reading a channel asked for each new message',
+      status: 'fixed',
+      grows: 'People reading × messages',
+      what: 'Readers were told “something changed”, and each asked what. All of them got the same answer.',
+      fix: 'In a public channel the new message is sent to its members down the live connection, as Slack routes its events. A tab that missed the one before still asks. Private channels and direct messages always ask: someone removed a moment earlier must not be sent the text. Replies, edits, reactions and messages over 2,000 characters are asked for too.',
+      metrics: ['fan-out.requests', 'fan-out.settled', 'fan-out.hub-calls'],
     },
     {
       title: 'A send kept its channel locked while it did everything else',
@@ -73,16 +81,10 @@ export const review = {
   /** What to do next, best first, with who else does it. Savings are estimates until measured. */
   next: [
     {
-      title: 'Send the message itself to the people looking at the channel',
-      what: 'Readers are now told “something changed” and each asks for it. Slack routes each event down the live connection, channel by channel. Echo could do the same for a new message, and keep today’s request for when a tab has missed one.',
-      saves: 'About 40 of the remaining 79 requests.',
-      care: 'Start with public channels. In a private one, someone removed a moment earlier could still be sent the text, so removals must reach the live connection first.',
-      sources: [['Slack', 'https://slack.engineering/real-time-messaging/']],
-    },
-    {
       title: 'Say “I have read this” less often',
       what: 'Each reader reports after every message. The mark can clear on screen at once and be reported every few seconds. Discord also saves read marks late.',
-      saves: 'In a fast channel, most of the other 39. In a quiet one, nothing.',
+      saves:
+        'In a fast channel, most of the 39 requests a message still causes, and most of its calls to the hub: Cloudflare bills each call ($0.15 a million), and nothing for what the hub sends to tabs. In a quiet channel, nothing.',
       care: 'A notification is held back 4 seconds and is not sent for a message already read. So reports must come sooner than that, or people are notified of what they are looking at.',
       sources: [['Discord', 'https://discord.com/blog/why-discord-is-switching-from-go-to-rust']],
     },
@@ -120,10 +122,6 @@ export const review = {
     {
       title: 'One live connection hub for each workspace',
       when: 'Thousands online in one workspace. Cloudflare’s guide figure is 1,000 requests a second for one hub.',
-    },
-    {
-      title: 'The Threads list sorts every thread a person was ever in',
-      when: 'People with several thousand threads. The page may be removed first.',
     },
     {
       title: 'A channel’s member list is sent whole',

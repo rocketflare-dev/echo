@@ -1,5 +1,4 @@
 /** Who is in a thread. Only people in the channel ever get a row, and leaving it removes theirs. */
-import { rows } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { and, eq, sql } from 'drizzle-orm'
 import {
@@ -16,7 +15,7 @@ const list = (ids: string[]) =>
     sql`, `
   )
 
-/** An existing row is left as it is, so nobody's reading goes back. Answers who is new. */
+/** An existing row is left as it is, so nobody's reading goes back. */
 export async function addThreadMembers(
   tx: Db,
   ctx: RequestCtx,
@@ -24,10 +23,9 @@ export async function addThreadMembers(
   rootId: string,
   userIds: string[],
   lastReadSeq: number
-): Promise<string[]> {
-  if (!userIds.length) return []
-  const added = rows<{ user_id: string }>(
-    await tx.execute(sql`
+): Promise<void> {
+  if (!userIds.length) return
+  await tx.execute(sql`
       insert into messaging_thread_members
         (tenant_id, channel_id, root_id, user_id, last_read_seq)
       select p.tenant_id, p.channel_id, ${rootId}::uuid, p.user_id, ${lastReadSeq}::bigint
@@ -36,10 +34,7 @@ export async function addThreadMembers(
         and p.user_id in (${list(userIds)})
       -- Someone leaving at this moment is passed over, not a failed foreign key.
       for key share
-      on conflict do nothing
-      returning user_id`)
-  )
-  return added.map(row => row.user_id)
+      on conflict do nothing`)
 }
 
 /** The caller replied at `seq`. The first reply also brings in the original's people, unread. */
@@ -82,10 +77,9 @@ export async function joinWaitingThreads(
   ctx: RequestCtx,
   channelId: string,
   userIds: string[]
-): Promise<string[]> {
-  if (!userIds.length) return []
-  const added = rows<{ user_id: string }>(
-    await tx.execute(sql`
+): Promise<void> {
+  if (!userIds.length) return
+  await tx.execute(sql`
       insert into messaging_thread_members
         (tenant_id, channel_id, root_id, user_id, last_read_seq)
       select n.tenant_id, n.channel_id, r.id, n.user_id,
@@ -96,8 +90,5 @@ export async function joinWaitingThreads(
       where n.tenant_id = ${ctx.tenantId} and n.channel_id = ${channelId}
         and not n.via_channel and r.last_reply_seq > 0 and n.user_id in (${list(userIds)})
       group by n.tenant_id, n.channel_id, r.id, n.user_id
-      on conflict do nothing
-      returning user_id`)
-  )
-  return [...new Set(added.map(row => row.user_id))]
+      on conflict do nothing`)
 }

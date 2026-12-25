@@ -105,7 +105,7 @@ describe('asking @echo', () => {
       body: '',
       echo: { state: 'thinking', sources: [] },
     })
-    expect((await threads(w.ann)).items.map(i => i.root.id)).toEqual([question.id])
+    expect(await threads(w.ann)).toEqual([question.id])
 
     await answer(env, w.tenantId, [search('zeppelin'), submit({ sourceIds: [fact.id] })])
     const reply = await onlyEcho(w.ben, w.open, question.id)

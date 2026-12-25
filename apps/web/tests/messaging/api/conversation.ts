@@ -24,15 +24,14 @@ import {
   type SentMessage,
   sentMessageSchema,
 } from '@rocketflare/shared/messages/index'
-import {
-  type ThreadListResponse,
-  type ThreadPage,
-  threadListResponseSchema,
-  threadPageSchema,
-} from '@rocketflare/shared/threads/index'
+import { type ThreadPage, threadPageSchema } from '@rocketflare/shared/threads/index'
 import { and, eq } from 'drizzle-orm'
 import { expect } from 'vitest'
-import { messagingChannelMembers, messagingChannels } from '@/messaging/db/schema'
+import {
+  messagingChannelMembers,
+  messagingChannels,
+  messagingThreadMembers,
+} from '@/messaging/db/schema'
 
 type Db = ReturnType<typeof setupTestDatabase>
 type Env = ReturnType<typeof createTestEnv>
@@ -139,8 +138,14 @@ export function conversation(db: Db) {
     query = ''
   ): Promise<ThreadPage> =>
     parsed(call(who, 'GET', url(channelId, `messages/${rootId}/thread${query}`)), threadPageSchema)
-  const threads = (who: Person): Promise<ThreadListResponse> =>
-    parsed(call(who, 'GET', '/api/messaging/threads'), threadListResponseSchema)
+  /** The threads this person is in, by their originals: who sees that one has new replies. */
+  const threads = async (who: Person): Promise<string[]> =>
+    (
+      await db
+        .select({ rootId: messagingThreadMembers.rootId })
+        .from(messagingThreadMembers)
+        .where(eq(messagingThreadMembers.userId, who.id))
+    ).map(row => row.rootId)
   const mentions = (who: Person): Promise<MentionListResponse> =>
     parsed(call(who, 'GET', '/api/messaging/mentions'), mentionListResponseSchema)
   const view = (who: Person, channelId: string): Promise<Channel> =>

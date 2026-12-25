@@ -44,7 +44,7 @@ export default {
       },
       {
         key: 'send.p50',
-        label: 'One send, nobody else sending (median)',
+        label: 'One send and telling everyone, nobody else sending (median)',
         unit: 'ms',
         value: quantile(alone, 0.5),
         better: 'lower',

@@ -1,7 +1,8 @@
 /**
  * Mentions: contracts. Served under `/api/messaging`:
  *
- *   GET  /mentions   `mentionListQuerySchema` → `mentionListResponseSchema`
+ *   GET  /mentions          `mentionListQuerySchema` → `mentionListResponseSchema`
+ *   GET  /mentions/unread   → `unreadMentionsResponseSchema`
  *
  * A mention is a token in the message's text, `<@user-id>` or `<@channel>`, so a changed name breaks
  * nothing. `messageSchema.mentions` carries the names to show.
@@ -17,8 +18,8 @@
  */
 import { paginatedResponse, paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
 import { z } from 'zod'
+import { channelKindSchema, personSchema } from '../channels/index'
 import { messageSchema } from '../messages/index'
-import { messagePlaceSchema } from '../threads/index'
 
 export const CHANNEL_MENTION_OPEN_MAX = 50
 export const CHANNEL_MENTION = '<@channel>'
@@ -54,6 +55,16 @@ export const mentionListQuerySchema = paginationQuerySchema
 export type MentionListQuery = z.infer<typeof mentionListQuerySchema>
 
 /** A message that reaches the caller, newest first. */
+/** Where a message is, for a list that mixes channels. */
+export const messagePlaceSchema = z.object({
+  id: z.uuid(),
+  kind: channelKindSchema,
+  name: z.string().nullable(),
+  /** The other people in a direct message; empty for a channel. */
+  people: z.array(personSchema),
+})
+export type MessagePlace = z.infer<typeof messagePlaceSchema>
+
 export const mentionSchema = z.object({
   channel: messagePlaceSchema,
   message: messageSchema,

@@ -2,21 +2,20 @@
  * Live updates: tell the right open tabs, and only them, to read again. Call after the transaction
  * commits. A private channel or direct message is never named to anyone outside it.
  */
-import { nudgeUsers, realtimeEvent } from '@rocketflare/kit-sdk/events'
+import { nudge, nudgeUsers, realtimeEvent } from '@rocketflare/kit-sdk/events'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
+import { type Message, messageSchema } from '@rocketflare/shared/messages/index'
 import {
   type ChannelHint,
   MESSAGING_CHANNELS_ENTITY,
   MESSAGING_MENTIONS_ENTITY,
-  MESSAGING_THREADS_ENTITY,
   messagingChangesEntity,
+  PUSHED_BODY_MAX,
 } from '@rocketflare/shared/messaging/index'
 import { and, eq } from 'drizzle-orm'
-import {
-  type MessagingChannelRow,
-  messagingChannelMembers,
-  messagingThreadMembers,
-} from '../db/schema'
+import { type MessagingChannelRow, messagingChannelMembers } from '../db/schema'
+import { belongsToWorkspace } from './access'
 
 /** What a nudge needs: a request has it, and so does the job that fills in Echo's reply. */
 export type Nudger = Pick<RequestCtx, 'db' | 'tenantId' | 'realtime' | 'nudge'>
@@ -30,10 +29,19 @@ function nudgePeople(ctx: Nudger, userIds: string[], entity: string, hint?: Chan
     )
 }
 
+/** The channel's people who belong to the workspace now, as reading it requires too. */
 async function memberIds(ctx: Nudger, channelId: string): Promise<string[]> {
   const rows = await ctx.db
     .select({ userId: messagingChannelMembers.userId })
     .from(messagingChannelMembers)
+    .innerJoin(
+      tenantUsers,
+      and(
+        eq(tenantUsers.tenantId, messagingChannelMembers.tenantId),
+        eq(tenantUsers.userId, messagingChannelMembers.userId),
+        belongsToWorkspace
+      )
+    )
     .where(
       and(
         eq(messagingChannelMembers.tenantId, ctx.tenantId),
@@ -43,49 +51,65 @@ async function memberIds(ctx: Nudger, channelId: string): Promise<string[]> {
   return rows.map(row => row.userId)
 }
 
-/**
- * Something with a new `rev`. `list`: the channel list must show it too. `arrived`: so must it, and all it
- * has to show is this new message, so the tabs are told its number and ask for nothing. A public
- * channel's readers need not have joined it.
- */
+/** Something with a new `rev`. `list`: the channel list must show it too. */
 export async function nudgeMessages(
   ctx: Nudger,
   channel: Pick<MessagingChannelRow, 'id' | 'kind'>,
-  { list = false, arrived }: { list?: boolean; arrived?: { seq: number; authorId: string } } = {}
+  { list = false }: { list?: boolean } = {}
 ): Promise<void> {
   const changes = messagingChangesEntity(channel.id)
-  const people =
-    list || arrived || channel.kind !== 'public' ? await memberIds(ctx, channel.id) : []
+  const people = list || channel.kind !== 'public' ? await memberIds(ctx, channel.id) : []
+  // A public channel's readers need not have joined it.
   if (channel.kind === 'public') ctx.nudge(changes)
   else nudgePeople(ctx, people, changes)
-  if (arrived)
-    nudgePeople(ctx, people, MESSAGING_CHANNELS_ENTITY, {
-      arrived: { channelId: channel.id, ...arrived },
-    })
-  else if (list) nudgePeople(ctx, people, MESSAGING_CHANNELS_ENTITY)
+  if (list) nudgePeople(ctx, people, MESSAGING_CHANNELS_ENTITY)
+}
+
+/** Whether the message is the same for every reader, and as it was when it was saved. */
+const sameForAll = (message: Message, rev: number) =>
+  message.rev === rev &&
+  !message.thread &&
+  !message.reactions.length &&
+  message.body.length <= PUSHED_BODY_MAX
+
+/**
+ * A new message in the channel itself. All the lists have to show is its number, so the tabs are told that
+ * and ask for nothing. In a public channel the members are sent the message too, never the whole
+ * workspace: a visiting platform admin is connected to it as well.
+ */
+export async function nudgeArrived(
+  ctx: Nudger,
+  channel: Pick<MessagingChannelRow, 'id' | 'kind'>,
+  { seq, rev, authorId }: { seq: number; rev: number; authorId: string },
+  /** As the API answers it. If that fails, the tabs are still told to ask. */
+  answer: Promise<Message>
+): Promise<void> {
+  const [people, message] = await Promise.all([
+    memberIds(ctx, channel.id),
+    answer.catch(() => undefined),
+  ])
+  const open = channel.kind === 'public'
+  const pushed = open && message && sameForAll(message, rev)
+  // First, so a tab that is sent the message has it when told that something changed.
+  nudgePeople(ctx, people, MESSAGING_CHANNELS_ENTITY, {
+    arrived: {
+      channelId: channel.id,
+      seq,
+      authorId,
+      // The schema drops what only the author is told.
+      ...(pushed && { message: messageSchema.parse(message) }),
+    },
+  })
+  const changes = messagingChangesEntity(channel.id)
+  if (!open) nudgePeople(ctx, people, changes)
+  else if (!pushed) ctx.nudge(changes)
+  else nudge(ctx.realtime, realtimeEvent('entity.changed', ctx.tenantId, { entity: changes, rev }))
 }
 
 /** A mention newly reaches these people, stops reaching them, or they have just read it. */
 export function nudgeMentioned(ctx: RequestCtx, userIds: string[]): void {
   nudgePeople(ctx, userIds, MESSAGING_MENTIONS_ENTITY)
   nudgePeople(ctx, userIds, MESSAGING_CHANNELS_ENTITY)
-}
-
-export function nudgeThreadsOf(ctx: Nudger, userIds: string[]): void {
-  nudgePeople(ctx, userIds, MESSAGING_THREADS_ENTITY)
-}
-
-/** Everyone in a thread: their Threads list shows it differently. */
-export async function nudgeThread(ctx: Nudger, rootId: string): Promise<void> {
-  const t = messagingThreadMembers
-  const people = await ctx.db
-    .select({ userId: t.userId })
-    .from(t)
-    .where(and(eq(t.tenantId, ctx.tenantId), eq(t.rootId, rootId)))
-  nudgeThreadsOf(
-    ctx,
-    people.map(row => row.userId)
-  )
 }
 
 /**
