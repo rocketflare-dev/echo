@@ -1,7 +1,7 @@
 /** Echo's own domain: channels, direct messages and what is said in them (docs/design/). */
 import { defineDomain } from '@rocketflare/kit-sdk/domain'
 import { lazyHandler } from '@rocketflare/kit-sdk/units'
-import { ASK_ECHO_JOB } from '@rocketflare/shared/at-echo/index'
+import { ASK_ECHO_JOB, ECHO_AGENT, ECHO_PROMPT } from '@rocketflare/shared/at-echo/index'
 import {
   DELETE_FILES_JOB,
   INDEX_THREAD_JOB,
@@ -11,6 +11,11 @@ import {
   PUSH_MESSAGE_JOB,
   PUSH_TEST_JOB,
 } from '@rocketflare/shared/messaging/index'
+import { askEchoTools } from './server/assistant/tools'
+import { echoAgent } from './server/echo/agent'
+import { echoPrompt } from './server/echo/prompt'
+import { echoRunSettled } from './server/echo/settled'
+import { endStaleReplies } from './server/echo/settled-sweep'
 import { messageFileTarget } from './server/files/target'
 import { deleteUnsentFiles } from './server/files/unsent'
 import { messagingRouter } from './server/routes'
@@ -22,7 +27,13 @@ export const messaging = defineDomain({
   shared: messagingShared,
   dependsOn: ['ask-echo'],
   mounts: [['/api/messaging', messagingRouter]],
+  // Ask Echo's search, for the chat alone (docs/app/chat.md).
+  tools: askEchoTools,
+  knowledgeDescription:
+    'Conversations in Echo channels and direct messages, which are searched and linked with `messaging_search_messages`, not with this tool.',
   uploadTargets: [messageFileTarget],
+  agents: { [ECHO_AGENT]: echoAgent },
+  prompts: { [ECHO_PROMPT]: echoPrompt },
   jobHandlers: {
     [ASK_ECHO_JOB]: lazyHandler(() => import('./server/echo/job'), 'handleAskEcho'),
     [DELETE_FILES_JOB]: lazyHandler(() => import('./server/files/job'), 'handleDeleteFiles'),
@@ -37,12 +48,14 @@ export const messaging = defineDomain({
     [PUSH_TEST_JOB]: lazyHandler(() => import('./server/notifications/job'), 'handlePushTest'),
   },
   // Hourly, with the kit's own hourly run.
-  scheduledTasks: { '16 * * * *': [deleteUnsentFiles, indexDueThreads] },
+  scheduledTasks: { '16 * * * *': [deleteUnsentFiles, indexDueThreads, endStaleReplies] },
+  eventHandlers: [echoRunSettled],
   extensions: { 'global-search.providers': searchProviders },
   // A job names a channel, and the channel says which workspace: the one read before that is known.
   unscopedAllowlist: {
     'src/messaging/server/search/index-thread.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/notifications/job.ts': 'finds the workspace of a queued channel id',
+    'src/messaging/server/echo/job.ts': 'finds the workspace of a queued channel id',
   },
   // The same for every role but `support`, a visiting platform admin, who gets nothing: which channel a person may open is `server/access.ts`'s question.
   grants: {

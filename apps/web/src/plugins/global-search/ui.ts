@@ -52,7 +52,7 @@ export const globalSearchSettingsTabs: NonNullable<UiPlugin['settingsTabs']> = (
 const SETTINGS_GUARD = 'admin' as const
 
 /**
- * Without its "New chat" command while the kit's Chat is off (`docs/app/chat.md`). "Upload a
+ * Without its "New chat" command: the word on screen is "Ask Echo" (`docs/app/chat.md`). "Upload a
  * document" is for owners and admins, whose settings hold the knowledge base.
  */
 const engine = {

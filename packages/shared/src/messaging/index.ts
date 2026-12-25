@@ -5,7 +5,7 @@
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
-import { ASK_ECHO_JOB, askEchoPayloadSchema } from '../at-echo/index'
+import { ASK_ECHO_JOB, askEchoPayloadSchema, ECHO_AGENT, ECHO_PROMPT } from '../at-echo/index'
 
 export const MESSAGING_ID = 'messaging'
 
@@ -80,6 +80,8 @@ export const messagingShared = {
   label: 'Messaging',
   subjects: [MESSAGING_CHANNEL_SUBJECT],
   config: messagingConfigShape,
+  agentKeys: [ECHO_AGENT],
+  promptKeys: [ECHO_PROMPT],
   jobs: [
     z.object({ type: z.literal(INDEX_THREAD_JOB), payload: indexThreadPayloadSchema }),
     z.object({ type: z.literal(DELETE_FILES_JOB), payload: deleteFilesPayloadSchema }),

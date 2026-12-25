@@ -102,6 +102,7 @@ describe('one panel', () => {
       'Home',
       'Mentions3 unread',
       'Threads',
+      'Ask Echo',
       'Browse channels',
       'Create channel',
       expect.stringContaining('gamma'),
@@ -126,11 +127,11 @@ describe('one panel', () => {
     expect(nav().getByRole('link', { current: 'page' })).toHaveTextContent('Threads')
   })
 
-  it("R2 names none of the kit's Chat, Knowledge, Agents and Search, even to an owner", async () => {
+  it("R2 names none of the kit's Knowledge, Agents and Search, even to an owner", async () => {
     show({ admin: true })
     await section('Channels')
     expect(nav().getByRole('link', { name: 'Admin' })).toBeInTheDocument()
-    for (const path of ['/chat', '/agents', '/documents', '/search'])
+    for (const path of ['/agents', '/documents', '/search'])
       expect(document.querySelector(`nav a[href="${path}"]`)).toBeNull()
   })
 })

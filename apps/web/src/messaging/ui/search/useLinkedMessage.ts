@@ -63,7 +63,7 @@ export function useLinkedMessage({
     mark !== undefined && found
       ? found.deletedAt
         ? 'Linked message: deleted'
-        : `Linked message from ${authorName(found.author)}: ${said(found)}`
+        : `Linked message from ${authorName(found)}: ${said(found)}`
       : ''
   return { mark, visit, announcement }
 }

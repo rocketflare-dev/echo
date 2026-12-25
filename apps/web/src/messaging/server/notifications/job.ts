@@ -10,6 +10,7 @@
 import { tenantDatabase } from '@rocketflare/kit-sdk/db'
 import { type JobCtx, type JobHandler, jobCtx } from '@rocketflare/kit-sdk/jobs'
 import { tenants, users } from '@rocketflare/kit-sdk/schema-symbols'
+import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import {
   PUSH_MESSAGE_JOB,
   type PUSH_TEST_JOB,
@@ -53,6 +54,7 @@ async function findSaid(db: Db, tenantId: string, { channelId, messageId }: Push
       deletedAt: messagingMessages.deletedAt,
       authorId: messagingMessages.authorUserId,
       authorName: users.name,
+      echoState: messagingMessages.echoState,
     })
     .from(messagingMessages)
     .innerJoin(
@@ -74,7 +76,9 @@ async function findSaid(db: Db, tenantId: string, { channelId, messageId }: Push
         eq(messagingMessages.id, messageId)
       )
     )
-  return found && !found.deletedAt ? found : null
+  if (!found || found.deletedAt) return null
+  // Echo's message has no author to name.
+  return found.echoState ? { ...found, authorName: ECHO_NAME } : found
 }
 
 /**

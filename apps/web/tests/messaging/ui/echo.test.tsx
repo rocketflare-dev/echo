@@ -1,0 +1,223 @@
+/** @echo on screen: offering it, its mention, and the messages it writes. */
+
+import { jsonResponse } from '@rocketflare/kit-testkit/integration'
+import type { Message } from '@rocketflare/shared/messages/index'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  API,
+  BASE,
+  body,
+  CHANNEL,
+  message,
+  messages,
+  mine,
+  paginated,
+  place,
+  reply,
+  rootWith,
+  SAM,
+  show,
+  thread,
+  uuid,
+} from './harness'
+
+afterEach(() => vi.unstubAllGlobals())
+
+type State = NonNullable<Message['echo']>['state']
+type Sources = NonNullable<Message['echo']>['sources']
+
+const echoed = (n: number, state: State, patch: Partial<Message> = {}, sources: Sources = []) =>
+  reply(n, {
+    author: null,
+    body: state === 'thinking' ? '' : `echo ${state}`,
+    echo: { state, sources },
+    ...patch,
+  })
+
+const source = (n: number, patch: Partial<Sources[number]> = {}): Sources[number] => ({
+  id: uuid(700 + n),
+  channelId: CHANNEL,
+  channelName: 'general',
+  rootId: null,
+  seq: n,
+  ...patch,
+})
+
+const sendRoute = {
+  [`POST ${BASE}/messages`]: (init: RequestInit | undefined) => {
+    const { clientId, body: text } = body(init)
+    return jsonResponse({ ...mine(5, { clientId, body: text }), notInChannel: [] }, 201)
+  },
+}
+
+const box = (name = 'Message #general') => screen.findByRole('combobox', { name })
+const type = (field: HTMLElement, value: string) =>
+  fireEvent.change(field, { target: { value, selectionStart: value.length } })
+/** As a person types it, one character at a time. */
+const typeOut = (field: HTMLElement, value: string) => {
+  for (let i = 1; i <= value.length; i++) type(field, value.slice(0, i))
+}
+const openThread = (replies: Message[], props = {}) =>
+  show({
+    route: `/channels/${CHANNEL}?thread=${uuid(1)}`,
+    items: [rootWith(replies.length)],
+    replies,
+    props,
+  })
+/** Enter waits while a name is still being looked for, so it is pressed until the message goes. */
+const sentBody = async (field: HTMLElement, sent: ReturnType<typeof show>['sent']) => {
+  await waitFor(() => {
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(sent('POST', `${BASE}/messages`)).toHaveLength(1)
+  })
+  return body(sent('POST', `${BASE}/messages`)[0]?.[1]).body
+}
+
+describe('asking Echo', () => {
+  it('R4 @ offers Echo first, says what it does, and Enter picks it by keyboard', async () => {
+    const { sent } = show({ routes: sendRoute })
+    const field = await box()
+    type(field, '@ec')
+    const option = await screen.findByRole('option', { name: /@Echo/ })
+    expect(screen.getAllByRole('option')[0]).toBe(option)
+    expect(option).toHaveTextContent('answers here from past conversations')
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(field).toHaveValue('@Echo ')
+    expect(await sentBody(field, sent)).toBe('<@echo> ')
+  })
+
+  it('R4 @echo typed out and followed on asks Echo without choosing it', async () => {
+    const { sent } = show({ routes: sendRoute })
+    const field = await box()
+    typeOut(field, '@echo what did we decide?')
+    expect(await sentBody(field, sent)).toBe('<@echo> what did we decide?')
+  })
+
+  it('R4 @echo after Esc, or inside an address, stays words', async () => {
+    const { sent } = show({ routes: sendRoute })
+    const field = await box()
+    typeOut(field, '@ec')
+    fireEvent.keyDown(field, { key: 'Escape' })
+    typeOut(field, '@echo and me@echo ok')
+    expect(await sentBody(field, sent)).toBe('@echo and me@echo ok')
+  })
+
+  it('R7 Echo is offered in a direct message and in a thread', async () => {
+    openThread([], { kind: 'dm', name: null, people: [{ ...SAM }] })
+    const panel = await thread()
+    const field = await within(panel).findByRole('combobox', { name: 'Reply in thread' })
+    type(field, '@')
+    expect(await within(panel).findByRole('option', { name: /@Echo/ })).toBeInTheDocument()
+    fireEvent.blur(field)
+    const main = screen.getByRole('combobox', { name: /^Message / })
+    type(main, '@')
+    expect(await screen.findByRole('option', { name: /@Echo/ })).toBeInTheDocument()
+  })
+
+  it('R9 is not offered where the workspace has turned Ask Echo off', async () => {
+    const { sent } = show({ routes: sendRoute, session: { domains: ['messaging'] } })
+    const field = await box()
+    typeOut(field, '@echo ')
+    expect(screen.queryByRole('option', { name: /@Echo/ })).not.toBeInTheDocument()
+    expect(await sentBody(field, sent)).toBe('@echo ')
+  })
+
+  it('draws the token as a mention, and an edit does not offer Echo', async () => {
+    show({ items: [mine(1, { body: '<@echo> hello' })] })
+    const list = await messages()
+    const chip = within(list).getByText('@Echo')
+    expect(chip).toHaveAttribute('data-mention', 'other')
+    fireEvent.click(within(list).getByRole('button', { name: 'Edit message' }))
+    const field = screen.getByRole('combobox', { name: 'Edit your message' })
+    expect(field).toHaveValue('@Echo hello')
+    type(field, '@')
+    expect(screen.queryByRole('option', { name: /answers here/ })).not.toBeInTheDocument()
+  })
+})
+
+describe("Echo's messages", () => {
+  it('carry its name, its own picture and the Assistant label, and no Edit', async () => {
+    openThread([echoed(2, 'answered')])
+    const panel = await thread()
+    const row = (await within(panel).findByText('echo answered')).closest('li') as HTMLElement
+    expect(within(row).getByText('Echo')).toBeInTheDocument()
+    expect(within(row).getByText('Assistant')).toBeInTheDocument()
+    expect(row.querySelector('[data-echo-avatar]')).not.toBeNull()
+    expect(row.querySelector('.person-avatar')).toBeNull()
+    expect(screen.queryByText('Someone who left')).not.toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: 'Edit message' })).not.toBeInTheDocument()
+  })
+
+  it('R4 show a calm working line, said to screen readers, then the answer', async () => {
+    const thinking = echoed(2, 'thinking')
+    const { nudge } = openThread([thinking])
+    const panel = await thread()
+    const line = await within(panel).findByText('Echo is looking for an answer…')
+    expect(line.closest('[role="status"]')).not.toBeNull()
+    const dot = line.querySelector('[aria-hidden="true"]')
+    expect(dot?.className).toContain('motion-safe:animate-pulse')
+    await nudge(echoed(2, 'answered', { rev: 99 }))
+    expect(await within(panel).findByText('echo answered')).toBeInTheDocument()
+    expect(within(panel).getByText('Echo has replied: echo answered')).toBeInTheDocument()
+    expect(within(panel).queryByText('Echo is looking for an answer…')).not.toBeInTheDocument()
+  })
+
+  it('link to their sources under the answer, and links in the text open', async () => {
+    openThread([
+      echoed(2, 'answered', { body: 'See https://example.test/plan' }, [
+        source(3),
+        source(4),
+        source(5, { channelName: null, channelId: uuid(900_002), rootId: uuid(6) }),
+      ]),
+    ])
+    const panel = await thread()
+    const list = await within(panel).findByRole('list', { name: 'Sources' })
+    const links = within(list).getAllByRole('link')
+    expect(links.map(a => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['general (1)', `/channels/${CHANNEL}?message=3`],
+      ['general (2)', `/channels/${CHANNEL}?message=4`],
+      ['Direct message', `/channels/${uuid(900_002)}?thread=${uuid(6)}&message=5`],
+    ])
+    expect(within(panel).getByRole('link', { name: 'https://example.test/plan' })).toHaveAttribute(
+      'target',
+      '_blank'
+    )
+  })
+
+  it('R10 say plainly that the limit was reached, or that it failed, with no sources', async () => {
+    openThread([
+      echoed(2, 'limit', { body: 'Echo has reached its limit for today.' }, [source(3)]),
+      echoed(4, 'failed', { body: 'Echo could not answer this.' }),
+    ])
+    const panel = await thread()
+    expect(
+      await within(panel).findByText('Echo has reached its limit for today.')
+    ).toBeInTheDocument()
+    expect(within(panel).getByText('Echo could not answer this.')).toBeInTheDocument()
+    expect(within(panel).queryByRole('list', { name: 'Sources' })).not.toBeInTheDocument()
+  })
+
+  it('are named in the Mentions list, never as someone who left', async () => {
+    show({
+      route: '/mentions',
+      routes: {
+        [`GET ${API}/mentions`]: paginated(
+          [
+            {
+              channel: place,
+              message: message(2, { author: null, echo: { state: 'thinking', sources: [] } }),
+              viaChannel: false,
+              unread: false,
+            },
+          ],
+          { unreadCount: 0 }
+        ),
+      },
+    })
+    const list = await screen.findByRole('list', { name: 'Mentions' })
+    expect(within(list).getByText('Echo')).toBeInTheDocument()
+    expect(within(list).getByText('Assistant')).toBeInTheDocument()
+    expect(within(list).getByText('Echo is looking for an answer…')).toBeInTheDocument()
+  })
+})

@@ -10,8 +10,8 @@
 import { rows } from '@rocketflare/kit-sdk/db'
 import { type SearchKnowledgeHit, searchKnowledge } from '@rocketflare/kit-sdk/knowledge'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
-import { THREAD_SOURCE_PREFIX } from '@rocketflare/shared/search/index'
-import { eq, type SQL, sql } from 'drizzle-orm'
+import { THREAD_SOURCE_PREFIX, threadSource } from '@rocketflare/shared/search/index'
+import { and, eq, or, type SQL, sql } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
   messagingChannels,
@@ -57,12 +57,27 @@ function wordsQuery(q: string): SQL {
 
 const TOKEN = '<@(channel|[0-9a-f-]{36})>'
 
+/** A narrower reach than the caller's own: public channels and this one conversation. */
+export interface Within {
+  channelId: string
+}
+
+/** For a query with `messaging_channels` in its `from`. */
+const inReach = (ctx: Searcher, within: Within | undefined) =>
+  within
+    ? and(
+        readableBy(ctx),
+        or(eq(messagingChannels.kind, 'public'), eq(messagingChannels.id, within.channelId))
+      )
+    : readableBy(ctx)
+
 /** The message rows of due and hit threads that say it, or (`passages`) that a passage holds. */
 async function readMessages(
   ctx: Searcher,
   q: string,
   threads: string[],
-  passages: { rootId: string; text: string }[]
+  passages: { rootId: string; text: string }[],
+  within: Within | undefined
 ) {
   const hit = threads.length
     ? sql`union select m.id, m.channel_id from ${messagingMessages} m
@@ -100,7 +115,7 @@ async function readMessages(
         (select m.id, m.channel_id from ${messagingMessages} m
           join ${messagingChannels} on ${messagingChannels.id} = m.channel_id
           where m.tenant_id = ${ctx.tenantId} and m.root_id is null and m.index_due_rev is not null
-            and ${readableBy(ctx)}
+            and ${inReach(ctx, within)}
           order by m.updated_at desc limit ${MARKED_MAX})
         ${hit}
       ),
@@ -108,7 +123,7 @@ async function readMessages(
         select marked.id, marked.channel_id, ${messagingChannels.kind} as kind,
           ${messagingChannels.name} as channel_name
         from marked join ${messagingChannels} on ${messagingChannels.id} = marked.channel_id
-        where ${readableBy(ctx)}
+        where ${inReach(ctx, within)}
       ),
       said as (
         select t.id as thread_id, t.kind, t.channel_name, m.id, m.channel_id, m.root_id, m.seq,
@@ -121,7 +136,8 @@ async function readMessages(
           m.body, m.author_user_id, m.created_at
         from threads t join ${messagingMessages} m
           on m.tenant_id = ${ctx.tenantId} and m.channel_id = t.channel_id and m.root_id = t.id
-        where m.deleted_at is null
+        -- Echo's own messages are never found.
+        where m.deleted_at is null and m.echo_state is null
       )
       select s.id, s.channel_id, s.root_id, s.seq, s.body, s.thread_id, s.kind, s.channel_name,
         ${users.name} as author, w.words @@ query.words as by_words
@@ -147,13 +163,29 @@ async function readMessages(
 
 export async function findMessages(
   ctx: Searcher,
-  { q, pool, signal }: { q: string; pool: number; signal: AbortSignal }
+  { q, pool, signal, within }: { q: string; pool: number; signal: AbortSignal; within?: Within }
 ): Promise<{ found: FoundMessage[]; semantic: 'used' | 'unavailable' }> {
+  // The index is narrowed too, so passages from elsewhere take none of its places.
+  const sources = within
+    ? (
+        await ctx.db
+          .select({ id: messagingChannels.id })
+          .from(messagingChannels)
+          .where(inReach(ctx, within))
+      ).map(channel => threadSource(channel.id))
+    : undefined
+  // An empty list would narrow nothing.
+  if (sources && !sources.length) return { found: [], semantic: 'unavailable' }
   const { hits, semantic } = await searchKnowledge(
     // As the person themselves: an admin's sight of every document would fill the list with
     // passages of channels they are not in, which are then dropped.
     { ...ctx, scope: { ...ctx.scope, bypass: false } },
-    { query: q, limit: PASSAGES, filters: { sourcePrefixes: [THREAD_SOURCE_PREFIX] }, signal }
+    {
+      query: q,
+      limit: PASSAGES,
+      filters: { sourcePrefixes: [THREAD_SOURCE_PREFIX], ...(sources && { sources }) },
+      signal,
+    }
   )
   // Each thread once, at its best passage.
   const threads = new Map<string, SearchKnowledgeHit & { place: number }>()
@@ -168,7 +200,8 @@ export async function findMessages(
     ctx,
     q,
     [...threads.keys()],
-    byMeaning.map(([rootId, { text }]) => ({ rootId, text }))
+    byMeaning.map(([rootId, { text }]) => ({ rootId, text })),
+    within
   )
 
   const worded = found.filter(row => row.by_words)

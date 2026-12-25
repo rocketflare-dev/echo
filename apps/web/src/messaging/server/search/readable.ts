@@ -9,13 +9,16 @@ import { and, eq, exists, or, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingChannels } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
 
-/** The part of a request a search provider is given. */
+/** What a search reads of a request: a palette provider's, a tool's or an agent run's. */
 export type Searcher = Pick<
   RequestCtx,
-  'db' | 'config' | 'platform' | 'actor' | 'scope' | 'tenantId' | 'userId'
->
+  'db' | 'config' | 'actor' | 'scope' | 'tenantId' | 'userId'
+> & { platform: Pick<RequestCtx['platform'], 'ai'> }
 
-export const searcherBelongs = (ctx: Searcher) =>
+/** Whose reach a condition asks about. */
+type Reading = Pick<Searcher, 'db' | 'tenantId' | 'userId'>
+
+export const searcherBelongs = (ctx: Reading) =>
   exists(
     ctx.db
       .select({ one: sql`1` })
@@ -30,7 +33,7 @@ export const searcherBelongs = (ctx: Searcher) =>
   )
 
 /** For a query with `messaging_channels` in its `from`. */
-export const readableBy = (ctx: Searcher) =>
+export const readableBy = (ctx: Reading) =>
   and(
     eq(messagingChannels.tenantId, ctx.tenantId),
     searcherBelongs(ctx),

@@ -9,6 +9,7 @@
 
 import { transaction } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import { ASK_ECHO_JOB } from '@rocketflare/shared/at-echo/index'
 import {
   type EditMessage,
   MESSAGE_CHANGES_MAX,
@@ -24,6 +25,8 @@ import { MESSAGING_CHANNEL_SUBJECT, PUSH_MESSAGE_JOB } from '@rocketflare/shared
 import { and, asc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingMessages, messagingReactions } from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
+import { asksEcho, echoIsOn, mayAskEcho, postThinking } from '../echo/ask'
+import { endReply } from '../echo/reply'
 import { toMessage, toMessages } from '../extras'
 import { attachFiles, deleteBytes, removeFiles } from '../files/service'
 import {
@@ -101,6 +104,16 @@ function queuePush(ctx: RequestCtx, channelId: string, messageId: string): void 
   )
 }
 
+/** A queue that refuses leaves no job to end the reply, so it is ended here. */
+async function queueAsk(ctx: RequestCtx, channelId: string, messageId: string): Promise<void> {
+  try {
+    await ctx.enqueue({ type: ASK_ECHO_JOB, payload: { channelId, messageId } })
+  } catch (err) {
+    ctx.logger.error({ err, messageId }, 'messaging: @echo could not be queued')
+    await endReply(ctx, channelId, messageId, { kind: 'failed' })
+  }
+}
+
 /** `created: false`: a retry, answered with the message the first try saved. */
 export async function sendMessage(
   ctx: RequestCtx,
@@ -109,6 +122,7 @@ export async function sendMessage(
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const channelId = ctx.uuid('id')
   await joinedChannel(ctx, channelId)
+  const echoOn = mayAskEcho(body, rootId) && (await echoIsOn(ctx))
 
   const sent = await transaction(ctx.db, async tx => {
     const channel = await lockChannel(tx, ctx, channelId)
@@ -163,11 +177,20 @@ export async function sendMessage(
         .set({ lastReadSeq: seq })
         .where(ownMembership(ctx.tenantId, ctx, channelId))
     }
+    const asked =
+      echoOn && (await asksEcho(tx, ctx, channelId, { body, rootId: root?.id ?? null, seq }))
+    if (asked) {
+      const thread = root?.id ?? row.id
+      const place = await takeReply(tx, ctx, channelId, thread)
+      const named = root ? [] : mentions.named
+      await postThinking(tx, ctx, channelId, { rootId: thread, questionId: row.id, named }, place)
+    }
     return {
       message: await sentMessage(tx, ctx, channelId, row.id),
       created: true as const,
       channel,
       mentions,
+      asked,
     }
   })
 
@@ -177,7 +200,8 @@ export async function sendMessage(
     queuePush(ctx, channelId, sent.message.id)
     await nudgeMessages(ctx, sent.channel, { list: !root })
     nudgeMentioned(ctx, sent.mentions.reached)
-    if (root) await nudgeThread(ctx, root)
+    if (root || sent.asked) await nudgeThread(ctx, root ?? sent.message.id)
+    if (sent.asked) await queueAsk(ctx, channelId, sent.message.id)
   }
   return { message: sent.message, created: sent.created }
 }
@@ -240,8 +264,14 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
   return edited.message
 }
 
+/** Whose question this answer of Echo's is. */
+async function askerOf(tx: Db, ctx: RequestCtx, channelId: string, questionId: string) {
+  const { message } = await findMessage(tx, ctx, channelId, questionId)
+  return message.authorUserId
+}
+
 /**
- * The author's own, while in the channel; in a public channel, anyone's for an owner or admin of the
+ * The author's own (for Echo's answer, the asker's), while in the channel; in a public channel, anyone's for an owner or admin of the
  * workspace, joined or not. Deleting what is already deleted changes nothing.
  */
 export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
@@ -257,7 +287,10 @@ export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
     const role = await workspaceRole(tx, ctx)
     const moderates = channel.kind === 'public' && (role === 'owner' || role === 'admin')
     if (!moderates) {
-      if (message.authorUserId !== ctx.userId) ctx.forbidden('You cannot delete this message')
+      const owner = message.echoQuestionId
+        ? await askerOf(tx, ctx, channelId, message.echoQuestionId)
+        : message.authorUserId
+      if (owner !== ctx.userId) ctx.forbidden('You cannot delete this message')
       if (!channel.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
     }
     if (message.deletedAt) return { message: await toMessage(tx, ctx, found), changed: false }
@@ -265,7 +298,7 @@ export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
     const { rev } = await takeNext(tx, ctx, channelId, 'change')
     await tx
       .update(messagingMessages)
-      .set({ body: '', rev, deletedAt: new Date() })
+      .set({ body: '', rev, deletedAt: new Date(), echoSourceIds: null })
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
     if (message.rootId) {
       // `lastReplySeq` stays: a place in a thread is never used twice.

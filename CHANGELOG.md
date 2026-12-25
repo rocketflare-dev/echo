@@ -5,6 +5,9 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Ask Echo: ask a question and get an answer from the messages you can read, with links to them
+- @echo: mention it in a channel, thread or direct message and it replies in the thread. It uses only public channels and
+  the conversation it was asked in. Settings, Domains turns both off for a workspace
 - Fixed: a picture waiting to be sent shows its preview
 - A test notification button in the notification settings, which tells you when your device is hiding notifications
 

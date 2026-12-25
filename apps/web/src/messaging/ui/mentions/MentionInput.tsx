@@ -1,4 +1,7 @@
 import { useAuth } from '@rocketflare/kit-sdk/ui-kit'
+import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
+import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
+import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { CHANNEL_MENTION_OPEN_MAX } from '@rocketflare/shared/mentions/index'
 import { MESSAGE_BODY_MAX } from '@rocketflare/shared/messages/index'
@@ -13,7 +16,8 @@ import {
 } from 'react'
 import { useChannelMembers, usePeople } from '../channels/hooks/useChannels'
 import { personName } from '../channels/names'
-import { type Draft, editDraft, insertMention, mentionQuery } from './draft'
+import { EchoAvatar } from '../echo/EchoIdentity'
+import { type Draft, editDraft, insertMention, mentionQuery, typedEcho } from './draft'
 
 const SHOWN = 8
 
@@ -24,8 +28,19 @@ interface Option {
   disabled: boolean
 }
 
-/** The people `@words` could mean: those in the channel first, then `@channel`. */
-function useOptions(channel: Channel, q: string | null): { options: Option[]; loading: boolean } {
+const ECHO_OPTION: Option = {
+  target: 'echo',
+  label: ECHO_NAME,
+  detail: 'Assistant: answers here from past conversations',
+  disabled: false,
+}
+
+/** Who `@words` could mean: Echo, then people, those in the channel first, then `@channel`. */
+function useOptions(
+  channel: Channel,
+  q: string | null,
+  echo: boolean
+): { options: Option[]; loading: boolean } {
   const { user } = useAuth()
   const open = q !== null
   const members = useChannelMembers(channel.id, open)
@@ -54,6 +69,7 @@ function useOptions(channel: Channel, q: string | null): { options: Option[]; lo
       detail: note ? `${person.email}, ${note}` : person.email,
       disabled: false,
     }))
+  if (echo && ECHO_NAME.toLowerCase().startsWith(wanted)) options.unshift(ECHO_OPTION)
   if (channel.kind !== 'dm' && 'channel'.startsWith(wanted))
     options.push({
       target: 'channel',
@@ -76,6 +92,7 @@ export function MentionInput({
   inputRef,
   insertRef,
   below = false,
+  asksEcho = false,
   onKeyDown,
   ...props
 }: TextareaProps & {
@@ -87,7 +104,12 @@ export function MentionInput({
   insertRef?: RefObject<((added: string) => void) | null>
   /** Open the list under the box instead of over it. */
   below?: boolean
+  /** A new message can ask Echo; an edit asks nothing. */
+  asksEcho?: boolean
 }) {
+  // Off where the workspace has turned Ask Echo off (Settings, Domains).
+  const echoOn = useNavGuard()({ domain: ASK_ECHO_ID })
+  const echo = asksEcho && echoOn
   const listId = useId()
   const [caret, setCaret] = useState<number | null>(null)
   /** Whom the arrows moved to, by id: the list can change under them. */
@@ -98,7 +120,7 @@ export function MentionInput({
 
   const query = caret === null ? null : mentionQuery(draft, caret)
   const shown = query && query.from !== dismissed ? query : null
-  const { options, loading } = useOptions(channel, shown?.q ?? null)
+  const { options, loading } = useOptions(channel, shown?.q ?? null, echo)
   const open = options.length > 0
   const at = Math.max(
     0,
@@ -151,7 +173,10 @@ export function MentionInput({
         maxLength={MESSAGE_BODY_MAX}
         value={draft.text}
         onChange={e => {
-          onDraft(editDraft(draft, e.target.value, e.target.selectionStart))
+          const { value, selectionStart } = e.target
+          const next = editDraft(draft, value, selectionStart)
+          const typed = echo && value.length === draft.text.length + 1
+          onDraft(typed ? typedEcho(next, selectionStart, dismissed) : next)
           setCaret(e.target.selectionStart)
           setActive(null)
           if (!e.target.value.includes('@')) setDismissed(null)
@@ -212,6 +237,11 @@ export function MentionInput({
                 pick(option)
               }}
             >
+              {option.target === 'echo' && (
+                <span className="mr-1 inline-flex align-middle">
+                  <EchoAvatar />
+                </span>
+              )}
               <span className={option.disabled ? 'text-muted' : 'font-medium'}>
                 @{option.label}
               </span>

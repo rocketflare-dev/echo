@@ -2,4 +2,10 @@
 import { defineDomain } from '@rocketflare/kit-sdk/domain'
 import { ASK_ECHO_ID, askEchoShared } from '@rocketflare/shared/ask-echo/index'
 
-export const askEcho = defineDomain({ id: ASK_ECHO_ID, shared: askEchoShared })
+export const askEcho = defineDomain({
+  id: ASK_ECHO_ID,
+  shared: askEchoShared,
+  // The assistant's chat opens only where this domain does: read by `src/api/index.ts` and ⌘K's
+  // chats, neither of which may import a domain.
+  extensions: { 'app.chat-door': [true] },
+})

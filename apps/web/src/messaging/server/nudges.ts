@@ -17,12 +17,15 @@ import {
   messagingThreadMembers,
 } from '../db/schema'
 
-function nudgePeople(ctx: RequestCtx, userIds: string[], entity: string): void {
+/** What a nudge needs: a request has it, and so does the job that fills in Echo's reply. */
+export type Nudger = Pick<RequestCtx, 'db' | 'tenantId' | 'realtime' | 'nudge'>
+
+function nudgePeople(ctx: Nudger, userIds: string[], entity: string): void {
   if (userIds.length)
     nudgeUsers(ctx.realtime, userIds, realtimeEvent('entity.changed', ctx.tenantId, { entity }))
 }
 
-async function memberIds(ctx: RequestCtx, channelId: string): Promise<string[]> {
+async function memberIds(ctx: Nudger, channelId: string): Promise<string[]> {
   const rows = await ctx.db
     .select({ userId: messagingChannelMembers.userId })
     .from(messagingChannelMembers)
@@ -40,7 +43,7 @@ async function memberIds(ctx: RequestCtx, channelId: string): Promise<string[]> 
  * must show too. A public channel's readers need not have joined it.
  */
 export async function nudgeMessages(
-  ctx: RequestCtx,
+  ctx: Nudger,
   channel: Pick<MessagingChannelRow, 'id' | 'kind'>,
   { list = false } = {}
 ): Promise<void> {
@@ -57,12 +60,12 @@ export function nudgeMentioned(ctx: RequestCtx, userIds: string[]): void {
   nudgePeople(ctx, userIds, MESSAGING_CHANNELS_ENTITY)
 }
 
-export function nudgeThreadsOf(ctx: RequestCtx, userIds: string[]): void {
+export function nudgeThreadsOf(ctx: Nudger, userIds: string[]): void {
   nudgePeople(ctx, userIds, MESSAGING_THREADS_ENTITY)
 }
 
 /** Everyone in a thread: their Threads list shows it differently. */
-export async function nudgeThread(ctx: RequestCtx, rootId: string): Promise<void> {
+export async function nudgeThread(ctx: Nudger, rootId: string): Promise<void> {
   const t = messagingThreadMembers
   const people = await ctx.db
     .select({ userId: t.userId })

@@ -1,17 +1,24 @@
 /**
  * A message as the API answers it: its thread, reactions, files and mentioned names added. Always
- * five queries, run together, however many messages there are.
+ * five queries, run together, however many messages there are, and a sixth when one of them is
+ * Echo's and has sources.
  */
 import { rows } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { REACTION_NAMES_MAX, type Reaction } from '@rocketflare/shared/reactions/index'
-import { and, eq, inArray, sql } from 'drizzle-orm'
-import { messagingMessages, messagingReactions, messagingThreadMembers } from '../db/schema'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import {
+  messagingChannels,
+  messagingMessages,
+  messagingReactions,
+  messagingThreadMembers,
+} from '../db/schema'
 import { belongsToWorkspace } from './access'
 import { filesOf } from './files/service'
 import { mentionsIn } from './mentions/parse'
+import { readableBy } from './search/readable'
 import type { Db, Found } from './store'
 
 async function reactionsOf(db: Db, ctx: RequestCtx, messageIds: string[]) {
@@ -104,11 +111,44 @@ async function repliersOf(db: Db, ctx: RequestCtx, roots: { id: string; channelI
   return byRoot
 }
 
+type Source = NonNullable<Message['echo']>['sources'][number]
+
+/** Those of these sources that are still there and that the caller may read now. */
+async function sourcesOf(db: Db, ctx: RequestCtx, ids: string[]) {
+  const byId = new Map<string, Source>()
+  if (!ids.length) return byId
+  const m = messagingMessages
+  const found = await db
+    .select({
+      id: m.id,
+      channelId: m.channelId,
+      channelName: messagingChannels.name,
+      rootId: m.rootId,
+      seq: m.seq,
+    })
+    .from(m)
+    .innerJoin(
+      messagingChannels,
+      and(eq(messagingChannels.tenantId, m.tenantId), eq(messagingChannels.id, m.channelId))
+    )
+    .where(
+      and(
+        eq(m.tenantId, ctx.tenantId),
+        inArray(m.id, ids),
+        isNull(m.deletedAt),
+        readableBy({ ...ctx, db })
+      )
+    )
+  for (const source of found) byId.set(source.id, source)
+  return byId
+}
+
 export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promise<Message[]> {
   if (!found.length) return []
   const mentioned = found.map(({ message }) => mentionsIn(message.body).people)
   const threads = found.flatMap(f => (f.message.lastReplySeq > 0 ? [f.message] : []))
-  const [reactions, names, reads, files, repliers] = await Promise.all([
+  const cited = [...new Set(found.flatMap(f => f.message.echoSourceIds ?? []))]
+  const [reactions, names, reads, files, repliers, sources] = await Promise.all([
     reactionsOf(
       db,
       ctx,
@@ -126,6 +166,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
       found.map(f => f.message.id)
     ),
     repliersOf(db, ctx, threads),
+    sourcesOf(db, ctx, cited),
   ])
   return found.map(({ message, author }, i) => {
     const read = reads.get(message.id)
@@ -137,7 +178,12 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
       seq: message.seq,
       rev: message.rev,
       author,
-      echo: null,
+      echo: message.echoState
+        ? {
+            state: message.echoState,
+            sources: (message.echoSourceIds ?? []).flatMap(id => sources.get(id) ?? []),
+          }
+        : null,
       body: message.body,
       createdAt: message.createdAt,
       editedAt: message.editedAt,

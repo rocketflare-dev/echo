@@ -7,9 +7,12 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline'
 import { formatDateTime, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
+import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { memo, useEffect, useRef, useState } from 'react'
+import { EchoBody } from '../../echo/EchoBody'
+import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
 import { MessageFiles } from '../../files/MessageFiles'
 import { fromWire, toWire } from '../../mentions/draft'
 import { MentionInput } from '../../mentions/MentionInput'
@@ -24,23 +27,41 @@ export interface Author {
   avatarUrl: string | null
 }
 
-export const authorName = (author: Author | null) =>
-  author ? (author.name ?? 'Unnamed') : 'Someone who left'
+/** Echo's messages have no author and say so with `echo`: it has not left. */
+export const authorName = ({ author, echo }: { author: Author | null; echo?: object | null }) => {
+  if (echo) return ECHO_NAME
+  return author ? (author.name ?? 'Unnamed') : 'Someone who left'
+}
 
 /** The name and time a run of one person's messages shares; a grouped row only indents. */
-function Frame({ author, at, grouped }: { author: Author | null; at: Date; grouped: boolean }) {
+function Frame({
+  author,
+  echo = null,
+  at,
+  grouped,
+}: {
+  author: Author | null
+  echo?: object | null
+  at: Date
+  grouped: boolean
+}) {
   if (grouped) return null
-  const name = authorName(author)
+  const name = authorName({ author, echo })
   return (
     <div className="relative flex items-baseline gap-2 pt-2 pl-9">
       {/* Hung beside the text, its top level with the top of the name's capitals. */}
       <span className="absolute top-3 left-0 flex">
-        <PersonAvatar
-          person={{ id: author?.id ?? 'gone', name, avatarUrl: author?.avatarUrl }}
-          size="sm"
-        />
+        {echo ? (
+          <EchoAvatar />
+        ) : (
+          <PersonAvatar
+            person={{ id: author?.id ?? 'gone', name, avatarUrl: author?.avatarUrl }}
+            size="sm"
+          />
+        )}
       </span>
       <span className="text-sm font-semibold">{name}</span>
+      {echo && <AssistantLabel />}
       <time className="text-muted text-xs tabular-nums" dateTime={at.toISOString()}>
         {formatDateTime(at)}
       </time>
@@ -220,9 +241,11 @@ export const MessageRow = memo(function MessageRow({
       className={`group relative px-3 py-0.5 outline-none pointer-coarse:focus-within:bg-[color:var(--message-active)] motion-safe:transition-colors motion-safe:duration-700 ${target ? 'bg-[color:var(--message-target)]' : ''}`}
       title={grouped ? formatDateTime(message.createdAt) : undefined}
     >
-      <Frame author={message.author} at={message.createdAt} grouped={grouped} />
+      <Frame author={message.author} echo={message.echo} at={message.createdAt} grouped={grouped} />
       {deleted ? (
         <p className="text-muted pl-9 text-sm italic">Message deleted</p>
+      ) : message.echo ? (
+        <EchoBody message={message} channel={channel} />
       ) : editing ? (
         <Editor
           channel={channel}

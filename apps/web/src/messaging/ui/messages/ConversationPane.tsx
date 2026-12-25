@@ -11,6 +11,7 @@ import type { MessageFile } from '@rocketflare/shared/files/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { echoSays } from '../echo/EchoBody'
 import { addFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
 import { plainText } from '../mentions/draft'
@@ -237,12 +238,14 @@ export function ConversationPane({
   const announcement =
     others.length > 1
       ? `${others.length} new messages`
-      : others[0]
-        ? `${authorName(others[0].author)}: ${
-            plainText(others[0].body, others[0].mentions).slice(0, 200) ||
-            `shared ${others[0].files.map(file => file.name).join(', ')}`
-          }`
-        : ''
+      : others[0]?.echo
+        ? `${authorName(others[0])}: ${echoSays(others[0]).slice(0, 200)}`
+        : others[0]
+          ? `${authorName(others[0])}: ${
+              plainText(others[0].body, others[0].mentions).slice(0, 200) ||
+              `shared ${others[0].files.map(file => file.name).join(', ')}`
+            }`
+          : ''
 
   const myself = { id: me ?? '', name: user?.name ?? null, avatarUrl: user?.avatarUrl ?? null }
   let previous: { authorId: string | undefined; at: Date } | undefined

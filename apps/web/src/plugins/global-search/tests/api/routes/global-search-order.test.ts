@@ -200,8 +200,9 @@ describe('GET /api/global-search/providers', () => {
       }
       ids[role] = body.providers.map(p => p.id).filter(id => id.startsWith('global-search:'))
     }
-    // Echo: no chats while the kit's Chat is off, and the settings pages' two not for a member.
-    const admins = ['global-search:agents', 'global-search:documents']
-    expect(ids).toEqual({ owner: admins, admin: admins, member: [], support: admins })
+    // Echo: Ask Echo's chats for everyone, and the settings pages' two not for a member.
+    const admins = ['global-search:agents', 'global-search:chats', 'global-search:documents']
+    const member = ['global-search:chats']
+    expect(ids).toEqual({ owner: admins, admin: admins, member, support: admins })
   })
 })

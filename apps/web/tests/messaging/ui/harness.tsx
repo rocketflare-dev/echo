@@ -113,6 +113,7 @@ export function show({
   people = [] as (typeof SAM)[],
   members = [] as (typeof SAM)[],
   routes = {} as RouteTable,
+  session = {} as Parameters<typeof makeSession>[0],
 } = {}) {
   const server = { changed: [] as Message[] }
   const root = items[0]
@@ -135,7 +136,7 @@ export function show({
     ...routes,
   }
   const fetchMock = stubFetch(calls)
-  const base = makeSession()
+  const base = makeSession(session)
   const view = renderWithProviders(
     <>
       <ChannelList />

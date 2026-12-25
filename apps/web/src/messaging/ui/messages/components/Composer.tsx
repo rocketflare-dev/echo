@@ -95,6 +95,7 @@ export function Composer({
             onDraft={setDraft}
             inputRef={inputRef}
             insertRef={insert}
+            asksEcho
             aria-label={label}
             rows={1}
             className="block max-h-40 min-h-6 w-full resize-none bg-transparent text-sm outline-none field-sizing-content"

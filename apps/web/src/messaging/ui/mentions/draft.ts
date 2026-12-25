@@ -3,7 +3,7 @@
  * whom it means, so two people of one name stay apart and a name that is edited stops being one.
  * Pure.
  */
-import { ECHO_MENTION } from '@rocketflare/shared/at-echo/index'
+import { ECHO_MENTION, ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import { CHANNEL_MENTION, personMention, splitMentions } from '@rocketflare/shared/mentions/index'
 
 export interface Span {
@@ -42,7 +42,10 @@ export function fromWire(body: string, names: readonly Named[]): Draft {
       continue
     }
     const target = part.kind === 'person' ? part.userId : part.kind
-    const label = part.kind === 'person' ? mentionLabel(names, part.userId) : `@${part.kind}`
+    const label =
+      part.kind === 'person'
+        ? mentionLabel(names, part.userId)
+        : `@${part.kind === 'echo' ? ECHO_NAME : part.kind}`
     mentions.push({ start: text.length, end: text.length + label.length, target })
     text += label
   }
@@ -106,6 +109,21 @@ export function mentionQuery(draft: Draft, caret: number): { from: number; q: st
   const from = caret - q.length - 1
   if (draft.mentions.some(span => from < span.end && caret > span.start)) return null
   return { from, q }
+}
+
+/**
+ * `@echo` typed out and followed on, without choosing it from the list, still asks Echo. `value` is
+ * one typed character longer than before. `dismissed`: where an `@` was that Esc said no to.
+ */
+export function typedEcho(draft: Draft, caret: number, dismissed: number | null): Draft {
+  const match = /(?:^|[\s(])@echo[\s,:]$/i.exec(draft.text.slice(0, caret))
+  if (!match) return draft
+  const end = caret - 1
+  const start = end - ECHO_NAME.length - 1
+  if (start === dismissed || draft.mentions.some(span => start < span.end && end > span.start))
+    return draft
+  const mentions = [...draft.mentions, { start, end, target: 'echo' }]
+  return { ...draft, mentions: mentions.sort((a, b) => a.start - b.start) }
 }
 
 /** Put `@label ` where `@words` was. */

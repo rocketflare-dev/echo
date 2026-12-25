@@ -5,6 +5,8 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChannelIcon } from '../channels/ChannelIcon'
 import { personName } from '../channels/names'
+import { echoSays } from '../echo/EchoBody'
+import { AssistantLabel } from '../echo/EchoIdentity'
 import { FileNames } from '../files/MessageFiles'
 import { MessageText } from '../mentions/MessageText'
 import { authorName } from '../messages/components/MessageRow'
@@ -36,7 +38,8 @@ export function PlaceRow({
         <span className="flex flex-wrap items-center gap-x-2">
           <ChannelIcon kind={channel.kind} />
           <span className="font-medium">{where}</span>
-          <span>{authorName(message.author)}</span>
+          <span>{authorName(message)}</span>
+          {message.echo && <AssistantLabel />}
           <time className="text-muted text-xs tabular-nums">
             {formatDateTime(message.createdAt)}
           </time>
@@ -50,6 +53,8 @@ export function PlaceRow({
         <span className="line-clamp-3 whitespace-pre-wrap break-words">
           {message.deletedAt ? (
             'Message deleted'
+          ) : message.echo?.state === 'thinking' ? (
+            echoSays(message)
           ) : (
             <MessageText body={message.body} mentions={message.mentions} />
           )}

@@ -60,7 +60,9 @@ async function threadText(db: Db, tenantId: string, { channelId, rootId }: Index
       and(
         inChannel(tenantId, channelId),
         or(eq(m.id, rootId), eq(m.rootId, rootId)),
-        isNull(m.deletedAt)
+        isNull(m.deletedAt),
+        // Echo's own messages are never indexed.
+        isNull(m.echoState)
       )
     )
     .orderBy(asc(isNotNull(m.rootId)), asc(m.seq))

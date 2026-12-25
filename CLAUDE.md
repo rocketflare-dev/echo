@@ -10,9 +10,10 @@ the kit's text; where the app differs from KIT.md, say so here. -->
 will run at echo.rocketflare.dev. The design is signed off: `docs/design/` holds the decisions, the stages and the
 rules for the screens (`DESIGN.md`). Read it before building.
 
-- Domains: `messaging` (channels, direct messages, threads, reactions, mentions, unread state) and `joining`
+- Domains: `messaging` (channels, direct messages, threads, reactions, mentions, unread state), `ask-echo` and `joining`
   (which company's people join which workspace when they sign in: `docs/app/joining.md`)
-- The kit's "Chat" is the AI assistant, "Ask Echo" on screen. It is not Echo's messaging
+- The kit's "Chat" is the AI assistant, "Ask Echo" on screen. It is not Echo's messaging. AI uses the kit's own
+  settings; with none, Cloudflare Workers AI answers (no Anthropic key on the live site)
 - Nobody, platform admins included, may read a private channel or direct message they are not in
   (`docs/design/02-shape.md`, "Private conversations and search")
 - Production only, no staging. Publishing a GitHub Release deploys it: `docs/app/releasing.md`
@@ -47,7 +48,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
   messages and never as documents. Pinned in `apps/web/tests/messaging/api/search.test.ts`
 - `packages/kit-ui/src/components/shell/Layout.tsx` is edited: a `navPanel` prop draws Echo's one navigation panel
   (`apps/web/src/ui/shell/EchoPanel.tsx`) in place of the kit's side nav. Pinned in `apps/web/tests/ui/shell/panel.test.tsx`
-- The kit's Chat is off, by one switch (`apps/web/src/chat-switch.ts`), until Ask Echo: `docs/app/chat.md`
+- **Ask Echo** is the kit's Chat (`docs/app/chat.md`); **@echo** is an agent of `messaging` that replies in the thread
+  (`docs/app/at-echo.md`). The `ask-echo` domain is the one switch for both. @echo reads public channels and the
+  conversation it was asked in, by code and never by its prompt
 
 The kit's guidance is `KIT.md`, imported above; an agent that does not follow `@` imports reads
 it first. This file is the app's own: what the app is, its domains, its ports, and where it differs

@@ -54,13 +54,13 @@ describe('writing a mention', () => {
     await screen.findByRole('option', { name: /Sam Other.*not in this channel/ })
     const options = screen.getAllByRole('option')
     expect(options.map(o => o.textContent)).toEqual([
+      expect.stringContaining('@Echo'),
       expect.stringContaining('Ana Ito'),
       expect.stringContaining('Sam Other'),
       expect.stringContaining('channel'),
     ])
     expect(field).toHaveAttribute('aria-activedescendant', options[0]?.id)
     fireEvent.keyDown(field, { key: 'ArrowDown' })
-    fireEvent.keyDown(field, { key: 'ArrowUp' })
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(field).toHaveValue('hi @Ana Ito ')
     expect(sent('POST', `${BASE}/messages`)).toHaveLength(0)
@@ -134,6 +134,8 @@ describe('writing a mention', () => {
     type(field, '')
     type(field, '@')
     await screen.findByRole('option', { name: /Ana/ })
+    // Past Echo, which is first.
+    fireEvent.keyDown(field, { key: 'ArrowDown' })
     fireEvent.keyDown(field, { key: 'Tab' })
     expect(field).toHaveValue('@Ana Ito ')
     await user.click(screen.getByRole('link', { name: 'Browse channels' }))

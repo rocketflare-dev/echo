@@ -1,4 +1,5 @@
 import { useAuth } from '@rocketflare/kit-sdk/ui-kit'
+import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
 import { splitLinks } from '../messages/links'
 import { mentionLabel, type Named } from './draft'
@@ -50,7 +51,9 @@ export function MessageText({
         data-mention={forMe ? 'me' : 'other'}
         className={`mention rounded px-1 ${forMe ? 'font-semibold' : 'font-medium'}`}
       >
-        {part.kind === 'person' ? mentionLabel(mentions, part.userId) : `@${part.kind}`}
+        {part.kind === 'person'
+          ? mentionLabel(mentions, part.userId)
+          : `@${part.kind === 'echo' ? ECHO_NAME : part.kind}`}
       </span>
     )
   })
