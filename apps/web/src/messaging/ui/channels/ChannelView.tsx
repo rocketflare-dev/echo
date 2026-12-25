@@ -1,0 +1,133 @@
+import { ArrowRightStartOnRectangleIcon, UsersIcon } from '@heroicons/react/24/outline'
+import { ConfirmModal, EmptyState, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
+import type { Channel } from '@rocketflare/shared/channels/index'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { ConversationPane } from '../messages/ConversationPane'
+import { ChannelIcon } from './ChannelIcon'
+import { ColumnHeader } from './ColumnHeader'
+import { CreatedDetail } from './CreatedDetail'
+import { useChannel, useJoinChannel, useLeaveChannel } from './hooks/useChannels'
+import { MembersModal } from './MembersModal'
+import { channelTitle } from './names'
+
+const HEADER_BUTTON = 'btn btn-ghost btn-sm gap-1 pointer-coarse:min-h-11'
+
+function OpenChannel({ channel }: { channel: Channel }) {
+  const navigate = useNavigate()
+  const [showMembers, setShowMembers] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const join = useJoinChannel()
+  const leave = useLeaveChannel(() => navigate('/channels'))
+  const title = channelTitle(channel)
+
+  return (
+    <>
+      <ColumnHeader
+        actions={
+          <>
+            <button type="button" className={HEADER_BUTTON} onClick={() => setShowMembers(true)}>
+              <UsersIcon aria-hidden="true" className="h-4 w-4" />
+              Members
+            </button>
+            {channel.kind !== 'dm' && channel.isMember && (
+              <button type="button" className={HEADER_BUTTON} onClick={() => setLeaving(true)}>
+                <ArrowRightStartOnRectangleIcon aria-hidden="true" className="h-4 w-4" />
+                Leave
+              </button>
+            )}
+          </>
+        }
+      >
+        <ChannelIcon kind={channel.kind} />
+        <div className="min-w-0">
+          <h1 className="truncate text-base font-semibold" title={title}>
+            {title}
+          </h1>
+          {channel.kind !== 'dm' && <CreatedDetail channel={channel} />}
+        </div>
+      </ColumnHeader>
+
+      <div className="flex min-h-0 flex-1 flex-col">
+        <ConversationPane key={channel.id} channel={channel} />
+      </div>
+
+      {!channel.isMember && channel.kind === 'public' && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[color:var(--border-subtle)] px-3 py-3">
+          <p className="text-sm text-muted">Join this channel to post in it.</p>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm pointer-coarse:min-h-11"
+            disabled={join.isPending}
+            onClick={() => join.mutate(channel.id)}
+          >
+            Join channel
+          </button>
+        </div>
+      )}
+
+      {showMembers && <MembersModal channel={channel} onClose={() => setShowMembers(false)} />}
+      <ConfirmModal
+        isOpen={leaving}
+        title={`Leave ${title}?`}
+        message={
+          channel.kind === 'private'
+            ? 'You lose access at once, and need someone in it to add you back.'
+            : 'You can still read it, and join again when you like.'
+        }
+        confirmText="Leave channel"
+        isLoading={leave.isPending}
+        onCancel={() => setLeaving(false)}
+        onConfirm={() => leave.mutate(channel, { onSettled: () => setLeaving(false) })}
+      />
+    </>
+  )
+}
+
+/** The conversation column for `/channels/:channelId`. */
+export function ChannelView({ channelId }: { channelId: string }) {
+  const channel = useChannel(channelId)
+
+  // One plain state for a channel that is absent, never allowed or no longer allowed.
+  if (channel.data === null)
+    return (
+      <>
+        <ColumnHeader>
+          <h1 className="text-base font-semibold">Not found</h1>
+        </ColumnHeader>
+        <EmptyState
+          message="There is nothing here"
+          description="The link may be wrong."
+          action={
+            <Link to="/channels?view=browse" className="btn btn-sm pointer-coarse:min-h-11">
+              Browse channels
+            </Link>
+          }
+        />
+      </>
+    )
+
+  // Never drawn from the cache: the server first says it is still open, and what in it is unread.
+  if (channel.data && channel.isFetchedAfterMount)
+    return <OpenChannel key={channelId} channel={channel.data} />
+
+  return (
+    <>
+      <ColumnHeader>
+        <span className="sr-only">Conversation</span>
+      </ColumnHeader>
+      <div className="space-y-3 p-4">
+        {channel.isError ? (
+          <div role="alert" className="space-y-2 text-sm">
+            <p>{channel.error.message}</p>
+            <button type="button" className="btn btn-sm" onClick={() => channel.refetch()}>
+              Try again
+            </button>
+          </div>
+        ) : (
+          <SkeletonRows />
+        )}
+      </div>
+    </>
+  )
+}

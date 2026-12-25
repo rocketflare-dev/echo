@@ -1,0 +1,92 @@
+/** `/api/messaging`, the channels half: the paths in `@rocketflare/shared/channels/index`. */
+import { createRouter, requestCtx, validate } from '@rocketflare/kit-sdk/http'
+import {
+  type AddChannelMembers,
+  addChannelMembersSchema,
+  type BrowseChannelsQuery,
+  browseChannelsQuerySchema,
+  type CreateChannel,
+  createChannelSchema,
+  type PeopleQuery,
+  peopleQuerySchema,
+  type StartDirectMessage,
+  startDirectMessageSchema,
+} from '@rocketflare/shared/channels/index'
+import {
+  addMembers,
+  browseChannels,
+  createChannel,
+  getChannel,
+  joinChannel,
+  leaveChannel,
+  listChannels,
+  listMembers,
+  listPeople,
+  removeMember,
+  startDirectMessage,
+} from './service'
+
+export const channelsRouter = createRouter()
+
+channelsRouter.get('/channels', async c => {
+  const ctx = requestCtx(c)
+  return c.json({ items: await listChannels(ctx) })
+})
+
+// Before `/channels/:id`, which would otherwise take `browse` for an id.
+channelsRouter.get('/channels/browse', validate('query', browseChannelsQuerySchema), async c => {
+  const ctx = requestCtx(c)
+  const query = ctx.valid<BrowseChannelsQuery>('query')
+  const { items, total } = await browseChannels(ctx, query)
+  return c.json(ctx.page(items, total, query))
+})
+
+channelsRouter.post('/channels', validate('json', createChannelSchema), async c => {
+  const ctx = requestCtx(c)
+  return c.json(await createChannel(ctx, ctx.valid<CreateChannel>('json')), 201)
+})
+
+channelsRouter.get('/channels/:id', async c => {
+  const ctx = requestCtx(c)
+  return c.json(await getChannel(ctx, ctx.uuid('id')))
+})
+
+channelsRouter.get('/channels/:id/members', async c => {
+  const ctx = requestCtx(c)
+  return c.json({ items: await listMembers(ctx, ctx.uuid('id')) })
+})
+
+channelsRouter.post('/channels/:id/members', validate('json', addChannelMembersSchema), async c => {
+  const ctx = requestCtx(c)
+  const input = ctx.valid<AddChannelMembers>('json')
+  return c.json({ items: await addMembers(ctx, ctx.uuid('id'), input) })
+})
+
+channelsRouter.delete('/channels/:id/members/:userId', async c => {
+  const ctx = requestCtx(c)
+  await removeMember(ctx, ctx.uuid('id'), ctx.uuid('userId'))
+  return c.body(null, 204)
+})
+
+channelsRouter.post('/channels/:id/join', async c => {
+  const ctx = requestCtx(c)
+  return c.json(await joinChannel(ctx, ctx.uuid('id')))
+})
+
+channelsRouter.post('/channels/:id/leave', async c => {
+  const ctx = requestCtx(c)
+  await leaveChannel(ctx, ctx.uuid('id'))
+  return c.body(null, 204)
+})
+
+channelsRouter.post('/direct-messages', validate('json', startDirectMessageSchema), async c => {
+  const ctx = requestCtx(c)
+  const input = ctx.valid<StartDirectMessage>('json')
+  const { channel, created } = await startDirectMessage(ctx, input)
+  return c.json(channel, created ? 201 : 200)
+})
+
+channelsRouter.get('/people', validate('query', peopleQuerySchema), async c => {
+  const ctx = requestCtx(c)
+  return c.json({ items: await listPeople(ctx, ctx.valid<PeopleQuery>('query')) })
+})

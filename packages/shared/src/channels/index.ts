@@ -1,0 +1,129 @@
+/**
+ * Channels and direct messages: contracts. A direct message is a channel of kind `dm`
+ * (docs/design/03-glossary.md). Served under `/api/messaging`:
+ *
+ *   GET    /channels                      my channels and direct messages → `channelListResponseSchema`
+ *   GET    /channels/browse               public channels → `browseChannelsResponseSchema`
+ *   POST   /channels                      `createChannelSchema` → 201 `channelSchema`; 409 `channel_name_taken`
+ *   GET    /channels/:id                  → `channelSchema`
+ *   GET    /channels/:id/members          → `channelMembersResponseSchema`
+ *   POST   /channels/:id/members          `addChannelMembersSchema` → `channelMembersResponseSchema`
+ *   DELETE /channels/:id/members/:userId  → 204
+ *   POST   /channels/:id/join             → `channelSchema`
+ *   POST   /channels/:id/leave            → 204
+ *   POST   /direct-messages               `startDirectMessageSchema` → `channelSchema` (200 when it exists, else 201)
+ *   GET    /people                        people to add → `peopleResponseSchema`
+ *
+ * Who may do what:
+ * - Someone who may not see a channel gets the 404 an absent one gives. Owners, admins and platform
+ *   admins have no exception, and the error for a taken name only ever speaks of public channels
+ * - A public channel is readable by every member of the workspace; posting needs joining
+ * - Anyone in a public or private channel may add people. Only a private channel's creator removes
+ *   people or, once the creator has left it, whoever has been in it longest. Nobody removes
+ *   themselves that way: they leave
+ * - A direct message has a fixed set of people: nobody is added, removed, or leaves
+ */
+import { paginatedResponse, paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
+import { z } from 'zod'
+
+export const CHANNEL_NAME_MAX = 60
+/** People in one direct message, the person starting it included. */
+export const DIRECT_MESSAGE_MAX_PEOPLE = 9
+export const ADD_MEMBERS_MAX = 100
+
+export const channelKindSchema = z.enum(['public', 'private', 'dm'])
+export type ChannelKind = z.infer<typeof channelKindSchema>
+
+/** Lower-cased, spaces turned to hyphens: `Team News` is saved as `team-news`. */
+export const channelNameSchema = z
+  .string()
+  .trim()
+  .transform(name => name.toLowerCase().replace(/\s+/g, '-'))
+  .pipe(
+    z
+      .string()
+      .min(1, 'Give the channel a name')
+      .max(CHANNEL_NAME_MAX)
+      .regex(/^[\p{L}\p{N}_-]+$/u, 'Use letters, numbers, hyphens and underscores')
+  )
+
+export const personSchema = z.object({
+  id: z.uuid(),
+  name: z.string().nullable(),
+  email: z.string(),
+  avatarUrl: z.string().nullable(),
+})
+export type Person = z.infer<typeof personSchema>
+
+export const channelSchema = z.object({
+  id: z.uuid(),
+  kind: channelKindSchema,
+  /** `null` for a direct message, which is named by its `people`. */
+  name: z.string().nullable(),
+  createdByUserId: z.uuid().nullable(),
+  createdAt: z.coerce.date(),
+  isMember: z.boolean(),
+  /** The caller may take people out: a private channel's creator or, once they left, its longest member. */
+  canRemoveMembers: z.boolean(),
+  /** The newest message's position; 0 before the first. */
+  lastSeq: z.number().int(),
+  /** How far the caller has read; 0 for someone who has not joined. */
+  lastReadSeq: z.number().int(),
+  /** `isMember` and `lastSeq > lastReadSeq`: compared, never counted. */
+  unread: z.boolean(),
+  /** The other people in a direct message; empty for a channel. */
+  people: z.array(personSchema),
+})
+export type Channel = z.infer<typeof channelSchema>
+
+/** Every channel and direct message the caller is in: a bounded list, so it has no pages. */
+export const channelListResponseSchema = z.object({ items: z.array(channelSchema) })
+export type ChannelListResponse = z.infer<typeof channelListResponseSchema>
+
+export const browseChannelsQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(CHANNEL_NAME_MAX).optional(),
+})
+export type BrowseChannelsQuery = z.infer<typeof browseChannelsQuerySchema>
+
+export const browseChannelSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  memberCount: z.number().int(),
+  isMember: z.boolean(),
+})
+export type BrowseChannel = z.infer<typeof browseChannelSchema>
+export const browseChannelsResponseSchema = paginatedResponse(browseChannelSchema)
+export type BrowseChannelsResponse = z.infer<typeof browseChannelsResponseSchema>
+
+export const createChannelSchema = z.object({
+  kind: z.enum(['public', 'private']),
+  name: channelNameSchema,
+  /** People to add at once, the creator aside. */
+  userIds: z.array(z.uuid()).max(ADD_MEMBERS_MAX).default([]),
+})
+export type CreateChannel = z.infer<typeof createChannelSchema>
+
+export const addChannelMembersSchema = z.object({
+  userIds: z.array(z.uuid()).min(1).max(ADD_MEMBERS_MAX),
+})
+export type AddChannelMembers = z.infer<typeof addChannelMembersSchema>
+
+/** The other people. The same set of people always gets the same conversation. */
+export const startDirectMessageSchema = z.object({
+  userIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(DIRECT_MESSAGE_MAX_PEOPLE - 1),
+})
+export type StartDirectMessage = z.infer<typeof startDirectMessageSchema>
+
+export const channelMembersResponseSchema = z.object({
+  items: z.array(personSchema.extend({ isCreator: z.boolean() })),
+})
+export type ChannelMembersResponse = z.infer<typeof channelMembersResponseSchema>
+
+export const peopleQuerySchema = z.object({ q: z.string().trim().max(200).optional() })
+export type PeopleQuery = z.infer<typeof peopleQuerySchema>
+/** Members of this workspace, the caller aside: the first 50 that match. */
+export const peopleResponseSchema = z.object({ items: z.array(personSchema) })
+export type PeopleResponse = z.infer<typeof peopleResponseSchema>

@@ -17,8 +17,9 @@
  */
 
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
+import { messagingShared } from './messaging/index'
 
-export const SHARED_DOMAINS = [] as const satisfies readonly SharedDomain[]
+export const SHARED_DOMAINS = [messagingShared] as const satisfies readonly SharedDomain[]
 
 /** The list widened for iteration; `SHARED_DOMAINS` is for type derivation. */
 export const sharedDomains: readonly SharedDomain[] = SHARED_DOMAINS

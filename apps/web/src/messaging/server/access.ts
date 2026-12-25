@@ -1,0 +1,83 @@
+/**
+ * The one membership check for every channel, public ones included (docs/design/02-shape.md). Every
+ * read or write of a channel, its people or its messages starts here.
+ *
+ * It asks the database who is in what and never the caller's role, so an owner, an admin or a
+ * platform admin gets no exception. A platform admin visiting a workspace they do not belong to opens
+ * nothing, public channels included: the kit gives them no `tenant_users` row, or one whose role is
+ * `support`, which it gives to nobody else.
+ */
+import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
+import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
+import { and, eq, ne } from 'drizzle-orm'
+import {
+  type MessagingChannelRow,
+  type MessagingMemberRow,
+  messagingChannelMembers,
+  messagingChannels,
+} from '../db/schema'
+
+/** Someone who belongs to the workspace, as opposed to a visiting platform admin. */
+export const belongsToWorkspace = ne(tenantUsers.role, 'support')
+
+export interface ChannelAccess {
+  channel: MessagingChannelRow
+  /** `null`: a public channel the caller reads without having joined. */
+  membership: MessagingMemberRow | null
+}
+
+/** The channel, when the caller may read it; else the 404 an absent one gives. */
+export async function readableChannel(ctx: RequestCtx, channelId: string): Promise<ChannelAccess> {
+  ctx.guard('read', MESSAGING_CHANNEL_SUBJECT)
+  const [row] = await ctx.db
+    .select({ channel: messagingChannels, membership: messagingChannelMembers })
+    .from(messagingChannels)
+    .innerJoin(
+      tenantUsers,
+      and(
+        eq(tenantUsers.tenantId, messagingChannels.tenantId),
+        eq(tenantUsers.userId, ctx.userId),
+        belongsToWorkspace
+      )
+    )
+    .leftJoin(
+      messagingChannelMembers,
+      and(
+        eq(messagingChannelMembers.tenantId, messagingChannels.tenantId),
+        eq(messagingChannelMembers.channelId, messagingChannels.id),
+        eq(messagingChannelMembers.userId, ctx.userId)
+      )
+    )
+    .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channelId)))
+    .limit(1)
+  if (!row || (row.channel.kind !== 'public' && !row.membership)) ctx.notFound('Channel not found')
+  return row
+}
+
+/** As `readableChannel`, for what only people in the channel may do: 403 until they join. */
+export async function joinedChannel(
+  ctx: RequestCtx,
+  channelId: string
+): Promise<{ channel: MessagingChannelRow; membership: MessagingMemberRow }> {
+  const { channel, membership } = await readableChannel(ctx, channelId)
+  if (!membership) ctx.forbidden('Join this channel first', 'not_in_channel')
+  return { channel, membership }
+}
+
+/** 403 for someone with no membership of this workspace: a visiting platform admin. */
+export async function requireWorkspaceMember(ctx: RequestCtx): Promise<void> {
+  ctx.guard('read', MESSAGING_CHANNEL_SUBJECT)
+  const [row] = await ctx.db
+    .select({ userId: tenantUsers.userId })
+    .from(tenantUsers)
+    .where(
+      and(
+        eq(tenantUsers.tenantId, ctx.tenantId),
+        eq(tenantUsers.userId, ctx.userId),
+        belongsToWorkspace
+      )
+    )
+    .limit(1)
+  if (!row) ctx.forbidden('Only members of this workspace can use its channels', 'not_a_member')
+}

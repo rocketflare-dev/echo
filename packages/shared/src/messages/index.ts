@@ -1,0 +1,97 @@
+/**
+ * Messages: contracts. Served under `/api/messaging`:
+ *
+ *   GET    /channels/:id/messages              `messagePageQuerySchema` → `messagePageSchema`
+ *   GET    /channels/:id/changes               `messageChangesQuerySchema` → `messageChangesSchema`
+ *   POST   /channels/:id/messages              `sendMessageSchema` → 201 `messageSchema` (200 for a retry)
+ *   PATCH  /channels/:id/messages/:messageId   `editMessageSchema` → `messageSchema`
+ *   DELETE /channels/:id/messages/:messageId   → `messageSchema`, its text gone
+ *   POST   /channels/:id/read                  `markReadSchema` → 204
+ *
+ * Built for a channel with years of messages. Two numbers, both counted per channel:
+ * - `seq` is a message's place and never moves. Pages are cut by it, never by an offset or a total
+ * - `rev` goes up with every send, edit and delete. A nudge, or a reconnection, asks for what
+ *   changed since the last `rev` seen, so a live update never re-reads the pages already loaded
+ *
+ * Who may do what: readers of the channel read; people in it post; the author edits and deletes their
+ * own; an owner or admin may also delete, never edit, anyone's in a public channel.
+ */
+import { z } from 'zod'
+
+export const MESSAGE_BODY_MAX = 8000
+export const MESSAGE_PAGE_DEFAULT = 50
+export const MESSAGE_PAGE_MAX = 100
+/** Beyond this many changes the answer is `reset`: load the newest page again instead. */
+export const MESSAGE_CHANGES_MAX = 200
+
+const seqSchema = z.coerce.number().int().min(0)
+
+export const messageSchema = z.object({
+  id: z.uuid(),
+  channelId: z.uuid(),
+  /** The id the sender's browser made, which joins the message shown at once to the saved one. */
+  clientId: z.uuid(),
+  seq: z.number().int(),
+  rev: z.number().int(),
+  /** `null` once the person's account is gone. */
+  author: z
+    .object({ id: z.uuid(), name: z.string().nullable(), avatarUrl: z.string().nullable() })
+    .nullable(),
+  /** Plain text; empty once deleted. */
+  body: z.string(),
+  createdAt: z.coerce.date(),
+  editedAt: z.coerce.date().nullable(),
+  deletedAt: z.coerce.date().nullable(),
+})
+export type Message = z.infer<typeof messageSchema>
+
+/** At most one of the three; none gives the newest page. */
+export const messagePageQuerySchema = z
+  .object({
+    before: seqSchema.optional(),
+    after: seqSchema.optional(),
+    /** A page with this message in its middle: the first unread one, or a linked one. */
+    around: seqSchema.optional(),
+    limit: z.coerce.number().int().min(1).max(MESSAGE_PAGE_MAX).default(MESSAGE_PAGE_DEFAULT),
+  })
+  .refine(q => [q.before, q.after, q.around].filter(v => v !== undefined).length <= 1, {
+    message: 'Use only one of before, after and around',
+  })
+export type MessagePageQuery = z.infer<typeof messagePageQuerySchema>
+
+export const messagePageSchema = z.object({
+  /** Oldest first. */
+  items: z.array(messageSchema),
+  hasOlder: z.boolean(),
+  hasNewer: z.boolean(),
+  /** The channel's `rev`, read before the messages: ask for changes from here. */
+  rev: z.number().int(),
+})
+export type MessagePage = z.infer<typeof messagePageSchema>
+
+export const messageChangesQuerySchema = z.object({ since: seqSchema })
+export type MessageChangesQuery = z.infer<typeof messageChangesQuerySchema>
+
+export const messageChangesSchema = z.object({
+  /** New, edited and deleted messages in `rev` order; empty when `reset`. */
+  items: z.array(messageSchema),
+  rev: z.number().int(),
+  reset: z.boolean(),
+})
+export type MessageChanges = z.infer<typeof messageChangesSchema>
+
+export const messageBodySchema = z
+  .string()
+  .max(MESSAGE_BODY_MAX)
+  .refine(body => body.trim().length > 0, 'Write a message first')
+
+/** A retry sends the same `clientId`, and gets the message already saved. */
+export const sendMessageSchema = z.object({ clientId: z.uuid(), body: messageBodySchema })
+export type SendMessage = z.infer<typeof sendMessageSchema>
+
+export const editMessageSchema = z.object({ body: messageBodySchema })
+export type EditMessage = z.infer<typeof editMessageSchema>
+
+/** Read up to here. It only ever moves forward. */
+export const markReadSchema = z.object({ seq: z.number().int().min(0) })
+export type MarkRead = z.infer<typeof markReadSchema>

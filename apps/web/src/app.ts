@@ -15,5 +15,6 @@
  */
 
 import type { AnyServerDomain } from '@rocketflare/kit-sdk/plugin-types'
+import { messaging } from './messaging'
 
-export const APP_DOMAINS = [] as const satisfies readonly AnyServerDomain[]
+export const APP_DOMAINS = [messaging] as const satisfies readonly AnyServerDomain[]
