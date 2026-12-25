@@ -59,7 +59,12 @@ export function ThreadPanel({
           <XMarkIcon aria-hidden="true" className="h-4 w-4" />
         </button>
       </header>
-      <ConversationPane channel={channel} rootId={rootId} target={target} />
+      <ConversationPane
+        channel={channel}
+        rootId={rootId}
+        target={target}
+        onGone={channel.withEcho ? onClose : undefined}
+      />
     </aside>
   )
 }

@@ -163,8 +163,16 @@ export function useMessages(
       })
       let fresh = result.items
       if (result.reset) {
-        const all = await Promise.all([loadAt({}, null), ...threads.map(t => loadAt({}, t.rootId))])
-        fresh = all.flatMap(page => page.items)
+        // A thread whose original is gone (Echo's conversation was cleared) is read again from
+        // nothing, and its pane hears the 404.
+        const reload = (root: string) =>
+          loadAt({}, root).catch(async error => {
+            if (!(error instanceof ApiError && error.status === 404)) throw error
+            await client.resetQueries({ queryKey: messageKeys.thread(channelId, root) })
+            return null
+          })
+        const all = await Promise.all([loadAt({}, null), ...threads.map(t => reload(t.rootId))])
+        fresh = all.flatMap(page => page?.items ?? [])
       } else {
         foldMessages(client, channelId, result.items, root =>
           root ? (threadBottoms.get(root)?.current ?? true) : atBottom.current

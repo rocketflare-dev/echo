@@ -72,6 +72,7 @@ export async function lockChannel(tx: Db, ctx: RequestCtx, channelId: string) {
       id: messagingChannels.id,
       kind: messagingChannels.kind,
       createdByUserId: messagingChannels.createdByUserId,
+      dmKey: messagingChannels.dmKey,
     })
     .from(messagingChannels)
     .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channelId)))

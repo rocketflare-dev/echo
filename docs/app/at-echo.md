@@ -1,13 +1,21 @@
-# @echo
+# Ask Echo and @echo
 
 The contract is `packages/shared/src/at-echo/`; the server is `apps/web/src/messaging/server/echo/`.
 
-1. Sending a message that asks (a mention, or a follow-up in a thread) saves Echo's reply at once,
-   `thinking`, and queues `messaging.ask-echo`. With Ask Echo turned off in Settings, Domains,
-   nothing is saved.
-2. The job starts the `messaging.echo` run as the asker. A refusal ends the reply and is not retried.
-3. The settled run fills the reply in (`settled.ts`), after asking again whether Echo is on and the
-   asker may still read the question.
+1. Sending a message that asks saves Echo's reply at once, `thinking`, in the thread. With Ask Echo
+   turned off in Settings, Domains, nothing is saved.
+2. Once it has answered the request, the send starts the `messaging.echo` run as the asker
+   (`startEcho`). If that fails for a reason that may pass, `messaging.ask-echo` is queued and tries
+   again. A limit reached or Echo switched off ends the reply at once.
+3. The run searches with the question's own words (and, for a follow-up, the thread's first message)
+   before it asks the model, so a simple question takes one model call. There are never more than two:
+   the first answers or searches again (up to three searches at once), the second must answer.
+4. The run's last step writes the answer into the reply, after asking again whether Echo is on and the
+   asker may still read the question and its sources. The `kit.agent-run.settled` event does the same
+   for a run that failed or could not post, and queues the notification.
+
+Posting from the run uses `ctx.platform.realtime`, which the kit's runtime hands a run but its type
+does not name. Without it the run leaves the answer to the event, so no tab is left stale.
 
 Every ending that is not an answer says why in the message's text (`ECHO_SAYS`). The hourly
 `messaging.end-stale-echo` ends a reply still `thinking` after 30 minutes: a job dropped because the
@@ -15,7 +23,22 @@ asker left or messaging was turned off, or a run stopped by force, announces not
 can show as working for up to about 90 minutes.
 
 Echo's messages are never edited, indexed or searched. Its asker may delete one, and so may an owner
-or admin in a public channel.
+or admin in a public channel. A cap reached while a run is going is told apart from another failure
+by the run's error sentence (`SPENT` in `settled.ts`): the kit's settled event carries only a status.
+There is one cap, `ECHO_DAILY_COST_USD` a day for a workspace.
 
-A cap reached while a run is going is told apart from another failure by the run's error sentence
-(`SPENT` in `settled.ts`): the kit's settled event carries only a status.
+## Ask Echo, a person's own conversation
+
+A direct message with one member, made on first use (`POST /api/messaging/direct-messages/echo`,
+`dm_key` `echo:<user id>`). Nobody can be added to it.
+
+- Every message in it asks. A top-level message starts a thread and a reply asks again; the thread is
+  all the context the model is given. A message of files alone is told Echo reads text only.
+- Echo searches everything the asker may read (`askedReach` in `conversation.ts`, read from the
+  database in the query). Elsewhere it searches public channels and that conversation. An answer that
+  drew on a channel the asker has since left is not posted.
+- Nothing said in it is indexed, searched, listed under Mentions or Threads, or counted as unread.
+- Clear (`POST …/echo/clear`) deletes its messages, replies, reactions and files for good and keeps
+  the conversation. There is no column for it: `lastRev` jumps to the next multiple of 10⁹, and
+  `/changes` answers `reset` to a tab that last read before it (`clear.ts`). The agent runs, which
+  only their requester can see, keep their input and output.

@@ -85,6 +85,8 @@ describe('OpenAI traits', () => {
   it('anthropic_compatible keeps the budget contract; providers without a control have none', () => {
     expect(modelTraits('anthropic_compatible', 'claude-opus-5-5').thinking).toBe('extended')
     expect(modelTraits('openai_compatible', 'gpt-6-luna').thinking).toBe('none')
-    expect(modelTraits('workers_ai', '@cf/zai-org/glm-5.3').thinking).toBe('none')
+    // App edit (Echo): GLM 5.3 takes an effort; other Workers AI models take none.
+    expect(modelTraits('workers_ai', '@cf/zai-org/glm-5.3').thinking).toBe('effort')
+    expect(modelTraits('workers_ai', '@cf/zai-org/glm-4.7-flash').thinking).toBe('none')
   })
 })

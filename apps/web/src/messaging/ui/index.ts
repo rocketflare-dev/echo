@@ -1,5 +1,6 @@
 import { AtSymbolIcon, ChatBubbleBottomCenterTextIcon } from '@heroicons/react/24/outline'
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
+import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { mentionListResponseSchema } from '@rocketflare/shared/mentions/index'
 import {
   MESSAGING_CHANNEL_SUBJECT,
@@ -25,6 +26,13 @@ export const messagingUi = defineDomainUi({
     // `/` sends a person on to their last conversation, or to the welcome page at `/home`.
     { path: '/', load: () => import('./home/Landing'), guard: MESSAGING_GUARD },
     { path: '/home', load: () => import('./home/WelcomePage'), guard: MESSAGING_GUARD },
+    // The panel's "Ask Echo" (`ask-echo/ui`): the caller's own conversation with it.
+    {
+      path: '/ask-echo',
+      tier: 'workspace',
+      load: () => import('./echo/OpenEcho'),
+      guard: [{ domain: ASK_ECHO_ID }, MESSAGING_GUARD],
+    },
     { path: '/channels', tier: 'workspace', load: loadChannels, guard: MESSAGING_GUARD },
     { path: '/channels/:channelId', tier: 'workspace', load: loadChannels, guard: MESSAGING_GUARD },
     {

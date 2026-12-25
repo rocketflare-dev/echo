@@ -23,6 +23,7 @@ import {
   MESSAGING_CHANNELS_ENTITY,
 } from '@rocketflare/shared/messaging/index'
 import { and, asc, count, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { assertEchoOn } from '../../../ask-echo/public'
 import {
   type MessagingChannelRow,
   type MessagingMemberRow,
@@ -38,7 +39,7 @@ import {
   requireWorkspaceMember,
 } from '../access'
 import { joinAccessGroup, removeFromChannel } from '../access-group'
-import { isEchoConversation } from '../echo/conversation'
+import { echoDmKey, isEchoConversation, notEchoConversation } from '../echo/conversation'
 import { mentionableChannels } from '../mentions/permission'
 import { nudgeMembership, nudgeMentioned, nudgeThreadsOf } from '../nudges'
 import { otherPeople } from '../places'
@@ -287,7 +288,9 @@ export async function listChannels(ctx: RequestCtx): Promise<Channel[]> {
     .where(
       and(
         eq(messagingChannelMembers.tenantId, ctx.tenantId),
-        eq(messagingChannelMembers.userId, ctx.userId)
+        eq(messagingChannelMembers.userId, ctx.userId),
+        // Opened by its own route: in no list, and in no unread total.
+        notEchoConversation()
       )
     )
     .orderBy(asc(messagingChannels.name), asc(messagingChannels.createdAt))
@@ -445,6 +448,43 @@ export async function startDirectMessage(
     nudgeWaiting(ctx, await waitingFor(ctx, result.channel.id, result.added))
   }
   const { channel, membership } = await readableChannel(ctx, result.channel.id)
+  return { channel: await channelView(ctx, channel, membership), created: result.created }
+}
+
+/** The caller's own conversation with Echo, made on first use. Nobody is ever added to it. */
+export async function openEchoConversation(
+  ctx: RequestCtx
+): Promise<{ channel: Channel; created: boolean }> {
+  ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
+  await requireWorkspaceMember(ctx)
+  await assertEchoOn(ctx)
+  const dmKey = echoDmKey(ctx.userId)
+
+  const result = await ctx.db.transaction(async tx => {
+    // Two requests at once: the second waits on the unique `dm_key`, then reads the winner's row.
+    const [inserted] = await tx
+      .insert(messagingChannels)
+      .values({ tenantId: ctx.tenantId, kind: 'dm', dmKey, createdByUserId: ctx.userId })
+      .onConflictDoNothing()
+      .returning()
+    const [channel] = inserted
+      ? [inserted]
+      : await tx
+          .select()
+          .from(messagingChannels)
+          .where(
+            and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.dmKey, dmKey))
+          )
+    if (!channel) throw new Error('openEchoConversation: no conversation for its key')
+    // Someone who left the workspace and came back is put back in.
+    await tx
+      .insert(messagingChannelMembers)
+      .values(memberRows(ctx.tenantId, channel, [ctx.userId]))
+      .onConflictDoNothing()
+    return { id: channel.id, created: Boolean(inserted) }
+  })
+
+  const { channel, membership } = await readableChannel(ctx, result.id)
   return { channel: await channelView(ctx, channel, membership), created: result.created }
 }
 

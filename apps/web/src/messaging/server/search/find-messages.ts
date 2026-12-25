@@ -11,13 +11,14 @@ import { rows } from '@rocketflare/kit-sdk/db'
 import { type SearchKnowledgeHit, searchKnowledge } from '@rocketflare/kit-sdk/knowledge'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import { THREAD_SOURCE_PREFIX, threadSource } from '@rocketflare/shared/search/index'
-import { and, eq, or, type SQL, sql } from 'drizzle-orm'
+import { and, eq, type SQL, sql } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
   messagingChannels,
   messagingMentions,
   messagingMessages,
 } from '../../db/schema'
+import { askedReach, notEchoConversation } from '../echo/conversation'
 import { readableBy, type Searcher } from './readable'
 import { plainText } from './text'
 
@@ -57,19 +58,14 @@ function wordsQuery(q: string): SQL {
 
 const TOKEN = '<@(channel|[0-9a-f-]{36})>'
 
-/** A narrower reach than the caller's own: public channels and this one conversation. */
+/** The reach of a question asked in this conversation (`askedReach`), not the caller's own. */
 export interface Within {
   channelId: string
 }
 
-/** For a query with `messaging_channels` in its `from`. */
+/** For a query with `messaging_channels` in its `from`. A conversation with Echo is never searched. */
 const inReach = (ctx: Searcher, within: Within | undefined) =>
-  within
-    ? and(
-        readableBy(ctx),
-        or(eq(messagingChannels.kind, 'public'), eq(messagingChannels.id, within.channelId))
-      )
-    : readableBy(ctx)
+  and(readableBy(ctx), within ? askedReach(ctx, within.channelId) : notEchoConversation())
 
 /** The message rows of due and hit threads that say it, or (`passages`) that a passage holds. */
 async function readMessages(

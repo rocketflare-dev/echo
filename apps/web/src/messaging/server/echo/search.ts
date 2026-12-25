@@ -1,8 +1,10 @@
 /**
- * The one thing @echo can look through (`@rocketflare/shared/at-echo`): public channels and the
- * conversation it was asked in, and of those only what the asker may read at the moment of the
- * search. Both are conditions of every query here, and the tool takes words alone, so nothing the
- * model or a message says can widen it. Echo's own messages and the question are left out.
+ * The one thing Echo can look through (`@rocketflare/shared/at-echo`): public channels and the
+ * conversation it was asked in, or, asked in the person's own conversation with it, all they read;
+ * only ever what the asker may read at the moment of the search. Which of the two is asked of the
+ * database by every query here (`askedReach`), and the tool takes words alone, so nothing the model
+ * or a message says can widen it. Echo's own messages and conversations, and the question, are left
+ * out.
  *
  * The hits are the app's message search (`../search/find-messages.ts`), by words and meaning,
  * narrowed to that reach.
@@ -18,13 +20,15 @@ import { messagingChannels, messagingMessages } from '../../db/schema'
 import { findMessages } from '../search/find-messages'
 import { readableBy, type Searcher } from '../search/readable'
 import { plainText } from '../search/text'
+import { askedReach } from './conversation'
 
 export const SEARCH_TOOL = 'search_messages'
 const HITS = 8
 /** Messages returned around one hit: its thread's, and those said just after it in the channel. */
-const AROUND = 4
-const RESULTS_MAX = 30
-const TEXT_MAX = 1000
+// Small, since every result is read by the model before it answers.
+const AROUND = 3
+const RESULTS_MAX = 18
+const TEXT_MAX = 600
 
 /**
  * The asker as a search reads. A run is given no scope, so it is built here. That is safe because
@@ -47,11 +51,18 @@ export const searcherFor = (run: Omit<Searcher, 'scope'>): Searcher => ({
 const reach = (searcher: Searcher, { channelId, messageId }: AskEchoPayload) =>
   and(
     readableBy(searcher),
-    or(eq(messagingChannels.kind, 'public'), eq(messagingChannels.id, channelId)),
+    askedReach(searcher, channelId),
     isNull(messagingMessages.deletedAt),
     isNull(messagingMessages.echoState),
     ne(messagingMessages.id, messageId)
   )
+
+const placeOf = (row: { kind: string; channelName: string | null }) =>
+  row.kind === 'public'
+    ? `public channel #${row.channelName}`
+    : row.kind === 'private'
+      ? `private channel ${row.channelName}`
+      : 'a direct message'
 
 export async function searchReach(
   searcher: Searcher,
@@ -122,10 +133,7 @@ export async function searchReach(
   )
   return found.map(row => ({
     id: row.id,
-    in:
-      row.channelId === asked.channelId
-        ? 'this conversation'
-        : `public channel #${row.channelName}`,
+    in: row.channelId === asked.channelId ? 'this conversation' : placeOf(row),
     thread: row.rootId ?? row.id,
     author: row.author ?? 'Someone',
     date: row.createdAt.toISOString().slice(0, 16),
@@ -137,11 +145,16 @@ const searchInput = z.object({
   query: z.string().min(1).max(500).describe('What the messages you are looking for would say.'),
 })
 
-export function searchTool(searcher: Searcher, asked: AskEchoPayload, signal: AbortSignal): Tool {
+/** `own` words the description only: the reach is the query's to say. */
+export function searchTool(
+  searcher: Searcher,
+  asked: AskEchoPayload,
+  signal: AbortSignal,
+  own = false
+): Tool {
   const tool: Tool<z.infer<typeof searchInput>> = {
     name: SEARCH_TOOL,
-    description:
-      'Search the messages of public channels and of this conversation by their words and meaning. Returns matching messages with those around them.',
+    description: `Search the messages of ${own ? 'everything the person asking can read' : 'public channels and of this conversation'} by their words and meaning. Returns matching messages with those around them.`,
     schema: searchInput,
     egress: false,
     handler: async ({ query }) =>

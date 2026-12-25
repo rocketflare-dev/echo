@@ -187,7 +187,7 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     scopes: ['chat', 'embeddings', 'rerank'],
     needsApiKey: false,
     needsBaseUrl: false,
-    supportsThinking: false,
+    supportsThinking: true,
     supportsServiceTier: false,
     defaultModel: DEFAULT_MODELS.workers_ai,
     presets: [],

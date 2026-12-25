@@ -3,7 +3,7 @@ import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { files } from '@rocketflare/kit-sdk/schema-symbols'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { DELETE_FILES_JOB } from '@rocketflare/shared/messaging/index'
-import { and, asc, eq, exists, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, exists, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { messagingFiles } from '../../db/schema'
 import type { Db } from '../store'
 
@@ -105,6 +105,36 @@ export async function removeFiles(tx: Db, ctx: RequestCtx, messageId: string): P
               and(
                 eq(messagingFiles.tenantId, ctx.tenantId),
                 eq(messagingFiles.messageId, messageId)
+              )
+            )
+        )
+      )
+    )
+    .returning({ key: files.key })
+  return removed.map(row => row.key)
+}
+
+/** As `removeFiles`, for every file sent in a channel. */
+export async function removeSentFiles(
+  tx: Db,
+  ctx: RequestCtx,
+  channelId: string
+): Promise<string[]> {
+  const removed = await tx
+    .delete(files)
+    .where(
+      and(
+        eq(files.tenantId, ctx.tenantId),
+        inArray(
+          files.id,
+          tx
+            .select({ id: messagingFiles.fileId })
+            .from(messagingFiles)
+            .where(
+              and(
+                eq(messagingFiles.tenantId, ctx.tenantId),
+                eq(messagingFiles.channelId, channelId),
+                isNotNull(messagingFiles.messageId)
               )
             )
         )

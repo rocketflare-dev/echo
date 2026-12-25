@@ -23,6 +23,7 @@ import { threadSource } from '@rocketflare/shared/search/index'
 import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { messagingChannels, messagingMessages } from '../../db/schema'
 import { ensureAccessGroup } from '../access-group'
+import { isEchoConversation } from '../echo/conversation'
 import { type Db, inChannel } from '../store'
 import { plainText } from './text'
 
@@ -80,10 +81,22 @@ export async function indexThread(
   const document = { tenantId, source: threadSource(channelId), externalId: rootId }
   if ((await dueRev(ctx.db, tenantId, thread)) == null) return 'current'
   const [channel] = await ctx.db
-    .select({ kind: messagingChannels.kind, name: messagingChannels.name })
+    .select({
+      kind: messagingChannels.kind,
+      name: messagingChannels.name,
+      dmKey: messagingChannels.dmKey,
+    })
     .from(messagingChannels)
     .where(and(eq(messagingChannels.tenantId, tenantId), eq(messagingChannels.id, channelId)))
   if (!channel) return 'current'
+  // A conversation with Echo is never indexed: a mark that reached it is only cleared.
+  if (isEchoConversation(channel)) {
+    await ctx.db
+      .update(messagingMessages)
+      .set({ indexDueRev: null })
+      .where(and(inChannel(tenantId, channelId), eq(messagingMessages.id, rootId)))
+    return 'current'
+  }
   // Only a public channel is named: a title is shown wherever the kit lists documents.
   const shared =
     channel.kind === 'public'

@@ -79,7 +79,7 @@ export function Composer({
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-3 flex items-center gap-1 text-muted text-sm"
             >
-              {rootId ? (
+              {rootId || channel.withEcho ? (
                 label
               ) : (
                 <>
@@ -100,7 +100,8 @@ export function Composer({
             rows={1}
             className="block max-h-40 min-h-6 w-full resize-none bg-transparent text-sm outline-none field-sizing-content"
             onPaste={e => {
-              const files = pastedFiles(e.clipboardData)
+              // Echo reads text only.
+              const files = channel.withEcho ? [] : pastedFiles(e.clipboardData)
               if (!files.length) return
               e.preventDefault()
               addFiles(box, files)
@@ -125,7 +126,7 @@ export function Composer({
           />
         </div>
         <div className="flex items-center gap-1 px-1.5 pb-1.5">
-          <AttachButton box={box} />
+          {!channel.withEcho && <AttachButton box={box} />}
           <button
             type="button"
             className={TOOL}
@@ -135,15 +136,17 @@ export function Composer({
           >
             <FaceSmileIcon aria-hidden="true" className="size-5" />
           </button>
-          <button
-            type="button"
-            className={TOOL}
-            aria-label="Mention someone"
-            title="Mention someone"
-            onClick={() => insert.current?.('@')}
-          >
-            <AtSymbolIcon aria-hidden="true" className="size-5" />
-          </button>
+          {!channel.withEcho && (
+            <button
+              type="button"
+              className={TOOL}
+              aria-label="Mention someone"
+              title="Mention someone"
+              onClick={() => insert.current?.('@')}
+            >
+              <AtSymbolIcon aria-hidden="true" className="size-5" />
+            </button>
+          )}
           <button
             type="submit"
             className="composer-send btn btn-primary btn-sm btn-square ml-auto pointer-coarse:min-h-11 pointer-coarse:min-w-11"

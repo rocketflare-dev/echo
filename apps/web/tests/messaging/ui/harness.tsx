@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router'
 import { ChannelList } from '@/messaging/ui/channels/ChannelList'
 import ChannelsPage from '@/messaging/ui/channels/ChannelsPage'
+import OpenEcho from '@/messaging/ui/echo/OpenEcho'
 import MentionsPage from '@/messaging/ui/mentions/MentionsPage'
 import { messageKeys } from '@/messaging/ui/query-keys'
 import ThreadsPage from '@/messaging/ui/threads/ThreadsPage'
@@ -142,6 +143,7 @@ export function show({
     <>
       <ChannelList />
       <Routes>
+        <Route path="/ask-echo" element={<OpenEcho />} />
         <Route path="/channels" element={<ChannelsPage />} />
         <Route path="/channels/:channelId" element={<ChannelsPage />} />
         <Route path="/mentions" element={<MentionsPage />} />

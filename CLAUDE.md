@@ -44,6 +44,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
     reads no facts from them. kit-ai's own `retrieval-reads.test.ts` counts one more round trip for an admin's search
   - kit-agents `runs/internal/visibility.ts` and `evals/evals.ts`: a run in `messaging` is its requester's alone, and only
     the asker may export an assistant answer
+- GLM 5.3's thinking level is a kit edit, marked `App edit (Echo)`: kit-contracts `ai/internal/models.ts`, kit-ai
+  `models/internal/client.ts` and `models/providers.ts` send Workers AI's `reasoning_effort`, so Settings, AI offers it and an
+  agent's `modelCall.reasoning` works. Pinned in `apps/web/tests/messaging/api/echo-agent.test.ts`
 - `packages/plugin-global-search` is edited: a claimed source ending in `:` matches as a prefix, so threads are found as
   messages and never as documents. Pinned in `apps/web/tests/messaging/api/search.test.ts`
 - `packages/kit-ui/src/components/shell/Layout.tsx` is edited: a `navPanel` prop draws Echo's one navigation panel

@@ -1568,7 +1568,8 @@ export function isWorkersAiSchemaError(err: unknown): boolean {
 export function workersAiChatInputs(
   params: ChatParams,
   stream: boolean,
-  flatten = false
+  flatten = false,
+  defaults?: RequestDefaults
 ): Record<string, unknown> {
   const instruction = forcedToolInstruction(params)
   const system = instruction ? appendSystem(params.system, instruction) : params.system
@@ -1582,6 +1583,12 @@ export function workersAiChatInputs(
     stream,
   }
   if (params.temperature !== undefined) inputs.temperature = params.temperature
+  // App edit (Echo): the level's `reasoning_effort`, for a model that takes one. With no level none
+  // is sent, and the model's own default applies.
+  const control = reasoningControl('workers_ai', params.model)
+  const { on, level } = reasoningFor(params, defaults)
+  const effort = on && level ? reasoningValue(control, level) : undefined
+  if (effort) inputs.reasoning_effort = effort
   if (params.tools?.length && params.toolChoice?.type !== 'none') {
     inputs.tools = params.tools.map(t => ({
       type: 'function',
@@ -2033,7 +2040,7 @@ function createWorkersAiChatClient(opts: ChatClientOptions): ChatClient {
     refuseStrict(params)
     const call = async (flatten: boolean) =>
       withDeadline(
-        ai.run(params.model, workersAiChatInputs(params, false, flatten)),
+        ai.run(params.model, workersAiChatInputs(params, false, flatten, opts.defaults)),
         timeoutMs,
         params.signal
       )
@@ -2082,11 +2089,11 @@ function createWorkersAiChatClient(opts: ChatClientOptions): ChatClient {
       let body: unknown
       try {
         try {
-          body = await ai.run(params.model, workersAiChatInputs(params, true))
+          body = await ai.run(params.model, workersAiChatInputs(params, true, false, opts.defaults))
         } catch (err) {
           // Same schema fallback as `complete` — a chat transcript can carry tool turns too.
           if (!isWorkersAiSchemaError(err) || hasImages(params)) throw err
-          body = await ai.run(params.model, workersAiChatInputs(params, true, true))
+          body = await ai.run(params.model, workersAiChatInputs(params, true, true, opts.defaults))
         }
       } catch (err) {
         throw normalizeAiError(err, 'workers_ai')

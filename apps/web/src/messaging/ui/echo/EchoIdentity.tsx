@@ -1,6 +1,6 @@
-import { SparklesIcon } from '@heroicons/react/24/solid'
+import { RobotSolidIcon } from '@/ask-echo/ui/robot'
 
-/** Echo's own picture: a full circle with a mark, where a person's has one square side and initials. */
+/** Echo's own picture: a full circle with a robot, where a person's has one square side and initials. */
 export function EchoAvatar() {
   return (
     <span
@@ -8,7 +8,7 @@ export function EchoAvatar() {
       aria-hidden="true"
       className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content"
     >
-      <SparklesIcon className="size-3.5" />
+      <RobotSolidIcon className="size-5" />
     </span>
   )
 }

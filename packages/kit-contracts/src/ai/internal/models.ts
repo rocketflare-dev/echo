@@ -227,6 +227,14 @@ export const WORKERS_AI_VISION_MODELS: readonly string[] = [
   '@cf/meta/llama-3.2-11b-vision-instruct',
 ]
 
+/**
+ * App edit (Echo): the Workers AI models whose `reasoning_effort` the kit sends, by what their model
+ * page documents. GLM 5.3 takes `low`, `high` and `max`, cannot stop reasoning, and is at `max` when
+ * told nothing.
+ */
+const EFFORT_MODELS: ReadonlySet<string> = new Set(['@cf/zai-org/glm-5.3'])
+const takesEffort = (model: string) => EFFORT_MODELS.has(model.trim().toLowerCase())
+
 const VISION_MODELS: ReadonlySet<string> = new Set(WORKERS_AI_VISION_MODELS)
 
 // ---- Per provider --------------------------------------------------------------------------------
@@ -245,7 +253,11 @@ export function modelTraits(provider: string, model: string): ModelTraits {
     case 'openai':
       return openAiModelTraits(model)
     case 'workers_ai':
-      return { ...PERMISSIVE, images: VISION_MODELS.has(model.trim().toLowerCase()) }
+      return {
+        ...PERMISSIVE,
+        images: VISION_MODELS.has(model.trim().toLowerCase()),
+        ...(takesEffort(model) && { thinking: 'effort' as const, thinksAnyway: true }),
+      }
     case 'openai_compatible':
       // Gemini on Google's OpenAI-compatible endpoint: `reasoning_effort`, and Gemini 3 and later
       // cannot stop reasoning ("Reasoning cannot be turned off"): off sends none, Google's default.
@@ -351,6 +363,17 @@ export function reasoningControl(provider: string, model: string): ReasoningCont
   if (provider === 'anthropic') {
     // Adaptive Claude: `output_config.effort` (low · medium · high · xhigh · max).
     return effortControl({ light: 'low', standard: 'medium', deep: 'high', max: 'max' }, canTurnOff)
+  }
+  if (provider === 'workers_ai') {
+    return {
+      kind: 'effort',
+      canTurnOff: false,
+      levels: [
+        { level: 'light', value: 'low' },
+        { level: 'deep', value: 'high' },
+        { level: 'max', value: 'max' },
+      ],
+    }
   }
   if (provider === 'openai_compatible') {
     return effortControl(

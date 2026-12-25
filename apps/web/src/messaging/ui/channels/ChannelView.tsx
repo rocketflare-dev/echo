@@ -1,8 +1,13 @@
-import { ArrowRightStartOnRectangleIcon, UsersIcon } from '@heroicons/react/24/outline'
-import { ConfirmModal, EmptyState, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
+import { ArrowRightStartOnRectangleIcon, TrashIcon, UsersIcon } from '@heroicons/react/24/outline'
+import { ConfirmModal, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
+import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
+import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
+import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { useCallback, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
+import { AssistantLabel, EchoAvatar } from '../echo/EchoIdentity'
+import { useClearEcho } from '../echo/useEcho'
 import { ConversationPane } from '../messages/ConversationPane'
 import { NotifyMenu } from '../notifications/NotifyMenu'
 import { ThreadPanel } from '../threads/ThreadPanel'
@@ -12,6 +17,7 @@ import { CreatedDetail } from './CreatedDetail'
 import { useChannel, useJoinChannel, useLeaveChannel } from './hooks/useChannels'
 import { useRememberConversation } from './lastConversation'
 import { MembersModal } from './MembersModal'
+import { NotThere } from './NotThere'
 import { channelTitle } from './names'
 
 const HEADER_BUTTON = 'btn btn-ghost btn-sm gap-1 pointer-coarse:min-h-11'
@@ -42,6 +48,16 @@ function OpenChannel({ channel }: { channel: Channel }) {
   )
   const closeThread = useCallback(() => showThread(null), [showThread])
   useRememberConversation(channel)
+  const { withEcho } = channel
+  const [confirming, setConfirming] = useState(false)
+  const [some, setSome] = useState(false)
+  // Cleared, the conversation is drawn again from nothing.
+  const [cleared, setCleared] = useState(0)
+  const clear = useClearEcho(channel.id, () => {
+    closeThread()
+    setSome(false)
+    setCleared(n => n + 1)
+  })
 
   return (
     <div className="@container flex min-h-0 flex-1">
@@ -51,37 +67,65 @@ function OpenChannel({ channel }: { channel: Channel }) {
       >
         <ColumnHeader
           actions={
-            <>
-              <button type="button" className={HEADER_BUTTON} onClick={() => setShowMembers(true)}>
-                <UsersIcon aria-hidden="true" className="h-4 w-4" />
-                Members
-              </button>
-              {channel.kind !== 'dm' && channel.isMember && (
-                <button type="button" className={HEADER_BUTTON} onClick={() => setLeaving(true)}>
-                  <ArrowRightStartOnRectangleIcon aria-hidden="true" className="h-4 w-4" />
-                  Leave
+            withEcho ? (
+              some && (
+                <button type="button" className={HEADER_BUTTON} onClick={() => setConfirming(true)}>
+                  <TrashIcon aria-hidden="true" className="h-4 w-4" />
+                  Clear
                 </button>
-              )}
-              {/* Last, so its menu, which opens leftwards, stays on a phone's screen. */}
-              {channel.isMember && <NotifyMenu channel={channel} />}
-            </>
+              )
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={HEADER_BUTTON}
+                  onClick={() => setShowMembers(true)}
+                >
+                  <UsersIcon aria-hidden="true" className="h-4 w-4" />
+                  Members
+                </button>
+                {channel.kind !== 'dm' && channel.isMember && (
+                  <button type="button" className={HEADER_BUTTON} onClick={() => setLeaving(true)}>
+                    <ArrowRightStartOnRectangleIcon aria-hidden="true" className="h-4 w-4" />
+                    Leave
+                  </button>
+                )}
+                {/* Last, so its menu, which opens leftwards, stays on a phone's screen. */}
+                {channel.isMember && <NotifyMenu channel={channel} />}
+              </>
+            )
           }
         >
-          <ChannelIcon kind={channel.kind} />
+          {withEcho ? <EchoAvatar /> : <ChannelIcon kind={channel.kind} />}
           <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold" title={title}>
-              {title}
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-base font-semibold" title={title}>
+                {title}
+              </h1>
+              {withEcho && <AssistantLabel />}
+            </div>
             {channel.kind !== 'dm' && <CreatedDetail channel={channel} />}
+            {withEcho && (
+              <p className="text-muted text-xs">
+                Answers from the messages you can read. It can be wrong.
+              </p>
+            )}
           </div>
         </ColumnHeader>
 
+        {clear.isError && (
+          <p role="alert" className="shrink-0 px-3 py-2 text-error text-sm">
+            Not cleared. {clear.error.message}
+          </p>
+        )}
+
         <div className="flex min-h-0 flex-1 flex-col">
           <ConversationPane
-            key={channel.id}
+            key={`${channel.id}:${cleared}`}
             channel={channel}
             target={thread ? undefined : target}
             onReply={showThread}
+            onContent={setSome}
           />
         </div>
 
@@ -99,6 +143,18 @@ function OpenChannel({ channel }: { channel: Channel }) {
           </div>
         )}
 
+        {withEcho && (
+          <ConfirmModal
+            isOpen={confirming}
+            title={`Clear your conversation with ${ECHO_NAME}?`}
+            message="Your questions and its answers are deleted for good."
+            confirmText="Clear"
+            confirmButtonClass="btn-error"
+            isLoading={clear.isPending}
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => clear.mutate(undefined, { onSettled: () => setConfirming(false) })}
+          />
+        )}
         {showMembers && <MembersModal channel={channel} onClose={() => setShowMembers(false)} />}
         <ConfirmModal
           isOpen={leaving}
@@ -130,25 +186,10 @@ function OpenChannel({ channel }: { channel: Channel }) {
 /** The conversation column for `/channels/:channelId`. */
 export function ChannelView({ channelId }: { channelId: string }) {
   const channel = useChannel(channelId)
+  const echoOn = useNavGuard()({ domain: ASK_ECHO_ID })
 
   // One plain state for a channel that is absent, never allowed or no longer allowed.
-  if (channel.data === null)
-    return (
-      <>
-        <ColumnHeader>
-          <h1 className="text-base font-semibold">Not found</h1>
-        </ColumnHeader>
-        <EmptyState
-          message="There is nothing here"
-          description="The link may be wrong."
-          action={
-            <Link to="/channels?view=browse" className="btn btn-sm pointer-coarse:min-h-11">
-              Browse channels
-            </Link>
-          }
-        />
-      </>
-    )
+  if (channel.data === null || (channel.data?.withEcho && !echoOn)) return <NotThere />
 
   // Never drawn from the cache: the server first says it is still open, and what in it is unread.
   if (channel.data && channel.isFetchedAfterMount)

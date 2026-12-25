@@ -26,9 +26,9 @@ import {
 } from '@rocketflare/shared/at-echo/index'
 import { INDEX_THREAD_JOB } from '@rocketflare/shared/messaging/index'
 import { eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { messagingMessages } from '@/messaging/db/schema'
-import { echoAgent } from '@/messaging/server/echo/agent'
+import { ANSWER_DEADLINE_MS, echoAgent, TURN_MAX_TOKENS } from '@/messaging/server/echo/agent'
 import { searcherFor, searchReach } from '@/messaging/server/echo/search'
 import { conversation, type Person } from './conversation'
 
@@ -286,6 +286,59 @@ describe('the run behind an answer', () => {
     expect(asked.calls[0]?.tools).toHaveLength(2)
   })
 
+  /** `respond` in place of the model, for its first call or for all of them. */
+  async function askWith(
+    respond: (call: number, inputs: { max_tokens?: number; reasoning_effort?: string }) => unknown
+  ) {
+    const env = createTestEnv()
+    const w = await world()
+    const question = await send(w.ann, w.a, `<@echo> ${WORD}`, undefined, env)
+    scriptPlatformChat(env, [submit({ sourceIds: [w.ids.a] })])
+    const { ai } = stubs(env)
+    if (!ai) throw new Error('this env has no AI binding')
+    const scripted = ai.respond.bind(ai)
+    let call = 0
+    ai.respond = async (model, inputs) =>
+      (inputs.messages && (await respond(++call, inputs))) || scripted(model, inputs)
+    return runAgent(env, db, {
+      tenantId: w.tenantId,
+      agentKey: ECHO_AGENT,
+      input: { channelId: w.a, messageId: question.id },
+      userId: w.ann.id,
+    })
+  }
+
+  it('caps what a call may write, and answers from the first search when one is cut off', async () => {
+    const caps: unknown[] = []
+    const efforts = new Set<unknown>()
+    const { run: ended } = await askWith((call, inputs) => {
+      caps.push(inputs.max_tokens)
+      efforts.add(inputs.reasoning_effort)
+      return call === 1
+        ? { choices: [{ message: { content: 'Let me think' }, finish_reason: 'length' }] }
+        : undefined
+    })
+    expect(ended.status).toBe('succeeded')
+    expect(echoOutputSchema.parse(ended.output).sourceIds).toHaveLength(1)
+    expect(caps).toEqual([TURN_MAX_TOKENS, TURN_MAX_TOKENS])
+    // The kit edit that sends it: left to itself GLM 5.3 thinks at its deepest.
+    expect([...efforts]).toEqual(['low'])
+  })
+
+  it('gives up, with no retry, when the model never answers', async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal)
+    const spy = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation(ms => timeout(ms === ANSWER_DEADLINE_MS ? 50 : ms))
+    try {
+      const { run: ended } = await askWith(() => new Promise(() => {}))
+      expect(ended.status).toBe('failed')
+      expect(ended.error).toContain('took too long')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it("R10: stops at the day's limit", async () => {
     const w = await world()
     expect(echoAgent.meta.budget?.dailyCostUsd).toBe(ECHO_DAILY_COST_USD)
@@ -391,6 +444,11 @@ describe('with the threads indexed', () => {
     })
     expect(result.run.status).toBe('succeeded')
     expect(gone).toBe(true)
-    expect(factsIn(JSON.stringify(calls))).toEqual(['OPENFACT'])
+    // The first search ran while they were still in it. The next one finds nothing there.
+    const given = calls
+      .flatMap(c => c.messages as { role: string; content?: unknown }[])
+      .filter(m => m.role === 'tool')
+    expect(given.length).toBeGreaterThan(0)
+    expect(factsIn(JSON.stringify(given))).toEqual(['OPENFACT'])
   })
 })

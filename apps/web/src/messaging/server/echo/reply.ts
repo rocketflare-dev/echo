@@ -10,12 +10,14 @@ import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import type { PluginContext } from '@rocketflare/kit-sdk/types'
 import type { EchoOutput } from '@rocketflare/shared/at-echo/index'
 import { MESSAGE_BODY_MAX } from '@rocketflare/shared/messages/index'
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingChannels, messagingMessages } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
 import { type Nudger, nudgeMessages, nudgeThread } from '../nudges'
+import { readableBy, type Searcher } from '../search/readable'
 import { type Db, inChannel } from '../store'
 import { echoIsOn } from './ask'
+import { askedReach, isEchoConversation } from './conversation'
 
 export type ReplyContext = Pick<PluginContext, 'db' | 'platform'> & { tenantId: string }
 
@@ -23,6 +25,7 @@ export const ECHO_SAYS = {
   failed: 'Echo could not answer this. Ask again in a moment.',
   off: 'Echo is turned off in this workspace.',
   unreadable: 'Echo did not answer: the question can no longer be read.',
+  textOnly: 'Echo reads text only. Write your question as a message.',
   limit:
     'Echo has reached today’s spending limit for this workspace, so it cannot answer. Ask again tomorrow (the limit starts again at midnight UTC).',
 } as const
@@ -73,30 +76,34 @@ export async function readableQuestion(
 }
 
 /**
- * Those of the answer's sources still there, in a public channel or this conversation, and not
- * Echo's own. The asker reads all of both: `readableQuestion` has just said so of this one.
+ * Those of the answer's sources still there and in the question's reach (`askedReach`), and not
+ * Echo's own. `lost`: one is still there and the asker can no longer read it.
  */
-async function keptSources(db: Db, tenantId: string, channelId: string, ids: string[]) {
-  if (!ids.length) return []
+async function keptSources(
+  db: Db,
+  asker: { tenantId: string; userId: string },
+  channelId: string,
+  ids: string[]
+) {
+  if (!ids.length) return { kept: [], lost: false }
+  const reader = { db, ...asker } as Searcher
   const m = messagingMessages
-  const found = await db
-    .select({ id: m.id })
-    .from(m)
-    .innerJoin(
-      messagingChannels,
-      and(eq(messagingChannels.tenantId, m.tenantId), eq(messagingChannels.id, m.channelId))
-    )
-    .where(
-      and(
-        eq(m.tenantId, tenantId),
-        inArray(m.id, ids),
-        isNull(m.deletedAt),
-        isNull(m.echoState),
-        or(eq(messagingChannels.kind, 'public'), eq(messagingChannels.id, channelId))
+  const read = (where: SQL | undefined) =>
+    db
+      .select({ id: m.id })
+      .from(m)
+      .innerJoin(
+        messagingChannels,
+        and(eq(messagingChannels.tenantId, m.tenantId), eq(messagingChannels.id, m.channelId))
       )
-    )
-  const kept = new Set(found.map(row => row.id))
-  return ids.filter(id => kept.has(id))
+      .where(and(eq(m.tenantId, asker.tenantId), inArray(m.id, ids), isNull(m.deletedAt), where))
+  const [inReach, readable] = await Promise.all([
+    read(and(readableBy(reader), askedReach(reader, channelId), isNull(m.echoState))),
+    read(readableBy(reader)),
+  ])
+  const found = new Set(inReach.map(row => row.id))
+  const there = await read(undefined)
+  return { kept: ids.filter(id => found.has(id)), lost: there.length > readable.length }
 }
 
 /** `null`: there was no reply left to end (already ended, deleted, or never asked). */
@@ -110,7 +117,11 @@ export async function endReply(
   const on = outcome.kind === 'answer' ? await echoIsOn(ctx) : true
   const ended = await transaction(ctx.db, async tx => {
     const [channel] = await tx
-      .select({ id: messagingChannels.id, kind: messagingChannels.kind })
+      .select({
+        id: messagingChannels.id,
+        kind: messagingChannels.kind,
+        dmKey: messagingChannels.dmKey,
+      })
       .from(messagingChannels)
       .where(and(eq(messagingChannels.tenantId, tenantId), eq(messagingChannels.id, channelId)))
       .for('no key update')
@@ -133,12 +144,25 @@ export async function endReply(
     let sourceIds: string[] = []
     let text = ''
     if (outcome.kind === 'answer') {
+      const question = on && (await readableQuestion(tx, tenantId, channel, questionId))
       if (!on) kind = 'off'
-      else if (!(await readableQuestion(tx, tenantId, channel, questionId))) kind = 'unreadable'
+      else if (!question) kind = 'unreadable'
       else {
-        text = outcome.answer.text.slice(0, MESSAGE_BODY_MAX)
-        if (outcome.answer.found)
-          sourceIds = await keptSources(tx, tenantId, channelId, outcome.answer.sourceIds)
+        const { answer } = outcome
+        const sources = answer.found
+          ? await keptSources(
+              tx,
+              { tenantId, userId: question.askerId },
+              channelId,
+              answer.sourceIds
+            )
+          : { kept: [], lost: false }
+        // Asked in their own conversation it may quote a private one they have since left.
+        if (sources.lost && isEchoConversation(channel)) kind = 'unreadable'
+        else {
+          text = answer.text.slice(0, MESSAGE_BODY_MAX)
+          sourceIds = sources.kept
+        }
       }
     }
     const state = kind === 'answer' ? 'answered' : kind === 'limit' ? 'limit' : 'failed'

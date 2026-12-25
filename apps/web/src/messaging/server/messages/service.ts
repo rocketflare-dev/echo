@@ -9,7 +9,6 @@
 
 import { transaction } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
-import { ASK_ECHO_JOB } from '@rocketflare/shared/at-echo/index'
 import {
   type EditMessage,
   MESSAGE_CHANGES_MAX,
@@ -23,9 +22,13 @@ import {
 } from '@rocketflare/shared/messages/index'
 import { MESSAGING_CHANNEL_SUBJECT, PUSH_MESSAGE_JOB } from '@rocketflare/shared/messaging/index'
 import { and, asc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
+import { assertEchoOn } from '../../../ask-echo/public'
 import { messagingChannelMembers, messagingMessages, messagingReactions } from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
 import { asksEcho, echoIsOn, mayAskEcho, postThinking } from '../echo/ask'
+import { clearedBetween } from '../echo/clear'
+import { isEchoConversation } from '../echo/conversation'
+import { startEcho } from '../echo/job'
 import { endReply } from '../echo/reply'
 import { toMessage, toMessages } from '../extras'
 import { attachFiles, deleteBytes, removeFiles } from '../files/service'
@@ -58,11 +61,11 @@ import {
 } from '../store'
 import { addThreadMembers, joinAsReplier } from '../threads/members'
 
-async function sentMessage(db: Db, ctx: RequestCtx, channelId: string, id: string) {
+async function sentMessage(db: Db, ctx: RequestCtx, channelId: string, id: string, own = false) {
   const found = await findMessage(db, ctx, channelId, id)
   const [message, outside] = await Promise.all([
     toMessage(db, ctx, found),
-    notInChannel(db, ctx, channelId, found.message.body),
+    own ? [] : notInChannel(db, ctx, channelId, found.message.body),
   ])
   return { ...message, notInChannel: outside }
 }
@@ -104,16 +107,6 @@ function queuePush(ctx: RequestCtx, channelId: string, messageId: string): void 
   )
 }
 
-/** A queue that refuses leaves no job to end the reply, so it is ended here. */
-async function queueAsk(ctx: RequestCtx, channelId: string, messageId: string): Promise<void> {
-  try {
-    await ctx.enqueue({ type: ASK_ECHO_JOB, payload: { channelId, messageId } })
-  } catch (err) {
-    ctx.logger.error({ err, messageId }, 'messaging: @echo could not be queued')
-    await endReply(ctx, channelId, messageId, { kind: 'failed' })
-  }
-}
-
 /** `created: false`: a retry, answered with the message the first try saved. */
 export async function sendMessage(
   ctx: RequestCtx,
@@ -121,8 +114,10 @@ export async function sendMessage(
 ): Promise<{ message: SentMessage; created: boolean }> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const channelId = ctx.uuid('id')
-  await joinedChannel(ctx, channelId)
-  const echoOn = mayAskEcho(body, rootId) && (await echoIsOn(ctx))
+  const own = isEchoConversation((await joinedChannel(ctx, channelId)).channel)
+  // In the person's own conversation with Echo everything asks, and nothing is sent while it is off.
+  if (own) await assertEchoOn(ctx)
+  const echoOn = own || (mayAskEcho(body, rootId) && (await echoIsOn(ctx)))
 
   const sent = await transaction(ctx.db, async tx => {
     const channel = await lockChannel(tx, ctx, channelId)
@@ -138,7 +133,7 @@ export async function sendMessage(
       )
     )
     if (saved) {
-      const message = await sentMessage(tx, ctx, channelId, saved.message.id)
+      const message = await sentMessage(tx, ctx, channelId, saved.message.id, own)
       return { message, created: false as const }
     }
 
@@ -157,17 +152,22 @@ export async function sendMessage(
         seq,
         rev,
         body,
+        // Never indexed, so never due.
+        ...(own && { indexDueRev: null }),
       })
       .returning({ id: messagingMessages.id })
     if (!row) throw new Error('sendMessage: insert returned no row')
-    await markThreadDue(tx, ctx, channelId, root?.id ?? row.id, rev)
+    if (!own) await markThreadDue(tx, ctx, channelId, root?.id ?? row.id, rev)
     if (fileIds?.length) await attachFiles(tx, ctx, channelId, row.id, fileIds)
-    const mentions = await addMentions(
-      tx,
-      ctx,
-      { channel, messageId: row.id, rootId: root?.id ?? null, seq },
-      body
-    )
+    // Nobody else can be in an Echo conversation, so a name there reaches nobody.
+    const mentions = own
+      ? { reached: [], named: [] }
+      : await addMentions(
+          tx,
+          ctx,
+          { channel, messageId: row.id, rootId: root?.id ?? null, seq },
+          body
+        )
     if (root) {
       await joinAsReplier(tx, ctx, root, seq)
       await addThreadMembers(tx, ctx, channelId, root.id, mentions.named, seq - 1)
@@ -178,7 +178,8 @@ export async function sendMessage(
         .where(ownMembership(ctx.tenantId, ctx, channelId))
     }
     const asked =
-      echoOn && (await asksEcho(tx, ctx, channelId, { body, rootId: root?.id ?? null, seq }))
+      own ||
+      (echoOn && (await asksEcho(tx, ctx, channelId, { body, rootId: root?.id ?? null, seq })))
     if (asked) {
       const thread = root?.id ?? row.id
       const place = await takeReply(tx, ctx, channelId, thread)
@@ -186,7 +187,7 @@ export async function sendMessage(
       await postThinking(tx, ctx, channelId, { rootId: thread, questionId: row.id, named }, place)
     }
     return {
-      message: await sentMessage(tx, ctx, channelId, row.id),
+      message: await sentMessage(tx, ctx, channelId, row.id, own),
       created: true as const,
       channel,
       mentions,
@@ -196,13 +197,21 @@ export async function sendMessage(
 
   if (sent.created) {
     const root = sent.message.rootId
-    queueThread(ctx, channelId, root ?? sent.message.id)
+    if (!own) queueThread(ctx, channelId, root ?? sent.message.id)
     queuePush(ctx, channelId, sent.message.id)
     await nudgeMessages(ctx, sent.channel, { list: !root })
     nudgeMentioned(ctx, sent.mentions.reached)
     if (root || sent.asked) await nudgeThread(ctx, root ?? sent.message.id)
-    if (sent.asked) await queueAsk(ctx, channelId, sent.message.id)
+    // Only an Echo conversation asks with no text: files alone, which it cannot read.
+    if (sent.asked && !body.trim())
+      await endReply(ctx, channelId, sent.message.id, { kind: 'textOnly' })
+    else if (sent.asked) ctx.defer(() => startEcho(ctx, channelId, sent.message.id))
   }
+  if (sent.created && sent.asked && !body.trim())
+    return {
+      message: await sentMessage(ctx.db, ctx, channelId, sent.message.id, own),
+      created: true,
+    }
   return { message: sent.message, created: sent.created }
 }
 
@@ -227,13 +236,15 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
     const { rootId, seq } = message
     await markThreadDue(tx, ctx, channelId, rootId ?? message.id, rev)
-    const mentions = await editMentions(
-      tx,
-      ctx,
-      { channel, messageId: message.id, rootId, seq },
-      message.body,
-      body
-    )
+    const mentions = isEchoConversation(channel)
+      ? { reached: [], lost: [], named: [] }
+      : await editMentions(
+          tx,
+          ctx,
+          { channel, messageId: message.id, rootId, seq },
+          message.body,
+          body
+        )
     // Named in a thread: in it, unread from this reply, or from the start for its original.
     const joined =
       rootId || message.lastReplySeq
@@ -247,7 +258,7 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
           )
         : []
     return {
-      message: await sentMessage(tx, ctx, channelId, messageId),
+      message: await sentMessage(tx, ctx, channelId, messageId, isEchoConversation(channel)),
       channel,
       mentions,
       joined,
@@ -359,6 +370,9 @@ export async function readChanges(
 ): Promise<MessageChanges> {
   const channelId = ctx.uuid('id')
   const { channel } = await readableChannel(ctx, channelId)
+  // Cleared since: what the tab holds is gone, and no row is left to say so.
+  if (isEchoConversation(channel) && clearedBetween(since, channel.lastRev))
+    return { items: [], rev: channel.lastRev, reset: true }
   const found = await selectMessages(
     ctx.db,
     ctx.tenantId,

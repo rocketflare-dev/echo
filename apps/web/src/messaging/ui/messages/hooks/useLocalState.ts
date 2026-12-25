@@ -5,12 +5,12 @@
  */
 import { ApiError, api } from '@rocketflare/kit-sdk/ui-kit'
 import type { MessageFile } from '@rocketflare/shared/files/index'
-import { sentMessageSchema } from '@rocketflare/shared/messages/index'
+import { type Message, sentMessageSchema } from '@rocketflare/shared/messages/index'
 import { MESSAGING_MESSAGES_ENTITY } from '@rocketflare/shared/messaging/index'
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { type Draft, EMPTY_DRAFT, type Named } from '../../mentions/draft'
-import { messageKeys, threadKeys } from '../../query-keys'
+import { channelKeys, messageKeys, threadKeys } from '../../query-keys'
 import { foldMessages } from '../cache'
 import { channelUrl } from './useMessages'
 
@@ -26,6 +26,8 @@ export interface Unsent {
   failed: boolean
   /** Why it was refused, when the server has something the sender can act on. */
   reason?: string
+  /** Told the message as the server saved it, after a retry too. */
+  onSaved?: (message: Message) => void
 }
 
 const NOTHING_UNSENT: Unsent[] = []
@@ -133,6 +135,7 @@ async function post(client: QueryClient, channelId: string, rootId: string | nul
     foldMessages(client, channelId, [message], () => true)
     keepOutsiders(client, channelId, rootId, message.notInChannel)
     update(client, channelId, rootId, all => all.filter(one => one.clientId !== clientId))
+    unsent.onSaved?.(message)
     if (rootId) {
       // The original's count of replies comes with the changes.
       void client.invalidateQueries({ queryKey: messageKeys.changes(channelId) })
@@ -141,6 +144,9 @@ async function post(client: QueryClient, channelId: string, rootId: string | nul
   } catch (error) {
     const limited = error instanceof ApiError && error.code === 'channel_mention_limited'
     mark(true, limited ? error.message : undefined)
+    // Ask Echo was switched off while this was open: its conversation is not there any more.
+    if (error instanceof ApiError && error.code === 'domain_unavailable')
+      client.setQueryData(channelKeys.detail(channelId), null)
   }
 }
 
@@ -149,9 +155,10 @@ export function useOutbox(channelId: string, rootId: string | null) {
   const unsent = useKept(keptKey('outbox', channelId, rootId), NOTHING_UNSENT)
 
   const send = useCallback(
-    (body: string, mentions: Named[], files: MessageFile[] = []) => {
+    (body: string, mentions: Named[], files: MessageFile[] = [], onSaved?: Unsent['onSaved']) => {
       const one = {
         files,
+        onSaved,
         clientId: crypto.randomUUID(),
         body,
         mentions,

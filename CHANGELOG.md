@@ -5,10 +5,13 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.5.0 (2026-12-25)
+
 - Ask Echo: a direct message with Echo. Each question starts a thread, and the answer comes from the messages you can
   read, with links to them. Clear deletes the conversation
 - @echo: mention it in a channel, thread or direct message and it replies in the thread. It uses only public channels and
   the conversation it was asked in. Settings, Domains turns both off for a workspace
+- Settings, AI offers a thinking level for GLM 5.3, the model Echo uses unless a workspace picks another
 - Fixed: a picture waiting to be sent shows its preview
 - A test notification button in the notification settings, which tells you when your device is hiding notifications
 

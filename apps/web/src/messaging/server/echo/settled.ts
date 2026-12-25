@@ -1,13 +1,15 @@
 /**
- * The run's end, written into the reply. The kit's event carries ids and a status, so the run is
+ * The run's end, written into the reply where the run did not write it itself, and notified. The kit's event carries ids and a status, so the run is
  * read by its id. Every settled run that did not answer ends the reply too.
  */
 import { type EventHandler, eventCtx } from '@rocketflare/kit-sdk/emit'
 import { agentRuns } from '@rocketflare/kit-sdk/schema-symbols'
 import { ECHO_AGENT, echoInputSchema, echoOutputSchema } from '@rocketflare/shared/at-echo/index'
 import { PUSH_MESSAGE_JOB } from '@rocketflare/shared/messaging/index'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
+import { messagingMessages } from '../../db/schema'
 import { pushKey } from '../notifications/key'
+import { type Db, inChannel } from '../store'
 import { endReply, type Outcome } from './reply'
 
 /** A cap met while the run was going: the kit keeps it only as the run's sentence. */
@@ -19,6 +21,26 @@ function outcomeOf(run: { status: string; output: unknown; error: string | null 
     if (answer.success) return { kind: 'answer', answer: answer.data }
   }
   return { kind: SPENT.test(run.error ?? '') ? 'limit' : 'failed' }
+}
+
+async function answeredReply(
+  ctx: { db: Db; tenantId: string },
+  channelId: string,
+  questionId: string
+) {
+  const m = messagingMessages
+  const [reply] = await ctx.db
+    .select({ id: m.id })
+    .from(m)
+    .where(
+      and(
+        inChannel(ctx.tenantId, channelId),
+        eq(m.echoQuestionId, questionId),
+        eq(m.echoState, 'answered'),
+        isNull(m.deletedAt)
+      )
+    )
+  return reply ? ({ id: reply.id, state: 'answered' } as const) : null
 }
 
 export const echoRunSettled: EventHandler<'kit.agent-run.settled'> = {
@@ -39,7 +61,10 @@ export const echoRunSettled: EventHandler<'kit.agent-run.settled'> = {
     const asked = echoInputSchema.safeParse(run?.input)
     if (!run || !asked.success) return
     const { channelId, messageId } = asked.data
-    const ended = await endReply(ctx, channelId, messageId, outcomeOf(run))
+    // Usually the run has posted its answer itself, and there is nothing left to end.
+    const ended =
+      (await endReply(ctx, channelId, messageId, outcomeOf(run))) ??
+      (await answeredReply(ctx, channelId, messageId))
     // Told of the answer as of any message: in a direct message, or where all are notified.
     if (ended?.state === 'answered' && pushKey(ctx.config))
       await ctx.enqueue({

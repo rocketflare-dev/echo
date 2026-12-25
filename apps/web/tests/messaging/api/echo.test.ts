@@ -4,31 +4,28 @@
  */
 import { allTables } from '@rocketflare/kit-sdk/db'
 import { FakeChatClient, scriptChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import {
-  createAgentRunWorkflow,
   createExecutionContext,
-  createFakeWorkflowStep,
   createTestEnv,
-  deliverEvents,
   json,
-  type PlatformChatTurn,
   runCron,
   runQueuedJobs,
-  scriptPlatformChat,
   setupTestDatabase,
   stubs,
 } from '@rocketflare/kit-testkit/integration'
-import { ASK_ECHO_JOB, ECHO_AGENT, type EchoOutput } from '@rocketflare/shared/at-echo/index'
+import { ASK_ECHO_JOB, ECHO_AGENT } from '@rocketflare/shared/at-echo/index'
 import type { Message } from '@rocketflare/shared/messages/index'
-import { INDEX_THREAD_JOB, MESSAGING_ID } from '@rocketflare/shared/messaging/index'
-import { and, eq } from 'drizzle-orm'
+import {
+  INDEX_THREAD_JOB,
+  MESSAGING_ID,
+  messagingChangesEntity,
+} from '@rocketflare/shared/messaging/index'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { messagingMessages } from '@/messaging/db/schema'
 import { ECHO_SAYS } from '@/messaging/server/echo/reply'
-import { conversation, type Person } from './conversation'
-
-class AgentRunWorkflow extends createAgentRunWorkflow(testHost) {}
+import { conversation, type Person, told } from './conversation'
+import { echoRuns, engineDown, search, submit } from './echo-runs'
 
 /** No key of the workspace's own: the platform's model answers, unless a test sets one. */
 const state: { client: FakeChatClient | null } = { client: null }
@@ -37,18 +34,7 @@ const db = setupTestDatabase()
 const { workspace, channel, send, leave, call, page, thread, threads, url } = conversation(db)
 type Env = ReturnType<typeof createTestEnv>
 const tables = () => allTables(db)
-
-const submit = (answer: Partial<EchoOutput> = {}): PlatformChatTurn => ({
-  toolCalls: [
-    {
-      name: 'submit_answer',
-      input: { found: true, text: 'It flies on Friday.', sourceIds: [], ...answer },
-    },
-  ],
-})
-const search = (query: string): PlatformChatTurn => ({
-  toolCalls: [{ name: 'search_messages', input: { query } }],
-})
+const { startJobs, runsOf, finishRuns, answer } = echoRuns(db)
 
 async function world() {
   const w = await workspace()
@@ -57,40 +43,6 @@ async function world() {
   const other = await channel(w.tenantId, 'private', [w.ann, w.cat], w.ann)
   const dm = await channel(w.tenantId, 'dm', [w.ann, w.ben], w.ann)
   return { ...w, open, secret, other, dm }
-}
-
-const startJobs = (env: Env) => runQueuedJobs(env, db, ASK_ECHO_JOB)
-
-const runsOf = (tenantId: string) => {
-  const { agentRuns } = tables()
-  return db
-    .select()
-    .from(agentRuns)
-    .where(and(eq(agentRuns.tenantId, tenantId), eq(agentRuns.agentKey, ECHO_AGENT)))
-}
-
-/** Each queued run to its end, as the Workflow does it, then the settled event's handlers. */
-async function finishRuns(env: Env, tenantId: string, script: PlatformChatTurn[] = [submit()]) {
-  const calls = scriptPlatformChat(env, script)
-  for (const run of (await runsOf(tenantId)).filter(r => r.status === 'queued')) {
-    const { step } = createFakeWorkflowStep()
-    await new AgentRunWorkflow(createExecutionContext(), env).run(
-      {
-        payload: { runId: run.id, tenantId },
-        timestamp: new Date(),
-        instanceId: run.id,
-        workflowName: 'rocketflare-agent-run',
-      },
-      step as unknown as Parameters<AgentRunWorkflow['run']>[1]
-    )
-  }
-  await deliverEvents(env, db)
-  return calls
-}
-
-async function answer(env: Env, tenantId: string, script?: PlatformChatTurn[]) {
-  await startJobs(env)
-  return finishRuns(env, tenantId, script)
 }
 
 /** The replies of one thread, as a reader gets them. */
@@ -105,10 +57,15 @@ const onlyEcho = async (who: Person, channelId: string, rootId: string): Promise
 }
 
 /** Ann asks; the reply is waiting and its job queued. */
-async function asked(channelOf: 'open' | 'secret' | 'dm' = 'open', env: Env = createTestEnv()) {
+async function asked(
+  channelOf: 'open' | 'secret' | 'dm' = 'open',
+  env: Env = createTestEnv(),
+  { byJob = false } = {}
+) {
   const w = await world()
   const channelId = w[channelOf]
-  const question = await send(w.ann, channelId, '<@echo> when does it fly?', undefined, env)
+  const ask = () => send(w.ann, channelId, '<@echo> when does it fly?', undefined, env)
+  const question = await (byJob ? engineDown(env, ask) : ask())
   return { ...w, env, channelId, question }
 }
 
@@ -309,7 +266,7 @@ describe('R9 and R10: when it stops', () => {
   })
 
   it('R9: turned off before the run starts, or before it answers, the reply says so', async () => {
-    const before = await asked()
+    const before = await asked('open', createTestEnv(), { byJob: true })
     await switchOff(before.tenantId)
     await startJobs(before.env)
     expect(await runsOf(before.tenantId)).toEqual([])
@@ -317,7 +274,6 @@ describe('R9 and R10: when it stops', () => {
     expect([first.echo?.state, first.body]).toEqual(['failed', ECHO_SAYS.off])
 
     const during = await asked()
-    await startJobs(during.env)
     await switchOff(during.tenantId)
     await finishRuns(during.env, during.tenantId)
     const second = await onlyEcho(during.ann, during.open, during.question.id)
@@ -325,12 +281,22 @@ describe('R9 and R10: when it stops', () => {
   })
 
   it('R10: at the day’s limit the reply says why, and the job is not retried', async () => {
-    const w = await asked()
+    const w = await asked('open', createTestEnv(), { byJob: true })
     const spent = await spentEnv(w.tenantId)
     for (const m of stubs(w.env).queue.messages) await stubs(spent).queue.send(m.body)
     expect((await startJobs(spent)).map(j => j.outcome)).toEqual(['ack'])
     const reply = await onlyEcho(w.ann, w.open, w.question.id)
     expect([reply.echo?.state, reply.body]).toEqual(['limit', ECHO_SAYS.limit])
+    expect(await runsOf(w.tenantId)).toEqual([])
+  })
+
+  it('R10: already at the limit, the send itself ends the reply and queues nothing', async () => {
+    const w = await world()
+    const spent = await spentEnv(w.tenantId)
+    const question = await send(w.ann, w.open, '<@echo> and now?', undefined, spent)
+    const reply = await onlyEcho(w.ann, w.open, question.id)
+    expect([reply.echo?.state, reply.body]).toEqual(['limit', ECHO_SAYS.limit])
+    expect(await startJobs(spent)).toEqual([])
     expect(await runsOf(w.tenantId)).toEqual([])
   })
 
@@ -341,6 +307,56 @@ describe('R9 and R10: when it stops', () => {
     await finishRuns(spent, w.tenantId)
     const reply = await onlyEcho(w.ann, w.open, w.question.id)
     expect([reply.echo?.state, reply.body]).toEqual(['limit', ECHO_SAYS.limit])
+  })
+})
+
+describe('how soon it answers', () => {
+  it('starts the run from the send, and the run posts the answer before any event', async () => {
+    const env = createTestEnv()
+    const w = await asked('secret', env)
+    expect(stubs(env).queue.messages.map(m => (m.body as { type: string }).type)).not.toContain(
+      ASK_ECHO_JOB
+    )
+    expect(await runsOf(w.tenantId)).toHaveLength(1)
+    await finishRuns(env, w.tenantId, [submit({ text: 'On Friday.' })], async () => {
+      const reply = await onlyEcho(w.ann, w.secret, w.question.id)
+      expect([reply.echo?.state, reply.body]).toEqual(['answered', 'On Friday.'])
+      expect(told(env, messagingChangesEntity(w.secret))).toContain(w.ann.id)
+    })
+  })
+
+  it('searches the question’s words first, so one model turn answers, with its link', async () => {
+    const w = await world()
+    const env = createTestEnv()
+    const fact = await send(w.ben, w.open, 'The zeppelin flies on Friday', undefined, env)
+    const question = await send(w.ann, w.open, '<@echo> when is the zeppelin?', undefined, env)
+    const calls = await answer(env, w.tenantId, [submit({ sourceIds: [fact.id] })])
+    expect(calls).toHaveLength(1)
+    expect(JSON.stringify(calls[0]?.messages)).toContain('flies on Friday')
+    const reply = await onlyEcho(w.ann, w.open, question.id)
+    expect(reply.echo?.sources.map(s => s.id)).toEqual([fact.id])
+
+    // A follow-up is searched with the thread's first question too.
+    await send(w.ann, w.open, 'and the return?', question.id, env)
+    const again = await answer(env, w.tenantId, [submit()])
+    const [given] = JSON.stringify(again[0]?.messages).split('What a search').slice(1)
+    expect(given).toContain('flies on Friday')
+  })
+})
+
+describe('how often it asks the model', () => {
+  it('asks at most twice, however much the model goes on searching', async () => {
+    const w = await asked()
+    await startJobs(w.env)
+    const three = ['one', 'two', 'three'].flatMap(q => search(q).toolCalls ?? [])
+    // It searches whenever it may, and answers only when nothing else is offered.
+    const calls = await finishRuns(w.env, w.tenantId, call =>
+      call.tools.length > 1 ? { toolCalls: three } : submit({ found: false, text: 'Nothing.' })
+    )
+    expect(calls).toHaveLength(2)
+    expect(calls[1]?.tools).toHaveLength(1)
+    const reply = await onlyEcho(w.ann, w.channelId, w.question.id)
+    expect([reply.echo?.state, reply.body]).toEqual(['answered', 'Nothing.'])
   })
 })
 
@@ -355,7 +371,7 @@ describe('a reply never stays thinking', () => {
     stubs(env).queue.send = async () => {
       throw new Error('queue is down')
     }
-    const w = await asked('open', env)
+    const w = await asked('open', env, { byJob: true })
     expect(await stateOf(w)).toEqual(['failed', ECHO_SAYS.failed])
   })
 
@@ -379,7 +395,7 @@ describe('a reply never stays thinking', () => {
     expect(row?.state).toBe('failed')
     expect(row?.body).not.toContain('Friday')
 
-    const gone = await asked()
+    const gone = await asked('open', createTestEnv(), { byJob: true })
     await call(gone.ann, 'DELETE', url(gone.open, `messages/${gone.question.id}`))
     await startJobs(gone.env)
     expect(await runsOf(gone.tenantId)).toEqual([])

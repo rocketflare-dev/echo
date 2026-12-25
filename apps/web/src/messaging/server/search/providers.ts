@@ -25,6 +25,7 @@ import {
   messagingMessages,
 } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
+import { notEchoConversation } from '../echo/conversation'
 import { otherPeople } from '../places'
 import { findMessages } from './find-messages'
 import { nameRank } from './match'
@@ -74,7 +75,13 @@ async function searchChannels(ctx: Searcher, { q, pool }: SearchInput) {
             name: messagingChannels.name,
           })
           .from(messagingChannels)
-          .where(and(readableBy(ctx), ilike(messagingChannels.name, containsPattern(name))))
+          .where(
+            and(
+              readableBy(ctx),
+              notEchoConversation(),
+              ilike(messagingChannels.name, containsPattern(name))
+            )
+          )
           .orderBy(asc(nameRank(messagingChannels.name, name)), asc(messagingChannels.name))
           .limit(pool)
       : [],
@@ -93,6 +100,7 @@ async function searchChannels(ctx: Searcher, { q, pool }: SearchInput) {
           .where(
             and(
               readableBy(ctx),
+              notEchoConversation(),
               eq(messagingChannels.kind, 'dm'),
               ne(mine.userId, ctx.userId),
               ilike(users.name, containsPattern(person))
@@ -194,6 +202,7 @@ async function searchFiles(ctx: Searcher, { q: asked, pool }: SearchInput) {
       and(
         eq(messagingFiles.tenantId, ctx.tenantId),
         readableBy(ctx),
+        notEchoConversation(),
         ilike(name, containsPattern(q))
       )
     )

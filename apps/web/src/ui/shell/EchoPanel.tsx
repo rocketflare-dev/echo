@@ -32,6 +32,8 @@ interface PanelParts {
   /** Under the list, when there is something to offer. */
   Invite: ComponentType
   Edge: ComponentType
+  /** The nav row an open conversation belongs to. */
+  useCurrentRow: () => string | null
 }
 
 export interface EchoPanelProps {
@@ -39,6 +41,8 @@ export interface EchoPanelProps {
   /** Under the list, always in sight. */
   footer?: ReactNode
 }
+
+const noRow = () => null
 
 function PanelRow({
   item,
@@ -114,7 +118,9 @@ export function EchoPanel({ drawer, footer }: EchoPanelProps) {
   const groups = filterNavConfig(nav, canAccess).map(node =>
     navItems([node]).filter((item): item is NavItem & { to: string } => item.to !== undefined)
   )
-  const activeTo = activeNavTarget(location, groups.flat())
+  // One assembly for the app's life, so the hook is the same on every render.
+  const openRow = (parts?.useCurrentRow ?? noRow)()
+  const activeTo = openRow ?? activeNavTarget(location, groups.flat())
   const [top = [], ...rest] = groups
   const rows = (items: typeof top) => (
     <ul>

@@ -1,5 +1,5 @@
 /**
- * The question @echo was asked and the thread it stands in, read from the database as the asker may
+ * The question Echo was asked and the thread it stands in, read from the database as the asker may
  * read them now.
  */
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
@@ -8,6 +8,7 @@ import { and, asc, desc, eq, isNull, ne, or, type SQL } from 'drizzle-orm'
 import { messagingChannels, messagingMessages } from '../../db/schema'
 import { readableBy, type Searcher } from '../search/readable'
 import { plainText } from '../search/text'
+import { isEchoConversation } from './conversation'
 
 /** The thread's latest replies given to the model, beside its original message. */
 const THREAD_MAX = 30
@@ -23,6 +24,7 @@ const columns = {
   body: messagingMessages.body,
   echoState: messagingMessages.echoState,
   author: users.name,
+  dmKey: messagingChannels.dmKey,
 }
 
 /** Null when the asker did not write it, it is deleted, or they may no longer read it. */
@@ -64,7 +66,11 @@ export async function readQuestion(
   const rows = [...root, ...replies.reverse()]
   const asText = await plainText(db, tenantId, [question.body, ...rows.map(row => row.body)])
   return {
+    /** Asked in the person's own conversation with Echo. */
+    own: isEchoConversation(question),
     text: asText(question.body),
+    /** What a follow-up is about: the thread's first message. Null where the question is it. */
+    first: question.rootId && root[0] ? asText(root[0].body) : null,
     thread: rows.map(
       (row): ThreadMessage => ({
         author: row.echoState ? 'Echo' : (row.author ?? 'Someone'),

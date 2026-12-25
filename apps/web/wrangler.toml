@@ -201,7 +201,8 @@ queue = "echo-jobs"
 [[queues.consumers]]
 queue = "echo-jobs"
 max_batch_size = 10
-max_batch_timeout = 5
+# Seconds a message waits for others. Echo's fallback and notifications are waited for by a person.
+max_batch_timeout = 1
 max_retries = 3
 retry_delay = 60
 dead_letter_queue = "echo-jobs-dlq"

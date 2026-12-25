@@ -46,6 +46,7 @@ import {
   vapidAuthorization,
 } from '@/messaging/server/notifications/web-push'
 import { conversation, type Person } from './conversation'
+import { echoRuns, submit } from './echo-runs'
 
 const db = setupTestDatabase()
 const { person, workspace, channel, join, leave, url, call, send } = conversation(db)
@@ -590,6 +591,29 @@ describe('who a message notifies', () => {
     const body = { clientId: crypto.randomUUID(), body: at(r.ben) }
     for (let i = 0; i < 2; i += 1) await call(r.ann, 'POST', url(r.id), body, env)
     expect(queued()).toHaveLength(1)
+  })
+})
+
+describe('an answer in Ask Echo', () => {
+  it('notifies its person as a direct message does, named Echo, unless they have read it', async () => {
+    const w = await workspace()
+    const phone = await register(w.ann)
+    const opened = await api(w.ann, 'POST', '/direct-messages/echo')
+    const mine = channelSchema.parse(await json(opened)).id
+    const { startJobs, finishRuns } = echoRuns(db)
+
+    await say(w.ann, mine, 'when does it fly?')
+    await startJobs(env)
+    await finishRuns(env, w.tenantId, [submit({ text: 'On Friday.' })])
+    await runPush()
+    const [got] = await received(phone)
+    expect(got).toMatchObject([{ title: 'Echo', body: 'On Friday.' }])
+
+    const question = await say(w.ann, mine, 'and then?')
+    await startJobs(env)
+    await finishRuns(env, w.tenantId, [submit({ text: 'Saturday.' })])
+    await api(w.ann, 'POST', `/channels/${mine}/messages/${question.id}/thread/read`, { seq: 1 })
+    expect(await deliver(phone)).toEqual([0])
   })
 })
 

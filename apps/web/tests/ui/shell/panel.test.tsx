@@ -42,7 +42,12 @@ function Where() {
   return <output data-testid="where">{pathname + search}</output>
 }
 
-function show({ role = 'owner' as 'owner' | 'member', route = '/home', admin = false } = {}) {
+function show({
+  role = 'owner' as 'owner' | 'member',
+  route = '/home',
+  admin = false,
+  domains = undefined as string[] | undefined,
+} = {}) {
   const server = { items: LIST }
   stubFetch({
     '/api/health': { status: 'ok', version: '1.2.3', env: 'production' },
@@ -58,6 +63,7 @@ function show({ role = 'owner' as 'owner' | 'member', route = '/home', admin = f
     {
       route,
       session: makeSession({
+        ...(domains && { domains }),
         user: makeUser({ isGlobalAdmin: admin }),
         tenant: makeTenant({ role }),
         permissions: rulesFor(role, admin),
@@ -133,6 +139,29 @@ describe('one panel', () => {
     expect(nav().getByRole('link', { name: 'Admin' })).toBeInTheDocument()
     for (const path of ['/agents', '/documents', '/search'])
       expect(document.querySelector(`nav a[href="${path}"]`)).toBeNull()
+  })
+})
+
+describe('Ask Echo', () => {
+  const ECHO = channel({ id: uuid(9), kind: 'dm', name: null, withEcho: true, unread: false })
+
+  it('R15 is one row that opens the conversation, marked while it is open', async () => {
+    const { queryClient } = show({ route: `/channels/${ECHO.id}` })
+    await section('Channels')
+    const row = nav().getByRole('link', { name: 'Ask Echo' })
+    expect(row).toHaveAttribute('href', '/ask-echo')
+    expect(row).not.toHaveAttribute('aria-current')
+    // The open conversation's page holds its channel; the panel reads it from there.
+    act(() => {
+      queryClient.setQueryData(channelKeys.detail(ECHO.id), ECHO)
+    })
+    await waitFor(() => expect(row).toHaveAttribute('aria-current', 'page'))
+  })
+
+  it('R9 the row goes while Ask Echo is off', async () => {
+    show({ domains: ['messaging'] })
+    await section('Channels')
+    expect(nav().queryByRole('link', { name: 'Ask Echo' })).not.toBeInTheDocument()
   })
 })
 

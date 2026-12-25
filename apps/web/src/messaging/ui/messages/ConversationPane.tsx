@@ -1,5 +1,6 @@
 import { ChatBubbleLeftIcon } from '@heroicons/react/24/outline'
 import {
+  ApiError,
   ConfirmModal,
   EmptyState,
   formatDate,
@@ -12,6 +13,7 @@ import type { Message } from '@rocketflare/shared/messages/index'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { echoSays } from '../echo/EchoBody'
+import { EchoStart } from '../echo/EchoStart'
 import { addFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
 import { plainText } from '../mentions/draft'
@@ -41,6 +43,10 @@ export interface ConversationPaneProps {
   target?: number
   /** Opens a message's thread; absent inside one. */
   onReply?: (messageId: string) => void
+  /** A thread whose original is no longer there. */
+  onGone?: () => void
+  /** Told whether anything has been said here. */
+  onContent?: (some: boolean) => void
 }
 
 const GROUP_MS = 5 * 60 * 1000
@@ -87,6 +93,8 @@ export function ConversationPane({
   rootId: openRoot,
   target,
   onReply,
+  onContent,
+  onGone,
 }: ConversationPaneProps) {
   const rootId = openRoot ?? null
   const { user, tenant } = useAuth()
@@ -134,6 +142,12 @@ export function ConversationPane({
     if (waiting.length < unsent.length) forget(saved)
   }, [waiting, unsent, saved, forget])
   const pending = newestLoaded ? waiting : []
+  const some = messages.length > 0 || pending.length > 0 || pages.hasPreviousPage
+  useEffect(() => onContent?.(some), [onContent, some])
+  const gone = pages.error instanceof ApiError && pages.error.status === 404
+  useEffect(() => {
+    if (gone) onGone?.()
+  }, [gone, onGone])
 
   const markSeen = useMarkRead(channel, rootId)
   // Opening a channel clears its unread mark, however long the backlog; the "New" line keeps the
@@ -184,12 +198,29 @@ export function ConversationPane({
     toBottom()
   }, [newestLoaded, loadNewest, toBottom])
 
+  const shown = useRef(true)
+  useEffect(() => {
+    shown.current = true
+    return () => {
+      shown.current = false
+    }
+  }, [])
+  // A question to Echo is answered in its thread, which opens beside it.
+  const opensThread = channel.withEcho ? onReply : undefined
   const onSend = useCallback(
     (body: string, mentions: { id: string; name: string | null }[], files: MessageFile[]) => {
       void goToNewest()
-      send(body, mentions, files)
+      send(
+        body,
+        mentions,
+        files,
+        opensThread &&
+          (saved => {
+            if (shown.current) opensThread(saved.id)
+          })
+      )
     },
-    [goToNewest, send]
+    [goToNewest, send, opensThread]
   )
 
   const box = useRef<HTMLTextAreaElement>(null)
@@ -225,8 +256,9 @@ export function ConversationPane({
     if (last) setEditingId(last.id)
   }
 
-  const to =
-    channel.kind === 'dm'
+  const to = channel.withEcho
+    ? 'Echo'
+    : channel.kind === 'dm'
       ? channel.people.map(p => p.name ?? p.email).join(', ')
       : `#${channel.name}`
   const newFrom =
@@ -239,7 +271,10 @@ export function ConversationPane({
     others.length > 1
       ? `${others.length} new messages`
       : others[0]?.echo
-        ? `${authorName(others[0])}: ${echoSays(others[0]).slice(0, 200)}`
+        ? // At work, its line already starts with its name.
+          others[0].echo.state === 'thinking'
+          ? echoSays(others[0])
+          : `${authorName(others[0])}: ${echoSays(others[0]).slice(0, 200)}`
         : others[0]
           ? `${authorName(others[0])}: ${
               plainText(others[0].body, others[0].mentions).slice(0, 200) ||
@@ -278,7 +313,7 @@ export function ConversationPane({
   const closed = root?.deletedAt != null && !root.thread?.replyCount
 
   const client = useQueryClient()
-  const drop = useFileDrop(channel.isMember && !closed, files =>
+  const drop = useFileDrop(channel.isMember && !closed && !channel.withEcho, files =>
     addFiles({ client, channelId: channel.id, rootId }, files)
   )
 
@@ -338,7 +373,10 @@ export function ConversationPane({
                   </button>
                 </div>
               )}
-              {!rootId && messages.length === 0 && pending.length === 0 && (
+              {!rootId && !some && channel.withEcho && (
+                <EchoStart onAsk={question => onSend(question, [], [])} />
+              )}
+              {!rootId && !channel.withEcho && messages.length === 0 && pending.length === 0 && (
                 <EmptyState
                   icon={ChatBubbleLeftIcon}
                   message="No messages yet"
@@ -419,7 +457,15 @@ export function ConversationPane({
         <Composer
           channel={channel}
           rootId={rootId}
-          label={rootId ? 'Reply in thread' : `Message ${to}`}
+          label={
+            channel.withEcho
+              ? rootId
+                ? 'Ask a follow-up'
+                : 'Ask Echo a question'
+              : rootId
+                ? 'Reply in thread'
+                : `Message ${to}`
+          }
           inputRef={box}
           onSend={onSend}
           onEditLast={editLast}

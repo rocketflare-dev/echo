@@ -9,6 +9,8 @@ import {
 export const channelKeys = {
   all: [MESSAGING_CHANNELS_ENTITY] as const,
   list: () => [MESSAGING_CHANNELS_ENTITY, 'list'] as const,
+  /** Opening the caller's conversation with Echo. */
+  echo: () => [MESSAGING_CHANNELS_ENTITY, 'echo'] as const,
   detail: (id: string) => [MESSAGING_CHANNELS_ENTITY, 'detail', id] as const,
   members: (id: string) => [MESSAGING_CHANNELS_ENTITY, 'members', id] as const,
   browse: (q: string, page: number) => [MESSAGING_CHANNELS_ENTITY, 'browse', q, page] as const,

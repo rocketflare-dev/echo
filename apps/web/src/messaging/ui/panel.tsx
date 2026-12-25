@@ -2,6 +2,7 @@
 import { MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import { ChannelList } from './channels/ChannelList'
 import { EdgeResizer } from './EdgeResizer'
+import { useOpenEchoPath } from './echo/useEcho'
 import { NotificationsInvite } from './notifications/NotificationsInvite'
 
 /** The panel's right edge. The page keeps 700px, so a thread still fits beside its messages. */
@@ -25,6 +26,8 @@ export const messagingPanel = {
   /** An extension is not gated by the kit, so the unit's own switch is asked here. */
   unit: MESSAGING_ID,
   Conversations: ChannelList,
+  /** The nav row to mark while a page that is not its own path is open. */
+  useCurrentRow: useOpenEchoPath,
   Invite: NotificationsInvite,
   Edge: PanelEdge,
 }

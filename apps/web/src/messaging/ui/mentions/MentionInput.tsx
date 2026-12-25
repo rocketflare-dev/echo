@@ -109,7 +109,7 @@ export function MentionInput({
 }) {
   // Off where the workspace has turned Ask Echo off (Settings, Domains).
   const echoOn = useNavGuard()({ domain: ASK_ECHO_ID })
-  const echo = asksEcho && echoOn
+  const echo = asksEcho && echoOn && !channel.withEcho
   const listId = useId()
   const [caret, setCaret] = useState<number | null>(null)
   /** Whom the arrows moved to, by id: the list can change under them. */
@@ -119,7 +119,8 @@ export function MentionInput({
   const nextCaret = useRef<number | null>(null)
 
   const query = caret === null ? null : mentionQuery(draft, caret)
-  const shown = query && query.from !== dismissed ? query : null
+  // Nobody to mention in the conversation with Echo: everything said there asks it.
+  const shown = query && query.from !== dismissed && !channel.withEcho ? query : null
   const { options, loading } = useOptions(channel, shown?.q ?? null, echo)
   const open = options.length > 0
   const at = Math.max(

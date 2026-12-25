@@ -12,6 +12,7 @@ import {
   type StartDirectMessage,
   startDirectMessageSchema,
 } from '@rocketflare/shared/channels/index'
+import { clearEchoConversation } from '../echo/clear'
 import {
   addMembers,
   browseChannels,
@@ -22,6 +23,7 @@ import {
   listChannels,
   listMembers,
   listPeople,
+  openEchoConversation,
   removeMember,
   startDirectMessage,
 } from './service'
@@ -84,6 +86,18 @@ channelsRouter.post('/direct-messages', validate('json', startDirectMessageSchem
   const input = ctx.valid<StartDirectMessage>('json')
   const { channel, created } = await startDirectMessage(ctx, input)
   return c.json(channel, created ? 201 : 200)
+})
+
+channelsRouter.post('/direct-messages/echo', async c => {
+  const ctx = requestCtx(c)
+  const { channel, created } = await openEchoConversation(ctx)
+  return c.json(channel, created ? 201 : 200)
+})
+
+channelsRouter.post('/direct-messages/echo/clear', async c => {
+  const ctx = requestCtx(c)
+  await clearEchoConversation(ctx)
+  return c.body(null, 204)
 })
 
 channelsRouter.get('/people', validate('query', peopleQuerySchema), async c => {

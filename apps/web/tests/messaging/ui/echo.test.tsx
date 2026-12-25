@@ -163,7 +163,7 @@ describe("Echo's messages", () => {
     expect(within(panel).queryByText('Echo is looking for an answer…')).not.toBeInTheDocument()
   })
 
-  it('link to their sources under the answer, and links in the text open', async () => {
+  it('R1 link to their sources under the answer, and links in the text open', async () => {
     openThread([
       echoed(2, 'answered', { body: 'See https://example.test/plan' }, [
         source(3),

@@ -5,6 +5,7 @@ import { messageHref } from '@rocketflare/shared/search/index'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ChannelIcon } from '../channels/ChannelIcon'
+import { useChannelList } from '../channels/hooks/useChannels'
 import { plainText } from '../mentions/draft'
 import { MessageText } from '../mentions/MessageText'
 
@@ -16,7 +17,11 @@ export const echoSays = (message: Pick<Message, 'echo' | 'body' | 'mentions'>) =
 
 /** Links to the messages an answer came from. Two from one place are numbered apart. */
 function Sources({ sources, channel }: { sources: EchoReply['sources']; channel: Channel }) {
+  // A private source is one the reader is in, so their own list knows it wants a lock.
+  const mine = useChannelList().data?.items
   if (!sources.length) return null
+  const kindOf = (id: string) =>
+    id === channel.id ? channel.kind : (mine?.find(one => one.id === id)?.kind ?? 'public')
   const names = sources.map(source => source.channelName ?? 'Direct message')
   return (
     <div className="flex flex-wrap items-center gap-x-3 pt-1 pl-9 text-xs">
@@ -32,10 +37,7 @@ function Sources({ sources, channel }: { sources: EchoReply['sources']; channel:
                 to={messageHref(source)}
                 className="inline-flex items-center gap-1 text-link underline-offset-2 hover:underline pointer-coarse:min-h-11"
               >
-                {/* Echo reads public channels and the one it was asked in, so only that one can be locked. */}
-                {source.channelName !== null && (
-                  <ChannelIcon kind={source.channelId === channel.id ? channel.kind : 'public'} />
-                )}
+                {source.channelName !== null && <ChannelIcon kind={kindOf(source.channelId)} />}
                 {name}
                 {same && ` (${nth})`}
               </Link>
