@@ -4,7 +4,7 @@
  * houston through the real app and the Worker's own entry points: with an endpoint and a key each
  * request, statement, cron tick, queue batch, relayed message and Workflow step is a span, and the
  * log lines come with them; without the key nothing is posted. What may be in them is held by
- * `tests/config/houston-filter.test.ts` and `tests/messaging/api/houston.test.ts`.
+ * `tests/config/houston-filter.test.ts` and `tests/api/houston-content.test.ts`.
  */
 import type { WorkflowStep } from 'cloudflare:workers'
 import type { AgentRunParams } from '@rocketflare/kit-platform-cloudflare/agent-run'

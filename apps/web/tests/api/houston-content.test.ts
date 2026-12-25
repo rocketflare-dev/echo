@@ -37,8 +37,8 @@ import {
   metricsPosted,
   posts,
   spansPosted,
-} from '../../houston-posts'
-import { conversation, type Person } from './conversation'
+} from '../houston-posts'
+import { conversation, type Person } from '../messaging/api/conversation'
 
 vi.mock('pino', async () => {
   // @ts-expect-error pino ships no types for its browser build

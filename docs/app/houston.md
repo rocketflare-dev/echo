@@ -34,7 +34,7 @@ line, or a kit upgrade, run
 is dropped until it is listed in `houston-filter.ts`: list ids, counts and names the code gives, never
 anything a person typed. The same goes for a new tool of an agent's (`TOOLS`).
 
-The tests are `tests/config/houston-filter.test.ts` and `tests/messaging/api/houston.test.ts`, which
+The tests are `tests/config/houston-filter.test.ts` and `tests/api/houston-content.test.ts`, which
 uses the app with a mark in every word typed and looks for it in everything posted.
 
 ## Turning it off
