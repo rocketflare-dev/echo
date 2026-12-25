@@ -50,30 +50,45 @@
 <h2 id="colour">Colour</h2>
 <p>Tokens are in <code>apps/web/src/ui/theme.css</code> (<code>--sidebar-*</code>, <code>--mention-*</code>, <code>--link</code>, <code>--person-*</code>), in both themes.</p>
 <ul>
-<li>The rail, the channel list and the top bar are one olive frame around the messages, in both themes. The bar&#39;s
+<li>The navigation panel and the top bar are one olive frame around the messages, in both themes. The bar&#39;s
 search field is a step lighter than the bar, with an edge. Menus that open from the bar keep the page&#39;s surface.</li>
 <li>In the list, read channels are quiet; unread ones are bright, semibold and dotted; the open one is inverted.</li>
+<li>The head of a conversation, and of the thread beside it, is a pale band of the same olive with a short shadow below:
+messages scroll under it.</li>
 <li>Messages sit on the lightest surface in the light theme, and on a panel raised from the canvas in the dark. The
 thread is a sheet lying over them: its own tint and a shadow to the left in light, a raised surface and an edge
 in dark. Where the thread fills the area it has neither.</li>
 <li>Blue text opens something: a reply count, a link. An olive chip is a mention: tinted for someone else, solid
 when it calls the reader (their name, or <code>@channel</code>).</li>
 <li>A person without a photo has one of eight colours, picked from their id, the same in both themes.</li>
+<li>A person&#39;s picture is square on the left and rounded on the right, and hangs beside the message with its top level
+with the top of the name.</li>
+<li>The reader&#39;s own reaction is a pale tint with an olive outline, never a solid fill: an emoji brings its own colours.</li>
 <li>Text is at least 4.5:1 on its surface, marks and icons 3:1.</li>
 </ul>
 </section>
 <section class="panel prose" aria-labelledby="layout">
 <h2 id="layout">Layout</h2>
 <ul>
-<li>Three columns: channels and direct messages, the conversation, and the open thread. On a phone, one at a
-time.</li>
+<li>Three columns: the navigation panel, the conversation, and the open thread or profile. On a phone, one at a time,
+and the panel opens from the menu button.</li>
+<li>One panel holds everything a person uses: Home and Mentions, then Channels and Direct messages, which fold,
+then Settings. Unread conversations come first, and no row moves while the pointer is over the list. Its right edge
+drags, from 220 to 480px.</li>
+<li>Several pictures in a message are one row at one height, which scrolls sideways. One alone keeps its shape.</li>
+<li>A message with replies has a framed row below it: up to three faces, the count, when the last came, an arrow.</li>
+<li>A message&#39;s buttons are hidden until it is hovered or, on a touch screen, tapped. They lie over it and take no room.</li>
+<li>The message box is one raised frame: the words above; files, emoji and mentions below them, and send on the right,
+solid once there is something to send. No button for what Echo cannot do.</li>
 <li>The thread&#39;s left edge drags. The thread keeps 320px and the messages 380px; where both do not fit, the thread
 fills the area. The width is remembered in the browser.</li>
+<li>A person&#39;s name, picture or mention opens their profile in the thread&#39;s place, at its width. Over a thread, Back and
+<code>Esc</code> return to it. Names look as they did, and are underlined under the pointer. Echo has no profile.</li>
 <li>Consecutive messages from one person within five minutes share one name and time.</li>
 <li>The message box stays at the bottom and keeps its draft per channel.</li>
 <li>Opening a channel lands on the first unread message, under a &quot;New&quot; line. New messages never move what
 someone is reading; a &quot;New messages&quot; button appears instead.</li>
-<li>The channel, thread and message are in the URL, so any message can be linked.</li>
+<li>The channel, thread, profile and message are in the URL, so any message can be linked.</li>
 </ul>
 </section>
 <section class="panel prose" aria-labelledby="keyboard">
