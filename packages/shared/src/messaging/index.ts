@@ -46,10 +46,33 @@ export const pushMessagePayloadSchema = z.object({
 })
 export type PushMessagePayload = z.infer<typeof pushMessagePayloadSchema>
 
+/** A P-256 private key as a JWK, base64url-encoded: what `WEB_PUSH_PRIVATE_KEY` holds. */
+function isWebPushKey(value: string): boolean {
+  try {
+    const jwk = JSON.parse(atob(value.replaceAll('-', '+').replaceAll('_', '/')))
+    return (
+      jwk.kty === 'EC' &&
+      jwk.crv === 'P-256' &&
+      [jwk.d, jwk.x, jwk.y].every(part => typeof part === 'string' && /^[\w-]{43}$/.test(part))
+    )
+  } catch {
+    return false
+  }
+}
+
+export const messagingConfigShape = {
+  // A blank `KEY=` line is unset. The message is fixed, so a bad value is never printed.
+  WEB_PUSH_PRIVATE_KEY: z.preprocess(
+    value => (value === '' ? undefined : value),
+    z.string().refine(isWebPushKey, 'Not a P-256 private key as a base64url JWK').optional()
+  ),
+}
+
 export const messagingShared = {
   id: MESSAGING_ID,
   label: 'Messaging',
   subjects: [MESSAGING_CHANNEL_SUBJECT],
+  config: messagingConfigShape,
   jobs: [
     z.object({ type: z.literal(INDEX_THREAD_JOB), payload: indexThreadPayloadSchema }),
     z.object({ type: z.literal(DELETE_FILES_JOB), payload: deleteFilesPayloadSchema }),

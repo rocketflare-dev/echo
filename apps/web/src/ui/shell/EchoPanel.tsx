@@ -29,6 +29,8 @@ interface PanelParts {
   unit: string
   guard: NavGuard
   Conversations: ComponentType<{ hold?: boolean; onChoose?: () => void }>
+  /** Under the list, when there is something to offer. */
+  Invite: ComponentType
   Edge: ComponentType
 }
 
@@ -167,6 +169,8 @@ export function EchoPanel({ drawer, footer }: EchoPanelProps) {
           )}
         </div>
       </nav>
+
+      {parts && canAccess([{ domain: parts.unit }, parts.guard]) && <parts.Invite />}
 
       {(footer || version) && (
         <div className="shrink-0 border-t border-[color:var(--border-subtle)] px-3 py-2 text-xs text-muted">

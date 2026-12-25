@@ -2,6 +2,7 @@
 import { MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import { ChannelList } from './channels/ChannelList'
 import { EdgeResizer } from './EdgeResizer'
+import { NotificationsInvite } from './notifications/NotificationsInvite'
 
 /** The panel's right edge. The page keeps 700px, so a thread still fits beside its messages. */
 function PanelEdge() {
@@ -24,5 +25,6 @@ export const messagingPanel = {
   /** An extension is not gated by the kit, so the unit's own switch is asked here. */
   unit: MESSAGING_ID,
   Conversations: ChannelList,
+  Invite: NotificationsInvite,
   Edge: PanelEdge,
 }

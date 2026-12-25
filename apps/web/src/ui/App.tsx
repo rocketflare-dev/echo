@@ -25,6 +25,7 @@ import { RequireGuard } from '@rocketflare/kit-ui/components/guards/RequireGuard
 import { AbilityProvider } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import { PluginHeaderSlot } from '@rocketflare/kit-ui/components/plugins/PluginHeaderSlot'
+import { useUiExtensions } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 import { ToastContainer } from '@rocketflare/kit-ui/components/shared'
 import { BrandFavicon } from '@rocketflare/kit-ui/components/shell/BrandFavicon'
 import { ConnectionBanner } from '@rocketflare/kit-ui/components/shell/ConnectionBanner'
@@ -54,7 +55,7 @@ import {
   routePageOf,
 } from '@rocketflare/kit-ui/navigation/route-preload'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { lazy, Suspense } from 'react'
+import { type ComponentType, lazy, Suspense } from 'react'
 import {
   BrowserRouter,
   matchRoutes,
@@ -176,6 +177,12 @@ const SHELL_PLUGIN_ROUTES = kitUi.units
 
 function isWorkspacePath(pathname: string): boolean {
   return matchRoutes(SHELL_PLUGIN_ROUTES, pathname)?.at(-1)?.route.tier === 'workspace'
+}
+
+/** What a unit keeps mounted on every page (extension `app.root`), inside the router. */
+function UnitRoots() {
+  const roots = useUiExtensions('app.root') as ComponentType[]
+  return roots.map(Root => <Root key={Root.name} />)
 }
 
 /** The panel's footer: which org (and as what) the reader is acting in. */
@@ -528,6 +535,7 @@ export default function App() {
                   <BrowserRouter>
                     <NavigationBridge />
                     <ScrollToTop />
+                    <UnitRoots />
                     <Routes>{APP_ROUTES}</Routes>
                     <ToastContainer />
                   </BrowserRouter>

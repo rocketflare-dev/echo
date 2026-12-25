@@ -4,6 +4,7 @@ import type { Channel } from '@rocketflare/shared/channels/index'
 import { useCallback, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ConversationPane } from '../messages/ConversationPane'
+import { NotifyMenu } from '../notifications/NotifyMenu'
 import { ThreadPanel } from '../threads/ThreadPanel'
 import { ChannelIcon } from './ChannelIcon'
 import { ColumnHeader } from './ColumnHeader'
@@ -61,6 +62,8 @@ function OpenChannel({ channel }: { channel: Channel }) {
                   Leave
                 </button>
               )}
+              {/* Last, so its menu, which opens leftwards, stays on a phone's screen. */}
+              {channel.isMember && <NotifyMenu channel={channel} />}
             </>
           }
         >

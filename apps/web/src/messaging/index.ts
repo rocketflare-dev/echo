@@ -37,6 +37,7 @@ export const messaging = defineDomain({
   // A job names a channel, and the channel says which workspace: the one read before that is known.
   unscopedAllowlist: {
     'src/messaging/server/search/index-thread.ts': 'finds the workspace of a queued channel id',
+    'src/messaging/server/notifications/job.ts': 'finds the workspace of a queued channel id',
   },
   // The same for every role but `support`, a visiting platform admin, who gets nothing: which channel a person may open is `server/access.ts`'s question.
   grants: {

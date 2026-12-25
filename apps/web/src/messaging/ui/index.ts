@@ -6,6 +6,8 @@ import {
   MESSAGING_ID,
   messagingShared,
 } from '@rocketflare/shared/messaging/index'
+import { NotificationsKeeper } from './notifications/NotificationsKeeper'
+import { NotificationsLink } from './notifications/NotificationsLink'
 import { messagingPanel } from './panel'
 import { mentionKeys, messagingQueryKeys } from './query-keys'
 import { messagingCommands } from './search/commands'
@@ -36,6 +38,17 @@ export const messagingUi = defineDomainUi({
       tier: 'workspace',
       load: () => import('./threads/ThreadsPage'),
       guard: MESSAGING_GUARD,
+    },
+    {
+      path: '/notification-settings',
+      load: () => import('./notifications/NotificationSettingsPage'),
+      guard: MESSAGING_GUARD,
+    },
+    // Where a notification leads. Outside the shell, so it also works with no workspace selected.
+    {
+      path: '/open/:tenantId',
+      tier: 'noTenant',
+      load: () => import('./notifications/OpenPage'),
     },
   ],
   // Channels and direct messages are sections of the panel (`ui/shell/EchoPanel.tsx`), not items here.
@@ -71,6 +84,10 @@ export const messagingUi = defineDomainUi({
   },
   queryKeys: messagingQueryKeys,
   extensions: {
+    // Mounted by `App.tsx` on every page, signed in or not.
+    'app.root': [NotificationsKeeper],
+    // Sections of the account page (`ui/pages/Profile.tsx`).
+    'account.sections': [NotificationsLink],
     'global-search.commands': messagingCommands(MESSAGING_GUARD),
     'shell.panel': [{ ...messagingPanel, guard: MESSAGING_GUARD }],
   },

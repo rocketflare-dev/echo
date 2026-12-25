@@ -13,6 +13,7 @@ import {
   providerLabel,
 } from '@rocketflare/kit-ui/components/identity/ProviderIcons'
 import { McpConnectionsTable } from '@rocketflare/kit-ui/components/mcp/McpConnectionsTable'
+import { useUiExtensions } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 import {
   FieldError,
   fieldErrorFor,
@@ -37,7 +38,7 @@ import {
 } from '@rocketflare/kit-ui/hooks/useProfile'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { hardNavigate } from '@rocketflare/kit-ui/navigation/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { type ComponentType, useEffect, useRef, useState } from 'react'
 
 export default function Profile() {
   return (
@@ -48,10 +49,17 @@ export default function Profile() {
       />
       <ProfileForm />
       <YourGroups />
+      <UnitAccountSections />
       <SignInMethods />
       <ConnectedApps />
     </div>
   )
+}
+
+/** What a unit adds to the account page (extension `account.sections`). */
+function UnitAccountSections() {
+  const sections = useUiExtensions('account.sections') as ComponentType[]
+  return sections.map(Section => <Section key={Section.name} />)
 }
 
 /**

@@ -1,4 +1,222 @@
-import type { JobHandler } from '@rocketflare/kit-sdk/jobs'
-import type { PUSH_MESSAGE_JOB } from '@rocketflare/shared/messaging/index'
+/**
+ * `messaging.push-message`: tell people's browsers about one message, a few seconds after it was
+ * sent. What is held back (read, muted, quiet hours) is never sent later.
+ *
+ * A browser its push service no longer knows is forgotten. One that could not be reached is tried
+ * again, alone, twice at most: the job never throws for it, which would send to everyone again.
+ *
+ * Nothing here logs an endpoint, a key, a name or a message's text.
+ */
+import { tenantDatabase } from '@rocketflare/kit-sdk/db'
+import { type JobCtx, type JobHandler, jobCtx } from '@rocketflare/kit-sdk/jobs'
+import { tenants, users } from '@rocketflare/kit-sdk/schema-symbols'
+import { PUSH_MESSAGE_JOB, type PushMessagePayload } from '@rocketflare/shared/messaging/index'
+import { isPushEndpoint } from '@rocketflare/shared/notifications/index'
+import { and, asc, eq } from 'drizzle-orm'
+import {
+  messagingChannels,
+  messagingFiles,
+  messagingMessages,
+  messagingPushDevices,
+} from '../../db/schema'
+import { plainText } from '../search/text'
+import type { Db } from '../store'
+import { pushPayload } from './content'
+import { type PushKey, pushKey } from './key'
+import { isQuietAt } from './quiet'
+import { recipientDevices } from './recipients'
+import { encryptPush, postPush, vapidAuthorization } from './web-push'
 
-export const handlePushMessage: JobHandler<typeof PUSH_MESSAGE_JOB> = async () => {}
+const BATCH = 100
+const AT_ONCE = 6
+const DAY_MS = 24 * 60 * 60 * 1000
+/** The kit's `SESSION_TTL_MS`, which no unit may import. */
+const SESSION_DAYS = 30
+/** How long before the second and third tries. */
+const RETRY_AFTER_SECONDS = [30, 120]
+
+type Device = Awaited<ReturnType<typeof recipientDevices>>[number]
+
+/** The message as a notification needs it; `null` when it, or its workspace, is gone. */
+async function findSaid(db: Db, tenantId: string, { channelId, messageId }: PushMessagePayload) {
+  const [found] = await db
+    .select({
+      channelName: messagingChannels.name,
+      rootId: messagingMessages.rootId,
+      seq: messagingMessages.seq,
+      body: messagingMessages.body,
+      createdAt: messagingMessages.createdAt,
+      deletedAt: messagingMessages.deletedAt,
+      authorId: messagingMessages.authorUserId,
+      authorName: users.name,
+    })
+    .from(messagingMessages)
+    .innerJoin(
+      messagingChannels,
+      and(
+        eq(messagingChannels.tenantId, messagingMessages.tenantId),
+        eq(messagingChannels.id, messagingMessages.channelId)
+      )
+    )
+    .innerJoin(
+      tenants,
+      and(eq(tenants.id, messagingMessages.tenantId), eq(tenants.status, 'active'))
+    )
+    .leftJoin(users, eq(users.id, messagingMessages.authorUserId))
+    .where(
+      and(
+        eq(messagingMessages.tenantId, tenantId),
+        eq(messagingMessages.channelId, channelId),
+        eq(messagingMessages.id, messageId)
+      )
+    )
+  return found && !found.deletedAt ? found : null
+}
+
+/**
+ * The first job carries its sender's stamp, which names the workspace. A part or a retry is queued
+ * by this job, whose stamp names none, so there the channel says which.
+ */
+async function workspaceOf(ctx: JobCtx, stamped: string | null, channelId: string) {
+  if (stamped) return stamped
+  const [channel] = await ctx.db
+    .select({ tenantId: messagingChannels.tenantId })
+    .from(messagingChannels)
+    .where(eq(messagingChannels.id, channelId))
+  return channel?.tenantId ?? null
+}
+
+/** A device unseen for a session's whole life is signed out. */
+function sessionLifetime({ config }: JobCtx) {
+  const days = config.OIDC_MANAGED_TENANCY
+    ? Math.min(SESSION_DAYS, config.OIDC_SESSION_MAX_AGE_DAYS)
+    : SESSION_DAYS
+  return days * DAY_MS
+}
+
+/** Held back when sent in quiet hours, or about to arrive in them. */
+function isHeld({ quietStart, quietEnd, quietTimeZone }: Device, sentAt: Date) {
+  if (!quietStart || !quietEnd || !quietTimeZone) return false
+  const quiet = { start: quietStart, end: quietEnd, timeZone: quietTimeZone }
+  return isQuietAt(quiet, sentAt) || isQuietAt(quiet, new Date())
+}
+
+type Outcome = 'sent' | 'gone' | 'retry' | 'refused'
+
+async function deliver(
+  ctx: JobCtx,
+  device: Device,
+  payload: Uint8Array<ArrayBuffer>,
+  key: PushKey
+): Promise<Outcome> {
+  if (!isPushEndpoint(device.endpoint)) return 'refused'
+  const pushHost = new URL(device.endpoint).host
+  let body: Uint8Array<ArrayBuffer>
+  let authorization: string
+  try {
+    body = await encryptPush(payload, device)
+    authorization = await vapidAuthorization(device.endpoint, key, ctx.config.APP_URL)
+  } catch {
+    ctx.logger.warn({ pushHost }, 'messaging: a notification could not be encrypted or signed')
+    return 'refused'
+  }
+  let status: number
+  try {
+    status = await postPush(device.endpoint, body, authorization)
+  } catch {
+    ctx.logger.warn({ pushHost }, 'messaging: a push service could not be reached')
+    return 'retry'
+  }
+  if (status >= 200 && status < 300) return 'sent'
+  if (status === 404 || status === 410) return 'gone'
+  ctx.logger.warn({ pushHost, status }, 'messaging: a push service refused a notification')
+  return status === 429 || status >= 500 ? 'retry' : 'refused'
+}
+
+export const handlePushMessage: JobHandler<typeof PUSH_MESSAGE_JOB> = async (job, raw) => {
+  const base = jobCtx(raw)
+  const key = pushKey(base.config)
+  if (!key) return
+  const stamped = job.actor?.kind === 'person' ? job.actor.tenantId : null
+  const { channelId, messageId, deviceIds } = job.payload
+  const tenantId = await workspaceOf(base, stamped, channelId)
+  if (!tenantId) return
+  const ctx = { ...base, db: tenantDatabase(base.db, tenantId) }
+
+  const said = await findSaid(ctx.db, tenantId, job.payload)
+  if (!said) return
+  const found = await recipientDevices(
+    ctx,
+    tenantId,
+    { channelId, messageId, rootId: said.rootId, authorId: said.authorId },
+    { seenSince: new Date(Date.now() - sessionLifetime(ctx)), deviceIds }
+  )
+  const devices = found.filter(device => !isHeld(device, said.createdAt))
+  if (!devices.length) return
+
+  if (devices.length > BATCH) {
+    const parts = Array.from({ length: Math.ceil(devices.length / BATCH) }, (_, i) =>
+      devices.slice(i * BATCH, (i + 1) * BATCH).map(device => device.id)
+    )
+    await ctx.enqueueMany(
+      parts.map(part => ({
+        type: PUSH_MESSAGE_JOB,
+        payload: { channelId, messageId, deviceIds: part },
+      }))
+    )
+    return
+  }
+
+  const files = await ctx.db
+    .select({ name: messagingFiles.name })
+    .from(messagingFiles)
+    .where(and(eq(messagingFiles.tenantId, tenantId), eq(messagingFiles.messageId, messageId)))
+    .orderBy(asc(messagingFiles.position))
+  const asText = await plainText(ctx.db, tenantId, [said.body])
+  const payload = new TextEncoder().encode(
+    JSON.stringify(
+      pushPayload({
+        ...said,
+        tenantId,
+        channelId,
+        messageId,
+        text: asText(said.body),
+        fileNames: files.map(file => file.name),
+      })
+    )
+  )
+
+  const again: string[] = []
+  for (let at = 0; at < devices.length; at += AT_ONCE) {
+    await Promise.all(
+      devices.slice(at, at + AT_ONCE).map(async device => {
+        const outcome = await deliver(ctx, device, payload, key)
+        if (outcome === 'retry') again.push(device.id)
+        if (outcome !== 'gone') return
+        const d = messagingPushDevices
+        // Not one the browser has since registered again, with new keys.
+        await ctx.db
+          .delete(d)
+          .where(and(eq(d.tenantId, tenantId), eq(d.id, device.id), eq(d.p256dh, device.p256dh)))
+          .catch(() => ctx.logger.warn('messaging: a gone browser could not be removed'))
+      })
+    )
+  }
+
+  // The kit's envelope counts a producer's own tries in `attempt`; `enqueue` never sets it.
+  const attempt = job.attempt ?? 1
+  const delaySeconds = RETRY_AFTER_SECONDS[attempt - 1]
+  if (!again.length || !delaySeconds) return
+  await ctx.platform.jobs
+    ?.send(
+      {
+        id: crypto.randomUUID(),
+        type: PUSH_MESSAGE_JOB,
+        enqueuedAt: new Date().toISOString(),
+        attempt: attempt + 1,
+        payload: { channelId, messageId, deviceIds: again },
+      },
+      { delaySeconds }
+    )
+    .catch(() => ctx.logger.warn('messaging: a notification retry could not be queued'))
+}

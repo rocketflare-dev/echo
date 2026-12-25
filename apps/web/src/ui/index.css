@@ -105,6 +105,11 @@
   --text-muted: var(--sidebar-text);
   color: var(--sidebar-text);
 }
+/* A muted conversation: a step towards the panel, still 4.5:1 on it. The open one stays as any other. */
+.channel-row[data-muted]:not([aria-current="page"]) {
+  --text-muted: color-mix(in oklab, var(--sidebar-text-muted) 80%, var(--sidebar-surface));
+  color: var(--text-muted);
+}
 .channel-row[aria-current="page"] {
   --text-muted: var(--sidebar-current-text);
   --color-primary: var(--sidebar-current-mark);

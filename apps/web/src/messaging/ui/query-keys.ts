@@ -37,7 +37,16 @@ export const threadKeys = {
   list: (page: number) => [MESSAGING_THREADS_ENTITY, 'list', page] as const,
 }
 
+const NOTIFICATIONS = 'messaging:notifications'
+export const notificationKeys = {
+  all: [NOTIFICATIONS] as const,
+  settings: () => [NOTIFICATIONS, 'settings'] as const,
+  /** What this browser does, read from the browser itself. */
+  device: () => [NOTIFICATIONS, 'device'] as const,
+}
+
 export const messagingQueryKeys = {
+  [NOTIFICATIONS]: notificationKeys,
   [MESSAGING_CHANNELS_ENTITY]: channelKeys,
   [MESSAGING_MESSAGES_ENTITY]: messageKeys,
   [MESSAGING_MENTIONS_ENTITY]: mentionKeys,

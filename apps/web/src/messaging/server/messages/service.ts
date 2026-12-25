@@ -20,7 +20,7 @@ import {
   type SendMessage,
   type SentMessage,
 } from '@rocketflare/shared/messages/index'
-import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
+import { MESSAGING_CHANNEL_SUBJECT, PUSH_MESSAGE_JOB } from '@rocketflare/shared/messaging/index'
 import { and, asc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingMessages, messagingReactions } from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
@@ -33,6 +33,7 @@ import {
   readMentions,
   removeMentions,
 } from '../mentions/write'
+import { pushKey } from '../notifications/key'
 import {
   nudgeMentioned,
   nudgeMessages,
@@ -90,6 +91,14 @@ async function takeReply(tx: Db, ctx: RequestCtx, channelId: string, rootId: str
     .returning({ seq: messagingMessages.lastReplySeq })
   if (!root) ctx.notFound('Message not found')
   return { seq: root.seq, rev }
+}
+
+/** A few seconds on, so what is read at once notifies nobody. A failure is logged, not the sender's. */
+function queuePush(ctx: RequestCtx, channelId: string, messageId: string): void {
+  if (!pushKey(ctx.config)) return
+  ctx.defer(() =>
+    ctx.enqueue({ type: PUSH_MESSAGE_JOB, payload: { channelId, messageId } }, { delaySeconds: 4 })
+  )
 }
 
 /** `created: false`: a retry, answered with the message the first try saved. */
@@ -165,6 +174,7 @@ export async function sendMessage(
   if (sent.created) {
     const root = sent.message.rootId
     queueThread(ctx, channelId, root ?? sent.message.id)
+    queuePush(ctx, channelId, sent.message.id)
     await nudgeMessages(ctx, sent.channel, { list: !root })
     nudgeMentioned(ctx, sent.mentions.reached)
     if (root) await nudgeThread(ctx, root)

@@ -10,3 +10,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), microphone=(), camera=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# The service worker is asked for again each time, so a new one is taken at once.
+/sw.js
+  Cache-Control: no-cache

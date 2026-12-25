@@ -2,10 +2,15 @@ import type { Channel } from '@rocketflare/shared/channels/index'
 import { useState } from 'react'
 import { channelTitle } from '../names'
 
-export const isUnread = (channel: Channel) => channel.unread || channel.unreadMentions > 0
+/** A muted conversation's ordinary messages do not count: only a mention there does. */
+export const isUnread = (channel: Channel) =>
+  (channel.unread && channel.notify !== 'muted') || channel.unreadMentions > 0
+
+/** A muted one never moves up, even for a mention: it keeps its place and shows the count. */
+const goesFirst = (channel: Channel) => channel.notify !== 'muted' && isUnread(channel)
 
 /**
- * The conversations with unread ones first: channels by name, direct messages as the server sent them.
+ * The conversations with unread ones first (`goesFirst`): channels by name, direct messages as the server sent them.
  *
  * A row never moves under someone about to choose it:
  * - `hold` (the pointer is over the list, or the phone's drawer is open) keeps the order as it was;
@@ -18,10 +23,10 @@ export function useUnreadFirst(items: Channel[], currentId: string | undefined, 
 
   const current = items.find(c => c.id === currentId)
   if (opened.id !== currentId || (opened.unread === undefined && current))
-    setOpened({ id: currentId, unread: current && isUnread(current) })
+    setOpened({ id: currentId, unread: current && goesFirst(current) })
 
   const first = (c: Channel) =>
-    (c.id === opened.id && opened.unread !== undefined ? opened.unread : isUnread(c)) ? 0 : 1
+    (c.id === opened.id && opened.unread !== undefined ? opened.unread : goesFirst(c)) ? 0 : 1
   const channels = items
     .filter(c => c.kind !== 'dm')
     .sort((a, b) => first(a) - first(b) || channelTitle(a).localeCompare(channelTitle(b)))

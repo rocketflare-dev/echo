@@ -157,7 +157,7 @@ async function unreadMentionsIn(ctx: RequestCtx, channelIds: string[]) {
   return new Map(rows.map(row => [row.channelId, row.unread]))
 }
 
-async function channelView(
+export async function channelView(
   ctx: RequestCtx,
   channel: MessagingChannelRow,
   membership: MessagingMemberRow | null

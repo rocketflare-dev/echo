@@ -16,6 +16,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - Nobody, platform admins included, may read a private channel or direct message they are not in
   (`docs/design/02-shape.md`, "Private conversations and search")
 - Production only, no staging. Publishing a GitHub Release deploys it: `docs/app/releasing.md`
+- Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`: `docs/app/notifications.md`
+- `apps/web/src/ui/App.tsx` and `pages/Profile.tsx` draw what a unit adds through the extensions `app.root` and
+  `account.sections`
 - The checkout folder is `quack`; the dev server is on port 3140 (`DEV_PORT` in `apps/web/.dev.vars`)
 - `packages/kit-ui/src/components/shell/WebSocketProvider.tsx` is edited: when the live connection opens, it
   refetches the queries marked `meta: { refetchOnSocketOpen: true }`, and a burst of events runs one refetch

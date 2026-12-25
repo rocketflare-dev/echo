@@ -1,5 +1,6 @@
 /** The Channels and Direct messages sections of the navigation panel (`ui/shell/EchoPanel.tsx`). */
 import {
+  BellSlashIcon,
   ChevronDownIcon,
   MagnifyingGlassIcon,
   PencilSquareIcon,
@@ -38,19 +39,28 @@ function Row({
   current: boolean
   onChoose?: () => void
 }) {
+  // Muted looks muted: dimmed, never bold or dotted. A mention still shows its count.
+  const muted = channel.notify === 'muted'
+  const unread = channel.unread && !muted
   return (
     <li>
       <Link
         to={`/channels/${channel.id}`}
         onClick={onChoose}
         aria-current={current ? 'page' : undefined}
-        data-unread={channel.unread ? '' : undefined}
+        data-unread={unread ? '' : undefined}
+        data-muted={muted ? '' : undefined}
         className={`channel-row flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm pointer-coarse:min-h-11 ${
-          channel.unread ? 'font-semibold' : ''
+          unread ? 'font-semibold' : ''
         }`}
       >
         <ChannelIcon kind={channel.kind} />
         <span className="min-w-0 flex-1 truncate">{channelTitle(channel)}</span>
+        {muted && (
+          <span role="img" aria-label="Muted" className="shrink-0">
+            <BellSlashIcon aria-hidden="true" className="h-4 w-4 text-muted" />
+          </span>
+        )}
         {channel.unreadMentions > 0 && (
           <span className="badge badge-primary badge-sm shrink-0 tabular-nums">
             {channel.unreadMentions}{' '}
@@ -60,7 +70,7 @@ function Row({
           </span>
         )}
         {/* Weight, a dot and a word: never colour alone. */}
-        {channel.unread && (
+        {unread && (
           <>
             <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-primary" />
             <span className="sr-only">, unread</span>
