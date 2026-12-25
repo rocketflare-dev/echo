@@ -2,6 +2,8 @@
  * Files in messages: choosing, uploading, sending and showing them, over a fake of the kit's three
  * upload calls. Who may read a file is the server's to prove.
  */
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { jsonResponse } from '@rocketflare/kit-testkit/integration'
 import { fileUrl, MESSAGE_FILE_MAX_BYTES, type MessageFile } from '@rocketflare/shared/files/index'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -97,7 +99,10 @@ const attach = (files: File[], at = 0) =>
 const sendButton = () => screen.getByRole('button', { name: 'Send message' })
 const ready = () => screen.findByText('Ready to send')
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 describe('files in messages', () => {
   it('R1 a file dropped on the conversation is shown with a drop state, then sent with no text', async () => {
@@ -325,6 +330,24 @@ describe('files in messages', () => {
     expect(stripBox({ width: 4000, height: 100 })).toEqual({ width: 352, height: 176 })
     expect(stripBox({ width: 100, height: 4000 })).toEqual({ width: 106, height: 176 })
     expect(stripBox({ width: null, height: null }).height).toBe(176)
+  })
+
+  it('previews a chosen picture from an address the security policy allows', async () => {
+    const headers = readFileSync(path.join(__dirname, '../../../src/ui/public/_headers'), 'utf8')
+    const allowed = /img-src ([^;]+)/.exec(headers)?.[1]?.split(' ') ?? []
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 1200, height: 600, close() {} }))
+    const canvas = HTMLCanvasElement.prototype
+    vi.spyOn(canvas, 'getContext').mockReturnValue({ drawImage() {} } as never)
+    vi.spyOn(canvas, 'toDataURL').mockReturnValue('data:image/png;base64,AAAA')
+    show()
+    storage({ hold: true })
+    await screen.findByText('No messages yet')
+    fireEvent.change(screen.getByTestId('file-input'), {
+      target: { files: [file('shot.png', 'image/png')] },
+    })
+    const list = await toSend()
+    await waitFor(() => expect(list.querySelector('img')).not.toBeNull())
+    expect(allowed).toContain(new URL(list.querySelector('img')?.src ?? '').protocol)
   })
 
   it('keeps an image to a bounded box, and never enlarges it', () => {

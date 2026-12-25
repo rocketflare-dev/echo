@@ -5,6 +5,7 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Fixed: a picture waiting to be sent shows its preview
 - A test notification button in the notification settings, which tells you when your device is hiding notifications
 
 ## 0.4.0 (2026-12-25)

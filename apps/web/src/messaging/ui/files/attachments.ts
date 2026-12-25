@@ -18,7 +18,7 @@ import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-quer
 export interface Attachment {
   key: string
   source: File
-  /** An image's own bytes, shown while it is in the box. */
+  /** A small copy of an image, shown while it is in the box: a moment after it is chosen. */
   preview?: string
   status: 'uploading' | 'done' | 'failed'
   /** Once uploaded. */
@@ -62,15 +62,31 @@ const changeOne = (box: Box, key: string, patch: Partial<Attachment>) =>
     items: held.items.map(one => (one.key === key ? { ...one, ...patch } : one)),
   }))
 
-/** An image's size in pixels, so the list can hold its place. */
-async function pixelsOf(file: File) {
+const THUMB = 120
+
+/** Its middle, small, as a `data:` address: the page's security policy refuses a `blob:` one. */
+function thumbnail(image: ImageBitmap): string | undefined {
+  const canvas = document.createElement('canvas')
+  canvas.width = THUMB
+  canvas.height = THUMB
+  const side = Math.min(image.width, image.height)
+  const [x, y] = [(image.width - side) / 2, (image.height - side) / 2]
+  const context = canvas.getContext('2d')
+  if (!context) return undefined
+  context.drawImage(image, x, y, side, side, 0, 0, THUMB, THUMB)
+  return canvas.toDataURL()
+}
+
+/** An image's size in pixels, so the list can hold its place, and its thumbnail. */
+async function look(file: File) {
   if (!isInlineImage(file.type) || typeof createImageBitmap !== 'function') return {}
   try {
     const image = await createImageBitmap(file)
     const { width, height } = image
+    const preview = thumbnail(image)
     image.close()
     const fits = (n: number) => n >= 1 && n <= 50_000
-    return fits(width) && fits(height) ? { width, height } : {}
+    return { preview, pixels: fits(width) && fits(height) ? { width, height } : undefined }
   } catch {
     return {}
   }
@@ -79,10 +95,12 @@ async function pixelsOf(file: File) {
 async function upload(box: Box, { key, source }: Attachment) {
   changeOne(box, key, { status: 'uploading', reason: undefined })
   try {
+    const { preview, pixels } = await look(source)
+    if (preview) changeOne(box, key, { preview })
     const fields = {
       channelId: box.channelId,
       name: nameOf(source),
-      ...(await pixelsOf(source)),
+      ...pixels,
     }
     const file = await api.upload(MESSAGE_FILE_TARGET, source, {
       fields,
@@ -113,11 +131,7 @@ export function addFiles(box: Box, files: Iterable<File>) {
       refused.push(`${source.name} was not added. A message holds ${MESSAGE_FILES_MAX} files.`)
     else {
       count += 1
-      const preview =
-        isInlineImage(source.type) && typeof URL.createObjectURL === 'function'
-          ? URL.createObjectURL(source)
-          : undefined
-      taken.push({ key: crypto.randomUUID(), source, preview, status: 'uploading' })
+      taken.push({ key: crypto.randomUUID(), source, status: 'uploading' })
     }
   }
   change(box, held => ({ items: [...held.items, ...taken], refused }))
@@ -126,19 +140,12 @@ export function addFiles(box: Box, files: Iterable<File>) {
 
 export const retryUpload = (box: Box, one: Attachment) => void upload(box, one)
 
-const release = (one: Attachment) => {
-  if (one.preview) URL.revokeObjectURL(one.preview)
-}
-
 export function removeFile(box: Box, key: string) {
-  const gone = attachmentsOf(box).items.find(one => one.key === key)
-  if (gone) release(gone)
   change(box, held => ({ items: held.items.filter(one => one.key !== key), refused: [] }))
 }
 
 /** Sent: the box is empty again. */
 export function clearFiles(box: Box) {
-  attachmentsOf(box).items.forEach(release)
   change(box, () => NONE)
 }
 
