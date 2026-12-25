@@ -233,7 +233,7 @@ export const MessageRow = memo(function MessageRow({
         // A message of files alone has no line of text.
         (message.body || message.editedAt) && (
           <p className={BODY}>
-            <MessageText body={message.body} mentions={message.mentions} />
+            <MessageText links body={message.body} mentions={message.mentions} />
             {message.editedAt && <span className="text-muted text-xs"> (edited)</span>}
           </p>
         )
@@ -318,7 +318,7 @@ export const UnsentRow = memo(function UnsentRow({
     <li data-row={unsent.clientId} className="px-3 py-0.5">
       <Frame author={author} at={unsent.createdAt} grouped={grouped} />
       <p className={`${BODY} ${unsent.failed ? '' : 'text-muted'}`}>
-        <MessageText body={unsent.body} mentions={unsent.mentions} />
+        <MessageText links body={unsent.body} mentions={unsent.mentions} />
         {!unsent.failed && <span className="sr-only"> (sending)</span>}
       </p>
       <MessageFiles files={unsent.files ?? []} />

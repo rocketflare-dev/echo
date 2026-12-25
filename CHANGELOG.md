@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Web addresses in messages are links that open in a new tab
+
 ## 0.3.0 (2026-12-25)
 
 - One navigation panel for everything: resizable, with sections that fold and unread conversations first

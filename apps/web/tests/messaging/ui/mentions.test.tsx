@@ -240,6 +240,14 @@ describe('reading mentions', () => {
     expect(within(list).getByText('<b>bold</b>')).toBeVisible()
   })
 
+  it('a web address opens in a new tab, and tells the other site nothing', async () => {
+    show({ items: [message(1, { body: 'see https://a.test/x.' })] })
+    const link = within(await messages()).getByRole('link', { name: 'https://a.test/x' })
+    expect(link).toHaveAttribute('href', 'https://a.test/x')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
   it('R3 the Mentions page lists each with where and who, and links to the message or reply', async () => {
     const item = { channel: place, viaChannel: false, unread: true }
     show({

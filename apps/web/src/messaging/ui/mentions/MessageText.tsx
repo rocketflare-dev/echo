@@ -1,13 +1,47 @@
 import { useAuth } from '@rocketflare/kit-sdk/ui-kit'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
+import { splitLinks } from '../messages/links'
 import { mentionLabel, type Named } from './draft'
 
-/** A message's text, verbatim, with each mention as a chip; mine and `@channel` stand out. */
-export function MessageText({ body, mentions }: { body: string; mentions: readonly Named[] }) {
+function Linked({ text }: { text: string }) {
+  return splitLinks(text).map((part, i) =>
+    part.href ? (
+      <a
+        // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text have no other identity
+        key={i}
+        href={part.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-link break-all underline-offset-2 hover:underline"
+      >
+        {part.text}
+      </a>
+    ) : (
+      part.text
+    )
+  )
+}
+
+/**
+ * A message's text, verbatim, with each mention as a chip; mine and `@channel` stand out. `links`
+ * makes web addresses open in a new tab: leave it out where the text is already inside a link.
+ */
+export function MessageText({
+  body,
+  mentions,
+  links = false,
+}: {
+  body: string
+  mentions: readonly Named[]
+  links?: boolean
+}) {
   const { user } = useAuth()
   return splitMentions(body).map((part, i) => {
-    // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text have no other identity
-    if (part.kind === 'text') return <span key={i}>{part.text}</span>
+    if (part.kind === 'text') {
+      const text = links ? <Linked text={part.text} /> : part.text
+      // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text have no other identity
+      return <span key={i}>{text}</span>
+    }
     const forMe = part.kind === 'channel' || part.userId === user?.id
     return (
       <span
