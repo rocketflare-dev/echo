@@ -4,11 +4,13 @@ import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
-import { useCallback, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { AssistantLabel, EchoAvatar } from '../echo/EchoIdentity'
 import { useClearEcho } from '../echo/useEcho'
 import { ConversationPane } from '../messages/ConversationPane'
+import { dropUnlessOpensAt, loadAhead, openingAt } from '../messages/hooks/useMessages'
 import { NotifyMenu } from '../notifications/NotifyMenu'
 import { OpenProfile, PersonButton } from '../people/PersonButton'
 import { ProfileCard } from '../people/ProfileCard'
@@ -16,7 +18,7 @@ import { SidePanel } from '../SidePanel'
 import { ChannelIcon } from './ChannelIcon'
 import { ColumnHeader } from './ColumnHeader'
 import { CreatedDetail } from './CreatedDetail'
-import { useChannel, useJoinChannel, useLeaveChannel } from './hooks/useChannels'
+import { useChannel, useChannelList, useJoinChannel, useLeaveChannel } from './hooks/useChannels'
 import { useRememberConversation } from './lastConversation'
 import { MembersModal } from './MembersModal'
 import { NotThere } from './NotThere'
@@ -222,17 +224,37 @@ function OpenChannel({ channel }: { channel: Channel }) {
   return <OpenProfile value={openProfile}>{page}</OpenProfile>
 }
 
-/** The conversation column for `/channels/:channelId`. */
+/**
+ * The conversation column for `/channels/:channelId`. Give it `key={channelId}`: what the server has
+ * confirmed is per visit.
+ */
 export function ChannelView({ channelId }: { channelId: string }) {
   const channel = useChannel(channelId)
   const echoOn = useNavGuard()({ domain: ASK_ECHO_ID })
+  const client = useQueryClient()
+  // The list is kept up to date while other channels are open, so it knows best what is unread.
+  const listed = useChannelList().data?.items.find(one => one.id === channelId)
+  const answered = channel.isFetchedAfterMount
+  const [confirmed, setConfirmed] = useState(false)
+  if (!confirmed && answered && channel.isSuccess) setConfirmed(true)
+  const held = confirmed ? channel.data : (listed ?? channel.data)
+
+  // A private channel is not drawn until the server says it is still open to this person. Its
+  // messages are asked for meanwhile, and the server checks that request the same way.
+  const waiting = held?.kind === 'private' && !confirmed ? held : undefined
+  const [params] = useSearchParams()
+  const direct = params.get('message') === null
+  useEffect(() => {
+    if (!waiting || !direct) return
+    const at = openingAt(waiting)
+    dropUnlessOpensAt(client, waiting.id, null, at)
+    void loadAhead(client, waiting.id, at)
+  }, [client, waiting, direct])
 
   // One plain state for a channel that is absent, never allowed or no longer allowed.
-  if (channel.data === null || (channel.data?.withEcho && !echoOn)) return <NotThere />
+  if (channel.data === null || (held?.withEcho && !echoOn)) return <NotThere />
 
-  // Never drawn from the cache: the server first says it is still open, and what in it is unread.
-  if (channel.data && channel.isFetchedAfterMount)
-    return <OpenChannel key={channelId} channel={channel.data} />
+  if (held && !waiting) return <OpenChannel key={channelId} channel={held} />
 
   return (
     <>

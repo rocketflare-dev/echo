@@ -20,7 +20,7 @@ export default function ChannelsPage() {
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-[color:var(--surface-panel)]">
       {channelId ? (
-        <ChannelView channelId={channelId} />
+        <ChannelView key={channelId} channelId={channelId} />
       ) : View ? (
         <View />
       ) : withUser ? (

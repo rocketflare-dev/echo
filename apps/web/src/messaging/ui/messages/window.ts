@@ -23,6 +23,17 @@ export const messagesOf = (data: MessageWindow | undefined): Message[] =>
 export const holdsNewest = (data: MessageWindow | undefined): boolean =>
   data?.pages.at(-1)?.hasNewer === false
 
+/**
+ * Whether a window kept from an earlier visit can be opened at `param`: it reaches the newest
+ * message, or holds the place asked for. The changes since are folded in after.
+ */
+export function opensAt(data: MessageWindow, param: PageParam): boolean {
+  const { around } = param
+  if (around === undefined) return holdsNewest(data)
+  const held = messagesOf(data)
+  return (held[0]?.seq ?? Infinity) <= around && around <= (held.at(-1)?.seq ?? 0)
+}
+
 /** The `rev` to ask for changes from: the oldest among the pages, so nothing is skipped. */
 export const revOf = (data: MessageWindow): number => Math.min(...data.pages.map(page => page.rev))
 

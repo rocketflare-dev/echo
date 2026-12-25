@@ -29,7 +29,9 @@ export function useEchoConversation() {
         throw error
       }
     },
-    gcTime: 0,
+    // Its id never changes, so a second visit goes straight there. Off is asked about every time.
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnMount: query => (query.state.data ? false : 'always'),
     retry: false,
   })
 }
