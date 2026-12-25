@@ -18,7 +18,7 @@
  */
 
 import { SEARCH_KNOWLEDGE_TOOL } from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
-import { messages } from '@rocketflare/kit-ai/schema'
+import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import type { ToolCallRecord } from '@rocketflare/kit-contracts/ai/chat'
 import type {
   EvalCase,
@@ -38,6 +38,7 @@ import type {
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { isMembersOnlyDomain } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
 import type { AgentsDatabase } from '../internal/database'
@@ -124,6 +125,7 @@ async function feedbackFor(
 async function caseFromMessage(
   db: AgentsDatabase,
   tenantId: string,
+  readerId: string,
   messageId: string
 ): Promise<EvalCase> {
   const answer = await db.query.messages.findFirst({
@@ -133,7 +135,18 @@ async function caseFromMessage(
       eq(messages.role, 'assistant')
     ),
   })
-  if (!answer) throw new NotFoundError('Message not found', 'message_not_found')
+  // App edit (Echo): an answer quotes what its asker may read, so only they may export it.
+  const own =
+    answer &&
+    (await db.query.conversations.findFirst({
+      columns: { id: true },
+      where: and(
+        eq(conversations.tenantId, tenantId),
+        eq(conversations.id, answer.conversationId),
+        eq(conversations.userId, readerId)
+      ),
+    }))
+  if (!answer || !own) throw new NotFoundError('Message not found', 'message_not_found')
   const earlier = await db
     .select({ role: messages.role, content: messages.content })
     .from(messages)
@@ -180,11 +193,19 @@ async function caseFromMessage(
   })
 }
 
-async function caseFromRun(db: AgentsDatabase, tenantId: string, runId: string): Promise<EvalCase> {
+async function caseFromRun(
+  db: AgentsDatabase,
+  tenantId: string,
+  readerId: string,
+  runId: string
+): Promise<EvalCase> {
   const run = await db.query.agentRuns.findFirst({
     where: and(eq(agentRuns.tenantId, tenantId), eq(agentRuns.id, runId)),
   })
-  if (!run) throw new NotFoundError('Agent run not found', 'agent_run_not_found')
+  // App edit (Echo): as `canSeeRun`, a members-only unit's run is its requester's alone.
+  if (!run || (isMembersOnlyDomain(run.domain) && run.requestedByUserId !== readerId)) {
+    throw new NotFoundError('Agent run not found', 'agent_run_not_found')
+  }
   const events = await db
     .select({ type: agentRunEvents.type, data: agentRunEvents.data })
     .from(agentRunEvents)
@@ -237,10 +258,11 @@ function hasChat(units: readonly CoreUnit[] | undefined): boolean {
 function exportEvalCase(
   db: AgentsDatabase,
   tenantId: string,
+  readerId: string,
   query: EvalExportQuery
 ): Promise<EvalCase> {
-  if (query.messageId) return caseFromMessage(db, tenantId, query.messageId)
-  return caseFromRun(db, tenantId, query.runId as string)
+  if (query.messageId) return caseFromMessage(db, tenantId, readerId, query.messageId)
+  return caseFromRun(db, tenantId, readerId, query.runId as string)
 }
 
 /**
@@ -251,7 +273,7 @@ export async function exportEvalCaseAs(
   deps: {
     db: AgentsDatabase
     tenantId: string
-    auth: Pick<AuthContext, 'ability' | 'actor'>
+    auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
     /** The app's units (`unitsOf(c)`): without the chat unit a message id is a 404. */
     units?: readonly CoreUnit[]
   },
@@ -261,6 +283,6 @@ export async function exportEvalCaseAs(
   if (query.messageId && !hasChat(deps.units)) {
     throw new NotFoundError('Message not found', 'message_not_found')
   }
-  const evalCase = await exportEvalCase(deps.db, deps.tenantId, query)
+  const evalCase = await exportEvalCase(deps.db, deps.tenantId, deps.auth.user.id, query)
   return evalExportResponseSchema.parse({ case: evalCase, containsTenantData: true })
 }

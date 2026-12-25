@@ -26,6 +26,10 @@ import { holdsIn, seesAllRows } from '@rocketflare/kit-core/http/middleware/inte
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import {
+  inMembersOnlyDomain,
+  isMembersOnlyDomain,
+} from '@rocketflare/kit-core/permissions/internal/access-sql'
+import {
   rulesToSql,
   type SubjectColumns,
 } from '@rocketflare/kit-core/permissions/internal/rules-sql'
@@ -35,7 +39,7 @@ import {
   roleProperties,
   rolesThatCan,
 } from '@rocketflare/kit-core/permissions/roles'
-import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, not, or, type SQL, sql } from 'drizzle-orm'
 import type { AgentDirectory } from '../../definition'
 import { agentRuns } from '../../schema'
 
@@ -91,6 +95,7 @@ export function adminUnitsOf(auth: RunViewer): string[] {
  * request's ability is compiled on the tenant role, and a grant raises the role in one unit only.
  */
 function runAdminIn(auth: RunViewer, unit: string | undefined): boolean {
+  if (unit !== undefined && isMembersOnlyDomain(unit)) return false
   return seesAllRows(auth, unit) && holdsIn(auth, unit, 'update', 'AgentRun')
 }
 
@@ -137,8 +142,13 @@ function groupVisible(auth: RunViewer, run: { domain: string; visibility?: strin
   return run.visibility !== 'groups' || (auth.grantedDomains ?? []).includes(run.domain)
 }
 
-/** Whether the matrix lets this caller `action` this run (the instance, in the caller's tenant). */
+/**
+ * Whether the matrix lets this caller `action` this run (the instance, in the caller's tenant).
+ * App edit (Echo): a members-only unit's run holds what its requester could read, so whatever the
+ * role it is theirs alone, and nobody administers it (`runAdminIn`).
+ */
 function matrixAllows(auth: RunCaller, action: Actions, run: RunRow): boolean {
+  if (isMembersOnlyDomain(run.domain) && run.requestedByUserId !== auth.user.id) return false
   return auth.ability.can(action, tenantInstance('AgentRun', run, auth.tenantId))
 }
 
@@ -164,11 +174,15 @@ export function canActOnRun(auth: RunCaller, run: RunRow): boolean {
 /**
  * {@link canSeeRun} as SQL over `agent_runs`, ANDed with the tenant predicate (never replacing
  * it): the matrix's `read AgentRun` rules translated (`rulesToSql`) and the `groups` rule, or a
- * run of a unit the viewer administers. `undefined` for a tenant admin-level viewer, who sees
- * every run.
+ * run of a unit the viewer administers. A tenant admin-level viewer sees every run but a
+ * members-only unit's, which only its requester sees.
  */
 export function visibleRunsSql(auth: RunCaller): SQL | undefined {
-  if (isTenantRunAdmin(auth)) return undefined
+  const ownIfMembersOnly = or(
+    not(inMembersOnlyDomain(sql`${agentRuns.domain}`)),
+    eq(agentRuns.requestedByUserId, auth.user.id)
+  )
+  if (isTenantRunAdmin(auth)) return ownIfMembersOnly
   const granted = [...(auth.grantedDomains ?? [])]
   const own = and(
     rulesToSql(auth.ability, 'read', 'AgentRun', AGENT_RUN_COLUMNS),
@@ -177,7 +191,7 @@ export function visibleRunsSql(auth: RunCaller): SQL | undefined {
       : eq(agentRuns.visibility, 'tenant')
   )
   const units = adminUnitsOf(auth)
-  return units.length ? or(own, inArray(agentRuns.domain, units)) : own
+  return and(ownIfMembersOnly, units.length ? or(own, inArray(agentRuns.domain, units)) : own)
 }
 
 export type { AgentDirectory } from '../../definition'

@@ -1,7 +1,8 @@
 import { XMarkIcon } from '@heroicons/react/24/outline'
-import { Avatar, SearchInput, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
+import { SearchInput, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
 import type { Person } from '@rocketflare/shared/channels/index'
 import { useState } from 'react'
+import { PersonAvatar } from '../people/PersonAvatar'
 import { usePeople } from './hooks/useChannels'
 import { avatarOf, personName } from './names'
 
@@ -77,7 +78,7 @@ export function PeoplePicker({
                   disabled={full && !chosenIds.has(p.id)}
                   onChange={() => toggle(p)}
                 />
-                <Avatar person={avatarOf(p)} size="sm" />
+                <PersonAvatar person={avatarOf(p)} size="sm" />
                 <span className="min-w-0 flex-1 truncate">{personName(p)}</span>
               </label>
             </li>

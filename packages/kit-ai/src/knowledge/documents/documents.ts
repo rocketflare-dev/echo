@@ -58,6 +58,7 @@ import {
   resolveRequestedVisibility,
   setGroupsOn,
 } from '@rocketflare/kit-core/permissions/internal/access'
+import { isMembersOnlyDomain } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
@@ -76,7 +77,7 @@ import type { AiKnowledgeDatabase } from '../internal/database'
 import { searchKnowledgeChunks } from '../internal/retrieval'
 import { type DocumentRow, documents } from '../tables/documents'
 import { listDocumentPassages, readDocumentCard, readDocumentWindow } from './document-content'
-import { documentVisibility, visibleDocuments } from './document-visibility'
+import { documentVisibility, libraryScopeOf, visibleDocuments } from './document-visibility'
 import { ingestText, toDocument } from './ingest'
 import {
   countVisibleWithoutContext,
@@ -122,6 +123,13 @@ async function findVisibleDocument(
   })
   if (!row) throw new NotFoundError('Document not found')
   return row
+}
+
+/** App edit (Echo): only its unit's own code shares or deletes a members-only document. */
+function refuseMembersOnly(row: DocumentRow): void {
+  if (isMembersOnlyDomain(row.domain)) {
+    throw new ForbiddenError('This document follows the conversation it came from', 'unit_document')
+  }
 }
 
 /** The groups one document is shared with — the list batches this instead. */
@@ -212,7 +220,7 @@ export async function listDocuments(
   const { limit, offset } = pageWindow(query)
   const where = and(
     eq(documents.tenantId, tenantId),
-    visibleDocuments(accessScopeOf(auth)),
+    visibleDocuments(libraryScopeOf(auth)),
     query.status ? eq(documents.status, query.status) : undefined
   )
   const [rows, [total]] = await Promise.all([
@@ -250,7 +258,7 @@ export async function searchDocuments(
 ): Promise<SearchResponse> {
   const { db, cfg, platform, auth, defer } = deps
   assertCan(auth.ability, 'read', 'Document')
-  const { hits, lexical } = await searchKnowledgeChunks(db, cfg, platform, accessScopeOf(auth), {
+  const { hits, lexical } = await searchKnowledgeChunks(db, cfg, platform, libraryScopeOf(auth), {
     ...request,
     defer,
   })
@@ -271,7 +279,7 @@ export async function searchDocuments(
 export async function documentFacets(scope: DocumentAiDeps): Promise<DocumentFacets> {
   const { db, cfg, platform, tenantId, auth } = scope
   assertCan(auth.ability, 'read', 'Document')
-  const access = accessScopeOf(auth)
+  const access = libraryScopeOf(auth)
   const where = and(
     eq(documents.tenantId, tenantId),
     visibleDocuments(access),
@@ -398,7 +406,7 @@ export async function getDocumentCard(
 export async function documentsHealthFor(deps: DocumentAiDeps): Promise<DocumentsHealth> {
   const { db, cfg, platform, tenantId, auth } = deps
   assertCan(auth.ability, 'manage', 'Document')
-  return documentsHealth(db, cfg, platform, tenantId)
+  return documentsHealth(db, cfg, platform, tenantId, visibleDocuments(libraryScopeOf(auth)))
 }
 
 /**
@@ -414,8 +422,10 @@ export async function requestReembed(
   assertCan(auth.ability, 'manage', 'Document')
   const model = await resolveEmbeddingsModel(db, cfg, platform, tenantId)
   if (!model) throw new AiNotConfiguredError('embeddings')
-  const health = await documentsHealth(db, cfg, platform, tenantId)
-  const enqueued = health.staleEmbeddings > 0
+  const enqueued = (await documentsHealth(db, cfg, platform, tenantId)).staleEmbeddings > 0
+  // App edit (Echo): every document is rebuilt; the answer counts those this page shows.
+  const shown = visibleDocuments(libraryScopeOf(auth))
+  const health = await documentsHealth(db, cfg, platform, tenantId, shown)
   if (enqueued) await enqueueReembed(jobs, tenantId, model)
   if (enqueued)
     defer(() =>
@@ -496,6 +506,7 @@ export async function deleteDocument(
   assertCan(auth.ability, 'read', 'Document')
   const id = requireUuid(documentId, 'id')
   const row = await findVisibleDocument(db, accessScopeOf(auth), id)
+  refuseMembersOnly(row)
   if (!auth.ability.can('delete', tenantInstance('Document', row, auth.tenantId))) {
     throw new ForbiddenError('You can only delete documents you added')
   }
@@ -586,6 +597,7 @@ export async function setDocumentVisibility(
   const scope = accessScopeOf(auth)
   const id = requireUuid(documentId, 'id')
   const row = await findVisibleDocument(db, scope, id)
+  refuseMembersOnly(row)
   if (!auth.ability.can('update', tenantInstance('Document', row, auth.tenantId))) {
     throw new ForbiddenError('You can only change the visibility of documents you added')
   }

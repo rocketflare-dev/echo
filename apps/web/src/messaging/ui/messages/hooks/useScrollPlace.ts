@@ -26,21 +26,33 @@ export function useScrollPlace({
   const ref = useRef<HTMLDivElement>(null)
   const landed = useRef(false)
   /** The first row on screen, and how far below the top edge it starts. */
-  const anchor = useRef<{ key: string; delta: number }>(null)
+  const anchor = useRef<{ key: string; delta: number; height: number }>(null)
+  /** Where a resize put the list. Until the reader scrolls from there, their row stays the anchor. */
+  const held = useRef<number>(null)
+  /** The width the anchor was taken at: at another one, a scroll is the browser's, not the reader's. */
+  const width = useRef<number>(null)
   const [following, setFollowing] = useState(true)
 
   const measure = useCallback(() => {
     const el = ref.current
     // Hidden behind a thread on a phone: nothing in it is being seen.
     if (!el || !landed.current || el.checkVisibility?.() === false) return
-    atBottom.current =
-      newestLoaded && el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_SLACK
-    setFollowing(atBottom.current)
     const rows = [...rowsOf(el)]
-    const first = rows.find(row => row.offsetTop + row.offsetHeight > el.scrollTop)
-    anchor.current = first
-      ? { key: first.dataset.row as string, delta: first.offsetTop - el.scrollTop }
-      : null
+    width.current ??= el.clientWidth
+    if (el.scrollTop !== held.current && el.clientWidth === width.current) {
+      held.current = null
+      atBottom.current =
+        newestLoaded && el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_SLACK
+      setFollowing(atBottom.current)
+      const first = rows.find(row => row.offsetTop + row.offsetHeight > el.scrollTop)
+      anchor.current = first
+        ? {
+            key: first.dataset.row as string,
+            delta: first.offsetTop - el.scrollTop,
+            height: first.offsetHeight,
+          }
+        : null
+    }
     const bottom = el.getBoundingClientRect().bottom
     for (let i = rows.length - 1; i >= 0; i--) {
       const row = rows[i] as HTMLElement
@@ -70,18 +82,31 @@ export function useScrollPlace({
     measure()
   }, [content, loaded, measure])
 
-  // The list shrinks when the box grows or a line shows above it: stay at the bottom.
+  // The list changes size when the box grows, or the thread beside it is dragged: stay at the bottom,
+  // or on the row being read.
   useEffect(() => {
     const el = ref.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
-      if (landed.current && atBottom.current) el.scrollTop = el.scrollHeight
+      if (!landed.current || el.clientHeight === 0) return
+      width.current = el.clientWidth
+      if (atBottom.current) el.scrollTop = el.scrollHeight
+      else if (anchor.current) {
+        const { key, delta, height } = anchor.current
+        const row = [...rowsOf(el)].find(one => one.dataset.row === key)
+        if (!row) return
+        // A row cut by the top edge wraps anew: keep the same part of it there.
+        const rewrapped = delta < 0 && height > 0 ? row.offsetHeight / height : 1
+        el.scrollTop = row.offsetTop - delta * rewrapped
+        held.current = el.scrollTop
+      }
     })
     observer.observe(el)
     return () => observer.disconnect()
   }, [atBottom])
 
   const toBottom = useCallback(() => {
+    held.current = null
     atBottom.current = true
     setFollowing(true)
     const el = ref.current
@@ -93,6 +118,7 @@ export function useScrollPlace({
     const el = ref.current
     const target = el?.querySelector<HTMLElement>('[data-target]')
     if (!el || !target) return
+    held.current = null
     el.scrollTop = target.offsetTop
     measure()
   }, [measure])

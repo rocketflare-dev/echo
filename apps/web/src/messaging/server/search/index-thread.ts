@@ -1,0 +1,172 @@
+/**
+ * One thread as one document of the knowledge index, or none when nothing in it is left.
+ *
+ * Runs of one thread take turns (an advisory lock held to the commit), and each reads the thread
+ * after taking its turn, so a slow run cannot put old text over new. The document, and the mark's
+ * removal, commit together. Sending never waits for a run: the lock is not on the message's row.
+ *
+ * With no embeddings provider, or while one fails, the thread stays marked and has no document: the
+ * message search reads marked threads itself (`find-messages.ts`).
+ */
+import { tenantDatabase, transaction } from '@rocketflare/kit-sdk/db'
+import { ApiError } from '@rocketflare/kit-sdk/errors'
+import { type JobHandler, jobCtx } from '@rocketflare/kit-sdk/jobs'
+import { deleteIngestedDocument, ingestDocument } from '@rocketflare/kit-sdk/knowledge'
+import { tenants } from '@rocketflare/kit-sdk/schema-symbols'
+import type { PluginContext } from '@rocketflare/kit-sdk/types'
+import {
+  type INDEX_THREAD_JOB,
+  type IndexThreadPayload,
+  MESSAGING_ID,
+} from '@rocketflare/shared/messaging/index'
+import { threadSource } from '@rocketflare/shared/search/index'
+import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { messagingChannels, messagingMessages } from '../../db/schema'
+import { ensureAccessGroup } from '../access-group'
+import { type Db, inChannel } from '../store'
+import { plainText } from './text'
+
+type Jobs = NonNullable<PluginContext['platform']['jobs']>
+type HeldJob = Parameters<Jobs['sendBatch']>[0] extends Iterable<infer Job> ? Job : never
+
+/** `waiting`: a long thread the kit's own job finishes indexing; the next sweep clears its mark. */
+export type IndexOutcome = 'indexed' | 'removed' | 'current' | 'waiting' | 'no_embeddings'
+
+const takeTurn = (tx: Db, rootId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${rootId}, 0))`)
+
+/** The mark on a thread; `undefined` when there is no such thread. */
+async function dueRev(db: Db, tenantId: string, { channelId, rootId }: IndexThreadPayload) {
+  const [root] = await db
+    .select({ due: messagingMessages.indexDueRev })
+    .from(messagingMessages)
+    .where(
+      and(
+        inChannel(tenantId, channelId),
+        eq(messagingMessages.id, rootId),
+        isNull(messagingMessages.rootId)
+      )
+    )
+  return root?.due
+}
+
+/** What the thread says now, oldest first, without what was deleted. */
+async function threadText(db: Db, tenantId: string, { channelId, rootId }: IndexThreadPayload) {
+  const m = messagingMessages
+  const said = await db
+    .select({ body: m.body })
+    .from(m)
+    .where(
+      and(
+        inChannel(tenantId, channelId),
+        or(eq(m.id, rootId), eq(m.rootId, rootId)),
+        isNull(m.deletedAt)
+      )
+    )
+    .orderBy(asc(isNotNull(m.rootId)), asc(m.seq))
+  const bodies = said.map(message => message.body)
+  const asText = await plainText(db, tenantId, bodies)
+  return bodies.map(asText).filter(Boolean).join('\n\n')
+}
+
+export async function indexThread(
+  ctx: PluginContext,
+  tenantId: string,
+  thread: IndexThreadPayload
+): Promise<IndexOutcome> {
+  const { channelId, rootId } = thread
+  const document = { tenantId, source: threadSource(channelId), externalId: rootId }
+  if ((await dueRev(ctx.db, tenantId, thread)) == null) return 'current'
+  const [channel] = await ctx.db
+    .select({ kind: messagingChannels.kind, name: messagingChannels.name })
+    .from(messagingChannels)
+    .where(and(eq(messagingChannels.tenantId, tenantId), eq(messagingChannels.id, channelId)))
+  if (!channel) return 'current'
+  // Only a public channel is named: a title is shown wherever the kit lists documents.
+  const shared =
+    channel.kind === 'public'
+      ? { title: `#${channel.name}`, visibility: 'tenant' as const }
+      : {
+          title: channel.kind === 'dm' ? 'Direct message' : 'Private channel',
+          visibility: 'groups' as const,
+          groupIds: [await transaction(ctx.db, tx => ensureAccessGroup(tx, tenantId, channelId))],
+        }
+
+  // Jobs the kit queues while indexing wait for the commit: they read what it writes.
+  const held: HeldJob[] = []
+  const { jobs } = ctx.platform
+  const holding: Jobs | null = jobs && {
+    contracts: jobs.contracts,
+    send: async (body, options) => {
+      held.push({ body, ...options })
+      return body
+    },
+    sendBatch: async messages => {
+      const batch = [...messages]
+      held.push(...batch)
+      return batch.map(message => message.body)
+    },
+  }
+
+  try {
+    const outcome = await transaction(ctx.db, async (tx): Promise<IndexOutcome> => {
+      const inside = { ...ctx, db: tx, platform: { ...ctx.platform, jobs: holding } }
+      await takeTurn(tx, rootId)
+      const due = await dueRev(tx, tenantId, thread)
+      if (due == null) return 'current'
+      const text = await threadText(tx, tenantId, thread)
+      if (text) {
+        const { status } = await ingestDocument(inside, {
+          ...document,
+          ...shared,
+          userId: null,
+          text,
+          domain: MESSAGING_ID,
+        })
+        if (status === 'failed') throw new Error('messaging: a thread could not be embedded')
+        if (status === 'pending') return 'waiting'
+      } else {
+        await deleteIngestedDocument(inside, document)
+      }
+      // Changed again since it was read: still marked, and that change has a job of its own.
+      await tx
+        .update(messagingMessages)
+        .set({ indexDueRev: null })
+        .where(
+          and(
+            inChannel(tenantId, channelId),
+            eq(messagingMessages.id, rootId),
+            eq(messagingMessages.indexDueRev, due)
+          )
+        )
+      return text ? 'indexed' : 'removed'
+    })
+    if (held.length) await jobs?.sendBatch(held)
+    return outcome
+  } catch (err) {
+    // The old document may hold what was since deleted or edited, so it does not stay.
+    await transaction(ctx.db, async tx => {
+      await takeTurn(tx, rootId)
+      if ((await dueRev(tx, tenantId, thread)) != null)
+        await deleteIngestedDocument({ ...ctx, db: tx }, document)
+    })
+    if (err instanceof ApiError && err.code === 'ai_not_configured') return 'no_embeddings'
+    throw err
+  }
+}
+
+/** The payload names no workspace, so the channel says which: every query after is that one's. */
+export const handleIndexThread: JobHandler<typeof INDEX_THREAD_JOB> = async (job, raw) => {
+  const ctx = jobCtx(raw)
+  const [channel] = await ctx.db
+    .select({ tenantId: messagingChannels.tenantId })
+    .from(messagingChannels)
+    .innerJoin(
+      tenants,
+      and(eq(tenants.id, messagingChannels.tenantId), eq(tenants.status, 'active'))
+    )
+    .where(eq(messagingChannels.id, job.payload.channelId))
+  if (!channel) return
+  const { tenantId } = channel
+  await indexThread({ ...ctx, db: tenantDatabase(ctx.db, tenantId) }, tenantId, job.payload)
+}

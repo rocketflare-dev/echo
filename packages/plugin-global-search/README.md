@@ -135,7 +135,7 @@ ids are unique and each `kind` belongs to one provider. `href` is an in-app path
 `searchKnowledge`. A hybrid provider may set `halves` and a `weight` (0.5 for a hit only the
 dense half found) and call `reportSemantic`. Snippets carrying `Label: value` fields declare
 `snippetLabels`. A unit that also indexes its records into the knowledge base (so chat and agents
-find them) names those `documents.source` values in `claimsSources` (`['my-plugin:ticket']`): the
+find them) names those `documents.source` values in `claimsSources` (`['my-plugin:ticket']`, or `['my-plugin:']` for every source that starts so): the
 built-in documents provider then leaves those documents out, so the record is found once, as the
 record (`claimedSources(ctx)` in `./public` reads the union). A registration that does not parse is refused loudly: the route answers 500 and
 the log names the contributing units; the scaffold's route test fails the host's gate first. Match

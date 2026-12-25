@@ -117,12 +117,28 @@ function ownerOf(
   return found.owner ?? null
 }
 
+/** `attachment`, naming the file; a name outside printable ASCII also goes as `filename*`. */
+function attachmentOf(filename: string): string {
+  if (/^[ -~]*$/.test(filename)) return `attachment; filename="${filename.replace(/"/g, '')}"`
+  const ascii = filename.replace(/[^ -~]/g, '_').replace(/["\\]/g, '')
+  const utf8 = new TextDecoder().decode(new TextEncoder().encode(filename))
+  const encoded = encodeURIComponent(utf8).replace(
+    /['()*]/g,
+    c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  )
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`
+}
+
 /** The headers a stored object is served with — the inline/attachment rule lives here. */
 function fileResponseHeaders(
   row: Pick<FileRow, 'contentType' | 'filename'>,
-  object: { etag: string; size: number }
+  object: { etag: string; size: number },
+  revalidate: boolean
 ): Pick<FileDownload, 'cacheHeaders' | 'headers'> {
-  const cacheHeaders = { 'Cache-Control': 'private, max-age=3600', ETag: object.etag }
+  // A file of a unit's record stops being readable the moment the record says so, so the browser
+  // asks every time: the check runs before the 304.
+  const cacheControl = revalidate ? 'private, no-cache' : 'private, max-age=3600'
+  const cacheHeaders = { 'Cache-Control': cacheControl, ETag: object.etag }
   return {
     cacheHeaders,
     headers: {
@@ -134,7 +150,7 @@ function fileResponseHeaders(
       // own viewer, which does not run the file's script in this document's context.
       'Content-Disposition': isInlineMimeType(row.contentType)
         ? 'inline'
-        : `attachment; filename="${row.filename.replace(/"/g, '')}"`,
+        : attachmentOf(row.filename),
     },
   }
 }
@@ -172,7 +188,8 @@ export async function openFile(
     body: object.body,
     etag: object.etag,
     embeddable: isEmbeddableMimeType(row.contentType),
-    ...fileResponseHeaders(row, object),
+    // A unit target's scope is `<unitId>.<name>`; the kit's own have no dot.
+    ...fileResponseHeaders(row, object, Boolean(owner) && row.scope.includes('.')),
   }
 }
 

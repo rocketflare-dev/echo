@@ -27,6 +27,21 @@ rules for the screens (`DESIGN.md`). Read it before building.
   writes the membership and holds every refusal; `sign-in/{magic-link,oauth}-sign-in.ts`, `identity/admission.ts`,
   `admin/internal/admin.ts` and `org/internal/tenant-creation.ts` call it. Pinned in
   `apps/web/tests/joining/api/joining.test.ts`
+- `packages/kit-core/src/files/files.ts` is edited: a file that belongs to a unit's record is served `private, no-cache`,
+  so a deleted one stops opening at once, and a name that is not ASCII goes in `filename*`. Pinned in
+  `apps/web/tests/messaging/api/files.test.ts`
+- **Private conversations in the knowledge index** (`docs/design/02-shape.md`) are kit edits, marked `App edit (Echo)`
+  and pinned in `apps/web/tests/messaging/api/private-index.test.ts`. `messaging` is a members-only unit: admin rights and
+  ownership open nothing in it, and a reader's current membership is asked of the database on every read
+  - kit-core `permissions/internal/access-sql.ts` holds the rule. `org/internal/groups.ts` and
+    `identity/sessions/internal/sessions.ts` hide group types named `system:…` from every list, session and write
+  - kit-ai `knowledge/documents/{document-visibility,documents,reindex}.ts` and `knowledge/home-knowledge.ts` apply it, and
+    leave conversations out of the Documents and Search pages, their counts and Home. `knowledge/facts/internal/extract.ts`
+    reads no facts from them. kit-ai's own `retrieval-reads.test.ts` counts one more round trip for an admin's search
+  - kit-agents `runs/internal/visibility.ts` and `evals/evals.ts`: a run in `messaging` is its requester's alone, and only
+    the asker may export an assistant answer
+- `packages/plugin-global-search` is edited: a claimed source ending in `:` matches as a prefix, so threads are found as
+  messages and never as documents. Pinned in `apps/web/tests/messaging/api/search.test.ts`
 
 The kit's guidance is `KIT.md`, imported above; an agent that does not follow `@` imports reads
 it first. This file is the app's own: what the app is, its domains, its ports, and where it differs

@@ -159,6 +159,7 @@ export interface SearchProviderOf<Ctx = SearchProviderCtxOf> {
   /**
    * Knowledge-base `documents.source` values this provider shows as its own records: a ticket
    * indexed into knowledge as `tickets:ticket` is found as the ticket, never as a document copy.
+   * A value ending in ':' claims every source that starts with it (`tickets:`, all of a unit's).
    * The built-in documents provider (⌘K and the Search page) leaves those documents out; the
    * knowledge copy stays for chat and agents. At most 50, each 1 to 200 characters.
    */

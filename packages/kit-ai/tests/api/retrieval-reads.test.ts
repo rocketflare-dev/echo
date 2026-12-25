@@ -43,7 +43,7 @@ if (ai) {
 const cfg = loadConfig(env)
 
 describe('searchChunks', () => {
-  it('reads what needs no vector alongside the embedding: three round trips in all', async () => {
+  it('reads what needs no vector alongside the embedding: four round trips in all', async () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     for (const [title, text] of [
       ['Volcanoes', 'A volcano erupts lava. Volcano monitoring matters.'],
@@ -72,6 +72,8 @@ describe('searchChunks', () => {
       await handle.close()
     }
     // The configs, the terms check and the lexical leg; the dense leg; the passages and usage.
-    expect(roundTrips(timeline)).toBe(3)
+    // App edit (Echo): an admin's search is filtered too (a members-only unit's documents), so its dense
+    // leg is a transaction that sets the scan mode first: one more.
+    expect(roundTrips(timeline)).toBe(4)
   })
 })

@@ -29,9 +29,7 @@ export function ReactionChips({
           <button
             key={reaction.emoji}
             type="button"
-            className={`btn btn-xs gap-1 tabular-nums pointer-coarse:min-h-11 ${
-              reaction.mine ? 'btn-outline btn-primary' : ''
-            }`}
+            className="reaction btn btn-xs gap-1 tabular-nums pointer-coarse:min-h-11"
             aria-pressed={reaction.mine}
             aria-disabled={!canReact || undefined}
             aria-label={`${reaction.emoji} ${reaction.count}: ${who}`}

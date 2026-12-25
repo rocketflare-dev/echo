@@ -4,6 +4,7 @@
  * cache, so it outlasts a move to another channel and is dropped with the session.
  */
 import { ApiError, api } from '@rocketflare/kit-sdk/ui-kit'
+import type { MessageFile } from '@rocketflare/shared/files/index'
 import { sentMessageSchema } from '@rocketflare/shared/messages/index'
 import { MESSAGING_MESSAGES_ENTITY } from '@rocketflare/shared/messaging/index'
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -19,6 +20,8 @@ export interface Unsent {
   body: string
   /** The names to show them by meanwhile. */
   mentions: Named[]
+  /** Already uploaded; a retry names the same ones. */
+  files?: MessageFile[]
   createdAt: Date
   failed: boolean
   /** Why it was refused, when the server has something the sender can act on. */
@@ -114,6 +117,7 @@ function deliver(
 /** Never rejects. Not tied to a component: the answer lands even after the reader has moved on. */
 async function post(client: QueryClient, channelId: string, rootId: string | null, unsent: Unsent) {
   const { clientId, body } = unsent
+  const fileIds = unsent.files?.map(file => file.id)
   const mark = (failed: boolean, reason?: string) =>
     update(client, channelId, rootId, all =>
       all.map(one => (one.clientId === clientId ? { ...one, failed, reason } : one))
@@ -122,7 +126,7 @@ async function post(client: QueryClient, channelId: string, rootId: string | nul
   try {
     const message = await api.post(
       `${channelUrl(channelId)}/messages`,
-      { clientId, body, ...(rootId && { rootId }) },
+      { clientId, body, ...(rootId && { rootId }), ...(fileIds?.length ? { fileIds } : {}) },
       // It is marked "Not sent" where it stands.
       { schema: sentMessageSchema, showErrorToast: false }
     )
@@ -145,8 +149,9 @@ export function useOutbox(channelId: string, rootId: string | null) {
   const unsent = useKept(keptKey('outbox', channelId, rootId), NOTHING_UNSENT)
 
   const send = useCallback(
-    (body: string, mentions: Named[]) => {
+    (body: string, mentions: Named[], files: MessageFile[] = []) => {
       const one = {
+        files,
         clientId: crypto.randomUUID(),
         body,
         mentions,

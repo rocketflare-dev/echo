@@ -25,6 +25,7 @@ import { and, asc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingMessages, messagingReactions } from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
 import { toMessage, toMessages } from '../extras'
+import { attachFiles, deleteBytes, removeFiles } from '../files/service'
 import {
   addMentions,
   editMentions,
@@ -39,6 +40,7 @@ import {
   nudgeThread,
   nudgeThreadsOf,
 } from '../nudges'
+import { markThreadDue, queueThread } from '../search/mark'
 import {
   cutPage,
   type Db,
@@ -93,7 +95,7 @@ async function takeReply(tx: Db, ctx: RequestCtx, channelId: string, rootId: str
 /** `created: false`: a retry, answered with the message the first try saved. */
 export async function sendMessage(
   ctx: RequestCtx,
-  { clientId, body, rootId }: SendMessage
+  { clientId, body, rootId, fileIds }: SendMessage
 ): Promise<{ message: SentMessage; created: boolean }> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const channelId = ctx.uuid('id')
@@ -135,6 +137,8 @@ export async function sendMessage(
       })
       .returning({ id: messagingMessages.id })
     if (!row) throw new Error('sendMessage: insert returned no row')
+    await markThreadDue(tx, ctx, channelId, root?.id ?? row.id, rev)
+    if (fileIds?.length) await attachFiles(tx, ctx, channelId, row.id, fileIds)
     const mentions = await addMentions(
       tx,
       ctx,
@@ -160,6 +164,7 @@ export async function sendMessage(
 
   if (sent.created) {
     const root = sent.message.rootId
+    queueThread(ctx, channelId, root ?? sent.message.id)
     await nudgeMessages(ctx, sent.channel, { list: !root })
     nudgeMentioned(ctx, sent.mentions.reached)
     if (root) await nudgeThread(ctx, root)
@@ -187,6 +192,7 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
       .set({ body, rev, editedAt: new Date() })
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
     const { rootId, seq } = message
+    await markThreadDue(tx, ctx, channelId, rootId ?? message.id, rev)
     const mentions = await editMentions(
       tx,
       ctx,
@@ -215,6 +221,7 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
     }
   })
 
+  queueThread(ctx, channelId, edited.message.rootId ?? edited.message.id)
   await nudgeMessages(ctx, edited.channel)
   nudgeMentioned(ctx, [...edited.mentions.reached, ...edited.mentions.lost])
   // The Threads list shows the original; a reply changes it only for someone it brings in.
@@ -265,17 +272,22 @@ export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
           eq(messagingReactions.messageId, message.id)
         )
       )
+    await markThreadDue(tx, ctx, channelId, message.rootId ?? message.id, rev)
     const lost = await removeMentions(tx, ctx, channelId, message.id)
+    const keys = await removeFiles(tx, ctx, message.id)
     return {
       message: await toMessage(tx, ctx, await findMessage(tx, ctx, channelId, messageId)),
       changed: true,
       channel,
       lost,
+      keys,
       threadId: message.rootId ?? (message.lastReplySeq ? message.id : null),
     }
   })
 
   if (result.changed && result.channel) {
+    queueThread(ctx, channelId, result.message.rootId ?? result.message.id)
+    await deleteBytes(ctx, result.keys ?? [])
     await nudgeMessages(ctx, result.channel)
     nudgeMentioned(ctx, result.lost ?? [])
     if (result.threadId) await nudgeThread(ctx, result.threadId)

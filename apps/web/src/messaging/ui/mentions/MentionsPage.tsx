@@ -1,5 +1,6 @@
 import { api } from '@rocketflare/kit-sdk/ui-kit'
 import { mentionListResponseSchema } from '@rocketflare/shared/mentions/index'
+import { messageHref } from '@rocketflare/shared/search/index'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { mentionKeys } from '../query-keys'
@@ -32,10 +33,7 @@ export default function MentionsPage() {
           key={message.id}
           channel={channel}
           message={message}
-          to={`/channels/${channel.id}?${new URLSearchParams({
-            ...(message.rootId && { thread: message.rootId }),
-            message: String(message.seq),
-          })}`}
+          to={messageHref(message)}
           unread={unread}
           note={viaChannel ? 'To everyone in the channel' : undefined}
         />

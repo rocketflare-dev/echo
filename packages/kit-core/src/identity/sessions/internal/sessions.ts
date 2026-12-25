@@ -16,6 +16,7 @@ import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { hashToken } from '../../../crypto/internal/hash'
 import { randomToken } from '../../../crypto/internal/ids'
 import { type KitDatabase, rows } from '../../../db/client'
+import { isListedGroupType } from '../../../permissions/internal/access-sql'
 import type { HeldDomainGrant, StoredDomainSetting } from '../../../permissions/internal/domains'
 import { tenants, tenantUsers, type User, userSessions, users } from '../../../schema'
 import { SESSION_TTL_MS } from '../cookies'
@@ -185,7 +186,7 @@ export async function resolveSession(
       FROM group_members gm
       INNER JOIN groups gr ON gr.id = gm.group_id
       INNER JOIN group_types gt ON gt.id = gr.group_type_id
-      WHERE gm.tenant_id = m.tenant_id AND gm.user_id = u.id
+      WHERE gm.tenant_id = m.tenant_id AND gm.user_id = u.id AND ${isListedGroupType(sql`gt.name`)}
     ) g ON true
     LEFT JOIN LATERAL (
       -- Domain grants held through those groups: raw rows, folded into per-unit roles in

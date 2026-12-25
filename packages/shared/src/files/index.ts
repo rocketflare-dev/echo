@@ -12,6 +12,7 @@
  *   role: anyone else gets the 404 an absent file gives. Not yet attached, only its uploader reads it
  * - Deleting the message deletes its files for good: rows and bytes. An upload never attached is
  *   deleted after `UNSENT_FILE_HOURS`
+ * - A deleted file's link stops working at once, in a browser that has opened it before too
  * - Files are found by name. The text inside them is not indexed
  */
 import { z } from 'zod'
@@ -30,9 +31,18 @@ export const isInlineImage = (contentType: string) =>
 
 const pixels = z.number().int().min(1).max(50_000)
 
+/** As the person named it: the kit's own `files.filename` keeps ASCII letters only. */
+const fileNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .refine(name => !/[\p{Cc}/\\]/u.test(name), 'A file name has no slashes or control characters')
+
 /** `width` and `height`: an image's, read by the browser, so the list keeps its place while it loads. */
 export const messageFileFieldsSchema = z.object({
   channelId: z.uuid(),
+  name: fileNameSchema,
   width: pixels.optional(),
   height: pixels.optional(),
 })

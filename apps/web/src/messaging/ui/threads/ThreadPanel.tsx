@@ -2,10 +2,11 @@ import { ArrowLeftIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { useEffect } from 'react'
 import { ConversationPane } from '../messages/ConversationPane'
+import { ThreadResizer } from './ThreadResizer'
 
 const BUTTON = 'btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 
-/** The third column: one thread. Esc closes it; on a phone it is the screen, with a way back. */
+/** The third column: one thread. Esc closes it; where both do not fit it is the area, with a way back. */
 export function ThreadPanel({
   channel,
   rootId,
@@ -36,14 +37,12 @@ export function ThreadPanel({
   }, [])
 
   return (
-    <aside
-      aria-label="Thread"
-      className="flex min-h-0 w-full flex-col border-[color:var(--border-subtle)] md:w-80 md:shrink-0 md:border-l lg:w-96"
-    >
+    <aside aria-label="Thread" className="thread-sheet flex min-h-0 w-full flex-col">
+      <ThreadResizer />
       <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-[color:var(--border-subtle)] px-3 py-2">
         <button
           type="button"
-          className={`${BUTTON} md:hidden`}
+          className={`${BUTTON} @min-[700px]:hidden`}
           aria-label="Back to the conversation"
           onClick={onClose}
         >
@@ -52,7 +51,7 @@ export function ThreadPanel({
         <h2 className="min-w-0 flex-1 text-base font-semibold">Thread</h2>
         <button
           type="button"
-          className={`${BUTTON} max-md:hidden`}
+          className={`${BUTTON} @max-[700px]:hidden`}
           aria-label="Close thread"
           title="Close (Esc)"
           onClick={onClose}

@@ -1,13 +1,24 @@
 import { ChatBubbleLeftIcon } from '@heroicons/react/24/outline'
-import { ConfirmModal, EmptyState, SkeletonRows, useAuth } from '@rocketflare/kit-sdk/ui-kit'
+import {
+  ConfirmModal,
+  EmptyState,
+  formatDate,
+  SkeletonRows,
+  useAuth,
+} from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import type { MessageFile } from '@rocketflare/shared/files/index'
 import type { Message } from '@rocketflare/shared/messages/index'
+import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { addFiles } from '../files/attachments'
+import { useFileDrop } from '../files/useFileDrop'
 import { plainText } from '../mentions/draft'
 import { OutsiderNotice } from '../mentions/OutsiderNotice'
 import { EmojiPicker } from '../reactions/EmojiPicker'
 import { ReactionPeople } from '../reactions/ReactionPeople'
 import { useSetReaction } from '../reactions/useReactions'
+import { useLinkedMessage } from '../search/useLinkedMessage'
 import { Composer } from './components/Composer'
 import { authorName, MessageRow, UnsentRow } from './components/MessageRow'
 import { useOutbox, useOutsiders } from './hooks/useLocalState'
@@ -34,6 +45,17 @@ export interface ConversationPaneProps {
 const GROUP_MS = 5 * 60 * 1000
 const EDGE = 200
 
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
+
+/** Names the day the messages under it were written. */
+function DayLine({ at }: { at: Date }) {
+  return (
+    <li data-day-line className="divider my-1 px-3 font-medium text-muted text-xs">
+      {formatDate(at)}
+    </li>
+  )
+}
+
 /** One person's messages within five minutes share a name and time. */
 const follows = (
   previous: { authorId: string | undefined; at: Date } | undefined,
@@ -42,6 +64,7 @@ const follows = (
 ) =>
   authorId !== undefined &&
   previous?.authorId === authorId &&
+  sameDay(previous.at, at) &&
   at.getTime() - previous.at.getTime() < GROUP_MS
 
 function useOnline() {
@@ -132,15 +155,7 @@ export function ConversationPane({
   })
   const { measure, toBottom, toTarget } = scroll
 
-  // A link to another message of the conversation that is already open.
-  const goneTo = useRef(target)
-  useEffect(() => {
-    if (!isLoaded || target === goneTo.current) return
-    goneTo.current = target
-    if (target === undefined) return
-    if (messages.some(m => m.seq === target)) requestAnimationFrame(toTarget)
-    else void loadAt({ around: target }).then(() => requestAnimationFrame(toTarget))
-  }, [isLoaded, target, messages, loadAt, toTarget])
+  const linked = useLinkedMessage({ target, messages, loaded: isLoaded, loadAt, toTarget })
 
   useEffect(() => {
     const seen = () => {
@@ -169,9 +184,9 @@ export function ConversationPane({
   }, [newestLoaded, loadNewest, toBottom])
 
   const onSend = useCallback(
-    (body: string, mentions: { id: string; name: string | null }[]) => {
+    (body: string, mentions: { id: string; name: string | null }[], files: MessageFile[]) => {
       void goToNewest()
-      send(body, mentions)
+      send(body, mentions, files)
     },
     [goToNewest, send]
   )
@@ -223,7 +238,10 @@ export function ConversationPane({
     others.length > 1
       ? `${others.length} new messages`
       : others[0]
-        ? `${authorName(others[0].author)}: ${plainText(others[0].body, others[0].mentions).slice(0, 200)}`
+        ? `${authorName(others[0].author)}: ${
+            plainText(others[0].body, others[0].mentions).slice(0, 200) ||
+            `shared ${others[0].files.map(file => file.name).join(', ')}`
+          }`
         : ''
 
   const myself = { id: me ?? '', name: user?.name ?? null, avatarUrl: user?.avatarUrl ?? null }
@@ -237,7 +255,7 @@ export function ConversationPane({
         message={message}
         grouped={grouped}
         isRoot={isRoot}
-        target={!isRoot && message.seq === target}
+        target={!isRoot && message.seq === linked.mark}
         canEdit={mine}
         canDelete={mine || moderates}
         editing={editingId === message.id}
@@ -256,8 +274,18 @@ export function ConversationPane({
   // A deleted message with no replies takes none.
   const closed = root?.deletedAt != null && !root.thread?.replyCount
 
+  const client = useQueryClient()
+  const drop = useFileDrop(channel.isMember && !closed, files =>
+    addFiles({ client, channelId: channel.id, rootId }, files)
+  )
+
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col">
+    <div className="relative flex h-full min-h-0 flex-1 flex-col" {...drop.handlers}>
+      {drop.over && (
+        <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-lg border-2 border-primary border-dashed bg-base-100/90 p-4 text-center font-medium text-sm">
+          Drop files to share {rootId ? 'in this thread' : `in ${to}`}
+        </div>
+      )}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={scroll.ref}
@@ -319,11 +347,13 @@ export function ConversationPane({
               <ol aria-label={rootId ? 'Replies' : 'Messages'}>
                 {messages.map(message => {
                   const isNewFrom = message.id === newFrom
+                  const newDay = !rootId && !(previous && sameDay(previous.at, message.createdAt))
                   const grouped =
                     !isNewFrom && follows(previous, message.author?.id, message.createdAt)
                   previous = { authorId: message.author?.id, at: message.createdAt }
                   return (
                     <Fragment key={message.id}>
+                      {newDay && <DayLine at={message.createdAt} />}
                       {isNewFrom && (
                         <li data-new-line className="divider divider-primary my-1 px-3 text-xs">
                           New
@@ -334,16 +364,14 @@ export function ConversationPane({
                   )
                 })}
                 {pending.map(one => {
+                  const newDay = !rootId && !(previous && sameDay(previous.at, one.createdAt))
                   const grouped = follows(previous, me, one.createdAt)
                   previous = { authorId: me, at: one.createdAt }
                   return (
-                    <UnsentRow
-                      key={one.clientId}
-                      unsent={one}
-                      author={myself}
-                      grouped={grouped}
-                      onRetry={retry}
-                    />
+                    <Fragment key={one.clientId}>
+                      {newDay && <DayLine at={one.createdAt} />}
+                      <UnsentRow unsent={one} author={myself} grouped={grouped} onRetry={retry} />
+                    </Fragment>
                   )
                 })}
               </ol>
@@ -374,6 +402,9 @@ export function ConversationPane({
       </div>
       <div aria-live="polite" data-testid="announcer" className="sr-only">
         {announcement}
+      </div>
+      <div aria-live="polite" data-testid="linked-announcer" className="sr-only">
+        {linked.announcement && <span key={linked.visit}>{linked.announcement}</span>}
       </div>
       {(!online || changesFailed) && (
         <p role="status" className="text-muted px-3 py-1 text-xs">
@@ -406,7 +437,11 @@ export function ConversationPane({
       <ConfirmModal
         isOpen={deleting !== null}
         title="Delete this message?"
-        message="Its text is removed for everyone. This cannot be undone."
+        message={
+          deleting?.files.length
+            ? 'Its text and files are removed for everyone, and links to the files stop working. This cannot be undone.'
+            : 'Its text is removed for everyone. This cannot be undone.'
+        }
         confirmText="Delete"
         confirmButtonClass="btn-error"
         isLoading={remove.isPending}

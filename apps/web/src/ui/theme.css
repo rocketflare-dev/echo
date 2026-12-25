@@ -74,7 +74,7 @@
 [data-theme="rocketflare-light"] {
   --surface-app: oklch(0.962 0.006 118); /* canvas: lightly tinted, a hair under the panels */
   --surface-nav: oklch(0.995 0.002 118); /* light chrome (menus, panes); the rail is --rail-* */
-  --surface-header: oklch(0.962 0.006 118); /* the top bar sits on the canvas */
+  --surface-header: oklch(0.962 0.006 118); /* the kit's bar; Echo's is olive (`.app-header` in index.css) */
   --surface-panel: oklch(0.995 0.002 118); /* content panels: near-white */
   --surface-raised: oklch(0.998 0.001 118); /* popovers / modals */
   --surface-inset: oklch(0.945 0.008 118); /* inset boxes, table heads, neutral tags */
@@ -135,6 +135,36 @@
   --tone-warning-border: #fde047; /* yellow-300 */
   --tone-error-surface: #ffe4e6; /* rose-100 */
   --tone-error-border: #fda4af; /* rose-300 */
+
+  /* Echo's own (the messaging screens read these; the rules are in docs/design/DESIGN.md).
+     Sidebar: the channel list, one step up from the rail in the same olive. Its `-current` pair is
+     the open channel, inverted. Text on it is ≥4.5:1, marks ≥3:1. */
+  --sidebar-surface: oklch(0.335 0.055 118);
+  --sidebar-hover: oklch(0.395 0.06 118);
+  --sidebar-border: oklch(0.42 0.05 118);
+  --sidebar-text: oklch(0.985 0.008 118); /* unread, and the actions */
+  --sidebar-text-muted: oklch(0.8 0.03 118); /* read channels, labels, icons */
+  --sidebar-mark: oklch(0.86 0.13 118); /* the unread dot and the mention count */
+  --sidebar-mark-text: oklch(0.25 0.04 118);
+  --sidebar-current: oklch(0.96 0.025 118);
+  --sidebar-current-text: oklch(0.3 0.045 118);
+  --sidebar-current-mark: oklch(0.5 0.108 118);
+  --sidebar-current-mark-text: oklch(0.99 0.003 118);
+  /* Text: blue opens something; an olive chip is a person, solid when it is the reader. */
+  --link: oklch(0.48 0.12 245);
+  --mention-surface: oklch(0.925 0.05 118);
+  --mention-text: oklch(0.4 0.09 118);
+  --mention-me-surface: oklch(0.5 0.108 118);
+  --mention-me-text: oklch(0.99 0.003 118);
+  --message-target: oklch(0.92 0.055 118); /* the message a link points at */
+  /* The search field in the top bar, a step up from the olive it sits on. */
+  --field-surface: oklch(0.45 0.06 118);
+  --field-hover: oklch(0.5 0.065 118);
+  --field-border: oklch(0.68 0.07 118);
+  /* The open thread: a sheet over the messages. Light casts a shadow to its left; dark is raised. */
+  --thread-surface: oklch(0.958 0.018 118);
+  --thread-edge: transparent;
+  --thread-shadow: -10px 0 28px -8px oklch(0.3 0.03 118 / 0.3), -2px 0 6px -2px oklch(0.3 0.03 118 / 0.14);
 }
 
 [data-theme="rocketflare-dark"] {
@@ -198,4 +228,48 @@
   --tone-warning-border: #b45309; /* amber-700 */
   --tone-error-surface: #4c0519; /* rose-950 */
   --tone-error-border: #be123c; /* rose-700 */
+
+  /* Echo's own: see the light block. */
+  --sidebar-surface: oklch(0.225 0.035 118);
+  --sidebar-hover: oklch(0.285 0.042 118);
+  --sidebar-border: oklch(0.31 0.035 118);
+  --sidebar-text: oklch(0.975 0.008 118);
+  --sidebar-text-muted: oklch(0.75 0.025 118);
+  --sidebar-mark: oklch(0.82 0.13 118);
+  --sidebar-mark-text: oklch(0.22 0.035 118);
+  --sidebar-current: oklch(0.86 0.05 118);
+  --sidebar-current-text: oklch(0.24 0.04 118);
+  --sidebar-current-mark: oklch(0.42 0.09 118);
+  --sidebar-current-mark-text: oklch(0.99 0.003 118);
+  --link: oklch(0.79 0.1 240);
+  --mention-surface: oklch(0.34 0.05 118);
+  --mention-text: oklch(0.88 0.08 118);
+  --mention-me-surface: oklch(0.78 0.11 118);
+  --mention-me-text: oklch(0.22 0.032 118);
+  --message-target: oklch(0.35 0.055 118);
+  --field-surface: oklch(0.33 0.045 118);
+  --field-hover: oklch(0.38 0.05 118);
+  --field-border: oklch(0.58 0.06 118);
+  --thread-surface: oklch(0.29 0.02 118);
+  --thread-edge: oklch(0.46 0.03 118);
+  --thread-shadow: -10px 0 28px -8px oklch(0.1 0.01 118 / 0.8);
+}
+
+/* A person without a photo: one of eight fills, picked by their id (`messaging/ui/people/`). One set
+   for both themes, so a person keeps their colour; the letter is ≥4.5:1 on each. */
+:root {
+  --person-1: oklch(0.49 0.14 25);
+  --person-2: oklch(0.49 0.1 60);
+  --person-3: oklch(0.49 0.1 118);
+  --person-4: oklch(0.49 0.1 155);
+  --person-5: oklch(0.49 0.08 195);
+  --person-6: oklch(0.49 0.11 240);
+  --person-7: oklch(0.49 0.14 275);
+  --person-8: oklch(0.49 0.14 355);
+  --person-text: oklch(0.99 0.003 118);
+  /* States on the top bar, which is dark in both themes. */
+  --bar-success: oklch(0.82 0.17 150);
+  --bar-warning: oklch(0.85 0.14 85);
+  --bar-info: oklch(0.82 0.09 235);
+  --bar-state-text: oklch(0.24 0.035 118);
 }

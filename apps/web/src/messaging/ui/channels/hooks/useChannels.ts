@@ -122,11 +122,16 @@ export function useCreateChannel() {
   })
 }
 
-export function useStartDirectMessage() {
+/** `quiet`: the caller shows the refusal itself. */
+export function useStartDirectMessage({ quiet = false } = {}) {
   const keep = useKeepChannel()
   return useMutation({
     mutationFn: (userIds: string[]) =>
-      api.post(`${BASE}/direct-messages`, { userIds }, { schema: channelSchema }),
+      api.post(
+        `${BASE}/direct-messages`,
+        { userIds },
+        { schema: channelSchema, showErrorToast: !quiet }
+      ),
     onSuccess: keep,
   })
 }

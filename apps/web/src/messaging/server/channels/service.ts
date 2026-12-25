@@ -37,6 +37,7 @@ import {
   readableChannel,
   requireWorkspaceMember,
 } from '../access'
+import { joinAccessGroup, removeFromChannel } from '../access-group'
 import { mentionableChannels } from '../mentions/permission'
 import { nudgeMembership, nudgeMentioned, nudgeThreadsOf } from '../nudges'
 import { otherPeople } from '../places'
@@ -231,6 +232,7 @@ async function admit(
     .onConflictDoNothing()
     .returning({ userId: messagingChannelMembers.userId })
   const ids = added.map(row => row.userId)
+  await joinAccessGroup(tx, ctx.tenantId, channel, ids)
   await joinWaitingThreads(tx, ctx, channel.id, ids)
   return ids
 }
@@ -378,6 +380,7 @@ export async function createChannel(ctx: RequestCtx, input: CreateChannel): Prom
     await tx
       .insert(messagingChannelMembers)
       .values(memberRows(ctx.tenantId, row, [ctx.userId, ...userIds]))
+    await joinAccessGroup(tx, ctx.tenantId, row, [ctx.userId, ...userIds])
     return row
   })
   if (!channel) ctx.conflict('A public channel with this name already exists', 'channel_name_taken')
@@ -485,20 +488,6 @@ export async function addMembers(ctx: RequestCtx, channelId: string, input: AddC
   return membersOf(ctx, channel)
 }
 
-async function deleteMember(ctx: RequestCtx, channelId: string, userId: string): Promise<boolean> {
-  const gone = await ctx.db
-    .delete(messagingChannelMembers)
-    .where(
-      and(
-        eq(messagingChannelMembers.tenantId, ctx.tenantId),
-        eq(messagingChannelMembers.channelId, channelId),
-        eq(messagingChannelMembers.userId, userId)
-      )
-    )
-    .returning({ userId: messagingChannelMembers.userId })
-  return gone.length > 0
-}
-
 export async function removeMember(
   ctx: RequestCtx,
   channelId: string,
@@ -513,7 +502,8 @@ export async function removeMember(
   if (target === ctx.userId) ctx.badRequest('Leave the channel instead', 'leave_instead')
   // Read first: their threads go with their membership.
   const waiting = await waitingFor(ctx, channel.id, [target])
-  if (!(await deleteMember(ctx, channel.id, target))) ctx.notFound('Not in this channel')
+  if (!(await removeFromChannel(ctx.db, ctx.tenantId, channel.id, target)))
+    ctx.notFound('Not in this channel')
   await nudgeMembership(ctx, channel, [target])
   nudgeWaiting(ctx, waiting)
 }
@@ -533,7 +523,7 @@ export async function leaveChannel(ctx: RequestCtx, channelId: string): Promise<
   const { channel } = await joinedChannel(ctx, channelId)
   refuseDirectMessage(ctx, channel)
   const waiting = await waitingFor(ctx, channel.id, [ctx.userId])
-  await deleteMember(ctx, channel.id, ctx.userId)
+  await removeFromChannel(ctx.db, ctx.tenantId, channel.id, ctx.userId)
   await nudgeMembership(ctx, channel, [ctx.userId])
   nudgeWaiting(ctx, waiting)
 }

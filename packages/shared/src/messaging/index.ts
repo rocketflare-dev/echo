@@ -32,7 +32,9 @@ export type IndexThreadPayload = z.infer<typeof indexThreadPayloadSchema>
 
 /** Remove the stored bytes of files whose rows are gone. Safe to run twice. */
 export const DELETE_FILES_JOB = 'messaging.delete-files'
-export const deleteFilesPayloadSchema = z.object({ keys: z.array(z.string().min(1)).min(1) })
+export const deleteFilesPayloadSchema = z.object({
+  keys: z.array(z.string().min(1).max(200)).min(1),
+})
 export type DeleteFilesPayload = z.infer<typeof deleteFilesPayloadSchema>
 
 export const messagingShared = {

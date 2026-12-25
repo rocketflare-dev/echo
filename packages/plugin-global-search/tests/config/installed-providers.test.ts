@@ -10,6 +10,7 @@ import {
   claimedSources,
   InvalidSearchProviderError,
   installedProviders,
+  isClaimed,
 } from '../../src/services/registry'
 
 const own = { id: 'global-search', extensions: globalSearchEngine.extensions }
@@ -68,6 +69,14 @@ describe('claimsSources', () => {
     expect(claimedSources({ units: units as never })).toEqual(
       new Set(['acme:ticket', 'acme:note', 'beta:case'])
     )
+  })
+
+  it('a value ending in a colon claims every source that starts with it, any other only itself', () => {
+    const claimed = new Set(['acme:', 'beta:case'])
+    for (const source of ['acme:', 'acme:ticket', 'beta:case'])
+      expect(isClaimed(claimed, source), source).toBe(true)
+    for (const source of ['acme', 'acme2:ticket', 'beta:case:2', 'x:acme:'])
+      expect(isClaimed(claimed, source), source).toBe(false)
   })
 
   it('refuses an empty source, one over 200 characters and more than 50', () => {

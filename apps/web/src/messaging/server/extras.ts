@@ -1,6 +1,6 @@
 /**
- * A message as the API answers it: its thread, reactions and mentioned names added. Always three
- * queries, run together, however many messages there are.
+ * A message as the API answers it: its thread, reactions, files and mentioned names added. Always
+ * four queries, run together, however many messages there are.
  */
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
@@ -9,6 +9,7 @@ import { REACTION_NAMES_MAX, type Reaction } from '@rocketflare/shared/reactions
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { messagingReactions, messagingThreadMembers } from '../db/schema'
 import { belongsToWorkspace } from './access'
+import { filesOf } from './files/service'
 import { mentionsIn } from './mentions/parse'
 import type { Db, Found } from './store'
 
@@ -68,7 +69,7 @@ async function threadReads(db: Db, ctx: RequestCtx, rootIds: string[]) {
 export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promise<Message[]> {
   if (!found.length) return []
   const mentioned = found.map(({ message }) => mentionsIn(message.body).people)
-  const [reactions, names, reads] = await Promise.all([
+  const [reactions, names, reads, files] = await Promise.all([
     reactionsOf(
       db,
       ctx,
@@ -79,6 +80,11 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
       db,
       ctx,
       found.filter(f => f.message.lastReplySeq > 0).map(f => f.message.id)
+    ),
+    filesOf(
+      db,
+      ctx,
+      found.map(f => f.message.id)
     ),
   ])
   return found.map(({ message, author }, i) => {
@@ -105,7 +111,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
             }
           : null,
       reactions: reactions.get(message.id) ?? [],
-      files: [],
+      files: files.get(message.id) ?? [],
       mentions: (mentioned[i] ?? []).flatMap(id => names.get(id) ?? []),
     }
   })

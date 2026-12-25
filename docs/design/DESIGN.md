@@ -8,10 +8,30 @@ These sit on top of `.claude/rules/kit/ui.md`.
 - Colour means something: unread, a mention, the current channel, a failed send. Never decoration.
 - The main colour is olive. Success and warning sit near it, so they always carry an icon or a word.
 
+## Colour
+
+Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link`, `--person-*`), in both themes.
+
+- The rail, the channel list and the top bar are one olive frame around the messages, in both themes. The bar's
+  search field is a step lighter than the bar, with an edge. Menus that open from the bar keep the page's surface.
+- In the list, read channels are quiet; unread ones are bright, semibold and dotted; the open one is inverted.
+- Messages sit on the lightest surface in the light theme, and on a panel raised from the canvas in the dark. The
+  thread is a sheet lying over them: its own tint and a shadow to the left in light, a raised surface and an edge
+  in dark. Where the thread fills the area it has neither.
+- Blue text opens something: a reply count, a link. An olive chip is a mention: tinted for someone else, solid
+  when it calls the reader (their name, or `@channel`).
+- A person without a photo has one of eight colours, picked from their id, the same in both themes.
+- A person's picture is square on the left and rounded on the right, and hangs beside the message with its top level
+  with the top of the name.
+- The reader's own reaction is a pale tint with an olive outline, never a solid fill: an emoji brings its own colours.
+- Text is at least 4.5:1 on its surface, marks and icons 3:1.
+
 ## Layout
 
 - Three columns: channels and direct messages, the conversation, and the open thread. On a phone, one at a
   time.
+- The thread's left edge drags. The thread keeps 320px and the messages 380px; where both do not fit, the thread
+  fills the area. The width is remembered in the browser.
 - Consecutive messages from one person within five minutes share one name and time.
 - The message box stays at the bottom and keeps its draft per channel.
 - Opening a channel lands on the first unread message, under a "New" line. New messages never move what

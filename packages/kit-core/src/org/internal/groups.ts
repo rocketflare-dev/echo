@@ -14,10 +14,27 @@ import type {
   GroupRef,
   GroupType,
 } from '@rocketflare/kit-contracts/org/groups'
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import { BadRequestError, ConflictError, isUniqueViolation, NotFoundError } from '../../http/errors'
+import { HIDDEN_GROUP_TYPE_PREFIX, isListedGroupType } from '../../permissions/internal/access-sql'
 import { groupMembers, groups, groupTypes, tenantUsers, users } from '../../schema'
+
+// App edit (Echo): hidden groups (`HIDDEN_GROUP_TYPE_PREFIX`) are absent from everything below.
+const listedType = isListedGroupType(sql`${groupTypes.name}`)
+/** The same for a statement over `groups` or `group_members` that does not join the type. */
+const listedGroupId = (groupId: SQL) =>
+  sql`exists (select 1 from "groups" lg inner join "group_types" lgt on lgt.id = lg.group_type_id where lg.id = ${groupId} and ${isListedGroupType(sql`lgt.name`)})`
+const listedGroup = listedGroupId(sql`${groups.id}`)
+
+function refuseHiddenTypeName(name: string | undefined): void {
+  if (name?.startsWith(HIDDEN_GROUP_TYPE_PREFIX)) {
+    throw new BadRequestError(
+      `A group type's name cannot start with "${HIDDEN_GROUP_TYPE_PREFIX}"`,
+      'reserved_name'
+    )
+  }
+}
 
 // ---- Group types -----------------------------------------------------------------------------
 
@@ -34,7 +51,7 @@ export async function listGroupTypes(db: KitDatabase, tenantId: string): Promise
     })
     .from(groupTypes)
     .leftJoin(groups, eq(groups.groupTypeId, groupTypes.id))
-    .where(eq(groupTypes.tenantId, tenantId))
+    .where(and(eq(groupTypes.tenantId, tenantId), listedType))
     .groupBy(groupTypes.id)
     .orderBy(asc(groupTypes.name))
   return rows.map(row => ({ ...row, groupCount: Number(row.groupCount) }))
@@ -45,6 +62,7 @@ export async function createGroupType(
   tenantId: string,
   input: { name: string; description?: string | null }
 ): Promise<GroupType> {
+  refuseHiddenTypeName(input.name)
   const [row] = await db
     .insert(groupTypes)
     .values({ tenantId, name: input.name, description: input.description ?? null })
@@ -68,13 +86,14 @@ export async function updateGroupType(
   id: string,
   patch: { name?: string; description?: string | null }
 ): Promise<GroupType> {
+  refuseHiddenTypeName(patch.name)
   const [row] = await db
     .update(groupTypes)
     .set({
       ...(patch.name !== undefined && { name: patch.name }),
       ...(patch.description !== undefined && { description: patch.description }),
     })
-    .where(and(eq(groupTypes.id, id), eq(groupTypes.tenantId, tenantId)))
+    .where(and(eq(groupTypes.id, id), eq(groupTypes.tenantId, tenantId), listedType))
     .returning()
     .catch(err => {
       if (isUniqueViolation(err)) {
@@ -122,6 +141,7 @@ export async function listGroups(
     .where(
       and(
         eq(groups.tenantId, tenantId),
+        listedType,
         filter.typeId ? eq(groups.groupTypeId, filter.typeId) : undefined
       )
     )
@@ -138,7 +158,7 @@ export async function getGroup(
     .select(groupSelect)
     .from(groups)
     .innerJoin(groupTypes, eq(groupTypes.id, groups.groupTypeId))
-    .where(and(eq(groups.id, id), eq(groups.tenantId, tenantId)))
+    .where(and(eq(groups.id, id), eq(groups.tenantId, tenantId), listedGroup))
     .limit(1)
   if (!row) throw new NotFoundError('Group not found')
   return { ...toGroup(row), members: await listGroupMembers(db, tenantId, id) }
@@ -169,7 +189,11 @@ export async function createGroup(
   input: { groupTypeId: string; name: string; description?: string | null }
 ): Promise<Group> {
   const type = await db.query.groupTypes.findFirst({
-    where: and(eq(groupTypes.id, input.groupTypeId), eq(groupTypes.tenantId, tenantId)),
+    where: and(
+      eq(groupTypes.id, input.groupTypeId),
+      eq(groupTypes.tenantId, tenantId),
+      listedType
+    ),
   })
   if (!type) throw new NotFoundError('Group type not found')
   const [row] = await db
@@ -206,7 +230,7 @@ export async function updateGroup(
       ...(patch.name !== undefined && { name: patch.name }),
       ...(patch.description !== undefined && { description: patch.description }),
     })
-    .where(and(eq(groups.id, id), eq(groups.tenantId, tenantId)))
+    .where(and(eq(groups.id, id), eq(groups.tenantId, tenantId), listedGroup))
     .returning({ id: groups.id })
     .catch(err => {
       if (isUniqueViolation(err)) {
@@ -235,7 +259,7 @@ export async function groupIdsOfType(
   const rows = await db
     .select({ id: groups.id })
     .from(groups)
-    .where(and(eq(groups.tenantId, tenantId), eq(groups.groupTypeId, groupTypeId)))
+    .where(and(eq(groups.tenantId, tenantId), eq(groups.groupTypeId, groupTypeId), listedGroup))
   return rows.map(r => r.id)
 }
 
@@ -247,7 +271,7 @@ export async function groupIdsOfType(
 export async function deleteGroup(db: KitDatabase, tenantId: string, id: string): Promise<void> {
   const rows = await db
     .delete(groups)
-    .where(and(eq(groups.id, id), eq(groups.tenantId, tenantId)))
+    .where(and(eq(groups.id, id), eq(groups.tenantId, tenantId), listedGroup))
     .returning({ id: groups.id })
   if (rows.length === 0) throw new NotFoundError('Group not found')
 }
@@ -259,7 +283,7 @@ export async function deleteGroupType(
 ): Promise<void> {
   const rows = await db
     .delete(groupTypes)
-    .where(and(eq(groupTypes.id, id), eq(groupTypes.tenantId, tenantId)))
+    .where(and(eq(groupTypes.id, id), eq(groupTypes.tenantId, tenantId), listedType))
     .returning({ id: groupTypes.id })
   if (rows.length === 0) throw new NotFoundError('Group type not found')
 }
@@ -277,7 +301,7 @@ export async function assertGroupsInTenant(
   const rows = await db
     .select({ id: groups.id })
     .from(groups)
-    .where(and(eq(groups.tenantId, tenantId), inArray(groups.id, unique)))
+    .where(and(eq(groups.tenantId, tenantId), inArray(groups.id, unique), listedGroup))
   if (rows.length !== unique.length) {
     const found = new Set(rows.map(r => r.id))
     throw new BadRequestError('Every group must belong to this organisation', 'unknown_group', {
@@ -364,7 +388,13 @@ export async function setMemberGroups(
   await db.transaction(async tx => {
     await tx
       .delete(groupMembers)
-      .where(and(eq(groupMembers.tenantId, tenantId), eq(groupMembers.userId, userId)))
+      .where(
+        and(
+          eq(groupMembers.tenantId, tenantId),
+          eq(groupMembers.userId, userId),
+          listedGroupId(sql`${groupMembers.groupId}`)
+        )
+      )
     if (groupIds.length > 0) {
       await tx
         .insert(groupMembers)
@@ -392,7 +422,9 @@ export async function listUserGroups(
     .from(groupMembers)
     .innerJoin(groups, eq(groups.id, groupMembers.groupId))
     .innerJoin(groupTypes, eq(groupTypes.id, groups.groupTypeId))
-    .where(and(eq(groupMembers.tenantId, tenantId), eq(groupMembers.userId, userId)))
+    .where(
+      and(eq(groupMembers.tenantId, tenantId), eq(groupMembers.userId, userId), listedType)
+    )
     .orderBy(asc(groupTypes.name), asc(groups.name))
 }
 
@@ -417,7 +449,9 @@ export async function groupsForMembers(
     .from(groupMembers)
     .innerJoin(groups, eq(groups.id, groupMembers.groupId))
     .innerJoin(groupTypes, eq(groupTypes.id, groups.groupTypeId))
-    .where(and(eq(groupMembers.tenantId, tenantId), inArray(groupMembers.userId, userIds)))
+    .where(
+      and(eq(groupMembers.tenantId, tenantId), inArray(groupMembers.userId, userIds), listedType)
+    )
     .orderBy(asc(groupTypes.name), asc(groups.name))
   for (const row of rows) {
     const list = out.get(row.userId) ?? []

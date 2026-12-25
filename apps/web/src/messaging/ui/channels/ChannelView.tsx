@@ -41,9 +41,11 @@ function OpenChannel({ channel }: { channel: Channel }) {
   const closeThread = useCallback(() => showThread(null), [showThread])
 
   return (
-    <div className="flex min-h-0 flex-1">
-      {/* On a phone, the thread takes the screen. */}
-      <div className={`min-h-0 min-w-0 flex-1 flex-col ${thread ? 'hidden md:flex' : 'flex'}`}>
+    <div className="@container flex min-h-0 flex-1">
+      {/* Where both do not fit (700px, as in ui/index.css), the thread takes the area. */}
+      <div
+        className={`min-h-0 min-w-0 flex-1 flex-col ${thread ? 'hidden @min-[700px]:flex' : 'flex'}`}
+      >
         <ColumnHeader
           actions={
             <>

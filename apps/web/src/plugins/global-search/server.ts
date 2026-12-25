@@ -12,6 +12,20 @@ import { withRoutes } from '@rocketflare/kit-sdk/assembly'
 import { globalSearchEngine } from '@rocketflare/plugin-global-search/server'
 import { globalSearchRouter } from './api/router'
 
-export const globalSearchServer = withRoutes(globalSearchEngine, {
+/**
+ * Without the engine's own people list, which only admins get and which opens Settings: Echo's
+ * (`messaging:people`) is for everyone and opens a direct message, and an admin saw both.
+ */
+const engine = {
+  ...globalSearchEngine,
+  extensions: {
+    ...globalSearchEngine.extensions,
+    'global-search.providers': globalSearchEngine.extensions['global-search.providers'].filter(
+      provider => provider.id !== 'global-search:people'
+    ),
+  },
+}
+
+export const globalSearchServer = withRoutes(engine, {
   mounts: [['/api/global-search', globalSearchRouter]],
 })

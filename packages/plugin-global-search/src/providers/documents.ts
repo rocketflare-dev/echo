@@ -9,7 +9,9 @@
  * query). A passage only the dense half found counts `DENSE_ONLY_WEIGHT` in the fusion.
  *
  * A document whose `source` some installed provider claims (`claimsSources`) is left out: that
- * provider shows the record itself, so the knowledge copy would be a duplicate.
+ * provider shows the record itself, so the knowledge copy would be a duplicate. A unit that claims
+ * all of its sources (`<unit id>:`) has its collection left out of the search itself, so its
+ * records take none of this list's places.
  *
  * `searchKnowledge` falls back to keyword search when the tenant has no embeddings provider and
  * says so (`semantic: 'unavailable'`), which this provider reports. An embeddings OUTAGE throws,
@@ -18,7 +20,7 @@
 import { documentPath, SEARCH_MAX_LIMIT } from '@rocketflare/kit-contracts/ai/embeddings'
 import { searchKnowledge } from '@rocketflare/kit-sdk/knowledge'
 import { DENSE_ONLY_WEIGHT } from '../contracts/index'
-import { claimedSources } from '../services/registry'
+import { claimedSources, isClaimed } from '../services/registry'
 import type { SearchProvider } from '../types'
 
 export const DOCUMENTS_PROVIDER_ID = 'global-search:documents'
@@ -38,17 +40,20 @@ export const documentsProvider: SearchProvider = {
   kinds: [{ kind: DOCUMENT_KIND, label: 'Documents', badge: 'document', tone: 'info', order: 50 }],
   guard: { action: 'read', subject: 'Document' },
   async search(ctx, input) {
-    const { hits, semantic } = await searchKnowledge(ctx, {
+    const claimed = claimedSources(ctx)
+    // `domains` only ever narrows: the reader still sees no more than their scope allows.
+    const domains = ctx.scope.domains?.filter(unit => !claimed.has(`${unit}:`))
+    const scope = { ...ctx.scope, ...(domains && { domains }) }
+    const { hits, semantic } = await searchKnowledge({ ...ctx, scope }, {
       query: input.q,
       limit: Math.min(input.pool, SEARCH_MAX_LIMIT),
       signal: input.signal,
     })
     input.reportSemantic?.(semantic)
-    const claimed = claimedSources(ctx)
     const best = new Map<string, (typeof hits)[number]>()
     for (const hit of hits) {
       if (hit.platform) continue
-      if (hit.source && claimed.has(hit.source)) continue
+      if (hit.source && isClaimed(claimed, hit.source)) continue
       if (!best.has(hit.documentId)) best.set(hit.documentId, hit)
     }
     return [...best.values()].map(hit => ({

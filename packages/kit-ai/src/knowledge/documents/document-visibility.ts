@@ -9,9 +9,15 @@
  * drops the visibility half but never the unit-collection half.
  */
 
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import type { VisibilityResource } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   type AccessScope,
+  accessScopeOf,
+  inMembersOnlyDomain,
+  isListedGroupType,
+  isMembersOnlyDomain,
+  openToMembers,
   sharedWithMyGroups,
 } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import { groups, groupTypes } from '@rocketflare/kit-core/schema'
@@ -37,14 +43,38 @@ export function visibleDocumentDomains(scope: AccessScope): SQL | undefined {
 /**
  * Who may read a document: its unit's collection first (`visibleDocumentDomains`, applied to
  * admins too), then `visibility` and its group grants (dropped for an admin-level `bypass`).
+ * App edit (Echo): a members-only unit's documents (`openToMembers`) know neither bypass nor owner.
  */
 export function visibleDocuments(scope: AccessScope): SQL | undefined {
-  const domain = visibleDocumentDomains(scope)
-  if (scope.bypass) return domain
+  const membersOnly = inMembersOnlyDomain(sql`${documents.domain}`)
+  const toMembers = openToMembers(
+    scope,
+    'document_groups',
+    'document_id',
+    sql`${documents.id}`,
+    sql`${documents.visibility}`
+  )
+  return and(
+    visibleDocumentDomains(scope),
+    sql`case when ${membersOnly} then ${toMembers} else ${visibleOrBypassed(scope)} end`
+  )
+}
+
+/**
+ * App edit (Echo): the scope of the Documents and Search pages, which leave a members-only unit's
+ * documents out for everyone: the unit shows its own records. One opened by its id, the tools and
+ * `searchKnowledge` take the reader's whole scope.
+ */
+export function libraryScopeOf(auth: AuthContext): AccessScope {
+  const scope = accessScopeOf(auth)
+  return { ...scope, domains: (scope.domains ?? []).filter(id => !isMembersOnlyDomain(id)) }
+}
+
+function visibleOrBypassed(scope: AccessScope): SQL {
+  if (scope.bypass) return sql`true`
   const owned = scope.userId ? sql`${documents.ownerUserId} = ${scope.userId}` : sql`false`
   const shared = sharedWithMyGroups(scope, 'document_groups', 'document_id', sql`${documents.id}`)
-  const visible = sql`(${documents.visibility} = 'tenant' or ${owned} or ${shared})`
-  return domain ? sql`(${visible} and ${domain})` : visible
+  return sql`(${documents.visibility} = 'tenant' or ${owned} or ${shared})`
 }
 
 /** The documents' entry in the registry of restrictable resources. */
@@ -80,7 +110,11 @@ export const documentVisibility: VisibilityResource = {
       .innerJoin(groups, eq(groups.id, documentGroups.groupId))
       .innerJoin(groupTypes, eq(groupTypes.id, groups.groupTypeId))
       .where(
-        and(eq(documentGroups.tenantId, tenantId), inArray(documentGroups.documentId, resourceIds))
+        and(
+          eq(documentGroups.tenantId, tenantId),
+          inArray(documentGroups.documentId, resourceIds),
+          isListedGroupType(sql`${groupTypes.name}`)
+        )
       ),
   countGrants: async (db: AiKnowledgeDatabase, tenantId, groupIds) => {
     const [row] = await db

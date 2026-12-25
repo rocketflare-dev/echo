@@ -65,3 +65,208 @@
   stroke: var(--rail-text);
   opacity: 0.85;
 }
+
+/* The channel list: an olive block beside the rail. It points the shared tokens at the sidebar's, so
+   what is drawn in it (links, icons, skeletons, buttons) reads on the dark; the open channel points
+   them back at an inverted row. */
+.channel-sidebar {
+  --text-primary: var(--sidebar-text);
+  --text-secondary: var(--sidebar-text-muted);
+  --text-muted: var(--sidebar-text-muted);
+  --border-subtle: var(--sidebar-border);
+  --surface-inset: var(--sidebar-hover);
+  --focus-ring: var(--rail-focus-ring);
+  --color-base-content: var(--sidebar-text);
+  --color-base-300: var(--sidebar-hover);
+  --color-primary: var(--sidebar-mark);
+  --color-primary-content: var(--sidebar-mark-text);
+  background: var(--sidebar-surface);
+  color: var(--sidebar-text);
+}
+.channel-sidebar :focus-visible {
+  outline-color: var(--rail-focus-ring);
+}
+.channel-sidebar .btn-ghost {
+  --btn-rest-fg: var(--sidebar-text);
+  --btn-fg: var(--sidebar-text);
+}
+.channel-sidebar .btn-ghost:hover {
+  background-color: var(--sidebar-hover);
+}
+.channel-row {
+  color: var(--sidebar-text-muted);
+}
+.channel-row:hover {
+  background: var(--sidebar-hover);
+  color: var(--sidebar-text);
+}
+.channel-row[data-unread] {
+  --text-muted: var(--sidebar-text);
+  color: var(--sidebar-text);
+}
+.channel-row[aria-current="page"] {
+  --text-muted: var(--sidebar-current-text);
+  --color-primary: var(--sidebar-current-mark);
+  --color-primary-content: var(--sidebar-current-mark-text);
+  background: var(--sidebar-current);
+  color: var(--sidebar-current-text);
+}
+
+.text-link {
+  color: var(--link);
+}
+
+/* A mention: a tinted chip, solid when it calls the reader. */
+.mention {
+  background: var(--mention-surface);
+  color: var(--mention-text);
+}
+.mention[data-mention="me"] {
+  background: var(--mention-me-surface);
+  color: var(--mention-me-text);
+}
+
+/* A reaction. The reader's own is a pale tint with an outline: an emoji brings its own colours, and a
+   solid fill swallows them. */
+.reaction[aria-pressed="true"],
+.reaction[aria-pressed="true"]:hover {
+  background: var(--mention-surface);
+  border-color: var(--color-primary);
+  color: var(--mention-text);
+}
+
+/* The fill behind a person's initials: the kit's `Avatar` reads these two tokens, and its ring the
+   panel's, which would show as a white halo on the thread. */
+.person-avatar {
+  --surface-active: var(--person-fill);
+  --text-primary: var(--person-text);
+  --surface-panel: transparent;
+}
+/* Square on the left, rounded on the right: a person's mark, unlike the round controls around it. */
+.person-avatar > * {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+.person-avatar[data-colour="1"] {
+  --person-fill: var(--person-1);
+}
+.person-avatar[data-colour="2"] {
+  --person-fill: var(--person-2);
+}
+.person-avatar[data-colour="3"] {
+  --person-fill: var(--person-3);
+}
+.person-avatar[data-colour="4"] {
+  --person-fill: var(--person-4);
+}
+.person-avatar[data-colour="5"] {
+  --person-fill: var(--person-5);
+}
+.person-avatar[data-colour="6"] {
+  --person-fill: var(--person-6);
+}
+.person-avatar[data-colour="7"] {
+  --person-fill: var(--person-7);
+}
+.person-avatar[data-colour="8"] {
+  --person-fill: var(--person-8);
+}
+
+/* The top bar joins the rail and the channel list in one olive frame, on every page. The tokens move
+   only for what is drawn on the bar: a menu that opens from it keeps its own light or dark surface. */
+.app-header {
+  background: var(--sidebar-surface);
+  border-color: var(--sidebar-border);
+  color: var(--sidebar-text);
+}
+.app-header :is(summary, button, a, [role="status"], .text-muted):not(.popover-surface *) {
+  --text-primary: var(--sidebar-text);
+  --text-muted: var(--sidebar-text-muted);
+  --surface-active: var(--sidebar-hover);
+  --color-base-content: var(--sidebar-text);
+  --color-primary: var(--sidebar-mark);
+  --color-primary-content: var(--sidebar-mark-text);
+  --color-success: var(--bar-success);
+  --color-warning: var(--bar-warning);
+  --color-warning-content: var(--bar-state-text);
+  --color-info: var(--bar-info);
+  --color-info-content: var(--bar-state-text);
+  outline-color: var(--rail-focus-ring);
+}
+/* The connection dot when it is closed: DaisyUI's border grey, too dark here. */
+.app-header [data-status] {
+  --color-base-300: var(--sidebar-text-muted);
+}
+.app-header .btn-ghost:not(.popover-surface *) {
+  --btn-rest-fg: var(--sidebar-text);
+  --btn-fg: var(--sidebar-text);
+}
+.app-header .btn-ghost:not(.popover-surface *):hover,
+.app-header details[open] > .btn-ghost {
+  background-color: var(--sidebar-hover);
+}
+/* The search button, found by the shortcut it declares. On a phone it is an icon like the others. */
+@media (width >= 40rem) {
+  .app-header .btn-ghost[aria-keyshortcuts~="Meta+K"] {
+    --text-muted: var(--sidebar-text);
+    background-color: var(--field-surface);
+    border-color: var(--field-border);
+  }
+  .app-header .btn-ghost[aria-keyshortcuts~="Meta+K"]:hover {
+    background-color: var(--field-hover);
+    border-color: var(--sidebar-text-muted);
+  }
+  .app-header [aria-keyshortcuts~="Meta+K"] .kbd {
+    background-color: var(--sidebar-surface);
+    border-color: var(--field-border);
+    color: var(--sidebar-text);
+  }
+}
+
+/* The open thread. It lies beside the messages only where both fit: 320px for it and 380px for them,
+   measured on the conversation, not the window. Narrower than that it takes the whole area. */
+.thread-sheet {
+  background: var(--thread-surface);
+}
+.thread-resizer {
+  display: none;
+}
+@container (width >= 700px) {
+  .thread-sheet {
+    position: relative;
+    z-index: 10; /* over the messages, so the shadow falls on them and their scrollbar */
+    flex-shrink: 0;
+    width: clamp(320px, var(--thread-width, 384px), calc(100cqw - 380px));
+    border-left: 1px solid var(--thread-edge);
+    box-shadow: var(--thread-shadow);
+  }
+  /* 12px to hit around a thin line. */
+  .thread-resizer {
+    display: block;
+    position: absolute;
+    inset-block: 0;
+    left: -4px;
+    width: 12px;
+    z-index: 1;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+  }
+  .thread-resizer::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 3px;
+    width: 3px;
+    background: transparent;
+    transition: background var(--dur-fast) ease;
+  }
+  .thread-resizer:is(:hover, :focus-visible, [data-dragging])::after {
+    background: var(--focus-ring);
+  }
+}
+
+/* The chosen row of the ⌘K palette, which its plugin paints in the blue that means information. */
+dialog [role="option"][aria-selected="true"] {
+  background: var(--mention-surface);
+  --color-accent: var(--color-primary);
+}

@@ -5,13 +5,15 @@ import {
   PencilIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline'
-import { Avatar, formatDateTime } from '@rocketflare/kit-sdk/ui-kit'
+import { formatDateTime } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { memo, useEffect, useRef, useState } from 'react'
+import { MessageFiles } from '../../files/MessageFiles'
 import { fromWire, toWire } from '../../mentions/draft'
 import { MentionInput } from '../../mentions/MentionInput'
 import { MessageText } from '../../mentions/MessageText'
+import { PersonAvatar } from '../../people/PersonAvatar'
 import { ReactionChips } from '../../reactions/ReactionChips'
 import type { Unsent } from '../hooks/useLocalState'
 
@@ -29,8 +31,14 @@ function Frame({ author, at, grouped }: { author: Author | null; at: Date; group
   if (grouped) return null
   const name = authorName(author)
   return (
-    <div className="flex items-center gap-2 pt-2">
-      <Avatar person={{ id: author?.id ?? 'gone', name, avatarUrl: author?.avatarUrl }} size="sm" />
+    <div className="relative flex items-baseline gap-2 pt-2 pl-9">
+      {/* Hung beside the text, its top level with the top of the name's capitals. */}
+      <span className="absolute top-3 left-0 flex">
+        <PersonAvatar
+          person={{ id: author?.id ?? 'gone', name, avatarUrl: author?.avatarUrl }}
+          size="sm"
+        />
+      </span>
       <span className="text-sm font-semibold">{name}</span>
       <time className="text-muted text-xs tabular-nums" dateTime={at.toISOString()}>
         {formatDateTime(at)}
@@ -151,7 +159,7 @@ function Replies({
         className="btn btn-ghost btn-xs gap-2 px-1 pointer-coarse:min-h-11"
         onClick={onOpen}
       >
-        <span className={thread.unread ? 'font-bold' : 'font-medium'}>
+        <span className={`text-link ${thread.unread ? 'font-bold' : 'font-medium'}`}>
           {thread.replyCount} {thread.replyCount === 1 ? 'reply' : 'replies'}
         </span>
         <span className="text-muted font-normal tabular-nums">
@@ -196,7 +204,8 @@ export const MessageRow = memo(function MessageRow({
       data-row={message.id}
       data-seq={isRoot ? undefined : message.seq}
       data-target={target ? '' : undefined}
-      className={`group relative px-3 py-0.5 ${target ? 'bg-base-200' : ''}`}
+      aria-current={target ? 'location' : undefined}
+      className={`group relative px-3 py-0.5 motion-safe:transition-colors motion-safe:duration-700 ${target ? 'bg-[color:var(--message-target)]' : ''}`}
       title={grouped ? formatDateTime(message.createdAt) : undefined}
     >
       <Frame author={message.author} at={message.createdAt} grouped={grouped} />
@@ -211,11 +220,15 @@ export const MessageRow = memo(function MessageRow({
           onSave={onSave}
         />
       ) : (
-        <p className={BODY}>
-          <MessageText body={message.body} mentions={message.mentions} />
-          {message.editedAt && <span className="text-muted text-xs"> (edited)</span>}
-        </p>
+        // A message of files alone has no line of text.
+        (message.body || message.editedAt) && (
+          <p className={BODY}>
+            <MessageText body={message.body} mentions={message.mentions} />
+            {message.editedAt && <span className="text-muted text-xs"> (edited)</span>}
+          </p>
+        )
       )}
+      {!deleted && <MessageFiles files={message.files} />}
       {!deleted && (
         <ReactionChips
           reactions={message.reactions}
@@ -298,6 +311,7 @@ export const UnsentRow = memo(function UnsentRow({
         <MessageText body={unsent.body} mentions={unsent.mentions} />
         {!unsent.failed && <span className="sr-only"> (sending)</span>}
       </p>
+      <MessageFiles files={unsent.files ?? []} />
       {unsent.failed && (
         <div className="flex items-center gap-2 pl-9 text-error text-xs">
           <ExclamationCircleIcon className="size-4" aria-hidden />

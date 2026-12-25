@@ -277,13 +277,15 @@ export const messagingMentions = pgTable(
 export const messagingFiles = pgTable(
   'messaging_files',
   {
-    /** The kit's `files` row: its name, type, size and bytes. */
+    /** The kit's `files` row: its type, size and bytes. */
     fileId: uuid('file_id')
       .primaryKey()
       .references(() => files.id, { onDelete: 'cascade' }),
     tenantId: tenantRef(tenants),
     channelId: uuid('channel_id').notNull(),
     messageId: uuid('message_id'),
+    /** As the person named it, which is what search matches. */
+    name: text('name').notNull(),
     /** Its place among the message's files. */
     position: integer('position').notNull().default(0),
     width: integer('width'),

@@ -180,7 +180,7 @@ describe('the settings answers, for an owner and an admin', () => {
 })
 
 describe('GET /api/global-search/providers', () => {
-  it('offers people to those who may manage members, and each provider in the same shape', async () => {
+  it('offers every role the same lists, each provider in the same shape', async () => {
     const ids: Record<string, string[]> = {}
     for (const role of ['owner', 'admin', 'member', 'support'] as const) {
       const { headers } = await signedIn(role)
@@ -202,10 +202,10 @@ describe('GET /api/global-search/providers', () => {
     }
     const everyone = ['global-search:agents', 'global-search:chats', 'global-search:documents']
     expect(ids).toEqual({
-      owner: ['global-search:people', ...everyone],
-      admin: ['global-search:people', ...everyone],
+      owner: everyone,
+      admin: everyone,
       member: everyone,
-      support: ['global-search:people', ...everyone],
+      support: everyone,
     })
   })
 })

@@ -5,7 +5,8 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChannelIcon } from '../channels/ChannelIcon'
 import { personName } from '../channels/names'
-import { plainText } from '../mentions/draft'
+import { FileNames } from '../files/MessageFiles'
+import { MessageText } from '../mentions/MessageText'
 import { authorName } from '../messages/components/MessageRow'
 
 /** A message in a list that mixes channels: where, who, when, the text, and a link to it. */
@@ -47,8 +48,13 @@ export function PlaceRow({
           )}
         </span>
         <span className="line-clamp-3 whitespace-pre-wrap break-words">
-          {message.deletedAt ? 'Message deleted' : plainText(message.body, message.mentions)}
+          {message.deletedAt ? (
+            'Message deleted'
+          ) : (
+            <MessageText body={message.body} mentions={message.mentions} />
+          )}
         </span>
+        <FileNames files={message.files} />
         {note && <span className="block text-muted text-xs">{note}</span>}
       </Link>
     </li>

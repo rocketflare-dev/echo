@@ -35,8 +35,11 @@ export default function ThreadsPage() {
           to={`/channels/${channel.id}?thread=${root.id}`}
           unread={root.thread?.unread ?? false}
           note={
-            root.thread &&
-            `${root.thread.replyCount} ${root.thread.replyCount === 1 ? 'reply' : 'replies'}`
+            root.thread && (
+              <span className="text-link">
+                {root.thread.replyCount} {root.thread.replyCount === 1 ? 'reply' : 'replies'}
+              </span>
+            )
           }
         />
       ))}

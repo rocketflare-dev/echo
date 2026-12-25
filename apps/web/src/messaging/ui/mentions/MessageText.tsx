@@ -14,7 +14,7 @@ export function MessageText({ body, mentions }: { body: string; mentions: readon
         // biome-ignore lint/suspicious/noArrayIndexKey: as above
         key={i}
         data-mention={forMe ? 'me' : 'other'}
-        className={`rounded px-1 ${forMe ? 'bg-primary/20 font-semibold' : 'bg-base-200 font-medium'}`}
+        className={`mention rounded px-1 ${forMe ? 'font-semibold' : 'font-medium'}`}
       >
         {part.kind === 'channel' ? '@channel' : mentionLabel(mentions, part.userId)}
       </span>

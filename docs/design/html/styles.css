@@ -92,6 +92,27 @@
   --tone-warning-border: light-dark(oklch(90.52% 0.1657 98.11), oklch(55.53% 0.1455 49));
   --tone-error-surface: light-dark(oklch(94.14% 0.0298 12.58), oklch(27.08% 0.1009 12.09));
   --tone-error-border: light-dark(oklch(80.97% 0.1061 11.64), oklch(51.43% 0.1978 16.93));
+  --sidebar-surface: light-dark(oklch(33.36% 0.0549 117.54), oklch(22.49% 0.0353 118.66));
+  --sidebar-hover: light-dark(oklch(39.54% 0.0602 118.78), oklch(28.51% 0.042 118.44));
+  --sidebar-border: light-dark(oklch(41.98% 0.0504 118.68), oklch(31.09% 0.0356 117.3));
+  --sidebar-text: light-dark(oklch(98.49% 0.0082 121.63), oklch(97.6% 0.0082 121.63));
+  --sidebar-text-muted: light-dark(oklch(80.09% 0.0307 117.5), oklch(74.92% 0.0242 117.75));
+  --sidebar-mark: light-dark(oklch(86.05% 0.1306 118.27), oklch(82.14% 0.1306 118));
+  --sidebar-mark-text: light-dark(oklch(24.97% 0.0392 117.48), oklch(22.07% 0.0354 118.73));
+  --sidebar-current: light-dark(oklch(95.93% 0.0241 117.04), oklch(86.03% 0.0503 117.38));
+  --sidebar-current-text: light-dark(oklch(30.07% 0.0446 117.79), oklch(24.11% 0.0406 117.41));
+  --sidebar-current-mark: light-dark(oklch(50% 0.1083 118.1), oklch(41.95% 0.0897 117.83));
+  --sidebar-current-mark-text: oklch(98.98% 0.0028 128.49);
+  --link: light-dark(oklch(47.95% 0.1201 245.09), oklch(78.93% 0.0994 240.23));
+  --mention-surface: light-dark(oklch(92.44% 0.0495 117.29), oklch(33.91% 0.0495 116.64));
+  --mention-text: light-dark(oklch(40.12% 0.0904 117.99), oklch(87.91% 0.08 118.01));
+  --mention-me-surface: light-dark(oklch(50% 0.1083 118.1), oklch(77.97% 0.1103 117.87));
+  --mention-me-text: light-dark(oklch(98.98% 0.0028 128.49), oklch(22.1% 0.0325 119.41));
+  --message-target: light-dark(oklch(91.97% 0.0549 117.54), oklch(34.9% 0.0549 117.37));
+  --field-surface: light-dark(oklch(45% 0.0608 118.16), oklch(33.1% 0.0459 118.88));
+  --field-hover: light-dark(oklch(49.92% 0.0639 117.38), oklch(38% 0.0493 117.76));
+  --field-border: light-dark(oklch(68.1% 0.0705 118.4), oklch(57.92% 0.0586 117.47));
+  --thread-surface: light-dark(oklch(95.83% 0.0175 117.29), oklch(29.04% 0.0198 120.03));
 
   /* Names the diagrams may use, over the DaisyUI ones above */
   --primary: var(--color-primary);

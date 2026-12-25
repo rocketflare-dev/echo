@@ -8,7 +8,7 @@ import { type MessagingChannelRow, messagingChannelMembers } from '../db/schema'
 
 /** The other people in each of these direct messages, in one query. */
 export async function otherPeople(
-  ctx: RequestCtx,
+  ctx: Pick<RequestCtx, 'db' | 'tenantId' | 'userId'>,
   channelIds: string[]
 ): Promise<Map<string, Person[]>> {
   const byChannel = new Map<string, Person[]>()

@@ -1,16 +1,38 @@
 /** Echo's own domain: channels, direct messages and what is said in them (docs/design/). */
 import { defineDomain } from '@rocketflare/kit-sdk/domain'
+import { lazyHandler } from '@rocketflare/kit-sdk/units'
 import {
+  DELETE_FILES_JOB,
+  INDEX_THREAD_JOB,
   MESSAGING_CHANNEL_SUBJECT,
   MESSAGING_ID,
   messagingShared,
 } from '@rocketflare/shared/messaging/index'
+import { messageFileTarget } from './server/files/target'
+import { deleteUnsentFiles } from './server/files/unsent'
 import { messagingRouter } from './server/routes'
+import { searchProviders } from './server/search/providers'
+import { indexDueThreads } from './server/search/sweep'
 
 export const messaging = defineDomain({
   id: MESSAGING_ID,
   shared: messagingShared,
   mounts: [['/api/messaging', messagingRouter]],
+  uploadTargets: [messageFileTarget],
+  jobHandlers: {
+    [DELETE_FILES_JOB]: lazyHandler(() => import('./server/files/job'), 'handleDeleteFiles'),
+    [INDEX_THREAD_JOB]: lazyHandler(
+      () => import('./server/search/index-thread'),
+      'handleIndexThread'
+    ),
+  },
+  // Hourly, with the kit's own hourly run.
+  scheduledTasks: { '16 * * * *': [deleteUnsentFiles, indexDueThreads] },
+  extensions: { 'global-search.providers': searchProviders },
+  // A job names a channel, and the channel says which workspace: the one read before that is known.
+  unscopedAllowlist: {
+    'src/messaging/server/search/index-thread.ts': 'finds the workspace of a queued channel id',
+  },
   // The same for every role but `support`, a visiting platform admin, who gets nothing: which channel a person may open is `server/access.ts`'s question.
   grants: {
     owner: can => can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT),

@@ -32,7 +32,7 @@ import {
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
-import { and, asc, count, eq, exists, isNotNull, sql } from 'drizzle-orm'
+import { and, asc, count, eq, exists, isNotNull, type SQL, sql } from 'drizzle-orm'
 import type { AiConfig } from '../../config'
 import { normalizeAiError } from '../../models/internal/errors'
 import { resolveEmbeddings, resolveEmbeddingsModel } from '../../models/internal/resolve'
@@ -111,13 +111,14 @@ export interface StaleCounts {
 export async function countStaleEmbeddings(
   db: AiKnowledgeDatabase,
   tenantId: string,
-  model: string
+  model: string,
+  visible?: SQL
 ): Promise<StaleCounts> {
   const [[docs], [pieces]] = await Promise.all([
     db
       .select({ n: count() })
       .from(documents)
-      .where(staleDocument(db, tenantId, model)),
+      .where(and(staleDocument(db, tenantId, model), visible)),
     db
       .select({ n: count() })
       .from(chunks)
@@ -127,26 +128,31 @@ export async function countStaleEmbeddings(
           staleChunk(tenantId, model),
           eq(documents.tenantId, tenantId),
           eq(documents.status, 'indexed'),
-          isNotNull(documents.content)
+          isNotNull(documents.content),
+          visible
         )
       ),
   ])
   return { staleEmbeddings: docs?.n ?? 0, staleChunks: pieces?.n ?? 0 }
 }
 
-/** `GET /api/ai/documents/health`: documents by status, today's model and what is stale. */
+/**
+ * `GET /api/ai/documents/health`: documents by status, today's model and what is stale. App edit
+ * (Echo): `visible` leaves out what this reader may not count (`visibleDocuments`).
+ */
 export async function documentsHealth(
   db: AiKnowledgeDatabase,
   cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
-  tenantId: string
+  tenantId: string,
+  visible?: SQL
 ): Promise<DocumentsHealth> {
   const [model, byStatus] = await Promise.all([
     resolveEmbeddingsModel(db, cfg, platform, tenantId),
     db
       .select({ status: documents.status, n: count() })
       .from(documents)
-      .where(eq(documents.tenantId, tenantId))
+      .where(and(eq(documents.tenantId, tenantId), visible))
       .groupBy(documents.status),
   ])
   const counts = { total: 0, pending: 0, indexed: 0, failed: 0 }
@@ -155,7 +161,7 @@ export async function documentsHealth(
     counts.total += row.n
   }
   const stale = model
-    ? await countStaleEmbeddings(db, tenantId, model)
+    ? await countStaleEmbeddings(db, tenantId, model, visible)
     : { staleEmbeddings: 0, staleChunks: 0 }
   return { documents: counts, embeddingModel: model, ...stale }
 }

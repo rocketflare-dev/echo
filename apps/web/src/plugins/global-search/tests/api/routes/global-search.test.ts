@@ -3,7 +3,7 @@
  *
  * - tenant isolation: two organisations' documents, members and chats, and neither ever sees the
  *   other's hit — nor the other's re-ranker settings;
- * - entities by name: people (admins only), agents, and the reader's OWN chats — never a
+ * - entities by name: agents, and the reader's OWN chats — never a
  *   colleague's, whatever the role;
  * - visibility: a document restricted to its owner is not a member's hit;
  * - a guarded provider is skipped (not called, not listed) for a reader without the permission;
@@ -196,45 +196,23 @@ describe('the search route', () => {
   })
 
   it('narrows to the kinds asked for', async () => {
-    const out = await search(ownerCookie, { q: 'zebedee', kinds: 'person' })
+    const out = await search(memberCookie, { q: 'heron', kinds: 'chat' })
     expect(out.items.length).toBeGreaterThan(0)
-    expect(out.items.every(h => h.kind === 'person')).toBe(true)
+    expect(out.items.every(h => h.kind === 'chat')).toBe(true)
     expect(out.semantic).toBe('skipped')
   })
 })
 
 describe('entities by name', () => {
-  it('finds a member by name and by email, linked to Settings → People', async () => {
-    const byName = await search(ownerCookie, { q: `quill ${TAG}`, kinds: 'person' })
-    expect(byName.items).toEqual([
-      expect.objectContaining({
-        kind: 'person',
-        title: MEMBER_NAME,
-        ref: memberId,
-        href: `/settings?tab=people&member=${memberId}`,
-        provider: 'global-search:people',
-      }),
-    ])
-    const byEmail = await search(ownerCookie, { q: `zebedee.${TAG}@`, kinds: 'person' })
-    expect(byEmail.items.map(h => h.ref)).toEqual([memberId])
-  })
-
-  it('treats % and _ in the query as text, not wildcards', async () => {
-    const out = await search(ownerCookie, { q: '%', kinds: 'person' })
-    expect(out.items).toEqual([])
-    // `_` matches only a literal underscore (the generated test emails have one; Zebedee's has not).
-    const underscore = await search(ownerCookie, { q: '_', kinds: 'person' })
-    for (const hit of underscore.items) expect(`${hit.title} ${hit.snippet}`).toContain('_')
-    expect(underscore.items.map(h => h.ref)).not.toContain(memberId)
-  })
-
-  it('offers people only to someone who may manage members', async () => {
-    const member = await search(memberCookie, { q: 'zebedee' })
-    expect(member.items.some(h => h.kind === 'person')).toBe(false)
+  // Echo leaves the engine's people out (`../../../server.ts`): its own are in
+  // tests/messaging/api/search.test.ts.
+  it("offers nobody the engine's own people list", async () => {
     const meta = await json<SearchProvidersResponse>(
-      await request('/api/global-search/providers', { headers: memberCookie })
+      await request('/api/global-search/providers', { headers: ownerCookie })
     )
-    expect(meta.providers.map(p => p.id)).not.toContain('global-search:people')
+    const ids = meta.providers.map(p => p.id)
+    expect(ids).not.toContain('global-search:people')
+    expect(ids).toContain('messaging:people')
   })
 
   it('finds a registered agent by its title, linked to its runs', async () => {
@@ -273,7 +251,7 @@ describe('tenant isolation', () => {
     expect(mine.items.map(h => h.title)).toContain(MEMBER_NAME)
     expect(mine.items.map(h => h.title)).not.toContain(OUTSIDER_NAME)
     const theirs = await search(otherCookie, { q: 'zebedee' })
-    expect(theirs.items.filter(h => h.kind === 'person').map(h => h.title)).toEqual([OUTSIDER_NAME])
+    expect(theirs.items.map(h => h.title)).not.toContain(MEMBER_NAME)
     const theirChats = await search(otherCookie, { q: 'heron', kinds: 'chat' })
     expect(theirChats.items.map(h => h.title)).toEqual([`Heron secrets elsewhere ${TAG}`])
     const myChats = await search(ownerCookie, { q: 'heron secrets', kinds: 'chat' })
@@ -381,7 +359,6 @@ describe('providers registered through extensions', () => {
     // list is checked for its members, not its exact length.
     expect(meta.providers.map(p => p.id)).toEqual(
       expect.arrayContaining([
-        'global-search:people',
         'global-search:agents',
         'global-search:chats',
         'global-search:documents',
@@ -503,12 +480,11 @@ describe('providers registered through extensions', () => {
 
   // The host's REAL installed set (whatever plugins this app has): a plugin whose registration the
   // registry would refuse at request time fails the host's gate here first.
-  it('every installed provider parses, this plugin’s own four among them', async () => {
+  it('every installed provider parses, this plugin’s own three among them', async () => {
     const { installedProviders } = await import('@rocketflare/plugin-global-search/public')
     const ids = installedProviders(makeJobCtx({ db })).map(p => p.id)
     expect(ids).toEqual(
       expect.arrayContaining([
-        'global-search:people',
         'global-search:agents',
         'global-search:chats',
         'global-search:documents',

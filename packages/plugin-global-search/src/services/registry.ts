@@ -135,3 +135,10 @@ export function installedProviders(ctx: ProvidersCtx): SearchProvider[] {
 export function claimedSources(ctx: ProvidersCtx): Set<string> {
   return new Set(installedProviders(ctx).flatMap(p => p.claimsSources ?? []))
 }
+
+/** Is `source` claimed: by its exact value, or by a claimed value ending in ':' that starts it. */
+export function isClaimed(claimed: ReadonlySet<string>, source: string): boolean {
+  if (claimed.has(source)) return true
+  for (const claim of claimed) if (claim.endsWith(':') && source.startsWith(claim)) return true
+  return false
+}

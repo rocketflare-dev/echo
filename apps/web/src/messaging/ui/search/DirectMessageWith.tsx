@@ -1,0 +1,76 @@
+/**
+ * `/channels?with=<userId>`, where a person found by search leads: the direct message with them,
+ * started if there is none. Its own address replaces this one, so Back does not open it again.
+ */
+import { ApiError, SkeletonRows, useAuth } from '@rocketflare/kit-sdk/ui-kit'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { ColumnHeader } from '../channels/ColumnHeader'
+import { useStartDirectMessage } from '../channels/hooks/useChannels'
+
+/** The server's refusals, in the reader's words. */
+const GONE = 'That person is no longer in this workspace.'
+const SELF = 'That is you. Choose someone else to message.'
+
+export function DirectMessageWith({ userId }: { userId: string }) {
+  const { user } = useAuth()
+  const self = user?.id === userId
+  const navigate = useNavigate()
+  const { mutateAsync } = useStartDirectMessage({ quiet: true })
+  const [error, setError] = useState<Error | null>(null)
+  const mounted = useRef(false)
+  const asked = useRef(false)
+
+  const open = useCallback(() => {
+    setError(null)
+    // The promise, not `mutate`'s callbacks: those are lost when effects are run twice.
+    mutateAsync([userId]).then(
+      channel => {
+        if (mounted.current) navigate(`/channels/${channel.id}`, { replace: true })
+      },
+      (failed: Error) => setError(failed)
+    )
+  }, [mutateAsync, userId, navigate])
+
+  useEffect(() => {
+    mounted.current = true
+    if (!self && !asked.current) {
+      asked.current = true
+      open()
+    }
+    return () => {
+      mounted.current = false
+    }
+  }, [self, open])
+
+  const refused = error instanceof ApiError && error.status === 400
+  const said = self ? SELF : refused ? GONE : error?.message
+
+  return (
+    <>
+      <ColumnHeader>
+        <h1 className="text-base font-semibold">Direct message</h1>
+      </ColumnHeader>
+      {said ? (
+        <div role="status" className="space-y-3 p-4 text-sm">
+          <p>{said}</p>
+          <div className="flex flex-wrap gap-2">
+            {error && !refused && (
+              <button type="button" className="btn btn-sm pointer-coarse:min-h-11" onClick={open}>
+                Try again
+              </button>
+            )}
+            <Link to="/channels?view=dm" className="btn btn-sm pointer-coarse:min-h-11">
+              New direct message
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3 p-4">
+          <span className="sr-only">Opening the conversation</span>
+          <SkeletonRows />
+        </div>
+      )}
+    </>
+  )
+}

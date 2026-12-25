@@ -14,9 +14,10 @@ function Row({ channel, current }: { channel: Channel; current: boolean }) {
       <Link
         to={`/channels/${channel.id}`}
         aria-current={current ? 'page' : undefined}
-        className={`flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-base-200 pointer-coarse:min-h-11 ${
-          current ? 'bg-base-300' : ''
-        } ${channel.unread ? 'font-semibold' : ''}`}
+        data-unread={channel.unread ? '' : undefined}
+        className={`channel-row flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm pointer-coarse:min-h-11 ${
+          channel.unread ? 'font-semibold' : ''
+        }`}
       >
         <ChannelIcon kind={channel.kind} />
         <span className="min-w-0 flex-1 truncate">{channelTitle(channel)}</span>
@@ -53,7 +54,7 @@ function Group({
 }) {
   return (
     <section aria-label={title}>
-      <h2 className="px-2 pb-1 text-xs font-semibold text-muted">{title}</h2>
+      <h2 className="px-2 pb-1 text-xs font-medium text-muted">{title}</h2>
       {channels.length === 0 ? (
         <p className="px-2 text-sm text-muted">{empty}</p>
       ) : (

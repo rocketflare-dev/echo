@@ -57,6 +57,7 @@ import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import { isMembersOnlyDomain } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import type { HostSlice } from '@rocketflare/kit-core/platform/host'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
@@ -712,6 +713,8 @@ async function runExtraction(
     where: and(eq(documents.id, documentId), eq(documents.tenantId, tenantId)),
   })
   if (!doc) return emptyReport('skipped', 'document_missing')
+  // App edit (Echo): a fact outlives who may read its document, so a members-only one gives none.
+  if (isMembersOnlyDomain(doc.domain)) return emptyReport('skipped', 'not_indexed')
   if (doc.status !== 'indexed' || doc.content === null) return emptyReport('skipped', 'not_indexed')
   if (input.contentHash && doc.contentHash !== input.contentHash) {
     return emptyReport('skipped', 'content_changed')

@@ -7,10 +7,9 @@
  */
 import type { HomeKnowledge } from '@rocketflare/kit-contracts/home'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
 import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { documents, knowledgeFacts } from '../schema'
-import { visibleDocuments } from './documents/document-visibility'
+import { libraryScopeOf, visibleDocuments } from './documents/document-visibility'
 import type { AiKnowledgeDatabase } from './internal/database'
 
 /** How many documents the list shows. */
@@ -21,7 +20,7 @@ export async function homeKnowledge(
   auth: AuthContext & { tenantId: string }
 ): Promise<HomeKnowledge | null> {
   if (!auth.ability.can('read', 'Document')) return null
-  const scope = accessScopeOf(auth)
+  const scope = libraryScopeOf(auth)
   const where = and(eq(documents.tenantId, auth.tenantId), visibleDocuments(scope))
   const [recent, [totals]] = await Promise.all([
     db

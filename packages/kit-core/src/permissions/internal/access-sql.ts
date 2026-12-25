@@ -32,6 +32,48 @@ export interface AccessScope {
 }
 
 /**
+ * App edit (Echo). Units whose content nobody administers their way into: `bypass`, ownership and
+ * run administration never apply to it. A reader is a member of the organisation (never a visiting
+ * platform admin) and, for a restricted row, in one of its groups at the moment of the query.
+ */
+const MEMBERS_ONLY_DOMAINS: readonly string[] = ['messaging']
+
+export const isMembersOnlyDomain = (domain: string): boolean => MEMBERS_ONLY_DOMAINS.includes(domain)
+
+/** {@link isMembersOnlyDomain} over a `domain` column. */
+export const inMembersOnlyDomain = (domain: SQL): SQL =>
+  sql`${domain} in (${sql.join(
+    MEMBERS_ONLY_DOMAINS.map(id => sql`${id}`),
+    sql`, `
+  )})`
+
+/**
+ * Who reads a members-only row: asked of the tables rather than of `scope.groupIds`, which leaves
+ * hidden groups out and may be older than somebody's removal.
+ */
+export function openToMembers(
+  scope: AccessScope,
+  junction: string,
+  foreignKey: string,
+  resourceId: SQL,
+  visibility: SQL
+): SQL {
+  if (!scope.userId) return sql`false`
+  return sql`(exists (select 1 from "tenant_users" mo_tu where mo_tu.tenant_id = ${scope.tenantId} and mo_tu.user_id = ${scope.userId} and mo_tu.role <> 'support') and (${visibility} = 'tenant' or exists (select 1 from ${sql.raw(`"${junction}" mo_j`)} inner join "group_members" mo_gm on mo_gm.group_id = mo_j.group_id and mo_gm.tenant_id = mo_j.tenant_id where ${sql.raw(`mo_j."${foreignKey}"`)} = ${resourceId} and mo_j.tenant_id = ${scope.tenantId} and mo_gm.user_id = ${scope.userId})))`
+}
+
+/**
+ * App edit (Echo). A group type named with this prefix belongs to a unit's own code: the type, its
+ * groups and their members are absent from every list and every write of the groups API, and from
+ * the groups a session carries. No person can create a type with such a name.
+ */
+export const HIDDEN_GROUP_TYPE_PREFIX = 'system:'
+
+/** `typeName` is the `group_types.name` of the query it is spliced into. */
+export const isListedGroupType = (typeName: SQL): SQL =>
+  sql`not starts_with(${typeName}, ${HIDDEN_GROUP_TYPE_PREFIX})`
+
+/**
  * `exists (select 1 from <junction> j where j.<fk> = <resource>.id and j.group_id = any($ids))`.
  *
  * The subquery is written with a LITERAL alias and raw column names rather than drizzle column

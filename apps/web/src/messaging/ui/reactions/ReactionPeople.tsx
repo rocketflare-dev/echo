@@ -1,4 +1,5 @@
-import { Avatar, Modal, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
+import { Modal, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
+import { PersonAvatar } from '../people/PersonAvatar'
 import { useReactionPeople } from './useReactions'
 
 /** Everyone who reacted to one message. */
@@ -28,7 +29,10 @@ export function ReactionPeople({
               <ul aria-label={`Reacted ${emoji}`}>
                 {people.map(person => (
                   <li key={person.id} className="flex items-center gap-2 py-1 text-sm">
-                    <Avatar person={{ ...person, name: person.name ?? 'Unnamed' }} size="sm" />
+                    <PersonAvatar
+                      person={{ ...person, name: person.name ?? 'Unnamed' }}
+                      size="sm"
+                    />
                     <span>{person.name ?? 'Unnamed'}</span>
                   </li>
                 ))}

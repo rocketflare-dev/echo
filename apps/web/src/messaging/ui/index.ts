@@ -11,6 +11,7 @@ import {
   messagingShared,
 } from '@rocketflare/shared/messaging/index'
 import { mentionKeys, messagingQueryKeys } from './query-keys'
+import { messagingCommands } from './search/commands'
 
 export const MESSAGING_GUARD: NavGuard = { action: 'read', subject: MESSAGING_CHANNEL_SUBJECT }
 
@@ -74,4 +75,5 @@ export const messagingUi = defineDomainUi({
     },
   },
   queryKeys: messagingQueryKeys,
+  extensions: { 'global-search.commands': messagingCommands(MESSAGING_GUARD) },
 })

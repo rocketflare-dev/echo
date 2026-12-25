@@ -237,7 +237,8 @@ describe('reading mentions', () => {
       },
     })
     const first = await screen.findByRole('link', {
-      name: /general.*Sam Other.*New.*@Ana Ito look/,
+      // The name is a chip of its own; jsdom drops the space beside it, a browser reads it.
+      name: /general.*Sam Other.*New.*@Ana Ito ?look/,
     })
     expect(first).toHaveAttribute('href', `/channels/${CHANNEL}?message=4`)
     const second = screen.getByRole('link', { name: /reply 2.*everyone in the channel/ })
