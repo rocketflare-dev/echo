@@ -119,9 +119,12 @@ stage adds something to the navigation.
 
 - There is one left-hand panel, not a rail of icons beside a list: mentions, threads, channels, direct messages and
   settings are all in it, with their names and unread counts.
-- The kit's Home, Chat, Knowledge base, Agents and document Search pages are not in the navigation.
-- An owner or admin who needs one of them, such as Agents, reaches it from the settings pages; a member does not see it.
+- The kit's Chat, Knowledge base, Agents and document Search pages are not in the navigation.
+- Agents, the Knowledge base and its document search are reached from the settings pages.
+- Home welcomes someone new to the workspace and shows its public channels to join. It shows none of the kit's
+  default content.
 - On a phone the same panel opens from the menu button.
 
-**Fog to clear first**: which hidden pages are switched off altogether and which move to settings (only Agents was named);
-what a person sees first after signing in, once Home is hidden; where Ask Echo goes when Stage 5 arrives.
+**Fog to clear first**: whether members may open the Knowledge base and its search in settings, or only owners and admins,
+as for Agents (assumed); whether someone who has already joined channels lands on Home or on their last channel (the
+last channel is assumed); whether the kit's Chat is hidden until Ask Echo arrives in Stage 5 (assumed).
