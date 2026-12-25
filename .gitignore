@@ -1,0 +1,62 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+**/dist/
+**/.wrangler/
+
+# Secrets — never commit. `.dev.vars.example` and `.env.test` (dummy values) ARE committed.
+**/.dev.vars
+**/.dev.vars.*
+!**/.dev.vars.example
+.env
+.env.local
+*.local
+.secrets.*.json
+# the analytics plugin's local tooling config: never committed
+.drizzle-cube.json
+.cfld.json
+
+# A build in progress and the finished ones (`pnpm map`, packages/kit-tools/bin/map.mjs)
+.rocketflare/build/
+.rocketflare/builds/
+
+# Logs / coverage
+logs/
+# What the last `pnpm test` (and, in the kit, `pnpm ci:local`) left failing, for `--failed`
+.test-results/
+*.log
+coverage/
+*.lcov
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Drizzle studio
+.drizzle/
+
+# .claude/ is committed (rules, skills, settings.json): re-include it over a global gitignore that excludes it
+!.claude/
+# Agent worktrees (transient, each is its own git repo)
+.claude/worktrees/
+.claude/settings.local.json
+# Kit update check cache (packages/kit-tools/bin/update-check.mjs — the newest release, at most a day old)
+.claude/kit-update-check.json
+
+# Provisioning answer cache (ids and hostnames only — no secrets; packages/kit-tools/bin/provision.ts)
+apps/web/.provision.json
+# Provisioning tokens — the four vendor tokens (+ optional Worker secrets) read by packages/kit-tools/bin/provision.ts;
+# written 0600 by `pnpm provision tokens`. `.provision.env.example` (blank values) IS committed.
+apps/web/.provision.env
+
+# Plugins installed into THIS checkout only (D31): the kit, or `pnpm plugin add --local`.
+# An app records its plugins as surfaces in the committed `.rocketflare.json` instead.
+.rocketflare.local.json
+
+# Kit upgrade cache — the bare mirror of the kit and the working artifacts of
+# `pnpm kit:upgrade` (packages/kit-tools/bin/upgrade.mjs), plus `plugins/` holding the same two for every plugin
+# `pnpm plugin add|upgrade` has fetched (D31). Safe to delete at any time.
+.upgrade/

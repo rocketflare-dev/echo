@@ -1,0 +1,162 @@
+---
+paths:
+  - apps/web/src/plugins/*/server.ts
+  - apps/web/src/plugins/*/api/**
+  - apps/web/src/*/server/**
+  - apps/web/src/*/index.ts
+  - apps/web/src/*/public.ts
+  - packages/plugin-*/src/**
+  - packages/plugin-*/plugin.json
+  - packages/plugin-*/scaffold/**/api/**
+  - apps/web/src/app.ts
+  - apps/web/src/kit-checks.ts
+---
+
+# A unit's server slots (a domain's or a plugin's)
+
+A domain (`defineDomain`) and a plugin (`ServerPlugin`) have the same slots and the same rules. Signatures:
+`docs/plugin-api.md`. Examples: a domain's file per need in `.claude/rules/kit/domains.md`, and `packages/plugin-example-feature/` with
+`apps/web/src/plugins/example-feature/`. Declaring a domain, and reaching another unit:
+`.claude/rules/kit/domains.md`. A plugin's barrels, boundaries and namespacing: `apps/web/src/plugins/KIT.md`.
+Writing an agent: `.claude/rules/kit/agents.md`.
+
+## Routes
+
+- **A route is thin**: `createRouter()`, `validate()`, one call to a service taking the request context
+  whole and the raw id. The service guards its subject, checks the id's shape, finds the row, applies
+  any own-row rule, in that order
+- A feature flag gates the mount, `requireFeature('<id>')`, never `access Feature:<id>`, which global
+  admins' `manage all` passes
+- **An unauthenticated route lives under `/api/hooks/<id>` (`publicMounts`) and proves its caller** (a
+  signed state, a stored secret, the provider's signature); every failure is the same 401. Use only
+  the tenant the proof carried, call `ctx.requireOn(tenantId)`, re-check the flag with
+  `ctx.features(tenantId)`, and answer by `ctx.enqueue`. Re-check a person with `memberCan` right after
+  `verifyState`: a signed state outlives a demotion. A state works again until it expires (10 minutes by
+  default): a callback that must run once records that it ran
+- **Where an organisation turned the unit off**, its routes answer 404 `domain_unavailable`, its pages and
+  tools vanish, and its runs, jobs, events and cron tasks skip that organisation, global admins included
+- A path another party fixes is an `outsideMounts` entry with its reason, never a hand-mounted router. One
+  that overlaps another route stops the app at start
+- A prefix outside `/api` goes in `apiPrefixes`, and in `run_worker_first` in both tomls (provision
+  writes it)
+- `publicSites` answers whole hosts. `hosts` returns `null` on bad config; `cache.generation` and `csp`
+  run on cache hits, so neither touches Postgres; scripts load from `/site-assets/` only. A cached request
+  reaches the router without cookies, and only a plain 200 is stored. Two units claiming one
+  host fail the gate; at run time the second claim, or one on the app's own host, is ignored and logged.
+  Find the owner with `resolveOwnerTenant(db, config, slug)` (`@rocketflare/kit-sdk/identity`), which refuses a
+  suspended organisation, never with your own query
+- A route that serves a framed PDF or image calls `ctx.embeddable(row.contentType)` before any 304.
+  `responseHeaders` and `cspSources` add headers and exact https origins; a kit header, a wildcard or `'unsafe-inline'` stops the
+  app at start. The app copies a unit's `cspSources` into the policy in `apps/web/src/ui/public/_headers`, which the SPA
+  shell is served with (the `shell-headers` kit check prints the line)
+
+## Permissions
+
+- **`grants` are additive, over your own subjects; never `cannot`.** Decide with `ctx.can`, never by
+  comparing `ctx.role` with a name: an app adds roles. `ctx.isUnitAdmin` follows a domain grant,
+  `ctx.isAdmin` does not
+- **A function another unit calls is `definePublic(MY_ID, async (caller, …) => …)`** (a pure SQL builder:
+  `definePublicSql`). Inside it use `ctx.can`: `isUnitAdmin` names the caller's unit. A caller that can
+  do without you catches `DomainUnavailableError`. After adding, removing or importing one, run
+  `node packages/kit-tools/bin/unit-doors.mjs`
+- `visibilityResources`, `rlsExcludedTables` and `unscopedAllowlist` declare your entries in the kit's
+  checks, each with a reason
+
+## Signing people in
+
+- Only through `identityFor(c, '<id>').signIn(…)` and `provisionFor(ctx, '<id>')`, never by writing a
+  session, cookie or membership. **Both trust you about the tenant: prove it first**
+- `linkByEmail: true` only for a domain the connection proved it owns, or one tenant's provider can
+  sign in as anyone
+- `ssoPolicy` answers `required` only for a proved domain, with `tenantId`, and `connectionId` when
+  tenants have their own connections. **Every new sign-in path asks the policy before it admits**, and
+  a policy that throws refuses the sign-in
+- An auth flow's state is a flow cookie: `setFlowCookie(cookieJar(c), '__Host-<id>_<name>', value)`
+- Codes and semantics: `.claude/skills/rf-plugin/reference.md`, "Identity and SSO"
+
+## Agents, events and jobs
+
+- Start a run with `ctx.startAgentRun`, and answer, cancel or settle one with `ctx.answerAgentRun`,
+  `ctx.cancelAgentRun` and `settleAgentRun`; never write `agent_runs`. Guard the route first: that
+  guard is the only permission asked
+- **A job passes an `idempotencyKey` naming the work** (`receipt:<documentId>`), never the message id. A key
+  never expires: vary it to run the same work again.
+  `subject` links the run to a record and locks nothing; `concurrencyKey` allows one active run per
+  record
+- `startAgentRun` starts your own agents, the kit's and those of a unit in `dependsOn`, as the signed-in
+  person; the others act on your own agents' runs. An agent only your routes start has no `bindable`
+- **Emit an event after the write**: `ctx.emit(name, { payload, idempotencyKey })`, declared in the
+  shared entry and in `plugin.json`. Payloads are ids. Handlers are idempotent on `event.id`. Never
+  take an agent key from a visitor's payload. A handler that throws a 4xx `ApiError` (408 and 429 aside) is
+  logged and not retried; any other throw retries
+- **A job handler runs at least once**: make it idempotent. **Never rename a job type or an event**: queued
+  messages and stored rows hold the old name. A changed payload is a new type
+- A job runs only while its tenant is active and, if a person queued it, while they still have access:
+  work owed on suspension or removal goes in a hook
+- **Email**: build it with `emailShell`, `emailButton` and `escapeHtml` (`@rocketflare/kit-sdk/email`), and
+  escape what you put in the body. Call `queueEmail` after your transaction commits, or
+  `writeEmail({ ...ctx, db: tx }, …)` inside it and `enqueueEmail(ctx, ref)` after: a job can run before its
+  row is visible, and drop it
+- **A cron is `perTenantTask(name, ctx => …)`**. Only a task that must span organisations is
+  `allTenants: true`, and it skips `ctx.tenantsOff` itself
+- `emailHandlers` claim a local part. An address is not an organisation: check the sender, resolve the
+  tenant, store, enqueue
+- A streamed answer is `return streamChat(c, { … })`, with everything that can fail done before it and
+  your `promptKey`; a typed one is `ctx.ai.structured(…)`. Tools: `.claude/rules/kit/tools.md`
+- A model loop you cannot replace with `streamChat` (a library's own agent) runs inside
+  `(await openChat(c, { unitId })).run(…)`, on the client it hands you: never resolve a model or record
+  usage yourself, or the caps and the ledger miss it
+- `ctx.nudge('<id>:<name>', id?)` refreshes open tabs
+
+## Files and knowledge
+
+- An upload is an `uploadTargets` entry, never a route taking the bytes (1 MB body cap). `prepare`
+  validates before the URL is signed. A file that belongs to your record needs an `owner`, and
+  `recordStoredFile` in `confirm`
+- Storage is `ctx.storage()`, never `env.FILES`: its prefix is what `tenant.purge` removes
+- Knowledge goes through `ingestDocument` / `ingestDocumentFile` with `source: '<id>:<kind>'` and an
+  `externalId`, never a `documents` insert. **Visibility defaults to the whole organisation**: one
+  person's data passes `userId`, `visibility: 'groups'`, `groupIds: []`. `domain: '<id>'` limits it to
+  people who may open your unit, admins included. Pass `reviewerUserId`
+- `ingestPlatformDocument` writes what every organisation reads: never tenant data
+- **Records you index declare `knowledgeDescription`**: one sentence saying what they are and which questions
+  they answer. It joins chat's and agents' prompt whenever `search_knowledge` is offered to someone who may
+  open your unit; without it chat does not know your records are there
+- `knowledgeEntityTypes` are `<id>.<name>`, with schemas that render as JSON Schema (`z.iso.date()`,
+  never `z.date()`); your own `resolve` filters by tenant
+
+## Hooks
+
+- Best-effort, after the commit, idempotent: `onTenantCreated`, `onTenantDeleted`,
+  `onTenantStatusChanged`, `afterMembershipEnded`, `onUnitToggled`, `seed`, `seedDemo`. Nothing a tenant
+  needs may arrive only this way. Reactivating a suspended organisation restarts nothing: its cancelled
+  runs and dropped jobs stay so
+- **Queue an email or a job about a removal, a block or a suspension from the after-commit hook**
+  (`afterMembershipEnded`, once per act with every ending, never for a `support` row;
+  `onTenantStatusChanged`), through its `after.platform`: those jobs run as your unit, so they are not
+  refused for the person who acted
+- **Part of the operation, and a throw fails it**: `onMembershipEnded` (inside the transaction: write on
+  `tx`, no network) and `onTenantSuspended`. Use them for access that must end with the operation
+- `onTenantDeleting` runs before the cascade and may `{ refuse: '<reason>' }`, a 409 nothing overrides; one
+  that throws or outlives 10 s is a 409 a global admin may force past. Do nothing irreversible outside
+  Postgres there. `onTenantDeleted` is for state the cascade cannot reach: derive a Durable
+  Object's name from the tenant id, or it can never be purged
+
+## Queries and cost
+
+- Every query filters by the context's `tenantId`. Raw SQL goes through `rows()` / `affected()`, a pattern from
+  input through `containsPattern(q)` (`@rocketflare/kit-sdk/db`), and session state (`SET LOCAL`) only inside a
+  transaction. The rest: `.claude/rules/kit/database.md`, "Queries"
+- A fact read on every invocation goes through `rememberForRequest`, keyed `<tenantId>:<id>:…`, and is
+  forgotten by its writes. No query per row (`.claude/rules/kit/api.md`)
+- Server code is in every isolate's start-up: load heavy code lazily
+  (`.claude/rules/kit/worker-startup.md`)
+
+## Packaging
+
+- The scaffold reaches the engine only through the manifest's `entries`. `plugin upgrade` leaves
+  `appOwned` paths alone
+- **After any edit to a plugin package, run `pnpm plugin export packages/plugin-<id>`**, then
+  `pnpm typecheck` for the workspace: other plugins import its entries
+- After changing which assemblies an app-owned package has, run `pnpm plugin add packages/plugin-<id>`
+  again. Never edit a barrel by hand

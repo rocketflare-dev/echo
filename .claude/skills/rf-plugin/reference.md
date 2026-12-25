@@ -1,0 +1,255 @@
+# /rf-plugin: reference
+
+For looking things up mid-run. Known gaps: `docs/CONCEPTS.md` §16; the seam,
+`apps/web/src/plugins/KIT.md`; the importable entries, `docs/plugin-api.md`.
+
+**Contents:** [What you want to do](#what-you-want-to-do) · [Exit codes](#exit-codes) ·
+[The manifest](#the-manifest) · [Dependencies](#dependencies) · [`defaultPlugins`](#defaultplugins) ·
+[Public mounts](#public-mounts) · [Identity and SSO](#identity-and-sso) ·
+[Events and agent triggers](#events-and-agent-triggers) ·
+[CI in a plugin's own repository](#ci-in-a-plugins-own-repository)
+
+## What you want to do
+
+The one name to import for each job. A dotted name is a member of a context type (`RequestCtx.guard` is
+`ctx.guard(…)`). For a signature, read the entry file.
+
+| To… | Use | From |
+|---|---|---|
+| Handle a request | `requestCtx` | `@rocketflare/kit-sdk/http` |
+| Build a router, validate a body | `createRouter` | `@rocketflare/kit-sdk/http` |
+| Check what a role may do | `RequestCtx.guard` | `@rocketflare/kit-sdk/http` |
+| Check what a row-level reader may see | `RequestCtx.scope` | `@rocketflare/kit-sdk/http` |
+| Check whether this deployment ships a surface | `hasFeature` | `@rocketflare/kit-sdk/auth` |
+| Gate a whole mount on a feature flag | `requireFeature` | `@rocketflare/kit-sdk/auth` |
+| Attach the scaffold's routes to the engine | `withRoutes` | `@rocketflare/kit-sdk/assembly` |
+| Attach the scaffold's pages and nav to the engine's UI half | `withPages` | `@rocketflare/kit-sdk/assembly` |
+| Read a `:id` parameter safely | `RequestCtx.uuid` | `@rocketflare/kit-sdk/http` |
+| Answer a paginated list | `RequestCtx.page` | `@rocketflare/kit-sdk/http` |
+| Fail with the shared error envelope | `RequestCtx.notFound` | `@rocketflare/kit-sdk/http` |
+| Run a side effect after the response | `RequestCtx.defer` | `@rocketflare/kit-sdk/http` |
+| Enqueue a job | `RequestCtx.enqueue` | `@rocketflare/kit-sdk/http` |
+| Handle a job | `jobCtx` | `@rocketflare/kit-sdk/jobs` |
+| Run a scheduled task (once per organisation; `allTenants: true` is the one opt-out) | `perTenantTask` | `@rocketflare/kit-sdk/jobs` |
+| Publish a function to other units | `definePublic` | `@rocketflare/kit-sdk/auth` |
+| Go on when another unit is turned off | `DomainUnavailableError` (what `definePublic` throws; catch with `instanceof`) | `@rocketflare/kit-sdk/auth` |
+| Keep knowledge to the people who may open your unit | `ingestDocument` with `domain: '<your id>'` (the source's namespace; never `knowledgeSources` keyed on `scope.bypass`) | `@rocketflare/kit-sdk/knowledge` |
+| Run a durable multi-step workflow | `workflowCtxOn` | `@rocketflare/kit-sdk/workflow` |
+| Park a run until somebody answers | `WorkflowCtx.waitForEvent` | `@rocketflare/kit-sdk/workflow` |
+| Tell open tabs a family of rows moved | `RequestCtx.nudge` | `@rocketflare/kit-sdk/http` |
+| Notify one person | `notify` | `@rocketflare/kit-sdk/events` |
+| Write to the audit log, as who acted | `recordActivityAs` | `@rocketflare/kit-sdk/events` |
+| Know who a call acts for (to pass it on) | `PluginContext.actor` (on every context, `ToolCtx` included) | `@rocketflare/kit-sdk/types` |
+| Reach a per-tenant Durable Object | `durableObject` | `@rocketflare/kit-sdk/events` |
+| Store or read a file | `RequestCtx.storage` | `@rocketflare/kit-sdk/http` |
+| Reach the runtime from any context (queue, store, hub, models) | `PluginContext.platform` | `@rocketflare/kit-sdk/types` |
+| Write several rows as one transaction | `transaction` | `@rocketflare/kit-sdk/db` |
+| Seed a new organisation | `HookCtx` | `@rocketflare/kit-sdk/db` |
+| Add rows to `pnpm seed --demo` | `SeedCtx` | `@rocketflare/kit-sdk/db` |
+| Declare a vendor an organisation connects (the `integrations` slot) | `defineIntegration` | `@rocketflare/kit-sdk/integrations` |
+| Call that vendor from a tool, agent, event or job | `ContextIntegrations` (`ctx.integrations.client`) | `@rocketflare/kit-sdk/integrations` |
+| Call an MCP server's tool from code, with no approval | `ContextIntegrations` (`ctx.integrations.mcp`) | `@rocketflare/kit-sdk/integrations` |
+| Give every agent run a tool | `defineTool` | `@rocketflare/kit-sdk/ai` |
+| Read what the run’s requester may read | `ToolCtx` | `@rocketflare/kit-sdk/ai` |
+| Write an agent | `AgentCtx` | `@rocketflare/kit-sdk/ai` |
+| Make a side effect happen once per run | `AgentCtx.once` | `@rocketflare/kit-sdk/ai` |
+| Tell open tabs a record an agent changed | `AgentCtx.nudge` | `@rocketflare/kit-sdk/ai` |
+| Say which record a run is about (nudged on each state change, listed by) | `StartAgentRunInput.subject` | `@rocketflare/kit-sdk/agent-runs` |
+| Run an agent after another run settles (a follow-up, as the same person) | `eventTrigger` on `KIT_RUN_SETTLED_EVENT` | `@rocketflare/kit-sdk/agent-runs` |
+| Ledger a model call | `recordUsage` | `@rocketflare/kit-sdk/ai` |
+| Trace a model call | `withAgentTrace` | `@rocketflare/kit-sdk/observability` |
+| Restrict a row to groups | `sharedWithMyGroups` | `@rocketflare/kit-sdk/access` |
+| Read or write who may see a row | `RequestCtx.visibility` | `@rocketflare/kit-sdk/http` |
+| Read the reader’s groups and their types | `RequestCtx.groups` | `@rocketflare/kit-sdk/http` |
+| Escape a handler with a snapshot | `RequestCtx.detached` | `@rocketflare/kit-sdk/http` |
+| Read what other plugins contributed (`extensions(ctx, key)`) | `extensions` | `@rocketflare/kit-sdk/units` |
+| Hand a library the whole schema (`allTables(ctx.db)`) | `allTables` | `@rocketflare/kit-sdk/db` |
+| Declare a tenant-scoped table | `tenantRef` | `@rocketflare/kit-sdk/schema-symbols` |
+| Give a table its RLS policy | `tenantIsolation` | `@rocketflare/kit-sdk/schema-symbols` |
+| Add a nav item and a route | `UiPlugin` | `@rocketflare/kit-sdk/plugin-types` |
+| Guard a nav item on a flag | `featureGuard` | `@rocketflare/kit-sdk/ui-wiring` |
+| Call the API from a page | `api` | `@rocketflare/kit-sdk/ui-kit` |
+| Declare contracts, jobs, subjects, flags | `SharedPlugin` | `@rocketflare/kit-contracts/plugins/api` |
+| Answer a paginated list, in the contract | `paginatedResponse` | `@rocketflare/kit-contracts/plugins/api` |
+| Add a CLI command | `CliPlugin` | `@rocketflare/kit-cli/plugins/api` |
+| Call the API from a command | `requireClient` | `@rocketflare/kit-cli/plugins/api` |
+| Prove tenant isolation | `request` | `@rocketflare/kit-testkit/integration` |
+| Prove a cron task is dispatched | `runCron` | `@rocketflare/kit-testkit/integration` |
+| Build a fake request context | `makeRequestCtx` | `@rocketflare/kit-testkit/unit` |
+| Assert only your own entries in a shared registry | `expectOwnContributions` | `@rocketflare/kit-testkit/unit` |
+
+Every kit-sdk form takes the context, never the app, and refuses one a test assembled by hand: build it
+with `@testkit/unit`. A Workflow class is built outside any context: export a class factory the app's
+worker barrel calls with `kit`, and build the context with `workflowCtxOn`.
+
+**Another plugin's tables.** One it requires (`requires.plugins`) is a `workspace:*` dependency, its
+`./schema` imported in the package's registry (`src/registry.test-d.ts`). One it reads only when installed
+is a devDependency, type-imported and checked before the query:
+
+```ts
+import type { githubAccounts } from '<scope>/plugin-github/schema'
+const { githubAccounts: t } = allTables(db) as { githubAccounts?: typeof githubAccounts }
+```
+
+## Exit codes
+
+| Code | Meaning | What to do |
+|---|---|---|
+| 0 | a plan printed, or an apply that landed | |
+| 1 | an error it names, such as a release that does not match its `release.json` | report that one to the plugin |
+| 2 | usage | `pnpm plugin --help` |
+| 3 | the repository is unreachable | check the URL; `--no-fetch` reuses a cached mirror (never for `list --available`) |
+| 5 | no plugin package at the source | a plugin copied as files: its next release must be a package, or convert it |
+| 6 | a requirement is unmet, or (`remove`) another plugin requires it; nothing written | meet it first |
+| 7 | the target path exists | already installed: `upgrade`. Otherwise move the file, commit, re-run |
+| 8 | applied, but `plugin check <id>` fails | the files are written: fix what the check names |
+
+## The manifest
+
+`packages/plugin-<id>/plugin.json`, the same file in the plugin's repository and in the app. The worked
+example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
+`apps/web/src/plugins/KIT.md`. Skills, hooks and host files in full: `docs/plugin-api.md`.
+
+| Field | Rule |
+|---|---|
+| `kit` | a semver range of kit releases (`">=1.0.0 <2"`), written by hand. Outside it warns, never refuses. `export` converts an old `minKit` |
+| `uses` | derived by `pnpm plugin export`. A name this kit lacks fails `check` |
+| `repo`, `subdir` | `repo` is required: without it nothing can be upgraded |
+| `scaffold` | `files` and `tests` laid into the app; `assembly { server, ui, cli }`, the files the barrels import |
+| `dependencies` | the libraries the scaffold imports, installed into the app's packages. The package's own are in its `package.json` |
+| `requires` | `surfaces` and `plugins` (with `minVersion`) |
+| `bindings[]` | `{ type, binding, name?, consumer?, className?, storage? }`; `type` is `kv`, `queue`, `r2`, `workflow`, `durable_object` or `images` |
+| `crons`, `apiPrefixes`, `events` | written into both tomls, or checked, from here |
+| `vars[]` | `{ key, example?, secret? }`. `secret: true` is a Worker secret, never a `[vars]` key |
+| `publicSites` | `{ "hostsVar": "SITES_HOSTS" }`, for a plugin that fills that slot. The var must be in `vars[]` and not secret: provisioning reads the hosts from it |
+| `workerExports` | the Durable Object and Workflow classes its worker entry re-exports |
+| `dev` | `aliases` and `processes`, its dev server and build wiring |
+| `skills`, `claudeHooks`, `hostFiles` | `apps/web/src/plugins/KIT.md`, "What a plugin owns" |
+| `schema.tables` | every table. One missing is checked by nothing, and gets no migration step |
+| `schema.rlsExcluded` | a table with no `tenant_id`, with the reason |
+| `migrations[]` | descriptions, never files: the app generates its own |
+
+- `workflow` and `durable_object` need `className`. **A `durable_object` also needs `storage` (`"sqlite"`
+  or `"none"`), which can never be changed afterwards**, and takes no `name`.
+- `minKit`, `hashes`, `requires.kit`, `requires.pluginApi` and `coreEdits` are refused by name. `dev.proxy`
+  and `dev.siteHosts` do nothing.
+- Rows for `/rf-preflight` go in the scaffold's `preflight.md`.
+- A release tag is `<id>-vX.Y.Z`; a bare `X.Y.Z` tag holds every plugin in the repository at that version.
+- `plugin check` also warns, under `<id>:shape:…`, about fat routes and pages, role names, kit bindings read off env
+  and files it cannot sort into engine or scaffold. Excuse a misread once in `shapeExceptions`, with a reason.
+- `remove` leaves the tables, the toml blocks and the seeded host files.
+
+## Dependencies
+
+- **`add`** warns on a range that clashes with the app's or another plugin's, and leaves alone an app range
+  inside the declared one. Applying replaces a clashing range: ask.
+- **`upgrade`** refuses (exit 6) a range another installed plugin's does not admit. It removes a dependency
+  the release dropped only when a plugin brought it in, no other plugin declares it and the range is still
+  the plugin's. Remove a `keep` row by hand only if nothing imports it.
+
+## `defaultPlugins`
+
+The array in `.rocketflare.json` of plugins a fresh clone installs, each at a pinned ref. `pnpm bootstrap`
+reads it (`--no-plugins` skips). `check` does not compare the installed version with the pin.
+
+## Public mounts
+
+`publicMounts` entries are `['/api/hooks/<id>/…', router, options?]`: a per-IP limit of 120 requests in 60
+seconds and a 1 MB body cap, changed by
+`{ rateLimit: { max, windowSeconds } | false, bodyLimitBytes }`. `false` is only for a sender with fixed
+IPs whose signature is the gate; `bodyLimitBytes` is at most 10 MB.
+
+A webhook URL the vendor fixes is an outside mount in `withRoutes`:
+`outsideMounts: [{ path, router, access: 'public', reason, rateLimit?, bodyLimitBytes? }]`. The handler
+verifies the signature before anything else; for a declared integration's `webhooks`, mount
+`integrationWebhookRouter({ mode, id })` (`@rocketflare/kit-sdk/integrations`), which runs the kit's checks.
+`access: 'authed'` (optional `gate`) adds auth. Details:
+`.claude/rules/kit/plugin-server.md`, "Routes".
+
+## Identity and SSO
+
+The rules (prove the tenant first, `linkByEmail` only for a proved domain) are in
+`.claude/rules/kit/plugin-server.md`. The semantics, from `packages/kit-sdk/src/identity.ts`:
+
+**`identityFor(c, '<id>').signIn({ subject, email, emailVerified, name, tenantId?, role? })`**, returned
+from a public handler that has proved a person. The kit links the identity, upserts the `idp` membership,
+mints the session and answers the redirect, refusals included. Namespace `subject` yourself:
+`<connection>|<nameId>`.
+
+| Refusal | When |
+|---|---|
+| `account_exists` | the subject has no link and `linkByEmail` is not true |
+| `no_access` | the tenant is suspended |
+| `domain_unavailable` | the plugin is turned off there |
+| always refused | linking by email to a `BOOTSTRAP_ADMIN_EMAILS` address |
+
+**`provisionFor(ctx, '<id>')`** is the half without a cookie, for SCIM or a sync job: `findUser`,
+`upsertUser`, `setMembership`, `removeMembership`, `deprovision`, `listMembers`. A suspended tenant answers
+403 `tenant_suspended`.
+
+- `removeMembership` drops the `idp` row and unpins sessions.
+- `deprovision` is a **leaver** (SCIM `active: false`): the same, and it deletes the sessions pinned to that
+  tenant. Under `TENANCY_MODE=multi` it is never a block and never touches another tenant.
+- Under `TENANCY_MODE=single` every method takes only the one tenant's id, and `deprovision` **blocks** the
+  person (`blocked: true`, `blocked_source = 'plugin:<id>'`, every session ended). Only `setMembership`
+  lifts your own block, never an admin's; `upsertUser` and `signIn` do not.
+
+**`loginMethods(cfg)`** adds a login-page button; `startPath` must be under `/api/hooks/<id>/`. Its
+`errors` give the copy for `?error=<id>.<name>`: redirect a failed sign-in to
+`/login?error=<id>.x&email=`, never answer JSON to a browser.
+
+**`ssoPolicy(db, email, { config })`** answers `{ required: true, methodId, tenantId, connectionId? }` for
+an address whose domain the connection proved, else `null`.
+
+- The kit then refuses that address every other way in, other plugins' `signIn` and another `connectionId`
+  included. Pass the same `connectionId` to `signIn`.
+- With `tenantId`, the claim is dropped while the plugin is off there, so its admin can still get in.
+- It runs on every sign-in attempt: one indexed lookup. **A throw fails closed for that address.**
+  `BOOTSTRAP_ADMIN_EMAILS` are exempt.
+
+**A new sign-in path in the host** asks `ssoDecisionFor(db, cfg, emails, logger)` with every address
+involved (asserted and account), then `ssoAllows(decision, 'core' | { pluginId, connectionId? })`. A
+refusal redirects to `ssoRequiredLoginPath(decision, { returnUrl })`, or answers 403 `sso_required` with
+`details.method` on a JSON route.
+
+Worked examples: `apps/web/src/plugins/example-feature/api/sso.ts`,
+`packages/plugin-example-feature/src/services/sso-policy.ts` and
+`packages/plugin-example-feature/tests/api/identity.test.ts`.
+
+## Events and agent triggers
+
+A plugin declares an event and emits it; it never calls another plugin, nor starts an agent it does not own
+from a key in a request.
+
+- **Declare and emit**: `.claude/rules/kit/plugin-server.md`, "Agents, events and jobs". The name is
+  `'<id>.<thing>.<happened>'`; a job, cron, email or public handler passes `tenantId`.
+- **Subscribe**: `eventHandlers: [{ event, name, handle: (e, ctx) => mine(e, eventCtx(ctx)) }]`,
+  idempotent on `e.id`. An agent subscribes itself:
+  `triggers: [eventTrigger(event, { where?, input })]`.
+- **A picker** ("on submit, start …"): the agent opts in with `bindable: [eventBinding(event, { input })]`;
+  the editor lists `GET /api/agents/bindable?event=` (or `listBindableAgents(ctx, event)`); the plugin's
+  own handler reads the STORED choice and calls `eventCtx(ctx).startBoundAgent(key)`, which answers 403
+  `agent_not_bindable` without the opt-in.
+- **Test** with `deliverEvents(env, db)` from `@testkit/integration` after the emitting request. Worked
+  example: `packages/plugin-example-feature/src/events/`.
+
+## CI in a plugin's own repository
+
+A published plugin is tested against the oldest and the newest kit release its `"kit"` range admits. Its repository
+needs one workflow:
+
+```yaml
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  ci:
+    uses: rocketflare-dev/rocketflare/.github/workflows/plugin-ci.yml@main
+    with:
+      plugin_subdirs: '["plugins/approvals"]'   # omit when the plugin is the root of its repository
+```
+
+`kit_ref: <branch or tag>` tests against that one kit instead of the range. A failure at the oldest release means the
+plugin uses something newer: narrow its range. A failure at the newest means the kit moved: port the plugin.

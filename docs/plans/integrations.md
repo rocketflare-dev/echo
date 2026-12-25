@@ -1,0 +1,96 @@
+# Integrations foundation: `kit:integrations`
+
+Status: phases 1 (foundation), 2 (MCP client), 3 (inbound webhooks) and 4 (outbound webhooks) landed in `packages/kit-integrations`; their design is its README, its tests, `.claude/rules/kit/integrations.md` and `docs/CONCEPTS.md` §17. What is left: the m365 migration of phase 1, the plugins' side of phase 3 (below) and phase 5. Kit-only: delete each part as it lands.
+
+## Context
+
+Goal: every integration quick to build, secure by default and manageable by an organisation's admin. What is
+left to cover:
+- Events agents react to
+
+**Settled with the owner (2026-12-22):**
+- Copy Executor's model natively; do not embed Executor. Executor's model is:
+  - providers: allowed hosts, an auth scheme and a health check
+  - accounts: per user or shared, possibly several of one provider
+  - credentials injected by a proxy, so integration code never holds a token
+- Executor, or any MCP server, is reached through our MCP client.
+- It is a **kit unit, `kit:integrations`**, optional like `kit:knowledge`. Providers are plugins or app domains.
+- **The MCP client is built into the foundation.** This reverses the earlier "MCP client is a plugin" decision,
+  so update `owner-design-decisions.md` memory.
+- **m365 is migrated first** and is the end-to-end proof.
+
+## Design
+
+Phase 1's design (the package, `defineIntegration`, the tables, the vault, the client, who acts, the record, the
+operations, the screens, the scaffold and the test kit) is in code and guidance. What the later phases need from it:
+a connection and its installation (`integration_connections`, `integration_installations`), the client's
+`fetch`, the declaration's `webhooks`, `events` and `outbound` keys, the audit types
+(`integration.rotated`, `.outbound_toggled`, `.mcp_exposure_changed` exist, unused), and `INTEGRATIONS_RETENTION_DAYS`
+(it already prunes the daily counters; phase 3 and 4 tables join it).
+
+New tables for the later phases, all `tenantRef` + `tenantIsolation()`:
+- `integration_outbound_state`: one row per installation per declared outbound key: `enabled`, failure count, `disabled_reason`
+- `integration_deliveries`: the outbox and delivery log, with attempts, response code and the next retry time
+
+**Inbound activity is one thread:** a delivery becomes an `integration_inbox` row; it emits an event carrying
+`inboxId` and `connectionId`, the delivery id its idempotency key; the event starts a run
+(`agent_runs.trigger_event_id`); the run's `tool.called` rows lead to the outbound calls. The inbox job's span is
+linked to the run's trace. `integration_inbox` and `integration_deliveries` are operational tables, for retry and
+replay, not the record.
+
+Declaration additions (the `defineIntegration` fields of phase 3 and 4):
+- **`webhooks?`**: `verify(req, secret)` (default Standard Webhooks; a provider HMAC is the alternative),
+  `handshake(req)` (Graph's `validationToken`), `toEvents(payload)`, and `subscribe` / `renew` / `unsubscribe` for
+  subscriptions the provider expires
+- **`events`**: zod contracts emitted through `emitEvent`, so `eventTrigger` starts runs with no new mechanism
+
+
+### Phase 2 decisions (MCP client, landed)
+- **No per-server trust levels.** The first design (`off | trusted_only | any`, trusted and untrusted servers) was replaced by one choice per tool, Always allow, Needs approval or Off, under an organisation setting of Off, every tool asks first or On. Off until an admin sets it
+- **The admin's tool choices govern only what the model is offered**; reviewed code calling `ctx.integrations.mcp(...)` is never gated by them
+- **Three kinds of use:** code decides (direct calls), the app ships the vendor (`kind: 'mcp'`), the organisation adds it (an AI tool connection). Remote tools never reach our `/mcp`
+- **Chat asks a person** for a gated call on a card, runs it as them once, and the assistant goes on by itself; this reversed "remote tools are agent runs only"
+- **OAuth by discovery and the app's client metadata document**, no registration fallback for declared servers; the client speaks MCP 2026-07-28 and falls back to 2025, proved by the official conformance suite (`pnpm mcp:conformance`)
+- **The vendor's logo is fetched by the server**, guarded, as a small raster image stored as a `data:` URL
+- **An address an admin enters** per installation, checked by the URL guard and pinned
+
+### Management still to add
+- `CONCEPTS.md` §17's gaps shrink with each phase
+
+### Catalogue
+There is no catalogue or generator. Executor's catalogue entries have no stated licence, so the kit does not
+vendor them. The long tail is reached through the MCP client.
+
+## Phases (each its own `pnpm map` build, ≤2 subagents at once, one PR per phase; order settled 2026-12-22)
+
+1. **Foundation and MCP client: landed.** Left of it, in the `rocketflare-plugins` repository: move `connectors` and `m365` onto
+   `kit:integrations`, migrating in place. That is the end-to-end proof of the foundation
+
+3. **Inbound webhooks and events: landed in the kit.** Decisions kept: two routing modes (per endpoint, per app with one tenant-id-only lookup); one 404 for every miss; Standard Webhooks by default; one thread (delivery, event, run) with `<inbox id>:<index>` idempotency and Replay emitting new events; subscriptions renewed hourly, a failed one `degraded`. Left, in the plugins repository: `m365` proves it with Graph subscriptions (`validationToken`, `clientState`, renewal) and `connectors` emits change events for agents.
+4. **Outbound webhooks: landed in the kit.** Declared `outbound` handlers, the signing helper, the outbox and its log, Replay, admin on/off and auto-off.
+5. **freeagent migration**, which proves refresh-token rotation. `web-knowledge` moves its key into the vault.
+
+**Cut:** the OpenAPI generator, because MCP covers the long tail. Revisit it only if hand-written
+integrations prove slow.
+
+Kit obligations, in every phase:
+- a porting note in `docs/upgrades/unreleased/`, with `exports`
+- `pnpm kit:regen` and `pnpm kit:boundaries`
+- docs kept in sync: `apps/web/src/plugins/KIT.md`, `.claude/skills/rf-plugin/reference.md`, and
+  `SETUP.md` for the new secret/keyring var and `apps/web/.dev.vars.example`
+- the design written to kit-only `docs/plans/integrations.md` at the start, and deleted as phases land
+
+## Critical files
+- Reuse: `emitEvent` and `eventTrigger` (`packages/kit-sdk/src/agent-runs.ts`), `perTenantTask`, `rateLimit`,
+  the public mount pattern (`apps/web/src/plugins/example-feature/api/public.ts`), the queue backoff in
+  `kit-core/src/jobs/internal/consumer.ts`, the Standard Webhooks verifier in
+  `kit-core/src/identity/idp/internal/standard-webhooks.ts`
+- Plugins repo: `plugins/connectors/**`, `plugins/m365/**`, later `plugins/freeagent/**`
+
+## Verification
+- **Tests:** API tests per new table and route: a second organisation cannot read endpoints, inbox or deliveries.
+  Webhook verification: bad
+  signature, replay, a stale timestamp, a duplicate delivery id. Mutation-proven access tests, with the table reported
+- **Commands:** `pnpm test --kit kit-integrations`, `pnpm kit:boundaries`, `pnpm gate`, `pnpm ci:local` before the PR
+- **Real artefact:** `pnpm seed` under Node, and `pnpm dev` on a free `DEV_PORT`. Then connect a real m365 dev
+  tenant, receive a real Graph notification through a named tunnel, see the event start an agent run

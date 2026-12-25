@@ -1,0 +1,28 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@testkit/integration": ["../../packages/kit-testkit/src/integration.ts"],
+      "@testkit/integrations": ["../../packages/kit-testkit/src/integrations.ts"],
+      "@testkit/unit": ["../../packages/kit-testkit/src/unit.ts"],
+      "@testkit/conformance/*": ["../../packages/kit-testkit/src/conformance/*"],
+      "@testkit/fixtures/*": ["../../packages/kit-testkit/src/fixtures/*"],
+      "@testkit/setup/*": ["../../packages/kit-testkit/src/setup/*"]
+    }
+  },
+  "include": [
+    "src/**/*",
+    "tests/**/*",
+    "scripts/**/*",
+    "*.ts",
+    "worker-configuration.d.ts",
+    "../../packages/plugin-*/tests/api/**/*",
+    "../../packages/plugin-*/tests/ui/**/*",
+    "../../packages/plugin-*/tests/config/**/*",
+    "../../packages/kit-testkit/checks/**/*"
+  ],
+  "exclude": ["dist", "node_modules", ".wrangler"]
+}

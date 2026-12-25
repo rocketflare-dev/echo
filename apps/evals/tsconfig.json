@@ -1,0 +1,24 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": ["node"],
+    "paths": {
+      "@/*": ["../web/src/*"],
+      "vitest": ["./node_modules/vitest"]
+    },
+    "allowJs": true
+  },
+  "include": [
+    "kit/**/*",
+    "suites/**/*",
+    "tests/**/*",
+    "../../packages/kit-*/tests/evals/**/*",
+    "../../packages/plugin-*/tests/evals/**/*",
+    "scripts/**/*",
+    "*.ts",
+    "../web/worker-configuration.d.ts",
+    "../web/src/env.ts"
+  ],
+  "exclude": ["node_modules", ".evals"]
+}

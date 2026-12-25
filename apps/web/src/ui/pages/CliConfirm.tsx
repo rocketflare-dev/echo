@@ -1,0 +1,80 @@
+/**
+ * `/cli/confirm`: where `GET /auth/cli` lands a signed-in person. Nothing is created until the
+ * button is pressed: the confirming POST mints the key and answers the loopback URL, and the page
+ * navigates there. Cancel stops here and tells the person to end the waiting command.
+ */
+import { CommandLineIcon } from '@heroicons/react/24/outline'
+import { AuthCard, SignedInAs } from '@rocketflare/kit-ui/components/identity/AuthCard'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { loopbackPort, useCliSignIn } from '@rocketflare/kit-ui/hooks/useCliSignIn'
+import { useMemo } from 'react'
+import { useSearchParams } from 'react-router'
+
+export default function CliConfirm() {
+  const [searchParams] = useSearchParams()
+  const { user, tenant, logout } = useAuth()
+  const redirectUri = searchParams.get('redirect_uri')
+  const hostname = searchParams.get('hostname') ?? undefined
+  const state = searchParams.get('state') ?? undefined
+  const port = useMemo(() => loopbackPort(redirectUri), [redirectUri])
+  const { phase, approve, cancel } = useCliSignIn({ redirectUri, hostname, state })
+
+  return (
+    <AuthCard footer={user ? <SignedInAs email={user.email} onSignOut={() => logout()} /> : null}>
+      <div className="text-center">
+        <CommandLineIcon className="w-10 h-10 mx-auto mb-3 text-primary" />
+        {phase === 'cancelled' ? (
+          <>
+            <h1 className="text-lg font-semibold mb-1">Sign-in cancelled</h1>
+            <p className="text-sm text-secondary">
+              No key was created. You can close this tab and stop the command in your terminal.
+            </p>
+          </>
+        ) : port === null ? (
+          <>
+            <h1 className="text-lg font-semibold mb-1">This link is not valid</h1>
+            <p className="text-sm text-secondary">
+              Run the sign-in command in your terminal again.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="text-lg font-semibold mb-1">Sign in to the command line?</h1>
+            <p className="text-sm text-secondary mb-5">
+              This creates an API key with your access to <strong>{tenant?.name}</strong>
+              {hostname ? (
+                <>
+                  {' '}
+                  named <strong>cli:{hostname}</strong>
+                </>
+              ) : null}{' '}
+              and gives it to the program listening on port <strong>{port}</strong> of this
+              computer. Only continue if you just ran the sign-in command.
+            </p>
+            {phase === 'failed' ? (
+              <p className="text-sm text-error mb-3">Could not create the key. Try again.</p>
+            ) : null}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost flex-1"
+                disabled={phase === 'working'}
+                onClick={cancel}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary flex-1"
+                disabled={phase === 'working'}
+                onClick={approve}
+              >
+                {phase === 'working' ? 'Creating key…' : 'Continue'}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </AuthCard>
+  )
+}

@@ -1,0 +1,34 @@
+{
+  "name": "@rocketflare/shared",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Private shared contracts: zod schemas, error envelope, pagination, permission types. Consumed as TypeScript source by apps/web (API + UI) and apps/cli via the workspace link — no build step.",
+  "type": "module",
+  "exports": {
+    "./plugins": {
+      "types": "./src/plugins/index.ts",
+      "default": "./src/plugins/index.ts"
+    },
+    "./*": {
+      "types": "./src/*.ts",
+      "default": "./src/*.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "echo 'shared: contracts are exercised by apps/web and apps/cli tests'",
+    "build": "echo 'shared: consumed as source, nothing to build'",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@ag-ui/core": "1.0.4",
+    "@casl/ability": "^7.1.1",
+    "@rocketflare/kit-contracts": "workspace:*",
+    "@rocketflare/plugin-example-feature": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

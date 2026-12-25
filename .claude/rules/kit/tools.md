@@ -1,0 +1,107 @@
+---
+paths:
+  - packages/kit-ai/src/tool-loop/**
+  - packages/kit-ai/src/knowledge/tools/**
+  - packages/plugin-*/src/tools/**
+  - apps/web/src/plugins/*/server.ts
+  - packages/plugin-*/src/server.ts
+  - packages/kit-mcp/src/**
+  - packages/kit-tools/src/dev/**
+  - apps/web/src/*/server/**/*tool*
+  - apps/web/src/*/index.ts
+---
+
+# Writing a tool (chat, agent runs and MCP)
+
+One `Tool` serves chat, agent runs and MCP. An MCP client is a model outside the app acting as one
+person, so write every tool for it. Declare it in a domain's or a plugin's `tools(ctx)`, never by
+editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it by hand: `/rf-mcp`.
+
+## Who is asking
+
+- **The tenant, person and rights come from `ToolCtx`, never from arguments**: `ctx.tenantId`,
+  `ctx.requester` (`null` for a run nobody started), `ctx.can(…)`. No tenant, user or organisation
+  input, and no "all organisations" tool
+- Read restrictable rows through the visibility helpers: `searchKnowledge(ctx, …)`,
+  `visibleDocuments(scope)`, or `sharedWithMyGroups` for your own. Never `fullAccessScope`, never a
+  raw query over `documents`. A hidden row and an unknown id get the same answer
+- Offer a write tool on `ctx.can('manage', YOUR_SUBJECT)`, never on `scope.bypass`, which is row
+  visibility
+
+## What it declares
+
+- **`sideEffects: true`** if it writes, sends or charges. Without it a read-only MCP connection is
+  offered the write. Never set `mcp: { scope: 'mcp:read' }` on one
+- **`egress`** (required): can the handler send data outside the organisation, by email, webhook, web
+  request, remote MCP tool or public page? The app's own model providers do not count. Never answer
+  `false` to silence an error. A terminal tool answers `false`
+- **`readsContent: false`** only if it returns no organisation text (a count, an id)
+- **`durable: true`** only if the handler passes `call.idempotencyKey` to a system that deduplicates
+- `surfaces` limits where it is offered (absent: all). Terminal and approval-gated tools never reach MCP.
+  In chat a gated call never runs in the turn: the person gets a card with Approve and Cancel, and Approve
+  rebuilds the tool for them and checks it again before the handler runs once. Never ask in the handler
+- `mcp.annotations` are hints, never a security boundary; set `openWorldHint` on a tool that reaches
+  the web
+
+Put `egress:` in the `defineTool` call itself, and build tools before you query: the check calls
+`tools(ctx)` with a context that has no database.
+
+## The trifecta
+
+A set holding a `readsContent` tool and an unanswered egress tool is refused, in the gate and at run
+time: a planted instruction could send a document out. Answer each egress tool one way:
+
+- **It requests a URL**: `egressGuard: { urlInput: 'url', urlFrom: ['user', '<search tool>'] }`. The kit
+  judges every call; never check it in the handler. The listed search tool must be in the same set
+  with an `egressAccepted`. `'user'` is a URL the person typed in chat or submitted through the kit's own
+  run route: a run your code or an event starts has none. Any other URL asks a person in a run, and is
+  refused in chat and on MCP
+- **It sends only to a party the organisation chose** (its search provider, its CRM):
+  `egressAccepted: '<who receives it and why that is acceptable>'`. Never for an address the model
+  picks
+- **Anything else**: `requiresApproval: true`. `requiresApprovalWhen` does not count
+
+The autonomy tier is computed from these answers; an agent may assert `meta.maxAutonomy`. **An
+organisation may tighten a tier**: under its limit a write tool is refused on MCP, and on chat unless it
+asks on every call (`requiresApproval: true`) and the limit is `approve`. A tool whose `egressGuard` cannot answer never reaches MCP.
+Never check an autonomy limit in a handler. A loop passes `admission: ctx.admission` and `journal:
+ctx.journal`.
+
+## What the model sees
+
+- **Name**: snake_case, your namespace first (`orders_find`), `^[A-Za-z0-9_-]{1,64}$`, never a core
+  name or another plugin's. App tools are not checked for a clash: check by hand
+- Descriptions and titles name no brand, secret or internal id, and say only when to call it and what it
+  returns. `promptHint` is one sentence, paid for on every turn that offers the tool
+- `label` words the call for a person in chat; a JSON result's `summary` words the finished row, and the
+  model reads it too
+- `cards(result, input)` is a pure mapper, its card named `<unit id>.<name>`; register the component in
+  `UiPlugin.chatCards`
+- **Results are bounded**: take a `limit`, page long text, say what was left out. MCP cuts an answer at
+  `MCP_RESULT_MAX_CHARS`. Never return a secret or anyone else's private data
+- **A dead end is an answer**: `{ error: '<stable_code>', hint }`. For a refusal throw an error from
+  `@rocketflare/kit-sdk/errors`; its message is client text. Anything else becomes `tool_failed`
+- No unbounded loop of model or embedding calls: MCP limits calls, not spend
+- A chat turn stops after six model turns, whatever `AGENT_MAX_TURNS` says: work that needs more calls is an
+  agent run
+
+## Tests you owe
+
+`callMcpTool(db, '<tool>', { as, tenant, args?, scopes?, exposure? })` from `@testkit/integration`;
+copy the "over MCP" cases in `packages/plugin-example-feature/tests/api/example-feature.test.ts`:
+
+1. A member of a second organisation is offered the tool and sees none of the first's rows
+2. For group-visible rows, a member outside the group does not see them
+3. A write tool is `listed: false` under `exposure: 'read_only'`, and with `scopes: ['mcp:read']` the
+   call rejects (`InsufficientScopeError`)
+
+Never mount on `/mcp`, `/oauth/*` or `/.well-known/oauth-*`, and never resolve the caller inside a tool.
+
+## MCP prompts and instructions
+
+- **`mcpPrompts` are slash commands for an MCP client**, never offered to chat or agents. A name is unique
+  across every unit and `^[A-Za-z0-9_-]{1,64}$`, your namespace first: a clash stops the app's build
+- `render` returns one user message from the typed strings: never run or look anything up in it. Put a
+  `guard` on a prompt only some people should see; its unit's door applies anyway
+- `mcpInstructions` is a sentence or two on where to start, read by every client that connects while
+  the unit is open. Never data, a secret or a brand

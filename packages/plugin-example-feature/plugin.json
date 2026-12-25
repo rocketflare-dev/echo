@@ -1,0 +1,152 @@
+{
+  "format": 1,
+  "id": "example-feature",
+  "label": "Example feature",
+  "version": "1.16.1",
+  "package": "@rocketflare/plugin-example-feature",
+  "repo": "https://github.com/rocketflare-dev/rocketflare.git",
+  "kit": ">=1.0.0 <2",
+  "uses": {
+    "@rocketflare/kit-sdk/access": ["AccessScope"],
+    "@rocketflare/kit-sdk/agent-runs": ["eventBinding", "eventTrigger"],
+    "@rocketflare/kit-sdk/ai": [
+      "agentCtx",
+      "defineTool",
+      "listBindableAgents",
+      "PluginAgent",
+      "Tool",
+      "toolCtx",
+      "ToolCtx"
+    ],
+    "@rocketflare/kit-sdk/assembly": ["withRoutes"],
+    "@rocketflare/kit-sdk/auth": ["requireFeature"],
+    "@rocketflare/kit-sdk/db": ["allTables", "HookCtx", "SeedCtx"],
+    "@rocketflare/kit-sdk/emit": [
+      "DeliveredEvent",
+      "eventCtx",
+      "EventCtx",
+      "EventHandler",
+      "EventName",
+      "EventPayload"
+    ],
+    "@rocketflare/kit-sdk/events": ["recordActivityAs"],
+    "@rocketflare/kit-sdk/http": ["createRouter", "requestCtx", "RequestCtx", "validate"],
+    "@rocketflare/kit-sdk/identity": [
+      "identityFor",
+      "IdpAppRole",
+      "provisionFor",
+      "SsoRequirement"
+    ],
+    "@rocketflare/kit-sdk/jobs": ["jobCtx", "JobCtx", "JobHandler"],
+    "@rocketflare/kit-sdk/knowledge": ["defaultEntityResolver", "EntityTypeRegistration"],
+    "@rocketflare/kit-sdk/plugin-types": ["ServerPlugin"],
+    "@rocketflare/kit-sdk/public": ["PUBLIC_MOUNT_ROOT", "publicCtx", "PublicCtx"],
+    "@rocketflare/kit-sdk/schema-symbols": [
+      "activityEvents",
+      "tenantIsolation",
+      "tenantRef",
+      "tenants",
+      "timestamps",
+      "users"
+    ],
+    "@rocketflare/kit-sdk/secrets": ["signState", "verifyState"],
+    "@rocketflare/kit-sdk/types": ["Database", "KitConfig", "KitSchema", "PluginConfig"],
+    "@rocketflare/kit-sdk/ui-kit": [
+      "api",
+      "EmptyState",
+      "SectionPanel",
+      "SideNav",
+      "useAuth",
+      "usePermissions"
+    ],
+    "@rocketflare/kit-sdk/ui-wiring": ["featureGuard", "NavGuard", "UiPlugin", "withPages"],
+    "@rocketflare/kit-sdk/units": ["lazyHandler"],
+    "@rocketflare/kit-contracts/plugins/api": [
+      "FeatureDefinition",
+      "JobOf",
+      "JobType",
+      "paginatedResponse",
+      "paginationQuerySchema",
+      "pluginNamespace",
+      "SharedPlugin",
+      "Subjects"
+    ],
+    "@rocketflare/kit-cli/plugins/api": [
+      "CliPlugin",
+      "CommandContext",
+      "formatDate",
+      "formatPagination",
+      "neutralise",
+      "renderTable",
+      "requireClient"
+    ],
+    "@rocketflare/kit-testkit/integration": [
+      "bearerHeader",
+      "callMcpTool",
+      "createTestApiKey",
+      "createTestEnv",
+      "createTestSession",
+      "createTestTenant",
+      "createTestUser",
+      "deliverEvents",
+      "json",
+      "linkUserToTenant",
+      "makeSession",
+      "makeUser",
+      "renderWithProviders",
+      "request",
+      "rulesFor",
+      "sessionCookieHeader",
+      "setupTestDatabase",
+      "stubs",
+      "testKitUi",
+      "uniqueId"
+    ],
+    "@rocketflare/kit-testkit/unit": ["makeCronCtx", "makeJobCtx", "makeToolCtx", "testContracts"],
+    "@rocketflare/kit-contracts/ai/knowledge-facts": ["entityTypeSchema"],
+    "@rocketflare/kit-contracts/pagination": ["paginatedResponse", "PaginationQuery"],
+    "@rocketflare/kit-contracts/registry/jobs": ["CoreJobType"]
+  },
+  "scaffold": {
+    "files": [
+      "apps/web/src/plugins/example-feature/api/**",
+      "apps/web/src/plugins/example-feature/ui/pages/**",
+      "apps/cli/src/plugins/example-feature/**"
+    ],
+    "tests": [
+      "apps/web/src/plugins/example-feature/tests/api/routes/**",
+      "apps/web/src/plugins/example-feature/tests/ui/routes/**"
+    ],
+    "assembly": {
+      "server": "apps/web/src/plugins/example-feature/server.ts",
+      "ui": "apps/web/src/plugins/example-feature/ui.ts",
+      "cli": "apps/cli/src/plugins/example-feature/index.ts"
+    }
+  },
+  "requires": {
+    "surfaces": [],
+    "plugins": []
+  },
+  "dependencies": {
+    "apps/web": {
+      "@heroicons/react": "^2.2.0",
+      "@testing-library/react": "^16.3.3",
+      "drizzle-orm": "^0.45.4",
+      "react": "^19.3.1",
+      "vitest": "^5.0.5",
+      "zod": "^4.6.7"
+    }
+  },
+  "bindings": [],
+  "crons": [],
+  "apiPrefixes": [],
+  "vars": [],
+  "workerExports": [],
+  "skills": ["example-feature"],
+  "events": ["example-feature.note.created"],
+  "schema": {
+    "tables": ["example_notes"],
+    "rlsExcluded": []
+  },
+  "migrations": ["example_notes, tenant-scoped, RLS policy"]
+}

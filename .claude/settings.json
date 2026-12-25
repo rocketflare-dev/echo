@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -e \"$HOME/.rocketflare/security-runs/.active\" || exit 0; node \"$CLAUDE_PROJECT_DIR/.claude/skills/rf-security/tools/guard-hook.mjs\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/changelog-nudge.mjs\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/release-site-nudge.mjs\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/guard.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/update-check.mjs\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/guard.mjs\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "test -e \"$CLAUDE_PROJECT_DIR/.rocketflare/build/state.json\" || exit 0; node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/map-hook.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/guard.mjs\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -e \"$CLAUDE_PROJECT_DIR/.rocketflare/build/state.json\" || exit 0; node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/map-hook.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/guard.mjs\"",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "test -e \"$CLAUDE_PROJECT_DIR/.rocketflare/build/state.json\" || exit 0; node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/map-hook.mjs\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

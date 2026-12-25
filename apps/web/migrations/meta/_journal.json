@@ -1,0 +1,496 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1788245169043,
+      "tag": "0000_cute_violations",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1788254244465,
+      "tag": "0001_bored_zaladane",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1788256161501,
+      "tag": "0002_workable_solo",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1788258614143,
+      "tag": "0003_lowly_red_hulk",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1788260748656,
+      "tag": "0004_petite_mysterio",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1788277892050,
+      "tag": "0005_brainy_husk",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1788498490585,
+      "tag": "0006_robust_hellfire_club",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1789284342163,
+      "tag": "0007_medical_joseph",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1789297087902,
+      "tag": "0008_fancy_sauron",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1789359953542,
+      "tag": "0009_messy_molecule_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1789443384223,
+      "tag": "0010_sad_jamie_braddock",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1789532467496,
+      "tag": "0011_careful_bullseye",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1789575315645,
+      "tag": "0012_plugin-example-feature-0.1.0",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1789631557120,
+      "tag": "0013_kit-analytics-removed",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1790316015619,
+      "tag": "0014_kit-ai-spans",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1790396176507,
+      "tag": "0015_kit-ai-feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1790405610571,
+      "tag": "0016_kit-documents-external-id",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1791779088706,
+      "tag": "0017_kit-agent-run-decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1792165953615,
+      "tag": "0018_kit-agent-runs-concurrency",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1792179400737,
+      "tag": "0019_kit-agent-volume",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794024503900,
+      "tag": "0020_kit-idp-managed-tenancy",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794032010537,
+      "tag": "0021_kit-idp-blocked-source",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794204972581,
+      "tag": "0022_kit-invitation-send-limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794288358005,
+      "tag": "0023_kit-platform-knowledge",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794295938234,
+      "tag": "0024_kit-plugin-events",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794336958893,
+      "tag": "0025_kit-agent-runs-input-from-requester",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794381323243,
+      "tag": "0026_kit-tenant-creation-counters",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1794899698655,
+      "tag": "0027_kit-knowledge-chunk-structure",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794904282457,
+      "tag": "0028_kit-knowledge-facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1794905571768,
+      "tag": "0029_kit-knowledge-document-origin",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1794982493517,
+      "tag": "0030_kit-knowledge-judgements-and-refs",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794988165549,
+      "tag": "0031_kit-agent-run-turns",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794993530923,
+      "tag": "0032_kit-agent-durable-phase3",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795158150699,
+      "tag": "0033_kit-mcp-server",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795161286197,
+      "tag": "0034_kit-mcp-oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795504892086,
+      "tag": "0035_kit-knowledge-context",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795685981588,
+      "tag": "0036_kit-direct-uploads",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795776630666,
+      "tag": "0037_kit-pending-uploads-keep-on-user-delete",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795865423565,
+      "tag": "0038_kit-example-domains",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795875781780,
+      "tag": "0039_kit-domain-grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795877380305,
+      "tag": "0040_kit-run-domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795878588613,
+      "tag": "0041_kit-domain-budgets",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795880324901,
+      "tag": "0042_kit-domain-access",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795891239428,
+      "tag": "0043_kit-audit-record",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795894035834,
+      "tag": "0044_kit-autonomy-limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796023989294,
+      "tag": "0045_moaning_doctor_doom",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796133294225,
+      "tag": "0046_kit-ai-usage-run-fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796140419393,
+      "tag": "0047_kit-agent-run-subject",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796179440720,
+      "tag": "0048_kit-actor-columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796471463102,
+      "tag": "0049_kit-ai-usage-unit-call",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796886926500,
+      "tag": "0050_kit-email-outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797667812670,
+      "tag": "0051_kit-example-sales-stages",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797781019944,
+      "tag": "0052_kit-agent-runs-committed",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797849388384,
+      "tag": "0053_kit-drop-example-domains",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797874343854,
+      "tag": "0054_kit-tenant-departures",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797925451491,
+      "tag": "0055_kit-integrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797927865192,
+      "tag": "0056_kit-integrations-act-as",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797930696541,
+      "tag": "0057_kit-integrations-health",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797931800619,
+      "tag": "0058_agent-runs-act-as",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797950502092,
+      "tag": "0059_kit-integrations-mcp",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797953198339,
+      "tag": "0060_kit-integrations-mcp-oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797959657191,
+      "tag": "0061_kit-integrations-mcp-protocol",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797961942102,
+      "tag": "0062_kit-chat-tool-approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797964665454,
+      "tag": "0063_kit-chat-approval-continuation",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797966694382,
+      "tag": "0064_kit-integrations-mcp-declared",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797967737815,
+      "tag": "0065_kit-integrations-mcp-approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797967740255,
+      "tag": "0066_kit-integrations-mcp-approval-cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797971828005,
+      "tag": "0067_kit-integrations-mcp-personal-choices",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797975823710,
+      "tag": "0068_kit-integrations-webhooks-outbound",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798094712129,
+      "tag": "0069_kit-former-members",
+      "breakpoints": true
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "$purpose": "Provenance for this copy of the Rocketflare starter kit: which kit version and commit it came from, the rename applied to it, and the plugins it installed. `pnpm kit:upgrade` and the /rf-upgrade skill read this file to port later kit improvements forward without recreating anything you deleted. The kit's own lists (its surfaces, the kit-only and core globs) are in packages/kit-tools/kit.json.",
+  "$doNotDelete": "Deleting or renaming this file breaks upgrades: `pnpm kit:upgrade` reads from it the kit release this app is on and the app's names. It holds no secrets and is safe to commit.",
+  "format": 1,
+  "kit": {
+    "name": "rocketflare",
+    "repo": "https://github.com/rocketflare-dev/rocketflare.git",
+    "version": "1.16.1",
+    "commit": "c1d2e420b8b53831fe47ea07e300b5b260ba2cee"
+  },
+  "app": null,
+  "$defaultPlugins": "The plugins a FRESH clone installs before the app is first run (D31, docs/CONCEPTS.md §16). `packages/kit-tools/bin/bootstrap.mjs`'s `plugins` step reads it, skips every id already recorded as a surface, runs `pnpm plugin add <repo>[@ref] --apply` for the rest and then generates and applies their migration; `pnpm bootstrap --no-plugins` skips it. Each entry is { \"id\", \"repo\", \"ref\"?, \"subdir\"? } — the id is what answers \"is this one already here?\" without fetching anything. The kit ships it EMPTY: analytics is opt-in (`/rf-plugin add analytics`). An app may list the plugins its own fresh clones should get.",
+  "defaultPlugins": [],
+  "$secrets": "The Worker secrets the APP and its domains read (a plugin declares its own in its plugin.json): `[{ \"name\": \"PAYMENTS_API_KEY\", \"description\": \"what it is for and what breaks without it\", \"required\"?: true, \"unit\"?: \"<domain id>\" }]`. `pnpm provision secrets <env>` reads each from apps/web/.provision.env (or a hidden prompt), never the environment, and refuses to finish while a required one is missing; `pnpm bootstrap` adds a blank line for each to apps/web/.dev.vars and `pnpm preflight` warns about an unset one. Names only: a value never goes here, in a toml or in output. The app's key: `kit:upgrade` never changes it.",
+  "secrets": [],
+  "$allowedSecretNames": "Well-known credential names (`GITHUB_TOKEN`, `GH_TOKEN`, `NPM_TOKEN`, `AWS_*`, `CLOUDFLARE_*`…) this app lets a declared secret (its own, a domain's or a plugin's) use, one name per entry. Without an entry `plugin check`, `plugin add` and `provision secrets` refuse such a name: a secret's value is read by its name, so a declaration could otherwise sweep a shell credential onto the Worker. A kit key or a provisioning token can never be allowed. The app's key: `kit:upgrade` never changes it.",
+  "allowedSecretNames": [],
+  "history": [],
+  "$guard": "The Claude Code guard (`packages/kit-tools/bin/guard.mjs`, docs/CONCEPTS.md §13): a UI review after every edit to a UI file, and, in a copy, generated files refused with the command to use instead, and a note before the first edit in a session to a kit package file (`packages/kit-*`) or to kit scaffold, on the seam that usually fits. `enabled: false` turns it off for everyone; `ROCKETFLARE_GUARD=0` for one shell.",
+  "guard": {
+    "enabled": true
+  },
+  "surfaces": [
+    {
+      "id": "example-feature",
+      "kind": "plugin",
+      "label": "The example-feature reference plugin (flag, notes table, route, agent tool, CLI)",
+      "anchor": "packages/plugin-example-feature/plugin.json",
+      "package": "@rocketflare/plugin-example-feature",
+      "paths": [
+        "packages/plugin-example-feature/**",
+        "apps/web/src/plugins/example-feature/**",
+        "apps/cli/src/plugins/example-feature/**",
+        ".claude/skills/example-feature/**"
+      ],
+      "registries": [
+        "packages/shared/src/plugins/index.ts",
+        "apps/web/src/plugins/server.ts",
+        "apps/web/src/plugins/ui.ts",
+        "apps/web/src/plugins/schema.ts",
+        "apps/cli/src/plugins/index.ts"
+      ],
+      "source": {
+        "repo": "https://github.com/rocketflare-dev/rocketflare.git",
+        "subdir": "",
+        "version": "1.16.1",
+        "commit": null
+      },
+      "installedAt": "2026-09-16",
+      "minKit": "0.8.0",
+      "requires": {
+        "surfaces": [],
+        "plugins": []
+      },
+      "history": []
+    }
+  ]
+}
