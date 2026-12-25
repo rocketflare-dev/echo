@@ -1,5 +1,6 @@
 import { Modal, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
 import { PersonAvatar } from '../people/PersonAvatar'
+import { PERSON_NAME, PersonButton } from '../people/PersonButton'
 import { useReactionPeople } from './useReactions'
 
 /** Everyone who reacted to one message. */
@@ -28,12 +29,18 @@ export function ReactionPeople({
               <h3 className="text-lg">{emoji}</h3>
               <ul aria-label={`Reacted ${emoji}`}>
                 {people.map(person => (
-                  <li key={person.id} className="flex items-center gap-2 py-1 text-sm">
-                    <PersonAvatar
-                      person={{ ...person, name: person.name ?? 'Unnamed' }}
-                      size="sm"
-                    />
-                    <span>{person.name ?? 'Unnamed'}</span>
+                  <li key={person.id} className="py-1 text-sm">
+                    <PersonButton
+                      userId={person.id}
+                      onClick={onClose}
+                      className="flex items-center gap-2 pointer-coarse:min-h-11"
+                    >
+                      <PersonAvatar
+                        person={{ ...person, name: person.name ?? 'Unnamed' }}
+                        size="sm"
+                      />
+                      <span className={PERSON_NAME}>{person.name ?? 'Unnamed'}</span>
+                    </PersonButton>
                   </li>
                 ))}
               </ul>

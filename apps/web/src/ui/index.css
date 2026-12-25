@@ -152,6 +152,11 @@
 .person-avatar > * {
   border-radius: 0 var(--radius-control) var(--radius-control) 0;
 }
+.person-avatar[data-size="lg"] > * {
+  width: 9rem;
+  height: 9rem;
+  font-size: 3rem;
+}
 .person-avatar[data-colour="1"] {
   --person-fill: var(--person-1);
 }

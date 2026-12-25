@@ -48,7 +48,7 @@ import { joinWaitingThreads } from '../threads/members'
 
 const PEOPLE_LIMIT = 50
 
-const personColumns = {
+export const personColumns = {
   id: users.id,
   name: users.name,
   email: users.email,

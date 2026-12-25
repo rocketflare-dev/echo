@@ -10,7 +10,9 @@ import { AssistantLabel, EchoAvatar } from '../echo/EchoIdentity'
 import { useClearEcho } from '../echo/useEcho'
 import { ConversationPane } from '../messages/ConversationPane'
 import { NotifyMenu } from '../notifications/NotifyMenu'
-import { ThreadPanel } from '../threads/ThreadPanel'
+import { OpenProfile, PersonButton } from '../people/PersonButton'
+import { ProfileCard } from '../people/ProfileCard'
+import { SidePanel } from '../SidePanel'
 import { ChannelIcon } from './ChannelIcon'
 import { ColumnHeader } from './ColumnHeader'
 import { CreatedDetail } from './CreatedDetail'
@@ -31,6 +33,8 @@ function OpenChannel({ channel }: { channel: Channel }) {
   const title = channelTitle(channel)
   const [params, setParams] = useSearchParams()
   const thread = params.get('thread')
+  const profile = params.get('profile')
+  const beside = profile || thread
   // With a thread open, the linked message is one of its replies.
   const linked = Number(params.get('message') ?? Number.NaN)
   const target = Number.isInteger(linked) && linked > 0 ? linked : undefined
@@ -40,13 +44,28 @@ function OpenChannel({ channel }: { channel: Channel }) {
       setParams(current => {
         const next = new URLSearchParams(current)
         next.delete('message')
+        next.delete('profile')
         if (id) next.set('thread', id)
         else next.delete('thread')
         return next
       }),
     [setParams]
   )
-  const closeThread = useCallback(() => showThread(null), [showThread])
+  const closePanel = useCallback(() => showThread(null), [showThread])
+  const backToThread = useCallback(() => showThread(thread), [showThread, thread])
+  // Beside `thread` in the URL, which stays: closing the profile is going back to it.
+  const openProfile = useCallback(
+    (id: string) => {
+      if (id === profile) return
+      setParams(current => {
+        const next = new URLSearchParams(current)
+        next.delete('message')
+        next.set('profile', id)
+        return next
+      })
+    },
+    [setParams, profile]
+  )
   useRememberConversation(channel)
   const { withEcho } = channel
   const [confirming, setConfirming] = useState(false)
@@ -54,16 +73,19 @@ function OpenChannel({ channel }: { channel: Channel }) {
   // Cleared, the conversation is drawn again from nothing.
   const [cleared, setCleared] = useState(0)
   const clear = useClearEcho(channel.id, () => {
-    closeThread()
+    closePanel()
     setSome(false)
     setCleared(n => n + 1)
   })
 
-  return (
+  // The one other person of a direct message, whose name is its title.
+  const only = channel.kind === 'dm' && channel.people.length === 1 ? channel.people[0] : undefined
+
+  const page = (
     <div className="@container flex min-h-0 flex-1">
-      {/* Where both do not fit (700px, as in ui/index.css), the thread takes the area. */}
+      {/* Where both do not fit (700px, as in ui/index.css), the panel takes the area. */}
       <div
-        className={`min-h-0 min-w-0 flex-1 flex-col ${thread ? 'hidden @min-[700px]:flex' : 'flex'}`}
+        className={`min-h-0 min-w-0 flex-1 flex-col ${beside ? 'hidden @min-[700px]:flex' : 'flex'}`}
       >
         <ColumnHeader
           actions={
@@ -99,8 +121,10 @@ function OpenChannel({ channel }: { channel: Channel }) {
           {withEcho ? <EchoAvatar /> : <ChannelIcon kind={channel.kind} />}
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="truncate text-base font-semibold" title={title}>
-                {title}
+              <h1 className="min-w-0 text-base font-semibold" title={title}>
+                <PersonButton userId={only?.id} className="block max-w-full truncate">
+                  {title}
+                </PersonButton>
               </h1>
               {withEcho && <AssistantLabel />}
             </div>
@@ -170,17 +194,32 @@ function OpenChannel({ channel }: { channel: Channel }) {
           onConfirm={() => leave.mutate(channel, { onSettled: () => setLeaving(false) })}
         />
       </div>
-      {thread && (
-        <ThreadPanel
-          key={thread}
-          channel={channel}
-          rootId={thread}
-          target={target}
-          onClose={closeThread}
-        />
+      {beside && (
+        <SidePanel
+          title={profile ? 'Profile' : 'Thread'}
+          showing={beside}
+          takesFocus={Boolean(profile)}
+          onBack={profile && thread ? backToThread : undefined}
+          onClose={closePanel}
+        >
+          {profile ? (
+            <ProfileCard key={profile} userId={profile} />
+          ) : (
+            thread && (
+              <ConversationPane
+                key={thread}
+                channel={channel}
+                rootId={thread}
+                target={target}
+                onGone={withEcho ? closePanel : undefined}
+              />
+            )
+          )}
+        </SidePanel>
       )}
     </div>
   )
+  return <OpenProfile value={openProfile}>{page}</OpenProfile>
 }
 
 /** The conversation column for `/channels/:channelId`. */

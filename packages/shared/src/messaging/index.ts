@@ -1,7 +1,7 @@
 /**
  * The `messaging` domain, shared half (docs/design/boundaries.md). Its contracts are in
  * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search`,
- * `../notifications` and `../at-echo`.
+ * `../notifications`, `../profiles` and `../at-echo`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'

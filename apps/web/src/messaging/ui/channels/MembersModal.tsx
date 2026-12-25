@@ -2,6 +2,7 @@ import { ConfirmModal, Modal, SkeletonRows, useAuth } from '@rocketflare/kit-sdk
 import { ADD_MEMBERS_MAX, type Channel, type Person } from '@rocketflare/shared/channels/index'
 import { useState } from 'react'
 import { PersonAvatar } from '../people/PersonAvatar'
+import { PERSON_NAME, PersonButton } from '../people/PersonButton'
 import { useAddMembers, useChannelMembers, useRemoveMember } from './hooks/useChannels'
 import { avatarOf, personName } from './names'
 import { PeoplePicker } from './PeoplePicker'
@@ -80,11 +81,17 @@ export function MembersModal({ channel, onClose }: { channel: Channel; onClose: 
             <ul aria-label="Members" className="divide-y divide-[color:var(--border-subtle)]">
               {items.map(person => (
                 <li key={person.id} className="flex items-center gap-2 py-2">
-                  <PersonAvatar person={avatarOf(person)} size="sm" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {personName(person)}
-                    {person.id === user?.id && <span className="text-muted"> (you)</span>}
-                  </span>
+                  <PersonButton
+                    userId={person.id}
+                    onClick={onClose}
+                    className="flex min-w-0 flex-1 items-center gap-2 pointer-coarse:min-h-11"
+                  >
+                    <PersonAvatar person={avatarOf(person)} size="sm" />
+                    <span className={`min-w-0 flex-1 truncate ${PERSON_NAME}`}>
+                      {personName(person)}
+                      {person.id === user?.id && <span className="text-muted"> (you)</span>}
+                    </span>
+                  </PersonButton>
                   {channel.canRemoveMembers && person.id !== user?.id && (
                     <button
                       type="button"
