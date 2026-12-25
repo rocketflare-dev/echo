@@ -19,7 +19,10 @@
  * - A result is checked against the messages themselves, so a deleted message is never shown, even
  *   before its document is rebuilt
  */
-import { MESSAGING_ID } from '../messaging/index'
+/** The domain's id, written out: a contract outside a domain's folder does not import the domain. */
+const MESSAGING_ID = 'messaging'
+/** What every thread's `source` starts with: the palette's document results leave these out. */
+export const THREAD_SOURCE_PREFIX = `${MESSAGING_ID}:`
 
 export const SEARCH_PROVIDERS = {
   channels: `${MESSAGING_ID}:channels`,
@@ -36,7 +39,7 @@ export const SEARCH_KINDS = {
   file: 'messaging-file',
 } as const
 
-export const threadSource = (channelId: string) => `${MESSAGING_ID}:${channelId}`
+export const threadSource = (channelId: string) => `${THREAD_SOURCE_PREFIX}${channelId}`
 
 export const channelHref = (channelId: string) => `/channels/${channelId}`
 
