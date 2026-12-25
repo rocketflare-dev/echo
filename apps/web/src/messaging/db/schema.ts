@@ -40,6 +40,8 @@ import {
 
 export const messagingChannelKind = pgEnum('messaging_channel_kind', ['public', 'private', 'dm'])
 
+export const messagingNotifyLevel = pgEnum('messaging_notify_level', ['all', 'mentions', 'muted'])
+
 export const messagingChannels = pgTable(
   'messaging_channels',
   {
@@ -80,6 +82,7 @@ export const messagingChannelMembers = pgTable(
     channelId: uuid('channel_id').notNull(),
     userId: uuid('user_id').notNull(),
     lastReadSeq: bigint('last_read_seq', { mode: 'number' }).notNull().default(0),
+    notify: messagingNotifyLevel('notify').notNull().default('mentions'),
     ...timestamps(),
   },
   table => [
@@ -200,6 +203,61 @@ export const messagingThreadMembers = pgTable(
       ],
     }).onDelete('cascade'),
     tenantIsolation('messaging_thread_members'),
+  ]
+)
+
+/** A person's quiet hours in one workspace. No row: none. */
+export const messagingNotificationSettings = pgTable(
+  'messaging_notification_settings',
+  {
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    /** `HH:MM` in `quiet_time_zone`; all three or none. */
+    quietStart: text('quiet_start'),
+    quietEnd: text('quiet_end'),
+    quietTimeZone: text('quiet_time_zone'),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.userId] }),
+    foreignKey({
+      name: 'messaging_notification_settings_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    check(
+      'messaging_notification_settings_quiet',
+      sql`num_nulls(${table.quietStart}, ${table.quietEnd}, ${table.quietTimeZone}) in (0, 3)`
+    ),
+    tenantIsolation('messaging_notification_settings'),
+  ]
+)
+
+/** One browser of one person in one workspace. Leaving the workspace deletes it. */
+export const messagingPushDevices = pgTable(
+  'messaging_push_devices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    /** The browser's push address, and the two keys a notification is encrypted for. */
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    /** Echo was last open there: one unseen for a session's whole life is signed out, and gets nothing. */
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps(),
+  },
+  table => [
+    // One owner per browser: whoever registers it last.
+    unique('messaging_push_devices_endpoint_key').on(table.tenantId, table.endpoint),
+    index('messaging_push_devices_user_idx').on(table.tenantId, table.userId),
+    foreignKey({
+      name: 'messaging_push_devices_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_push_devices'),
   ]
 )
 

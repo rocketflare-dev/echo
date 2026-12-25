@@ -7,6 +7,7 @@ import {
   MESSAGING_CHANNEL_SUBJECT,
   MESSAGING_ID,
   messagingShared,
+  PUSH_MESSAGE_JOB,
 } from '@rocketflare/shared/messaging/index'
 import { messageFileTarget } from './server/files/target'
 import { deleteUnsentFiles } from './server/files/unsent'
@@ -24,6 +25,10 @@ export const messaging = defineDomain({
     [INDEX_THREAD_JOB]: lazyHandler(
       () => import('./server/search/index-thread'),
       'handleIndexThread'
+    ),
+    [PUSH_MESSAGE_JOB]: lazyHandler(
+      () => import('./server/notifications/job'),
+      'handlePushMessage'
     ),
   },
   // Hourly, with the kit's own hourly run.

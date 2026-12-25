@@ -1,6 +1,6 @@
 /**
  * The `messaging` domain, shared half (docs/design/boundaries.md). Its contracts are in
- * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files` and `../search`.
+ * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search` and `../notifications`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
@@ -37,6 +37,15 @@ export const deleteFilesPayloadSchema = z.object({
 })
 export type DeleteFilesPayload = z.infer<typeof deleteFilesPayloadSchema>
 
+/** Notify people of one message, a few seconds after it. `deviceIds`: only these, a part of a large send. */
+export const PUSH_MESSAGE_JOB = 'messaging.push-message'
+export const pushMessagePayloadSchema = z.object({
+  channelId: z.uuid(),
+  messageId: z.uuid(),
+  deviceIds: z.array(z.uuid()).min(1).max(100).optional(),
+})
+export type PushMessagePayload = z.infer<typeof pushMessagePayloadSchema>
+
 export const messagingShared = {
   id: MESSAGING_ID,
   label: 'Messaging',
@@ -44,5 +53,6 @@ export const messagingShared = {
   jobs: [
     z.object({ type: z.literal(INDEX_THREAD_JOB), payload: indexThreadPayloadSchema }),
     z.object({ type: z.literal(DELETE_FILES_JOB), payload: deleteFilesPayloadSchema }),
+    z.object({ type: z.literal(PUSH_MESSAGE_JOB), payload: pushMessagePayloadSchema }),
   ],
 } as const satisfies SharedDomain

@@ -25,6 +25,7 @@
  */
 import { paginatedResponse, paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
 import { z } from 'zod'
+import { notifyLevelSchema } from '../notifications/index'
 
 export const CHANNEL_NAME_MAX = 60
 /** People in one direct message, the person starting it included. */
@@ -75,6 +76,8 @@ export const channelSchema = z.object({
   unreadMentions: z.number().int(),
   /** The caller may use `@channel` here (`../mentions`). */
   canMentionChannel: z.boolean(),
+  /** What notifies the caller here; `mentions` until they change it, and for someone not in it. */
+  notify: notifyLevelSchema,
   /** The other people in a direct message; empty for a channel. */
   people: z.array(personSchema),
 })

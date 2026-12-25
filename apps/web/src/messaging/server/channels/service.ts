@@ -85,6 +85,7 @@ function toChannel(
     unread: isMember && channel.lastSeq > lastReadSeq,
     unreadMentions,
     canMentionChannel,
+    notify: membership?.notify ?? 'mentions',
     people,
   }
 }
