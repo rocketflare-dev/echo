@@ -123,7 +123,7 @@ export const review = {
     },
     {
       title: 'The Threads list sorts every thread a person was ever in',
-      when: 'People with several thousand threads.',
+      when: 'People with several thousand threads. The page may be removed first.',
     },
     {
       title: 'A channel’s member list is sent whole',
