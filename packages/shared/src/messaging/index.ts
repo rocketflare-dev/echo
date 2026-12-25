@@ -1,7 +1,7 @@
 /**
  * The `messaging` domain, shared half (docs/design/boundaries.md). Its contracts are in
  * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search`,
- * `../notifications`, `../profiles` and `../at-echo`.
+ * `../notifications`, `../profiles`, `../typing` and `../at-echo`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
@@ -49,6 +49,9 @@ export const PUSHED_BODY_MAX = 2000
 
 /** The caller's Mentions list and its badge: nudged only to the people a message reaches. */
 export const MESSAGING_MENTIONS_ENTITY = 'messaging:mentions'
+
+/** Someone is writing. Sent to the others in the channel alone, with a `TypingHint`; there is nothing to fetch. */
+export const MESSAGING_TYPING_ENTITY = 'messaging:typing'
 
 /** Bring one thread's document in the index up to date, or remove it. Safe to run twice. */
 export const INDEX_THREAD_JOB = 'messaging.index-thread'

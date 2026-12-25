@@ -1,6 +1,7 @@
 /** `messaging.delete-files`: the bytes of files whose rows are gone. Deleting twice is harmless. */
 import { type JobHandler, jobCtx } from '@rocketflare/kit-sdk/jobs'
 import type { DELETE_FILES_JOB } from '@rocketflare/shared/messaging/index'
+import { deleteStored } from './thumbnail'
 
 export const handleDeleteFiles: JobHandler<typeof DELETE_FILES_JOB> = async (job, raw) => {
   const ctx = jobCtx(raw)
@@ -16,5 +17,5 @@ export const handleDeleteFiles: JobHandler<typeof DELETE_FILES_JOB> = async (job
       'messaging: refused to delete keys outside the organisation’s prefix'
     )
   }
-  if (keys.length) await ctx.storage().deleteMany(keys)
+  if (keys.length) await deleteStored(ctx.storage(), keys)
 }

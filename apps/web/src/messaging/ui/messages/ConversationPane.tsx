@@ -25,6 +25,7 @@ import { EmojiPicker } from '../reactions/EmojiPicker'
 import { ReactionPeople } from '../reactions/ReactionPeople'
 import { useSetReaction } from '../reactions/useReactions'
 import { useLinkedMessage } from '../search/useLinkedMessage'
+import { TypingLine } from '../typing/TypingLine'
 import { Composer } from './components/Composer'
 import { authorName, MessageRow, UnsentRow } from './components/MessageRow'
 import { useOutbox, useOutsiders } from './hooks/useLocalState'
@@ -468,6 +469,9 @@ export function ConversationPane({
         </p>
       )}
       <OutsiderNotice channel={channel} people={outsiders.people} onDone={outsiders.clear} />
+      {channel.isMember && !closed && !channel.withEcho && (
+        <TypingLine channelId={channel.id} rootId={rootId} messages={messages} />
+      )}
       {channel.isMember && !closed && (
         <Composer
           channel={channel}

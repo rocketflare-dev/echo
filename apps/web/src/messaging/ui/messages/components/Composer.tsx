@@ -12,6 +12,7 @@ import { pastedFiles } from '../../files/paste'
 import { toWire } from '../../mentions/draft'
 import { MentionInput } from '../../mentions/MentionInput'
 import { EmojiPicker } from '../../reactions/EmojiPicker'
+import { useSayTyping } from '../../typing/typing'
 import { useDraft } from '../hooks/useLocalState'
 
 const TOOL = 'btn btn-ghost btn-sm btn-circle pointer-coarse:min-h-11 pointer-coarse:min-w-11'
@@ -44,6 +45,7 @@ export function Composer({
   const members = useChannelMembers(channel.id, draft.mentions.length > 0)
   const { box, items, refused } = useAttachments(channel.id, rootId)
   const uploaded = items.every(one => one.status === 'done')
+  const typing = useSayTyping(channel.id, rootId, !channel.withEcho)
   const send = () => {
     // As the cache has them now: a render can be a tick behind.
     const chosen = attachmentsOf(box).items
@@ -59,6 +61,7 @@ export function Composer({
         members.data?.items.find(p => p.id === span.target)?.name ??
         draft.text.slice(span.start + 1, span.end),
     }))
+    typing.stopped()
     onSend(body, names, files)
     clearFiles(box)
     setDraft({ text: '', mentions: [] })
@@ -92,7 +95,11 @@ export function Composer({
           <MentionInput
             channel={channel}
             draft={draft}
-            onDraft={setDraft}
+            onDraft={next => {
+              if (!next.text.trim()) typing.stopped()
+              else if (next.text !== draft.text) typing.typed()
+              setDraft(next)
+            }}
             inputRef={inputRef}
             insertRef={insert}
             asksEcho

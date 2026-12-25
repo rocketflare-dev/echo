@@ -159,6 +159,7 @@ export const LOG_MESSAGES = [
   'messaging: a push service could not be reached',
   'messaging: a push service refused a notification',
   'messaging: a thread was not indexed',
+  'messaging: a thumbnail could not be made',
   'messaging: could not queue file deletion, deleting now',
   'messaging: no embeddings provider, so messages are found by their words only',
   'messaging: queued threads to index',

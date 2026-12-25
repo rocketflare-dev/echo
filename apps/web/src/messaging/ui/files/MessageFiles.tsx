@@ -1,6 +1,6 @@
 import { ArrowDownTrayIcon, DocumentIcon, PaperClipIcon } from '@heroicons/react/24/outline'
 import { formatBytes, Modal } from '@rocketflare/kit-sdk/ui-kit'
-import { fileUrl, isInlineImage, type MessageFile } from '@rocketflare/shared/files/index'
+import { fileUrl, isShownImage, type MessageFile, shownUrl } from '@rocketflare/shared/files/index'
 import { useRef, useState } from 'react'
 
 const MAX_WIDTH = 360
@@ -36,6 +36,7 @@ const typeName = ({ name, contentType }: MessageFile) => {
 function Image({ file, strip = false }: { file: MessageFile; strip?: boolean }) {
   const [gone, setGone] = useState(false)
   const [open, setOpen] = useState(false)
+  const [full, setFull] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
   const { width, height } = strip ? stripBox(file) : imageBox(file)
   const style = { width, maxWidth: '100%', aspectRatio: `${width} / ${height}` }
@@ -64,7 +65,7 @@ function Image({ file, strip = false }: { file: MessageFile; strip?: boolean }) 
         onClick={() => setOpen(true)}
       >
         <img
-          src={fileUrl(file.id)}
+          src={shownUrl(file)}
           alt={file.name}
           width={width}
           height={height}
@@ -92,7 +93,14 @@ function Image({ file, strip = false }: { file: MessageFile; strip?: boolean }) 
           <img
             src={fileUrl(file.id)}
             alt={file.name}
+            width={file.width ?? undefined}
+            height={file.height ?? undefined}
+            // The small copy, already here, until the original is.
+            style={
+              full ? undefined : { background: `center / contain no-repeat url(${shownUrl(file)})` }
+            }
             className="mx-auto max-h-[65vh] max-w-full object-contain"
+            onLoad={() => setFull(true)}
           />
         </Modal>
       )}
@@ -125,7 +133,7 @@ function Row({ file }: { file: MessageFile }) {
 /** A message's files, in the order they were attached: several pictures in one row, then the rest. */
 export function MessageFiles({ files }: { files: MessageFile[] }) {
   if (files.length === 0) return null
-  const pictures = files.filter(file => isInlineImage(file.contentType))
+  const pictures = files.filter(isShownImage)
   const strip = pictures.length > 1
   const listed = strip ? files.filter(file => !pictures.includes(file)) : files
   return (
@@ -143,7 +151,7 @@ export function MessageFiles({ files }: { files: MessageFile[] }) {
         <ul aria-label="Files" className="flex w-full flex-col items-start gap-1">
           {listed.map(file => (
             <li key={file.id} className="flex w-full max-w-full">
-              {isInlineImage(file.contentType) ? <Image file={file} /> : <Row file={file} />}
+              {isShownImage(file) ? <Image file={file} /> : <Row file={file} />}
             </li>
           ))}
         </ul>
