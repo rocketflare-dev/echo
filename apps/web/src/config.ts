@@ -13,14 +13,32 @@
 import { agentsConfig } from '@rocketflare/kit-agents/config'
 import { aiConfig } from '@rocketflare/kit-ai/config'
 import { coreConfig } from '@rocketflare/kit-core/config'
-import { buildConfig, type ConfigOf, configSlice } from '@rocketflare/kit-core/config/build'
+import {
+  blankAsUnset,
+  buildConfig,
+  type ConfigOf,
+  configSlice,
+  optionalBoolean,
+} from '@rocketflare/kit-core/config/build'
 import { integrationsConfig } from '@rocketflare/kit-integrations/config'
 import { mcpConfig } from '@rocketflare/kit-mcp/config'
 import { contracts, sharedUnits } from '@rocketflare/shared/units'
+import { z } from 'zod'
 import { BRAND } from './brand'
 
 /** This app's own vars, typed: add a key with its schema, and a `refine` for checks across keys. */
-const appConfig = configSlice({})
+const appConfig = configSlice({
+  /** houston's origin. Nothing is sent without it and `HOUSTON_API_KEY` (`docs/app/houston.md`). */
+  HOUSTON_OTLP_ENDPOINT: blankAsUnset(z.string().url()),
+  /** A houston ingest key, a secret. */
+  HOUSTON_API_KEY: blankAsUnset(z.string().min(1)),
+  /** `false` sends nothing, with the endpoint and key still set. */
+  HOUSTON_ENABLED: optionalBoolean(true),
+  /** `false` leaves the SQL text, which has placeholders and never values, off the SQL spans. */
+  HOUSTON_DB_QUERY_TEXT: optionalBoolean(true),
+  /** `false` sends no metrics. */
+  HOUSTON_METRICS: optionalBoolean(true),
+})
 
 const slices = [
   // The app's names (`src/brand.ts`): its slug, the name it shows and sends mail as, its word.

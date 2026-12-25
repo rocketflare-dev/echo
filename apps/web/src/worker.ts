@@ -24,7 +24,12 @@
  * before the app (and its middleware) sees the request (kit-platform-cloudflare's `dispatch.ts`).
  */
 
-import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers'
+import { withQueue, withScheduled } from '@rocketflare/houston-otel'
+import {
+  type AgentRunParams,
+  createAgentRunWorkflow,
+} from '@rocketflare/kit-platform-cloudflare/agent-run'
 import { withInternalDispatch } from '@rocketflare/kit-platform-cloudflare/dispatch'
 import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
 import { createNotificationsHub } from '@rocketflare/kit-platform-cloudflare/notifications-hub'
@@ -33,14 +38,32 @@ import { scheduledHandler } from '@rocketflare/kit-platform-cloudflare/scheduled
 import { app } from './api/index'
 import type { AppBindings } from './env'
 import { kit } from './kit'
+import {
+  houstonDispatch,
+  houstonFor,
+  houstonForEnv,
+  houstonWorkflowStep,
+} from './observability/houston'
 
 export class NotificationsHub extends createNotificationsHub<AppBindings>() {}
-export class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
+/**
+ * Echo: each step is its own houston invocation, in the trace that started the run. The
+ * `traceparent` `withRunTraceparent` put in the params is taken out before the kit reads them.
+ */
+export class AgentRunWorkflow extends createAgentRunWorkflow(kit) {
+  override async run(event: WorkflowEvent<AgentRunParams>, step: WorkflowStep) {
+    const { traceparent, ...payload } = event.payload as AgentRunParams & { traceparent?: string }
+    const houston = houstonFor(kit.config(this.env))
+    return super.run({ ...event, payload }, houstonWorkflowStep(houston, step, traceparent))
+  }
+}
 export * from './plugins/worker-exports'
 
+// Echo: houston around each entry point, a pass-through without its key. Echo receives no
+// email, so that one is the kit's.
 export default {
-  fetch: withInternalDispatch(kit, app.fetch),
-  queue: queueHandler(kit),
-  scheduled: scheduledHandler(kit),
+  fetch: houstonDispatch(withInternalDispatch(kit, app.fetch)),
+  queue: withQueue(houstonForEnv, queueHandler(kit)),
+  scheduled: withScheduled(houstonForEnv, scheduledHandler(kit)),
   email: emailHandler(kit),
 } satisfies ExportedHandler<AppBindings>
