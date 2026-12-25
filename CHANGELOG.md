@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.2.0 (2026-12-25)
+
 - Files in messages, up to 100 MB each and ten to a message: pictures show inline, other files download
 - One search box (⌘K) for channels, people, messages and files. A message opens where it was said
 - Nobody finds a private conversation they are not in, owners and platform admins included
