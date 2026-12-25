@@ -59,7 +59,8 @@ it('refetches only the marked queries each time the live connection opens', asyn
   await waitFor(() => expect(plain).toHaveBeenCalledTimes(1))
   act(() => sockets[0]?.onopen?.())
   await waitFor(() => expect(marked).toHaveBeenCalledTimes(2))
-  // 1012: the Worker was replaced, which reconnects at once.
+  // 1012: the Worker was replaced. Each tab comes back at its own moment, within five seconds.
+  vi.spyOn(Math, 'random').mockReturnValue(0)
   act(() => sockets[0]?.onclose?.({ code: 1012, reason: '' }))
   await waitFor(() => expect(sockets).toHaveLength(2))
   act(() => sockets[1]?.onopen?.())

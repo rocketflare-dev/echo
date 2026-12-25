@@ -63,7 +63,10 @@ export const mentionSchema = z.object({
 })
 export type Mention = z.infer<typeof mentionSchema>
 export const mentionListResponseSchema = paginatedResponse(mentionSchema).extend({
-  /** For the navigation badge. */
   unreadCount: z.number().int(),
 })
 export type MentionListResponse = z.infer<typeof mentionListResponseSchema>
+
+/** `GET /mentions/unread`: the navigation badge, without the list. */
+export const unreadMentionsResponseSchema = z.object({ unreadCount: z.number().int() })
+export type UnreadMentionsResponse = z.infer<typeof unreadMentionsResponseSchema>

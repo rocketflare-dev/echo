@@ -1,12 +1,13 @@
 import { AtSymbolIcon, ChatBubbleBottomCenterTextIcon } from '@heroicons/react/24/outline'
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
-import { mentionListResponseSchema } from '@rocketflare/shared/mentions/index'
+import { unreadMentionsResponseSchema } from '@rocketflare/shared/mentions/index'
 import {
   MESSAGING_CHANNEL_SUBJECT,
   MESSAGING_ID,
   messagingShared,
 } from '@rocketflare/shared/messaging/index'
+import { takeChannelHint } from './channels/live'
 import { NotificationsKeeper } from './notifications/NotificationsKeeper'
 import { NotificationsLink } from './notifications/NotificationsLink'
 import { messagingPanel } from './panel'
@@ -85,8 +86,8 @@ export const messagingUi = defineDomainUi({
   navBadges: {
     [MENTIONS_BADGE]: {
       queryKey: mentionKeys.unreadCount(),
-      path: '/api/messaging/mentions?pageSize=1',
-      count: body => mentionListResponseSchema.parse(body).unreadCount,
+      path: '/api/messaging/mentions/unread',
+      count: body => unreadMentionsResponseSchema.parse(body).unreadCount,
       guard: MESSAGING_GUARD,
     },
   },
@@ -94,6 +95,8 @@ export const messagingUi = defineDomainUi({
   extensions: {
     // Mounted by `App.tsx` on every page, signed in or not.
     'app.root': [NotificationsKeeper],
+    // Asked first about every live update (`WebSocketProvider`).
+    'realtime.handlers': [takeChannelHint],
     // Sections of the account page (`ui/pages/Profile.tsx`).
     'account.sections': [NotificationsLink],
     'global-search.commands': messagingCommands(MESSAGING_GUARD),

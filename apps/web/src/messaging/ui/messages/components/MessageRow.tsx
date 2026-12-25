@@ -15,7 +15,7 @@ import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
 import { MessageFiles } from '../../files/MessageFiles'
 import { fromWire, toWire } from '../../mentions/draft'
-import { MentionInput } from '../../mentions/MentionInput'
+import { type MentionChannel, MentionInput } from '../../mentions/MentionInput'
 import { MessageText } from '../../mentions/MessageText'
 import { PersonAvatar } from '../../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../../people/PersonButton'
@@ -75,8 +75,11 @@ function Frame({
 
 const BODY = 'whitespace-pre-wrap break-words pl-9 text-sm'
 
+/** What a row uses of its channel. None of it moves when a message arrives, so the other rows stay as they are. */
+export type RowChannel = Pick<Channel, 'isMember'> & MentionChannel
+
 interface MessageRowProps {
-  channel: Channel
+  channel: RowChannel
   message: Message
   grouped: boolean
   /** The message a link points at. */
@@ -105,7 +108,7 @@ function Editor({
   onCancel,
   onSave,
 }: {
-  channel: Channel
+  channel: RowChannel
   message: Message
   saving: boolean
   onCancel: () => void

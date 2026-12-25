@@ -3,7 +3,6 @@ import {
   makeSession,
   makeTenant,
   makeUser,
-  paged,
   renderWithProviders,
   rulesFor,
   stubFetch,
@@ -52,7 +51,7 @@ function show({
   stubFetch({
     '/api/health': { status: 'ok', version: '1.2.3', env: 'production' },
     '/api/messaging/channels': () => ({ items: server.items }),
-    '/api/messaging/mentions': { ...paged([]), unreadCount: 3 },
+    '/api/messaging/mentions/unread': { unreadCount: 3 },
   })
   const view = renderWithProviders(
     <Layout workspace navPanel={drawer => <EchoPanel drawer={drawer} footer="Acme" />}>

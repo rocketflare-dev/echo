@@ -26,7 +26,7 @@ export function asksOf(tab: Tab, nudges: Nudge[], since: number): Ask[] {
     }
     if (entity === `messaging:changes.${tab.channelId}`)
       paths.add(`/channels/${tab.channelId}/changes?since=${since}`)
-    if (entity === 'messaging:mentions') paths.add('/mentions?pageSize=1')
+    if (entity === 'messaging:mentions') paths.add('/mentions/unread')
   }
   return [...paths].map(path => ({ userId: tab.userId, path }))
 }

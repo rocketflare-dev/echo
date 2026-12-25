@@ -9,17 +9,27 @@
  * An event sent while no socket was open is lost, so each time one opens, the queries marked
  * `meta: { refetchOnSocketOpen: true }` are invalidated and ask for what they missed.
  *
+ * App edit (Echo): a unit may take an event itself (extension `realtime.handlers`, a `RealtimeHandler`). One
+ * that answers `true` has already brought its own queries up to date, and nothing is invalidated.
+ *
  * Events that come faster than a refetch takes are coalesced: the refetch under way finishes, then
  * one more runs. Invalidating for each would cancel it every time, and show nothing until they stop.
  */
 import type { RealtimeEvent } from '@rocketflare/kit-contracts/registry/realtime'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useMemo } from 'react'
 import { useAuth } from '../../hooks/useAuth'
-import { useContracts } from '../../kit-ui'
+import { useContracts, useKitUi } from '../../kit-ui'
 import { websocketClient } from '../../streams/internal/websocketClient'
 import { useWebSocketStore } from '../../streams/internal/websocketStore'
+import { uiExtensionsOf } from '../plugins/plugin-extensions'
 import { showToast } from '../shared/Toast'
+
+/** `true`: the event is dealt with. Anything a handler is unsure of it leaves, and is read again. */
+export type RealtimeHandler = (
+  event: RealtimeEvent,
+  held: { queryClient: QueryClient; userId: string }
+) => boolean
 
 function notificationTitle(event: RealtimeEvent): string {
   const payload = event.payload as { title?: unknown } | undefined
@@ -40,7 +50,12 @@ function createRefresher(queryClient: QueryClient) {
       return
     }
     do {
-      underWay.set(id, false)
+      // A first load cannot be started over, only joined, and may have been answered before this event.
+      const joins = queryClient
+        .getQueryCache()
+        .findAll({ queryKey, fetchStatus: 'fetching' })
+        .some(query => query.state.data === undefined)
+      underWay.set(id, joins)
       const refreshed = queryClient.invalidateQueries({ queryKey })
       // Nothing on screen reads it, so there is no refetch to wait for.
       if (queryClient.isFetching({ queryKey }) === 0) break
@@ -58,7 +73,13 @@ function createRefresher(queryClient: QueryClient) {
 }
 
 export function WebSocketProvider({ children }: { children: ReactNode }) {
-  const { status, tenant } = useAuth()
+  const { status, tenant, user } = useAuth()
+  const userId = user?.id
+  const { units } = useKitUi()
+  const handlers = useMemo(
+    () => uiExtensionsOf(units, 'realtime.handlers') as readonly RealtimeHandler[],
+    [units]
+  )
   const queryClient = useQueryClient()
   const { invalidationsFor } = useContracts().realtime
   const tenantId = status === 'authenticated' ? (tenant?.id ?? null) : null
@@ -75,10 +96,12 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const refresh = createRefresher(queryClient)
     return websocketClient.onEvent(event => {
-      for (const queryKey of invalidationsFor(event)) void refresh(queryKey)
+      const taken =
+        userId !== undefined && handlers.some(handle => handle(event, { queryClient, userId }))
+      if (!taken) for (const queryKey of invalidationsFor(event)) void refresh(queryKey)
       if (event.type === 'notification.created') showToast(notificationTitle(event), 'info')
     })
-  }, [queryClient, invalidationsFor])
+  }, [queryClient, invalidationsFor, handlers, userId])
 
   useEffect(
     () =>

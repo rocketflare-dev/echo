@@ -126,6 +126,13 @@ export function drawReport(saved, review) {
         .join('')}</div></section>`
   )
 
+  const next = review.next.map(
+    n => `<li class="finding"><div><h3>${esc(n.title)}</h3><p>${esc(n.what)}</p><p><b>Take care:</b> ${esc(n.care)}</p></div>
+      <aside><small>Would save (estimate)</small><p>${esc(n.saves)}</p><small>Who does it</small><p>${n.sources
+        .map(([who, url]) => `<a href="${esc(url)}">${esc(who)}</a>`)
+        .join(', ')}</p></aside></li>`
+  )
+
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -152,7 +159,7 @@ header{display:grid;gap:1rem}header .lead{font-size:1.15rem}
 .stat small{margin-left:.5rem}
 .tag{font-size:.8rem;font-weight:600;color:var(--soft);white-space:nowrap}
 .tag.good,.tag.fixed{color:var(--good)}.tag.bad{color:var(--bad)}
-.findings{display:grid;gap:.75rem}
+.findings{margin-top:1rem;display:grid;gap:.75rem}
 .finding{padding:1.15rem 1.25rem;display:grid;grid-template-columns:1fr 17rem;gap:1rem 2rem}
 .finding>div{display:grid;gap:.4rem;align-content:start}
 .finding aside{border-left:1px solid var(--line);padding-left:1.25rem;font-size:.9rem}
@@ -172,6 +179,7 @@ figure li:hover .track i{filter:brightness(1.12)}
 .later ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:.75rem;margin-top:1rem}
 .later li{padding:1rem 1.15rem}.later h3{font-size:.98rem}.later li p{color:var(--soft);font-size:.9rem;margin-top:.3rem}
 .how{display:grid;gap:.6rem}.how p+ul{display:grid;gap:.5rem}
+a{color:inherit}aside p+small{display:block;margin-top:.6rem}
 summary{cursor:pointer;font-weight:600;padding:.4rem 0}
 .scroll{overflow-x:auto;margin-top:.5rem}
 table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
@@ -185,6 +193,7 @@ th:first-child{text-align:left}tbody th{font-weight:400}thead small{display:bloc
 <p><small>${esc(review.target)}${last ? ` Last measured ${day(last.at)} (${esc(last.label)}).` : ''}</small></p>
 <div class="stats">${headline.join('')}</div></header>
 <section><h2>What was found</h2><ol class="findings">${findings.join('')}</ol></section>
+<section><h2>What to do next</h2><p>How others keep fast-moving conversations cheap, and what that would mean here. Best first.</p><ol class="findings">${next.join('')}</ol></section>
 <section><h2>Measurements</h2><p>Each bar is one saved run${runs.length > 1 ? ', oldest first; the darkest is the latest' : ''}. They were taken on a developer’s machine, with ${last?.size.rttMs ?? 0} ms added to each trip to the database, as in the live app. Compare them with each other, not with the live site.</p>${charts.join('')}</section>
 <section class="later"><h2>Fine for now</h2><p>These grow too, but hold at this size. Each says what should bring us back to it.</p><ul>${review.later
     .map(l => `<li><h3>${esc(l.title)}</h3><p>${esc(l.when)}</p></li>`)
