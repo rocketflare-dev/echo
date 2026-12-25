@@ -1,10 +1,11 @@
 name: Evals
 
 # Developer-run eval suites (D33, .claude/skills/rf-evals/reference.md) — OUTSIDE the gate, on purpose: a model's run-to-run
-# variance must never block a merge, and every run spends real tokens. Two ways in:
+# variance must never block a merge, and every run spends real tokens. One way in:
 #
-#   - manual dispatch (Actions → Evals → Run workflow), optionally with a suite filter and a model;
-#   - a pull request labelled `run-evals` (remove and re-add the label to run again).
+#   - manual dispatch (Actions → Evals → Run workflow), optionally with a suite filter and a model.
+#
+# Echo: never on a pull request, whose code would run with the key below.
 #
 # It needs the `ANTHROPIC_API_KEY` repository secret; without it every suite skips and says why.
 # `--compare` diffs against the committed `apps/evals/baselines/` and fails the JOB (not the gate) on
@@ -21,8 +22,6 @@ on:
         description: Pin the target model (`--model`) — empty uses the resolver's default
         required: false
         default: ''
-  pull_request:
-    types: [labeled]
 
 concurrency:
   group: evals-${{ github.ref }}
@@ -33,7 +32,6 @@ permissions:
 
 jobs:
   evals:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-evals' }}
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
