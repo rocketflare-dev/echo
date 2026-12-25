@@ -38,7 +38,7 @@ TENANCY_MODE = "multi"                 # multi | single   (docs/CONCEPTS.md → 
 SIGNUP_MODE = "approval"               # open | invite_only | approval (docs/app/joining.md)
 TENANT_CREATION = "admin_only"         # self_service (default) | admin_only: only a global admin creates an organisation by hand
 # TENANT_SCOPE_MODE = "off"            # off | enforce    (docs/RLS.md; unset: enforce for "multi", off for "single")
-DATABASE_DRIVER = "neon"               # neon | postgres (docs/DEPLOY.md § Database driver). Missing = postgres.
+DATABASE_DRIVER = "postgres"               # neon | postgres (docs/DEPLOY.md § Database driver). Missing = postgres.
                                        # neon: the DATABASE_URL Worker secret (pooled Neon URI), no Hyperdrive.
                                        # postgres: the [[hyperdrive]] block below, any Postgres. Locally .dev.vars wins.
 AGENT_MAX_OUTPUT_TOKENS = "16384"      # AI: per-call max_tokens when a tenant config sets none
@@ -165,6 +165,14 @@ run_worker_first = [
 # below in BOTH files (the parity test wants both or neither) and EMAIL_SENDER = "cloudflare":
 [[send_email]]
 name = "EMAIL"
+
+[[hyperdrive]]
+# DATABASE_DRIVER = "postgres" (D35): Postgres through Hyperdrive. Written by `pnpm provision
+# cloudflare <env> --driver postgres`; `--driver neon` removes it. `wrangler dev` ignores `id`
+# and uses localConnectionString (.dev.vars DATABASE_DRIVER=postgres uses DATABASE_URL anyway).
+binding = "HYPERDRIVE"
+id = "<HYPERDRIVE_STAGING_ID>"
+localConnectionString = "postgresql://echo:echo_pass@localhost:5444/echo_dev"
 
 # KV for auth rate limiting + per-tenant operation locks. Create: wrangler kv namespace create RATE_LIMIT_STAGING
 # (provisioning creates it in DATA_JURISDICTION; a namespace never changes jurisdiction)

@@ -91,6 +91,8 @@
 - An admin can create a webhook for a channel, and a Slack-style text post to it appears there under the webhook's name.
 - An admin can revoke a webhook, and the next post to it is refused.
 - An admin can upload a Slack export and see how many channels, people and messages it will bring before saying yes.
+- The admin can leave out what bots posted, for the whole import or channel by channel, and the counts follow. Bot posts
+  come along unless they do. Asked for by the owner on 2026-12-25.
 - Imported messages show their original author, time and thread, and can be found in search.
 - Running the same import twice creates no duplicates.
 

@@ -5,6 +5,10 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.5.1 (2026-12-25)
+
+- The app reaches its database through Hyperdrive, which keeps connections open between requests
+
 ## 0.5.0 (2026-12-25)
 
 - Ask Echo: a direct message with Echo. Each question starts a thread, and the answer comes from the messages you can
