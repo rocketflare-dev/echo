@@ -12,7 +12,7 @@ import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Message, MessagePage } from '@rocketflare/shared/messages/index'
 import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ChannelList } from '@/messaging/ui/channels/ChannelList'
 import ChannelsPage from '@/messaging/ui/channels/ChannelsPage'
 import OpenEcho from '@/messaging/ui/echo/OpenEcho'
@@ -104,7 +104,13 @@ export const body = (init: RequestInit | undefined) =>
 
 function Location() {
   const { pathname, search } = useLocation()
-  return <output data-testid="location">{pathname + search}</output>
+  const navigate = useNavigate()
+  return (
+    <>
+      <output data-testid="location">{pathname + search}</output>
+      <button type="button" data-testid="browser-back" onClick={() => navigate(-1)} />
+    </>
+  )
 }
 
 export function show({

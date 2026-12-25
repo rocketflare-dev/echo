@@ -5,6 +5,12 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.7.0 (2026-12-25)
+
+- People's profiles: click a name, a picture or a mention to see who someone is, with their email and role, beside the
+  conversation. Message opens your direct message with them. Over a thread, Back returns to it
+- In houston, a request's log line says its method, route and status, and a refused one is a warning and not an error
+
 ## 0.6.0 (2026-12-25)
 
 - Logs, traces and metrics go to houston when its key is set, without anything anybody said, searched for or named

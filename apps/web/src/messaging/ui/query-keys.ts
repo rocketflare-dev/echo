@@ -15,6 +15,8 @@ export const channelKeys = {
   members: (id: string) => [MESSAGING_CHANNELS_ENTITY, 'members', id] as const,
   browse: (q: string, page: number) => [MESSAGING_CHANNELS_ENTITY, 'browse', q, page] as const,
   people: (q: string) => [MESSAGING_CHANNELS_ENTITY, 'people', q] as const,
+  /** One person. Under the channels' root, so people coming and going refresh an open profile. */
+  profile: (userId: string) => [MESSAGING_CHANNELS_ENTITY, 'profile', userId] as const,
 }
 
 export const messageKeys = {

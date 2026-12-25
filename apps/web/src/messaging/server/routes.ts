@@ -3,6 +3,7 @@ import { channelsRouter } from './channels/routes'
 import { mentionsRouter } from './mentions/routes'
 import { messagesRouter } from './messages/routes'
 import { notificationsRouter } from './notifications/routes'
+import { profilesRouter } from './profiles/routes'
 import { reactionsRouter } from './reactions/routes'
 import { threadsRouter } from './threads/routes'
 
@@ -12,4 +13,5 @@ messagingRouter.route('/', messagesRouter)
 messagingRouter.route('/', threadsRouter)
 messagingRouter.route('/', reactionsRouter)
 messagingRouter.route('/', mentionsRouter)
+messagingRouter.route('/', profilesRouter)
 messagingRouter.route('/', notificationsRouter)

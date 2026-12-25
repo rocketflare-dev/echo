@@ -18,6 +18,7 @@ import { fromWire, toWire } from '../../mentions/draft'
 import { MentionInput } from '../../mentions/MentionInput'
 import { MessageText } from '../../mentions/MessageText'
 import { PersonAvatar } from '../../people/PersonAvatar'
+import { PERSON_NAME, PersonButton } from '../../people/PersonButton'
 import { ReactionChips } from '../../reactions/ReactionChips'
 import type { Unsent } from '../hooks/useLocalState'
 
@@ -49,18 +50,21 @@ function Frame({
   const name = authorName({ author, echo })
   return (
     <div className="relative flex items-baseline gap-2 pt-2 pl-9">
-      {/* Hung beside the text, its top level with the top of the name's capitals. */}
-      <span className="absolute top-3 left-0 flex">
-        {echo ? (
-          <EchoAvatar />
-        ) : (
-          <PersonAvatar
-            person={{ id: author?.id ?? 'gone', name, avatarUrl: author?.avatarUrl }}
-            size="sm"
-          />
-        )}
-      </span>
-      <span className="text-sm font-semibold">{name}</span>
+      {/* Picture and name are one button, so one stop for the keyboard. Echo has no profile. */}
+      <PersonButton userId={echo ? null : author?.id} className="text-sm font-semibold">
+        {/* Hung beside the text, its top level with the top of the name's capitals. */}
+        <span className="absolute top-3 left-0 flex">
+          {echo ? (
+            <EchoAvatar />
+          ) : (
+            <PersonAvatar
+              person={{ id: author?.id ?? 'gone', name, avatarUrl: author?.avatarUrl }}
+              size="sm"
+            />
+          )}
+        </span>
+        <span className={PERSON_NAME}>{name}</span>
+      </PersonButton>
       {echo && <AssistantLabel />}
       <time className="text-muted text-xs tabular-nums" dateTime={at.toISOString()}>
         {formatDateTime(at)}

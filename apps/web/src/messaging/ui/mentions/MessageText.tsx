@@ -2,6 +2,7 @@ import { useAuth } from '@rocketflare/kit-sdk/ui-kit'
 import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
 import { splitLinks } from '../messages/links'
+import { PersonButton } from '../people/PersonButton'
 import { mentionLabel, type Named } from './draft'
 
 function Linked({ text }: { text: string }) {
@@ -25,7 +26,8 @@ function Linked({ text }: { text: string }) {
 
 /**
  * A message's text, verbatim, with each mention as a chip; mine and `@channel` stand out. `links`
- * makes web addresses open in a new tab: leave it out where the text is already inside a link.
+ * makes web addresses open in a new tab and a mention open the person's profile: leave it out where
+ * the text is already inside a link.
  */
 export function MessageText({
   body,
@@ -44,17 +46,20 @@ export function MessageText({
       return <span key={i}>{text}</span>
     }
     const forMe = part.kind === 'channel' || (part.kind === 'person' && part.userId === user?.id)
+    // Only the workspace's people come with a name: someone who has left has no profile either.
+    const known = part.kind === 'person' && mentions.some(one => one.id === part.userId)
     return (
-      <span
+      <PersonButton
         // biome-ignore lint/suspicious/noArrayIndexKey: as above
         key={i}
+        userId={links && known ? part.userId : null}
         data-mention={forMe ? 'me' : 'other'}
         className={`mention rounded px-1 ${forMe ? 'font-semibold' : 'font-medium'}`}
       >
         {part.kind === 'person'
           ? mentionLabel(mentions, part.userId)
           : `@${part.kind === 'echo' ? ECHO_NAME : part.kind}`}
-      </span>
+      </PersonButton>
     )
   })
 }

@@ -30,8 +30,8 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 
 ## Layout
 
-- Three columns: the navigation panel, the conversation, and the open thread. On a phone, one at a time, and the
-  panel opens from the menu button.
+- Three columns: the navigation panel, the conversation, and the open thread or profile. On a phone, one at a time,
+  and the panel opens from the menu button.
 - One panel holds everything a person uses: Home, Mentions and Threads, then Channels and Direct messages, which fold,
   then Settings. Unread conversations come first, and no row moves while the pointer is over the list. Its right edge
   drags, from 220 to 480px.
@@ -42,11 +42,13 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
   solid once there is something to send. No button for what Echo cannot do.
 - The thread's left edge drags. The thread keeps 320px and the messages 380px; where both do not fit, the thread
   fills the area. The width is remembered in the browser.
+- A person's name, picture or mention opens their profile in the thread's place, at its width. Over a thread, Back and
+  `Esc` return to it. Names look as they did, and are underlined under the pointer. Echo has no profile.
 - Consecutive messages from one person within five minutes share one name and time.
 - The message box stays at the bottom and keeps its draft per channel.
 - Opening a channel lands on the first unread message, under a "New" line. New messages never move what
   someone is reading; a "New messages" button appears instead.
-- The channel, thread and message are in the URL, so any message can be linked.
+- The channel, thread, profile and message are in the URL, so any message can be linked.
 
 ## Keyboard
 

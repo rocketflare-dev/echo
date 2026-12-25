@@ -70,13 +70,34 @@ async function signedIn() {
 
 describe('requests', () => {
   // First in the file: hono-pino keeps the logger of the first request it meets, whatever the env.
-  it('posts the log line of a request, in its span', async () => {
+  it('posts the log line of a request, in its span, by its route and never its path', async () => {
     const { headers } = await signedIn()
-    await request('/api/me', { headers }, { env: houstonEnv({ LOG_LEVEL: 'info' }) })
+    const env = houstonEnv({ LOG_LEVEL: 'info' })
+    await request('/api/me', { headers }, { env })
     const server = spansPosted().find(s => s.kind === 2)
-    const line = logsPosted().find(l => l.body.stringValue === 'Request completed')
-    expect(line).toMatchObject({ traceId: server?.traceId, spanId: server?.spanId })
-    expect(attrs(line?.attributes)).toMatchObject({ 'req.method': 'GET', 'res.status': '200' })
+    const said = (body: string) => logsPosted().find(l => l.body.stringValue === body)
+    const line = said('GET /api/me 200')
+    expect(line).toMatchObject({
+      traceId: server?.traceId,
+      spanId: server?.spanId,
+      severityText: 'INFO',
+    })
+    expect(attrs(line?.attributes)).toMatchObject({
+      'http.request.method': 'GET',
+      'http.route': '/api/me',
+      'http.response.status_code': '200',
+    })
+
+    const id = crypto.randomUUID()
+    await request(`/api/messaging/channels/${id}?q=typed-words`, { headers }, { env })
+    await request('/api/typed-words', { headers }, { env })
+    await request('/api/me', {}, { env })
+    // Refused is a warning, and not in the error's own words.
+    expect(said('GET /api/messaging/channels/:id 404')?.severityText).toBe('WARN')
+    expect(said('GET /api/me 401')?.severityText).toBe('WARN')
+    const sent = posts.map(p => p.raw).join()
+    expect(sent).not.toContain('typed-words')
+    expect(sent).not.toContain(id)
   })
 
   it('posts one SERVER span with the route, status, request id and the Worker resource', async () => {
