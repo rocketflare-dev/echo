@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="rocketflare design-docs">
+<title>Fog · Rocketflare design</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Variable:wght@400;600;700&amp;family=JetBrains+Mono+Variable:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-inner">
+      <a class="brand" href="index.html"><img src="logo.svg" alt="" width="30" height="30"><span>Rocketflare<small>Design</small></span></a>
+      <nav aria-label="Design pages">
+        <ul>
+          <li><a href="index.html">Destination</a></li>
+          <li><a href="02-shape.html">Shape</a></li>
+          <li><a href="03-glossary.html">Glossary</a></li>
+          <li><a href="04-stages.html">Stages</a></li>
+          <li><a href="05-fog.html" aria-current="page">Fog</a></li>
+          <li><a href="06-brand.html">Brand</a></li>
+          <li><a href="design.html">DESIGN: rules for the screens</a></li>
+          <li><a href="boundaries.html">Boundaries</a></li>
+        </ul>
+      </nav>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="page-header">
+      <h1>Fog</h1>
+    </header>
+    <main class="content">
+<section class="panel prose">
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Open question</th><th scope="col">Who can answer</th><th scope="col">By stage</th></tr></thead>
+<tbody>
+<tr><td>The company&#39;s legal name, for the licence</td><td>the owner</td><td>before sign-off, or left open</td></tr>
+<tr><td>Echo&#39;s own Google client: someone must create it in Google&#39;s console</td><td>the owner</td><td>2</td></tr>
+<tr><td>Who the platform admin is, who approves requests, and who owns the Rocketflare workspace</td><td>the owner</td><td>2</td></tr>
+<tr><td>Is a separate staging copy wanted, or production only, as for rocketcrm?</td><td>the owner</td><td>2</td></tr>
+<tr><td>Is browser push on phones enough, through an installed web page, or is a native app needed?</td><td>the owner, after using it</td><td>4</td></tr>
+<tr><td>How long messages are kept, per workspace or for all, and whether a policy needs a limit</td><td>the owner, with advice</td><td>3</td></tr>
+<tr><td>The largest file people need to share (100 MB assumed), and the R2 key pair for it</td><td>the owner</td><td>3</td></tr>
+<tr><td>Which AI model, and whose key. With none, the kit uses Cloudflare Workers AI</td><td>the owner</td><td>5</td></tr>
+<tr><td>Terms of use and a privacy notice: Echo will hold other companies&#39; conversations</td><td>the owner, with advice</td><td>before the first outside workspace</td></tr>
+<tr><td>Whether outside workspaces ever pay</td><td>the owner</td><td>after 7</td></tr>
+<tr><td>Daily AI spending limit per workspace</td><td>the owner</td><td>5</td></tr>
+<tr><td>Which Slack plan, and does its export include private channels and direct messages? If so, import those too? Public only is assumed</td><td>the Slack workspace&#39;s owner</td><td>6</td></tr>
+<tr><td>Which Slack people have no rocketflare.dev account, and how their messages are shown</td><td>the owner</td><td>6</td></tr>
+<tr><td>How guests sign in: email links, or any Google account</td><td>the owner</td><td>7</td></tr>
+<tr><td>What guests may do: upload files, start direct messages, use Ask Echo</td><td>the owner</td><td>7</td></tr>
+</tbody>
+</table></div>
+<p>One known consequence for Stage 7: public threads are indexed as readable by the whole workspace. Before
+the first guest joins, search, Ask Echo and @echo must limit guests to their own channels.</p>
+</section>
+<nav class="next" aria-label="Previous and next page"><a href="04-stages.html">← Stages</a><a class="go" href="06-brand.html">Brand →</a></nav>
+    </main>
+    <footer class="foot">Generated from <code>docs/design/</code> by <code>pnpm design:docs</code>. Edit the markdown, then run it again.</footer>
+  </div>
+</div>
+</body>
+</html>

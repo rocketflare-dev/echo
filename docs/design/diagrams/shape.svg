@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="var(--font-sans, system-ui, sans-serif)" font-size="13" fill="currentColor" role="img" aria-labelledby="t d">
+  <title id="t">Echo: who is inside the workspace and what crosses its edge</title>
+  <desc id="d">The Rocketflare workspace holds public channels, private channels and direct messages, all feeding one search index. Staff are inside. Other workspaces are the same and nothing crosses between them. Webhooks and a Slack export come in, push notifications go out. Guests join later, limited to chosen channels.</desc>
+  <rect x="200" y="20" width="360" height="320" rx="12" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <text x="380" y="46" text-anchor="middle" font-weight="600">Rocketflare workspace (the first)</text>
+  <rect x="225" y="65" width="150" height="90" rx="8" fill="var(--surface-inset, none)" stroke="currentColor" stroke-opacity="0.5"/>
+  <text x="240" y="90" font-weight="600">Public channels</text>
+  <text x="240" y="112">all staff read, join</text>
+  <rect x="385" y="65" width="150" height="90" rx="8" fill="var(--surface-inset, none)" stroke="currentColor" stroke-opacity="0.5"/>
+  <text x="400" y="90" font-weight="600">Private, direct</text>
+  <text x="400" y="112">only their members</text>
+  <text x="400" y="132" fill-opacity="0.7">no admin exception</text>
+  <line x1="300" y1="155" x2="300" y2="190" stroke="currentColor"/>
+  <line x1="460" y1="155" x2="460" y2="190" stroke="currentColor"/>
+  <rect x="225" y="190" width="310" height="60" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.5"/>
+  <text x="240" y="214" font-weight="600">Search index</text>
+  <text x="240" y="234">⌘K · Ask Echo · @echo, limited by who may see it</text>
+  <text x="380" y="290" text-anchor="middle" fill-opacity="0.7">echo.rocketflare.dev</text>
+  <text x="380" y="314" text-anchor="middle" fill-opacity="0.7">Staff join with a rocketflare.dev sign-in</text>
+  <rect x="585" y="200" width="160" height="120" rx="12" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <text x="665" y="226" text-anchor="middle" font-weight="600">Other workspaces</text>
+  <text x="665" y="250" text-anchor="middle">the same inside</text>
+  <text x="665" y="270" text-anchor="middle">nothing crosses</text>
+  <text x="665" y="296" text-anchor="middle" fill-opacity="0.7">by request</text>
+  <text x="20" y="90" font-weight="600">Other systems</text>
+  <text x="20" y="106" fill-opacity="0.7">webhooks (Stage 6)</text>
+  <line x1="150" y1="98" x2="225" y2="98" stroke="currentColor" stroke-dasharray="4 3"/>
+  <text x="20" y="140" font-weight="600">Slack export</text>
+  <text x="20" y="156" fill-opacity="0.7">once (Stage 6)</text>
+  <line x1="150" y1="146" x2="225" y2="146" stroke="currentColor" stroke-dasharray="4 3"/>
+  <text x="585" y="90" font-weight="600">Browsers, phones</text>
+  <text x="585" y="106" fill-opacity="0.7">push (Stage 4)</text>
+  <line x1="535" y1="98" x2="580" y2="98" stroke="currentColor" stroke-dasharray="4 3"/>
+  <text x="585" y="140" font-weight="600">Guests</text>
+  <text x="585" y="156" fill-opacity="0.7">chosen channels (Stage 7)</text>
+  <line x1="535" y1="146" x2="580" y2="146" stroke="currentColor" stroke-dasharray="4 3"/>
+</svg>

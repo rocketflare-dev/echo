@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="rocketflare design-docs">
+<title>Boundaries · Rocketflare design</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Variable:wght@400;600;700&amp;family=JetBrains+Mono+Variable:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-inner">
+      <a class="brand" href="index.html"><img src="logo.svg" alt="" width="30" height="30"><span>Rocketflare<small>Design</small></span></a>
+      <nav aria-label="Design pages">
+        <ul>
+          <li><a href="index.html">Destination</a></li>
+          <li><a href="02-shape.html">Shape</a></li>
+          <li><a href="03-glossary.html">Glossary</a></li>
+          <li><a href="04-stages.html">Stages</a></li>
+          <li><a href="05-fog.html">Fog</a></li>
+          <li><a href="06-brand.html">Brand</a></li>
+          <li><a href="design.html">DESIGN: rules for the screens</a></li>
+          <li><a href="boundaries.html" aria-current="page">Boundaries</a></li>
+        </ul>
+      </nav>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="page-header">
+      <h1>Boundaries</h1>
+    </header>
+    <main class="content">
+<section class="panel prose" aria-labelledby="messaging">
+<h2 id="messaging">messaging</h2>
+<ul>
+<li><strong>Decision:</strong> a domain of this app, in a new copy of the kit</li>
+<li><strong>Reason:</strong> no listed reason. The owner&#39;s words: &quot;build our own cloudflare hostable version of slack&quot;. It is a
+separate product from rocketcrm, with its own address and its own audience (many teams, each in a workspace)</li>
+<li><strong>Depends on:</strong> the kit&#39;s knowledge base, groups, files and chat; <code>global-search</code>, by declaring results to it</li>
+<li><strong>Rejected:</strong> a domain of rocketcrm, because rocketcrm is one internal workspace and Echo hosts other teams;
+a plugin, because no other app will install it</li>
+<li><strong>Heavy code:</strong> reading a Slack export (a zip). Loaded only by the import job</li>
+</ul>
+</section>
+<nav class="next" aria-label="Previous and next page"><a href="design.html">← DESIGN: rules for the screens</a></nav>
+    </main>
+    <footer class="foot">Generated from <code>docs/design/</code> by <code>pnpm design:docs</code>. Edit the markdown, then run it again.</footer>
+  </div>
+</div>
+</body>
+</html>

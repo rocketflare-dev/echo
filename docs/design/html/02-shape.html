@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="rocketflare design-docs">
+<title>Shape · Rocketflare design</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Variable:wght@400;600;700&amp;family=JetBrains+Mono+Variable:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-inner">
+      <a class="brand" href="index.html"><img src="logo.svg" alt="" width="30" height="30"><span>Rocketflare<small>Design</small></span></a>
+      <nav aria-label="Design pages">
+        <ul>
+          <li><a href="index.html">Destination</a></li>
+          <li><a href="02-shape.html" aria-current="page">Shape</a></li>
+          <li><a href="03-glossary.html">Glossary</a></li>
+          <li><a href="04-stages.html">Stages</a></li>
+          <li><a href="05-fog.html">Fog</a></li>
+          <li><a href="06-brand.html">Brand</a></li>
+          <li><a href="design.html">DESIGN: rules for the screens</a></li>
+          <li><a href="boundaries.html">Boundaries</a></li>
+        </ul>
+      </nav>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="page-header">
+      <h1>Shape</h1>
+    </header>
+    <main class="content">
+<section class="panel prose">
+<p>&quot;Default&quot; marks a choice the designer made without asking the owner. Sign-off confirms those too.</p>
+</section>
+<section class="panel prose" aria-labelledby="domains">
+<h2 id="domains">Domains</h2>
+<p><strong>Decision:</strong> one domain, <code>messaging</code>: channels, messages, membership, unread state, webhooks and import.
+See <a href="boundaries.html">boundaries.md</a>.</p>
+</section>
+<section class="panel prose" aria-labelledby="organisations">
+<h2 id="organisations">Organisations</h2>
+<p><strong>Decision:</strong> shape <code>saas</code>, <code>TENANCY_MODE=multi</code>: many workspaces, kept fully apart. Rocketflare&#39;s is the
+first and the default for its staff. A person can belong to several and switch between them.</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Option</th><th scope="col">Cost</th><th scope="col">Outcome</th></tr></thead>
+<tbody>
+<tr><td>Several workspaces</td><td>joining is per workspace, so staff auto-join is built here</td><td>chosen by the owner</td></tr>
+<tr><td>One company</td><td>least</td><td>chosen first, then replaced by the owner</td></tr>
+</tbody>
+</table></div>
+<p><strong>Ruled out:</strong> channels shared between two workspaces, as in Slack Connect. The kit has no sharing between
+organisations, and reading another workspace&#39;s rows directly is never allowed.</p>
+<p><strong>Kept ready for guests:</strong> access to every channel, public ones included, goes through one membership check
+in one place.</p>
+</section>
+<section class="panel prose" aria-labelledby="private-conversations-and-search">
+<h2 id="private-conversations-and-search">Private conversations and search</h2>
+<p><strong>Decision:</strong> one search index holds every thread. Private channels and direct messages can be found only by
+the people in them, in search and in AI answers. <strong>Owners, admins and platform admins get no
+exception.</strong></p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Option</th><th scope="col">Cost</th><th scope="col">Outcome</th></tr></thead>
+<tbody>
+<tr><td>One index, only the people in a conversation</td><td>a few small edits to kit files, carried through upgrades</td><td>chosen by the owner</td></tr>
+<tr><td>One index, admins can see</td><td>staff privacy</td><td>rejected. Chosen first, when the owner had been told wrongly that the kit allows nothing else</td></tr>
+<tr><td>One index, owners can see</td><td>the same, for fewer people</td><td>rejected</td></tr>
+<tr><td>Private kept out, own search checked by membership</td><td>a second search path</td><td>rejected: not needed</td></tr>
+<tr><td>Public channels only</td><td>nobody can search their direct messages</td><td>rejected</td></tr>
+</tbody>
+</table></div>
+<p>What it needs:</p>
+<ul>
+<li>One rule in the kit&#39;s document visibility check (<code>packages/kit-ai/src/knowledge/documents/document-visibility.ts</code>):
+nobody bypasses groups for <code>messaging</code> documents. Turning off <code>seesAllRows</code> for owner and admin was
+considered; it leaves platform admins with full sight, and hides unrelated documents from admins.</li>
+<li>Threads are indexed with <code>domain: &#39;messaging&#39;</code>, or the rule does not apply to them.</li>
+<li>The same rule for @echo&#39;s runs (<code>canSeeRun</code> and <code>visibleRunsSql</code> in <code>packages/kit-agents/src/runs/internal/visibility.ts</code>):
+a run holds the passages it read, and admins can open every run by default.</li>
+<li>Nobody can change who sees an indexed thread on the Documents page, or a member could publish a private one.</li>
+<li>The knowledge facts flag and <code>OBSERVABILITY_CAPTURE_CONTENT</code> stay off: both would show content to admins.</li>
+<li>A test that asks as every role, platform admin included, through search, the Documents page, Ask Echo, MCP and
+@echo&#39;s runs.</li>
+<li>One kit group behind each private channel and direct message. <strong>The channel&#39;s member list is the truth</strong> and
+the group follows it; someone removed loses search access at once.</li>
+<li>Echo&#39;s groups cannot be edited, or listed with their members, on the kit&#39;s own Groups and People screens
+or API. Otherwise an admin could add themselves, or see who is in a direct message.</li>
+<li>Groups have meaningless names, and <code>listMembers</code> (<code>packages/kit-core/src/org/members.ts</code>) leaves them out for everyone. The role
+settings cannot do it: an owner always reads every field. Both ship with the first group.</li>
+<li>Each indexed thread has no owner, because a document&#39;s owner can always read it, even after leaving.</li>
+<li>Each indexed thread carries its channel in its <code>source</code>, so @echo can be limited to a channel.</li>
+<li>Files get their own upload target, which asks the channel&#39;s membership check: the kit gives files no
+visibility of their own.</li>
+</ul>
+<p>Whoever runs the database or the Cloudflare account can still read everything. Messages are not end-to-end
+encrypted.</p>
+</section>
+<section class="panel prose" aria-labelledby="people-and-joining">
+<h2 id="people-and-joining">People and joining</h2>
+<p><strong>Decision:</strong> by request, <code>SIGNUP_MODE=approval</code>. Someone new signs in, which files a request, and a platform admin
+approves it, choosing a new workspace for them or an existing one. <code>TENANT_CREATION=admin_only</code>, so approval is the only way
+to get one. Invited people join the workspace that invited them, with no approval.</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Option</th><th scope="col">Cost</th><th scope="col">Outcome</th></tr></thead>
+<tbody>
+<tr><td>By request</td><td>someone must answer the requests</td><td>chosen by the owner</td></tr>
+<tr><td>Only the platform admin creates workspaces</td><td>least</td><td>rejected</td></tr>
+<tr><td>Any Rocketflare staff</td><td>a per-person right the kit lacks</td><td>rejected</td></tr>
+<tr><td>Open sign-up</td><td>abuse limits, billing</td><td>rejected for now</td></tr>
+</tbody>
+</table></div>
+<p><strong>Rocketflare staff</strong> skip the request: a verified <code>@rocketflare.dev</code> sign-in joins the Rocketflare workspace
+as a member. The kit does this only for a single workspace, so Echo adds the step. Someone removed from the
+workspace is not added back.</p>
+<ul>
+<li>It is an edit to the kit&#39;s sign-in (<code>packages/kit-core/src/identity/admission.ts</code>), before a request is
+filed, and again for returning people before their session starts. It checks <code>barredFromRejoining</code> first.</li>
+<li>A setup step creates the Rocketflare workspace, because nothing in the kit does in this mode. Echo
+remembers it by id: its short name can change.</li>
+</ul>
+<p><strong>Sign-in:</strong> Google for everyone, with email links for people without a Google account. Rejected: email links
+alone. <code>ALLOWED_EMAIL_DOMAINS</code> stays empty, because it would shut out every other workspace.</p>
+<p>Echo gets its own Google client, open to outside accounts. Rocketcrm&#39;s is not reused: its consent screen and
+return addresses belong to that app.</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">On screen</th><th scope="col">Kit role</th><th scope="col">Differs</th></tr></thead>
+<tbody>
+<tr><td>Platform admin</td><td>global admin</td><td>approves requests. When they enter a workspace they are not a member of, they read no messages there, public channels included (default)</td></tr>
+<tr><td>Owner</td><td>owner</td><td>no access to private conversations they are not in</td></tr>
+<tr><td>Admin</td><td>admin</td><td>as Owner. Manages webhooks and import; can archive any public channel</td></tr>
+<tr><td>Member</td><td>member</td><td>creates channels, invites people to channels they are in</td></tr>
+<tr><td>Guest</td><td>new, Stage 7</td><td>sees only the channels they were added to. An ordinary added role, not a &quot;confined&quot; one: those get no live updates</td></tr>
+</tbody>
+</table></div>
+<p>Default: any member may create public and private channels. Alternative: admins only, which slows people
+down in a small company.</p>
+</section>
+<section class="panel prose" aria-labelledby="ai">
+<h2 id="ai">AI</h2>
+<p><strong>Decision:</strong> on. Two features, both in Stage 5:</p>
+<ul>
+<li><strong>Ask Echo</strong>: the kit&#39;s chat, answering from conversations the person asking may see, with links.</li>
+<li><strong>@echo in a channel</strong>: replies in the thread. It may use only public channels and that channel&#39;s own
+messages, whoever asked, so it cannot repeat one private channel in another. In a channel with a guest it
+uses that channel only (default).</li>
+</ul>
+<p>Each workspace has its own daily AI cost limit, which the kit already offers.</p>
+<p>Not in the first version: &quot;Catch me up&quot; summaries, and agents that act.</p>
+</section>
+<section class="panel prose" aria-labelledby="money-and-numbering">
+<h2 id="money-and-numbering">Money and numbering</h2>
+<p>None. Workspaces are free while access is by request.</p>
+</section>
+<section class="panel prose" aria-labelledby="what-must-also-be-true">
+<h2 id="what-must-also-be-true">What must also be true</h2>
+<p>All defaults:</p>
+<ul>
+<li><strong>Speed:</strong> a sent message shows at once for its sender, and within a second for others online. Opening a
+channel takes under a second with a year of messages.</li>
+<li><strong>Never twice:</strong> a retried send creates one message.</li>
+<li><strong>Never lost:</strong> after a dropped connection the app fetches what it missed.</li>
+<li><strong>Accessibility:</strong> everything works by keyboard; new messages are announced to screen readers.</li>
+<li><strong>Devices:</strong> desktop browsers first, usable on a phone browser.</li>
+<li><strong>Time:</strong> stored in UTC, shown in the reader&#39;s time zone.</li>
+<li><strong>File size:</strong> up to 100 MB. See the fog.</li>
+<li><strong>Retention:</strong> messages are kept until deleted. See <a href="05-fog.html">05-fog.md</a>.</li>
+</ul>
+</section>
+<section class="panel prose" aria-labelledby="where-it-runs">
+<h2 id="where-it-runs">Where it runs</h2>
+<p><strong>Decision:</strong> Cloudflare, in the same account as rocketcrm, with a Neon database in London
+(<code>aws-eu-west-2</code>) like rocketcrm&#39;s. The provisioning tokens come from rocketcrm&#39;s <code>.provision.env</code>: the
+Cloudflare, Neon and Resend tokens only. Echo&#39;s Google client is its own.</p>
+<p><strong>How live updates work:</strong> the kit&#39;s hub sends a nudge to named people and the app then reads from the
+database. The alternative, one live object per channel holding its messages, scales further but is a second
+source of truth to build. There is one hub per
+workspace, so workspaces do not slow each other down.</p>
+</section>
+<section class="panel prose" aria-labelledby="ownership">
+<h2 id="ownership">Ownership</h2>
+<p><strong>Decision (default):</strong> all rights reserved, as for rocketcrm. The legal name is open.</p>
+</section>
+<section class="panel prose" aria-labelledby="connections">
+<h2 id="connections">Connections</h2>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Need</th><th scope="col">How</th><th scope="col">Stage</th></tr></thead>
+<tbody>
+<tr><td>One search box</td><td><code>global-search</code> plugin (4.1.0, free)</td><td>3</td></tr>
+<tr><td>Google sign-in</td><td>built into the kit</td><td>2</td></tr>
+<tr><td>Email</td><td>Resend, as the kit does</td><td>2</td></tr>
+<tr><td>Browser push</td><td>built here: the kit has none. Alternative: email for missed mentions, which the kit can send now but is slower and noisier</td><td>4</td></tr>
+<tr><td>Large files</td><td>direct uploads to R2, which need a key pair made in the Cloudflare dashboard. Without it a file stops at 10 MB</td><td>3</td></tr>
+<tr><td>People in ⌘K</td><td>Echo&#39;s own results: the plugin shows people only to admins</td><td>3</td></tr>
+<tr><td>Incoming webhooks</td><td>built here, accepting Slack&#39;s simple text format</td><td>6</td></tr>
+<tr><td>Slack import</td><td>built here, from a Slack export file. Public channels only (default). The file is readable only by the import and deleted afterwards</td><td>6</td></tr>
+</tbody>
+</table></div>
+<p>Not in the first version: GitHub and rocketcrm integrations. Either can post through a webhook from Stage 6.</p>
+</section>
+<nav class="next" aria-label="Previous and next page"><a href="index.html">← Destination</a><a class="go" href="03-glossary.html">Glossary →</a></nav>
+    </main>
+    <footer class="foot">Generated from <code>docs/design/</code> by <code>pnpm design:docs</code>. Edit the markdown, then run it again.</footer>
+  </div>
+</div>
+</body>
+</html>

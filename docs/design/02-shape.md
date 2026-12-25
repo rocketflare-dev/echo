@@ -1,0 +1,164 @@
+# Shape
+
+"Default" marks a choice the designer made without asking the owner. Sign-off confirms those too.
+
+## Domains
+
+**Decision:** one domain, `messaging`: channels, messages, membership, unread state, webhooks and import.
+See [boundaries.md](boundaries.md).
+
+## Organisations
+
+**Decision:** shape `saas`, `TENANCY_MODE=multi`: many workspaces, kept fully apart. Rocketflare's is the
+first and the default for its staff. A person can belong to several and switch between them.
+
+| Option | Cost | Outcome |
+|---|---|---|
+| Several workspaces | joining is per workspace, so staff auto-join is built here | chosen by the owner |
+| One company | least | chosen first, then replaced by the owner |
+
+**Ruled out:** channels shared between two workspaces, as in Slack Connect. The kit has no sharing between
+organisations, and reading another workspace's rows directly is never allowed.
+
+**Kept ready for guests:** access to every channel, public ones included, goes through one membership check
+in one place.
+
+## Private conversations and search
+
+**Decision:** one search index holds every thread. Private channels and direct messages can be found only by
+the people in them, in search and in AI answers. **Owners, admins and platform admins get no
+exception.**
+
+| Option | Cost | Outcome |
+|---|---|---|
+| One index, only the people in a conversation | a few small edits to kit files, carried through upgrades | chosen by the owner |
+| One index, admins can see | staff privacy | rejected. Chosen first, when the owner had been told wrongly that the kit allows nothing else |
+| One index, owners can see | the same, for fewer people | rejected |
+| Private kept out, own search checked by membership | a second search path | rejected: not needed |
+| Public channels only | nobody can search their direct messages | rejected |
+
+What it needs:
+
+- One rule in the kit's document visibility check (`packages/kit-ai/src/knowledge/documents/document-visibility.ts`):
+  nobody bypasses groups for `messaging` documents. Turning off `seesAllRows` for owner and admin was
+  considered; it leaves platform admins with full sight, and hides unrelated documents from admins.
+- Threads are indexed with `domain: 'messaging'`, or the rule does not apply to them.
+- The same rule for @echo's runs (`canSeeRun` and `visibleRunsSql` in `packages/kit-agents/src/runs/internal/visibility.ts`):
+  a run holds the passages it read, and admins can open every run by default.
+- Nobody can change who sees an indexed thread on the Documents page, or a member could publish a private one.
+- The knowledge facts flag and `OBSERVABILITY_CAPTURE_CONTENT` stay off: both would show content to admins.
+- A test that asks as every role, platform admin included, through search, the Documents page, Ask Echo, MCP and
+  @echo's runs.
+- One kit group behind each private channel and direct message. **The channel's member list is the truth** and
+  the group follows it; someone removed loses search access at once.
+- Echo's groups cannot be edited, or listed with their members, on the kit's own Groups and People screens
+  or API. Otherwise an admin could add themselves, or see who is in a direct message.
+- Groups have meaningless names, and `listMembers` (`packages/kit-core/src/org/members.ts`) leaves them out for everyone. The role
+  settings cannot do it: an owner always reads every field. Both ship with the first group.
+- Each indexed thread has no owner, because a document's owner can always read it, even after leaving.
+- Each indexed thread carries its channel in its `source`, so @echo can be limited to a channel.
+- Files get their own upload target, which asks the channel's membership check: the kit gives files no
+  visibility of their own.
+
+Whoever runs the database or the Cloudflare account can still read everything. Messages are not end-to-end
+encrypted.
+
+## People and joining
+
+**Decision:** by request, `SIGNUP_MODE=approval`. Someone new signs in, which files a request, and a platform admin
+approves it, choosing a new workspace for them or an existing one. `TENANT_CREATION=admin_only`, so approval is the only way
+to get one. Invited people join the workspace that invited them, with no approval.
+
+| Option | Cost | Outcome |
+|---|---|---|
+| By request | someone must answer the requests | chosen by the owner |
+| Only the platform admin creates workspaces | least | rejected |
+| Any Rocketflare staff | a per-person right the kit lacks | rejected |
+| Open sign-up | abuse limits, billing | rejected for now |
+
+**Rocketflare staff** skip the request: a verified `@rocketflare.dev` sign-in joins the Rocketflare workspace
+as a member. The kit does this only for a single workspace, so Echo adds the step. Someone removed from the
+workspace is not added back.
+
+- It is an edit to the kit's sign-in (`packages/kit-core/src/identity/admission.ts`), before a request is
+  filed, and again for returning people before their session starts. It checks `barredFromRejoining` first.
+- A setup step creates the Rocketflare workspace, because nothing in the kit does in this mode. Echo
+  remembers it by id: its short name can change.
+
+**Sign-in:** Google for everyone, with email links for people without a Google account. Rejected: email links
+alone. `ALLOWED_EMAIL_DOMAINS` stays empty, because it would shut out every other workspace.
+
+Echo gets its own Google client, open to outside accounts. Rocketcrm's is not reused: its consent screen and
+return addresses belong to that app.
+
+| On screen | Kit role | Differs |
+|---|---|---|
+| Platform admin | global admin | approves requests. When they enter a workspace they are not a member of, they read no messages there, public channels included (default) |
+| Owner | owner | no access to private conversations they are not in |
+| Admin | admin | as Owner. Manages webhooks and import; can archive any public channel |
+| Member | member | creates channels, invites people to channels they are in |
+| Guest | new, Stage 7 | sees only the channels they were added to. An ordinary added role, not a "confined" one: those get no live updates |
+
+Default: any member may create public and private channels. Alternative: admins only, which slows people
+down in a small company.
+
+## AI
+
+**Decision:** on. Two features, both in Stage 5:
+
+- **Ask Echo**: the kit's chat, answering from conversations the person asking may see, with links.
+- **@echo in a channel**: replies in the thread. It may use only public channels and that channel's own
+  messages, whoever asked, so it cannot repeat one private channel in another. In a channel with a guest it
+  uses that channel only (default).
+
+Each workspace has its own daily AI cost limit, which the kit already offers.
+
+Not in the first version: "Catch me up" summaries, and agents that act.
+
+## Money and numbering
+
+None. Workspaces are free while access is by request.
+
+## What must also be true
+
+All defaults:
+
+- **Speed:** a sent message shows at once for its sender, and within a second for others online. Opening a
+  channel takes under a second with a year of messages.
+- **Never twice:** a retried send creates one message.
+- **Never lost:** after a dropped connection the app fetches what it missed.
+- **Accessibility:** everything works by keyboard; new messages are announced to screen readers.
+- **Devices:** desktop browsers first, usable on a phone browser.
+- **Time:** stored in UTC, shown in the reader's time zone.
+- **File size:** up to 100 MB. See the fog.
+- **Retention:** messages are kept until deleted. See [05-fog.md](05-fog.md).
+
+## Where it runs
+
+**Decision:** Cloudflare, in the same account as rocketcrm, with a Neon database in London
+(`aws-eu-west-2`) like rocketcrm's. The provisioning tokens come from rocketcrm's `.provision.env`: the
+Cloudflare, Neon and Resend tokens only. Echo's Google client is its own.
+
+**How live updates work:** the kit's hub sends a nudge to named people and the app then reads from the
+database. The alternative, one live object per channel holding its messages, scales further but is a second
+source of truth to build. There is one hub per
+workspace, so workspaces do not slow each other down.
+
+## Ownership
+
+**Decision (default):** all rights reserved, as for rocketcrm. The legal name is open.
+
+## Connections
+
+| Need | How | Stage |
+|---|---|---|
+| One search box | `global-search` plugin (4.1.0, free) | 3 |
+| Google sign-in | built into the kit | 2 |
+| Email | Resend, as the kit does | 2 |
+| Browser push | built here: the kit has none. Alternative: email for missed mentions, which the kit can send now but is slower and noisier | 4 |
+| Large files | direct uploads to R2, which need a key pair made in the Cloudflare dashboard. Without it a file stops at 10 MB | 3 |
+| People in ⌘K | Echo's own results: the plugin shows people only to admins | 3 |
+| Incoming webhooks | built here, accepting Slack's simple text format | 6 |
+| Slack import | built here, from a Slack export file. Public channels only (default). The file is readable only by the import and deleted afterwards | 6 |
+
+Not in the first version: GitHub and rocketcrm integrations. Either can post through a webhook from Stage 6.

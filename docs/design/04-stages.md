@@ -1,0 +1,110 @@
+# Stages
+
+## Stage 1: Talk in channels and direct messages
+
+**Goal**: two people can hold a live conversation, in the open or in private. Runs locally.
+
+**Done when**:
+
+- A member can create a public channel, and another member can find it, join it and post.
+- A member can create a private channel and add people; someone not added, admins included, cannot see its name anywhere or open its link.
+- A member can start a direct message with one or more people.
+- With two windows side by side, a message sent in one appears in the other within about a second, without a reload.
+- Someone in a second workspace sees no channel, person or message from the first, even with a direct link.
+- A channel with new messages shows as unread, and opening it clears that.
+- The author can edit or delete their own message; an edit is marked and a deletion leaves no text behind.
+
+**Depends on**: organisations, one membership check for every channel.
+
+## Stage 2: Real conversations, live for the team
+
+**Goal**: threads, reactions and mentions work, and people can sign in at echo.rocketflare.dev.
+
+**Done when**:
+
+- A reply opens in a side panel, and the original message shows how many replies it has.
+- A person can add and remove an emoji reaction, and see who reacted.
+- Mentioning a person or @channel puts the message in a Mentions list for the people it reaches.
+- Someone with a rocketflare.dev Google account signs in at echo.rocketflare.dev and lands in the Rocketflare workspace.
+- Anyone else who signs in sees that their request is waiting, and gets their own workspace once approved.
+- A person removed from the Rocketflare workspace signs in again and is not back in it.
+- A platform admin who enters a workspace they do not belong to sees no messages.
+- A person invited to a second workspace can switch between the two.
+
+**Fog to clear first**: the Google client; who the platform admin, owners and admins are.
+
+## Stage 3: Files and search
+
+**Goal**: anything said or shared can be found again from one search box.
+
+**Done when**:
+
+- A person can drop an image or file into a message; images show inline and other files download.
+- ⌘K finds channels, people, messages and files, and a result opens at the message itself.
+- A member who is not in a private channel finds nothing from it, in ⌘K or by opening a file's link.
+- Someone removed from a private channel can no longer find its messages.
+- An owner, admin or platform admin who is not in a private channel finds nothing from it either.
+- Messages sent before this stage can be found too.
+- A file of 50 MB can be shared.
+- A deleted message can no longer be found.
+
+**Depends on**: every thread indexed, private ones restricted to the people in them.
+
+**Fog to clear first**: the largest file; how long messages are kept.
+
+## Stage 4: Notifications away from the app
+
+**Goal**: people hear about what is meant for them when Echo is not on screen.
+
+**Done when**:
+
+- With Echo in the background, a direct message or a mention shows a browser notification that opens the message.
+- A person can set a channel to all messages, mentions only, or muted, and it is respected.
+- A person can set quiet hours, and nothing arrives during them.
+- Someone removed from a channel gets no more notifications from it.
+
+**Fog to clear first**: phones.
+
+## Stage 5: Ask Echo
+
+**Goal**: people get answers from past conversations instead of scrolling.
+
+**Done when**:
+
+- A question in Ask Echo gets an answer with links to the messages it came from.
+- Asked about something nobody has mentioned, such as a made-up project name, it says it found nothing.
+- Two members asking the same question about a private channel get different results: only its member gets an answer.
+- Mentioning @echo in a channel gets a reply in the thread.
+- @echo, asked in one channel about a different private channel, does not reveal it, even to someone who is in both.
+- An admin outside a private channel cannot open the record of an @echo answer given there.
+
+**Depends on**: Stage 3's index.
+
+**Fog to clear first**: which AI model and whose key; the spending limit.
+
+## Stage 6: Webhooks and Slack history
+
+**Goal**: other systems post into Echo, and old conversations come along.
+
+**Done when**:
+
+- An admin can create a webhook for a channel, and a Slack-style text post to it appears there under the webhook's name.
+- An admin can revoke a webhook, and the next post to it is refused.
+- An admin can upload a Slack export and see how many channels, people and messages it will bring before saying yes.
+- Imported messages show their original author, time and thread, and can be found in search.
+- Running the same import twice creates no duplicates.
+
+**Fog to clear first**: what the Slack export contains.
+
+## Stage 7: Guests
+
+**Goal**: someone outside a workspace's team can work in the channels they are invited to and see nothing else.
+
+**Done when**:
+
+- An admin can invite an outside person to chosen channels.
+- The guest sees only those channels, and only the people in them.
+- Search, Ask Echo and @echo give the guest nothing from any other channel, public ones included.
+- A channel with a guest in it says so to everyone.
+
+**Fog to clear first**: how guests sign in; what guests may do.

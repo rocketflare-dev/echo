@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="rocketflare design-docs">
+<title>DESIGN: rules for the screens · Rocketflare design</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Variable:wght@400;600;700&amp;family=JetBrains+Mono+Variable:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-inner">
+      <a class="brand" href="index.html"><img src="logo.svg" alt="" width="30" height="30"><span>Rocketflare<small>Design</small></span></a>
+      <nav aria-label="Design pages">
+        <ul>
+          <li><a href="index.html">Destination</a></li>
+          <li><a href="02-shape.html">Shape</a></li>
+          <li><a href="03-glossary.html">Glossary</a></li>
+          <li><a href="04-stages.html">Stages</a></li>
+          <li><a href="05-fog.html">Fog</a></li>
+          <li><a href="06-brand.html">Brand</a></li>
+          <li><a href="design.html" aria-current="page">DESIGN: rules for the screens</a></li>
+          <li><a href="boundaries.html">Boundaries</a></li>
+        </ul>
+      </nav>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="page-header">
+      <h1>DESIGN: rules for the screens</h1>
+    </header>
+    <main class="content">
+<section class="panel prose">
+<p>These sit on top of <code>.claude/rules/kit/ui.md</code>.</p>
+</section>
+<section class="panel prose" aria-labelledby="the-feel">
+<h2 id="the-feel">The feel</h2>
+<ul>
+<li>Compact density: <code>data-density=&quot;compact&quot;</code> on the root element. Quiet: messages carry the screen.</li>
+<li>Colour means something: unread, a mention, the current channel, a failed send. Never decoration.</li>
+<li>The main colour is olive. Success and warning sit near it, so they always carry an icon or a word.</li>
+</ul>
+</section>
+<section class="panel prose" aria-labelledby="layout">
+<h2 id="layout">Layout</h2>
+<ul>
+<li>Three columns: channels and direct messages, the conversation, and the open thread. On a phone, one at a
+time.</li>
+<li>Consecutive messages from one person within five minutes share one name and time.</li>
+<li>The message box stays at the bottom and keeps its draft per channel.</li>
+<li>Opening a channel lands on the first unread message, under a &quot;New&quot; line. New messages never move what
+someone is reading; a &quot;New messages&quot; button appears instead.</li>
+<li>The channel, thread and message are in the URL, so any message can be linked.</li>
+</ul>
+</section>
+<section class="panel prose" aria-labelledby="keyboard">
+<h2 id="keyboard">Keyboard</h2>
+<p><code>⌘K</code> goes anywhere. <code>↑</code> in an empty box edits your last message. <code>Enter</code> sends, <code>Shift+Enter</code> adds a line,
+<code>Esc</code> closes the thread. Shortcuts show in tooltips.</p>
+</section>
+<section class="panel prose" aria-labelledby="states">
+<h2 id="states">States</h2>
+<ul>
+<li>A sent message shows at once, muted until saved. A failed send stays, with Retry.</li>
+<li>Lost connection: one quiet line above the message box. No pop-up.</li>
+<li>A private channel always carries a lock.</li>
+<li>An assistant&#39;s reply is labelled as one, and its sources are links.</li>
+</ul>
+</section>
+<section class="panel prose" aria-labelledby="ruled-out">
+<h2 id="ruled-out">Ruled out</h2>
+<ul>
+<li>Pop-ups for a new message while Echo is open; animated reactions; gradients.</li>
+<li>Emoji as interface icons. Emoji are for people&#39;s messages and reactions.</li>
+</ul>
+</section>
+<nav class="next" aria-label="Previous and next page"><a href="06-brand.html">← Brand</a><a class="go" href="boundaries.html">Boundaries →</a></nav>
+    </main>
+    <footer class="foot">Generated from <code>docs/design/</code> by <code>pnpm design:docs</code>. Edit the markdown, then run it again.</footer>
+  </div>
+</div>
+</body>
+</html>

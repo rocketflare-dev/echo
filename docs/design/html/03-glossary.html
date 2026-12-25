@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="rocketflare design-docs">
+<title>Glossary · Rocketflare design</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Variable:wght@400;600;700&amp;family=JetBrains+Mono+Variable:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-inner">
+      <a class="brand" href="index.html"><img src="logo.svg" alt="" width="30" height="30"><span>Rocketflare<small>Design</small></span></a>
+      <nav aria-label="Design pages">
+        <ul>
+          <li><a href="index.html">Destination</a></li>
+          <li><a href="02-shape.html">Shape</a></li>
+          <li><a href="03-glossary.html" aria-current="page">Glossary</a></li>
+          <li><a href="04-stages.html">Stages</a></li>
+          <li><a href="05-fog.html">Fog</a></li>
+          <li><a href="06-brand.html">Brand</a></li>
+          <li><a href="design.html">DESIGN: rules for the screens</a></li>
+          <li><a href="boundaries.html">Boundaries</a></li>
+        </ul>
+      </nav>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="page-header">
+      <h1>Glossary</h1>
+    </header>
+    <main class="content">
+<section class="panel prose">
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">On screen</th><th scope="col">Meaning</th><th scope="col">Replaces the kit&#39;s word</th><th scope="col">Code name</th></tr></thead>
+<tbody>
+<tr><td>Workspace</td><td>one company or team in Echo, apart from every other</td><td>Organisation</td><td><code>tenant</code></td></tr>
+<tr><td>Channel</td><td>a named place to talk; public or private</td><td>none</td><td><code>channel</code></td></tr>
+<tr><td>Direct message</td><td>a private conversation between two or more people</td><td>none</td><td><code>channel</code>, kind <code>dm</code></td></tr>
+<tr><td>Message</td><td>one post</td><td>none</td><td><code>message</code></td></tr>
+<tr><td>Thread</td><td>a message and its replies</td><td>none</td><td><code>message</code> with a parent</td></tr>
+<tr><td>Mention</td><td>naming a person or the channel so they are told</td><td>none</td><td><code>mention</code></td></tr>
+<tr><td>Ask Echo</td><td>the assistant&#39;s own screen</td><td>Chat</td><td><code>conversation</code></td></tr>
+<tr><td>@echo</td><td>the assistant, called from a channel</td><td>none</td><td><code>messaging</code> agent</td></tr>
+<tr><td>Webhook</td><td>an address another system posts messages to</td><td>none</td><td><code>webhook</code></td></tr>
+</tbody>
+</table></div>
+<p>The organisation&#39;s word is set once, in <code>words</code> in <code>apps/web/src/brand.ts</code>. Kit screens to reword: the &quot;Chat&quot; entry and page title. &quot;Members&quot; stays.</p>
+</section>
+<nav class="next" aria-label="Previous and next page"><a href="02-shape.html">← Shape</a><a class="go" href="04-stages.html">Stages →</a></nav>
+    </main>
+    <footer class="foot">Generated from <code>docs/design/</code> by <code>pnpm design:docs</code>. Edit the markdown, then run it again.</footer>
+  </div>
+</div>
+</body>
+</html>

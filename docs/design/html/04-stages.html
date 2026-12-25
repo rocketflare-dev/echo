@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="rocketflare design-docs">
+<title>Stages · Rocketflare design</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Variable:wght@400;600;700&amp;family=JetBrains+Mono+Variable:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-inner">
+      <a class="brand" href="index.html"><img src="logo.svg" alt="" width="30" height="30"><span>Rocketflare<small>Design</small></span></a>
+      <nav aria-label="Design pages">
+        <ul>
+          <li><a href="index.html">Destination</a></li>
+          <li><a href="02-shape.html">Shape</a></li>
+          <li><a href="03-glossary.html">Glossary</a></li>
+          <li><a href="04-stages.html" aria-current="page">Stages</a></li>
+          <li><a href="05-fog.html">Fog</a></li>
+          <li><a href="06-brand.html">Brand</a></li>
+          <li><a href="design.html">DESIGN: rules for the screens</a></li>
+          <li><a href="boundaries.html">Boundaries</a></li>
+        </ul>
+      </nav>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="page-header">
+      <h1>Stages</h1>
+    </header>
+    <main class="content">
+<section class="panel prose" aria-labelledby="stage-1-talk-in-channels-and-direct-messages">
+<h2 id="stage-1-talk-in-channels-and-direct-messages">Stage 1: Talk in channels and direct messages</h2>
+<p><strong>Goal</strong>: two people can hold a live conversation, in the open or in private. Runs locally.</p>
+<p><strong>Done when</strong>:</p>
+<ul>
+<li>A member can create a public channel, and another member can find it, join it and post.</li>
+<li>A member can create a private channel and add people; someone not added, admins included, cannot see its name anywhere or open its link.</li>
+<li>A member can start a direct message with one or more people.</li>
+<li>With two windows side by side, a message sent in one appears in the other within about a second, without a reload.</li>
+<li>Someone in a second workspace sees no channel, person or message from the first, even with a direct link.</li>
+<li>A channel with new messages shows as unread, and opening it clears that.</li>
+<li>The author can edit or delete their own message; an edit is marked and a deletion leaves no text behind.</li>
+</ul>
+<p><strong>Depends on</strong>: organisations, one membership check for every channel.</p>
+</section>
+<section class="panel prose" aria-labelledby="stage-2-real-conversations-live-for-the-team">
+<h2 id="stage-2-real-conversations-live-for-the-team">Stage 2: Real conversations, live for the team</h2>
+<p><strong>Goal</strong>: threads, reactions and mentions work, and people can sign in at echo.rocketflare.dev.</p>
+<p><strong>Done when</strong>:</p>
+<ul>
+<li>A reply opens in a side panel, and the original message shows how many replies it has.</li>
+<li>A person can add and remove an emoji reaction, and see who reacted.</li>
+<li>Mentioning a person or @channel puts the message in a Mentions list for the people it reaches.</li>
+<li>Someone with a rocketflare.dev Google account signs in at echo.rocketflare.dev and lands in the Rocketflare workspace.</li>
+<li>Anyone else who signs in sees that their request is waiting, and gets their own workspace once approved.</li>
+<li>A person removed from the Rocketflare workspace signs in again and is not back in it.</li>
+<li>A platform admin who enters a workspace they do not belong to sees no messages.</li>
+<li>A person invited to a second workspace can switch between the two.</li>
+</ul>
+<p><strong>Fog to clear first</strong>: the Google client; who the platform admin, owners and admins are.</p>
+</section>
+<section class="panel prose" aria-labelledby="stage-3-files-and-search">
+<h2 id="stage-3-files-and-search">Stage 3: Files and search</h2>
+<p><strong>Goal</strong>: anything said or shared can be found again from one search box.</p>
+<p><strong>Done when</strong>:</p>
+<ul>
+<li>A person can drop an image or file into a message; images show inline and other files download.</li>
+<li>⌘K finds channels, people, messages and files, and a result opens at the message itself.</li>
+<li>A member who is not in a private channel finds nothing from it, in ⌘K or by opening a file&#39;s link.</li>
+<li>Someone removed from a private channel can no longer find its messages.</li>
+<li>An owner, admin or platform admin who is not in a private channel finds nothing from it either.</li>
+<li>Messages sent before this stage can be found too.</li>
+<li>A file of 50 MB can be shared.</li>
+<li>A deleted message can no longer be found.</li>
+</ul>
+<p><strong>Depends on</strong>: every thread indexed, private ones restricted to the people in them.</p>
+<p><strong>Fog to clear first</strong>: the largest file; how long messages are kept.</p>
+</section>
+<section class="panel prose" aria-labelledby="stage-4-notifications-away-from-the-app">
+<h2 id="stage-4-notifications-away-from-the-app">Stage 4: Notifications away from the app</h2>
+<p><strong>Goal</strong>: people hear about what is meant for them when Echo is not on screen.</p>
+<p><strong>Done when</strong>:</p>
+<ul>
+<li>With Echo in the background, a direct message or a mention shows a browser notification that opens the message.</li>
+<li>A person can set a channel to all messages, mentions only, or muted, and it is respected.</li>
+<li>A person can set quiet hours, and nothing arrives during them.</li>
+<li>Someone removed from a channel gets no more notifications from it.</li>
+</ul>
+<p><strong>Fog to clear first</strong>: phones.</p>
+</section>
+<section class="panel prose" aria-labelledby="stage-5-ask-echo">
+<h2 id="stage-5-ask-echo">Stage 5: Ask Echo</h2>
+<p><strong>Goal</strong>: people get answers from past conversations instead of scrolling.</p>
+<p><strong>Done when</strong>:</p>
+<ul>
+<li>A question in Ask Echo gets an answer with links to the messages it came from.</li>
+<li>Asked about something nobody has mentioned, such as a made-up project name, it says it found nothing.</li>
+<li>Two members asking the same question about a private channel get different results: only its member gets an answer.</li>
+<li>Mentioning @echo in a channel gets a reply in the thread.</li>
+<li>@echo, asked in one channel about a different private channel, does not reveal it, even to someone who is in both.</li>
+<li>An admin outside a private channel cannot open the record of an @echo answer given there.</li>
+</ul>
+<p><strong>Depends on</strong>: Stage 3&#39;s index.</p>
+<p><strong>Fog to clear first</strong>: which AI model and whose key; the spending limit.</p>
+</section>
+<section class="panel prose" aria-labelledby="stage-6-webhooks-and-slack-history">
+<h2 id="stage-6-webhooks-and-slack-history">Stage 6: Webhooks and Slack history</h2>
+<p><strong>Goal</strong>: other systems post into Echo, and old conversations come along.</p>
+<p><strong>Done when</strong>:</p>
+<ul>
+<li>An admin can create a webhook for a channel, and a Slack-style text post to it appears there under the webhook&#39;s name.</li>
+<li>An admin can revoke a webhook, and the next post to it is refused.</li>
+<li>An admin can upload a Slack export and see how many channels, people and messages it will bring before saying yes.</li>
+<li>Imported messages show their original author, time and thread, and can be found in search.</li>
+<li>Running the same import twice creates no duplicates.</li>
+</ul>
+<p><strong>Fog to clear first</strong>: what the Slack export contains.</p>
+</section>
+<section class="panel prose" aria-labelledby="stage-7-guests">
+<h2 id="stage-7-guests">Stage 7: Guests</h2>
+<p><strong>Goal</strong>: someone outside a workspace&#39;s team can work in the channels they are invited to and see nothing else.</p>
+<p><strong>Done when</strong>:</p>
+<ul>
+<li>An admin can invite an outside person to chosen channels.</li>
+<li>The guest sees only those channels, and only the people in them.</li>
+<li>Search, Ask Echo and @echo give the guest nothing from any other channel, public ones included.</li>
+<li>A channel with a guest in it says so to everyone.</li>
+</ul>
+<p><strong>Fog to clear first</strong>: how guests sign in; what guests may do.</p>
+</section>
+<nav class="next" aria-label="Previous and next page"><a href="03-glossary.html">← Glossary</a><a class="go" href="05-fog.html">Fog →</a></nav>
+    </main>
+    <footer class="foot">Generated from <code>docs/design/</code> by <code>pnpm design:docs</code>. Edit the markdown, then run it again.</footer>
+  </div>
+</div>
+</body>
+</html>

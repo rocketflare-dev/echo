@@ -1,0 +1,109 @@
+{
+  "status": "signed-off",
+  "signedOffAt": "2026-12-25",
+  "app": {
+    "name": "Echo",
+    "slug": "echo",
+    "domain": "echo.rocketflare.dev",
+    "tagline": "Everything your team said, and where to find it."
+  },
+  "owner": {
+    "legalName": null,
+    "licence": "all-rights-reserved"
+  },
+  "tenancy": {
+    "mode": "multi",
+    "shape": "saas",
+    "why": "Many separate workspaces; Rocketflare is the first and its staff join it by default."
+  },
+  "signup": {
+    "mode": "approval",
+    "sso": "Google"
+  },
+  "roles": [
+    {
+      "screen": "Owner",
+      "kitRole": "owner",
+      "differs": [
+        "private conversations they are not in: no access"
+      ]
+    },
+    {
+      "screen": "Admin",
+      "kitRole": "admin",
+      "differs": [
+        "private conversations they are not in: no access"
+      ]
+    },
+    {
+      "screen": "Member",
+      "kitRole": "member",
+      "differs": [
+        "Echo's groups are left out of the member list, for every role"
+      ]
+    },
+    {
+      "screen": "Guest",
+      "kitRole": "new",
+      "key": "guest",
+      "like": "member",
+      "differs": [
+        "Stage 7, not before",
+        "messaging: only channels they were added to",
+        "knowledge and chat: limited to those channels"
+      ]
+    }
+  ],
+  "outsiders": [
+    {
+      "who": "systems posting through a webhook",
+      "access": "link"
+    }
+  ],
+  "ai": "on",
+  "plugins": [
+    {
+      "id": "global-search",
+      "stage": 3
+    }
+  ],
+  "stages": [
+    {
+      "n": 1,
+      "title": "Talk in channels and direct messages",
+      "issue": null
+    },
+    {
+      "n": 2,
+      "title": "Real conversations, live for the team",
+      "issue": null
+    },
+    {
+      "n": 3,
+      "title": "Files and search",
+      "issue": null
+    },
+    {
+      "n": 4,
+      "title": "Notifications away from the app",
+      "issue": null
+    },
+    {
+      "n": 5,
+      "title": "Ask Echo",
+      "issue": null
+    },
+    {
+      "n": 6,
+      "title": "Webhooks and Slack history",
+      "issue": null
+    },
+    {
+      "n": 7,
+      "title": "Guests",
+      "issue": null
+    }
+  ],
+  "spec": null,
+  "repo": null
+}
