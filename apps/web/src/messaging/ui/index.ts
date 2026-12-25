@@ -1,8 +1,4 @@
-import {
-  AtSymbolIcon,
-  ChatBubbleBottomCenterTextIcon,
-  HashtagIcon,
-} from '@heroicons/react/24/outline'
+import { AtSymbolIcon, ChatBubbleBottomCenterTextIcon } from '@heroicons/react/24/outline'
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { mentionListResponseSchema } from '@rocketflare/shared/mentions/index'
 import {
@@ -10,6 +6,7 @@ import {
   MESSAGING_ID,
   messagingShared,
 } from '@rocketflare/shared/messaging/index'
+import { messagingPanel } from './panel'
 import { mentionKeys, messagingQueryKeys } from './query-keys'
 import { messagingCommands } from './search/commands'
 
@@ -23,6 +20,9 @@ export const messagingUi = defineDomainUi({
   id: MESSAGING_ID,
   shared: messagingShared,
   routes: [
+    // `/` sends a person on to their last conversation, or to the welcome page at `/home`.
+    { path: '/', load: () => import('./home/Landing'), guard: MESSAGING_GUARD },
+    { path: '/home', load: () => import('./home/WelcomePage'), guard: MESSAGING_GUARD },
     { path: '/channels', tier: 'workspace', load: loadChannels, guard: MESSAGING_GUARD },
     { path: '/channels/:channelId', tier: 'workspace', load: loadChannels, guard: MESSAGING_GUARD },
     {
@@ -38,6 +38,7 @@ export const messagingUi = defineDomainUi({
       guard: MESSAGING_GUARD,
     },
   ],
+  // Channels and direct messages are sections of the panel (`ui/shell/EchoPanel.tsx`), not items here.
   nav: [
     {
       after: 'home',
@@ -57,12 +58,6 @@ export const messagingUi = defineDomainUi({
           icon: ChatBubbleBottomCenterTextIcon,
           guard: MESSAGING_GUARD,
         },
-        {
-          to: '/channels',
-          label: 'Channels',
-          icon: HashtagIcon,
-          guard: MESSAGING_GUARD,
-        },
       ],
     },
   ],
@@ -75,5 +70,8 @@ export const messagingUi = defineDomainUi({
     },
   },
   queryKeys: messagingQueryKeys,
-  extensions: { 'global-search.commands': messagingCommands(MESSAGING_GUARD) },
+  extensions: {
+    'global-search.commands': messagingCommands(MESSAGING_GUARD),
+    'shell.panel': [{ ...messagingPanel, guard: MESSAGING_GUARD }],
+  },
 })

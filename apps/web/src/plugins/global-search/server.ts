@@ -14,15 +14,24 @@ import { globalSearchRouter } from './api/router'
 
 /**
  * Without the engine's own people list, which only admins get and which opens Settings: Echo's
- * (`messaging:people`) is for everyone and opens a direct message, and an admin saw both.
+ * (`messaging:people`) is for everyone and opens a direct message, and an admin saw both. Nor its
+ * chats while the kit's Chat is off (`docs/app/chat.md`): every hit would link to `/chat`.
+ *
+ * Its documents and agents are for owners and admins, whose settings hold those pages: a member
+ * would be offered a result they cannot open.
  */
+const SETTINGS_PAGES = ['global-search:documents', 'global-search:agents']
+const ADMINS = { action: 'manage', subject: 'TenantMember' }
+
 const engine = {
   ...globalSearchEngine,
   extensions: {
     ...globalSearchEngine.extensions,
-    'global-search.providers': globalSearchEngine.extensions['global-search.providers'].filter(
-      provider => provider.id !== 'global-search:people'
-    ),
+    'global-search.providers': globalSearchEngine.extensions['global-search.providers']
+      .filter(provider => !['global-search:people', 'global-search:chats'].includes(provider.id))
+      .map(provider =>
+        SETTINGS_PAGES.includes(provider.id) ? { ...provider, guard: ADMINS } : provider
+      ),
   },
 }
 

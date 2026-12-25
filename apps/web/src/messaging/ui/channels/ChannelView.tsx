@@ -9,6 +9,7 @@ import { ChannelIcon } from './ChannelIcon'
 import { ColumnHeader } from './ColumnHeader'
 import { CreatedDetail } from './CreatedDetail'
 import { useChannel, useJoinChannel, useLeaveChannel } from './hooks/useChannels'
+import { useRememberConversation } from './lastConversation'
 import { MembersModal } from './MembersModal'
 import { channelTitle } from './names'
 
@@ -39,6 +40,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
     [setParams]
   )
   const closeThread = useCallback(() => showThread(null), [showThread])
+  useRememberConversation(channel)
 
   return (
     <div className="@container flex min-h-0 flex-1">

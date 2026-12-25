@@ -39,7 +39,7 @@ export function ThreadPanel({
   return (
     <aside aria-label="Thread" className="thread-sheet flex min-h-0 w-full flex-col">
       <ThreadResizer />
-      <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-[color:var(--border-subtle)] px-3 py-2">
+      <header className="column-head flex shrink-0 items-center gap-2 px-3 py-2">
         <button
           type="button"
           className={`${BUTTON} @min-[700px]:hidden`}

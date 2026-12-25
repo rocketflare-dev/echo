@@ -15,6 +15,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ChannelList } from '@/messaging/ui/channels/ChannelList'
 import ChannelsPage from '@/messaging/ui/channels/ChannelsPage'
 import { channelKeys, messageKeys } from '@/messaging/ui/query-keys'
 
@@ -55,16 +56,19 @@ function show(route: string, routes: RouteTable = {}, mine: Channel[] = []) {
     ...routes,
   })
   const view = renderWithProviders(
-    <Routes>
-      <Route path="/channels" element={<ChannelsPage />} />
-      <Route path="/channels/:channelId" element={<ChannelsPage />} />
-    </Routes>,
+    <>
+      <ChannelList />
+      <Routes>
+        <Route path="/channels" element={<ChannelsPage />} />
+        <Route path="/channels/:channelId" element={<ChannelsPage />} />
+      </Routes>
+    </>,
     { route, session: makeSession() }
   )
   return { fetch, user: userEvent.setup(), ...view }
 }
 
-const list = () => screen.findByRole('navigation', { name: 'Your conversations' })
+const list = () => screen.findByRole('group', { name: 'Your conversations' })
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -84,7 +88,9 @@ describe('the list of conversations', () => {
       'page'
     )
     const directs = within(nav).getByRole('region', { name: 'Direct messages' })
-    expect(within(directs).getByRole('link')).toHaveTextContent('Ada Byron, ben@example.com')
+    expect(
+      within(directs).getByRole('link', { name: /Ada Byron, ben@example.com/ })
+    ).toBeInTheDocument()
     expect(nav).not.toHaveTextContent(/created/i)
   })
 
@@ -105,7 +111,7 @@ describe('the channel header', () => {
   it('R13: the header says who created the channel and when, and the list does not', async () => {
     open(true)
     expect(await screen.findByText(/^Created by Ada Byron, .*Mar/)).toBeVisible()
-    const list = screen.getByRole('navigation', { name: 'Your conversations' })
+    const list = screen.getByRole('group', { name: 'Your conversations' })
     expect(list).not.toHaveTextContent(/Created by|Ada/)
   })
 

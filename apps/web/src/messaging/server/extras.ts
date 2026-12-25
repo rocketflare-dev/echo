@@ -1,13 +1,14 @@
 /**
  * A message as the API answers it: its thread, reactions, files and mentioned names added. Always
- * four queries, run together, however many messages there are.
+ * five queries, run together, however many messages there are.
  */
+import { rows } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { REACTION_NAMES_MAX, type Reaction } from '@rocketflare/shared/reactions/index'
 import { and, eq, inArray, sql } from 'drizzle-orm'
-import { messagingReactions, messagingThreadMembers } from '../db/schema'
+import { messagingMessages, messagingReactions, messagingThreadMembers } from '../db/schema'
 import { belongsToWorkspace } from './access'
 import { filesOf } from './files/service'
 import { mentionsIn } from './mentions/parse'
@@ -66,10 +67,48 @@ async function threadReads(db: Db, ctx: RequestCtx, rootIds: string[]) {
   return new Map(rows.map(row => [row.rootId, row.lastReadSeq]))
 }
 
+/** A thread's row shows this many faces, found among this many of its latest replies. */
+const FACES = 3
+export const FACES_FROM_REPLIES = 10
+
+/** Who replied last in each of these threads. A long thread costs what a short one does. */
+async function repliersOf(db: Db, ctx: RequestCtx, roots: { id: string; channelId: string }[]) {
+  type Person = NonNullable<Message['author']>
+  const byRoot = new Map<string, Person[]>()
+  if (!roots.length) return byRoot
+  const m = messagingMessages
+  const wanted = sql.join(
+    roots.map(root => sql`(${root.id}::uuid, ${root.channelId}::uuid)`),
+    sql`, `
+  )
+  const found = rows<{ rootId: string; id: string; name: string | null; avatarUrl: string | null }>(
+    await db.execute(sql`
+      select o.id as "rootId", u.id, u.name, u.avatar_url as "avatarUrl"
+      from (values ${wanted}) as o(id, channel_id)
+      cross join lateral (
+        select ${m.authorUserId} as author, ${m.seq} as seq, ${m.deletedAt} as deleted_at
+        from ${m}
+        where ${m.tenantId} = ${ctx.tenantId} and ${m.channelId} = o.channel_id and ${m.rootId} = o.id
+        order by ${m.seq} desc
+        limit ${sql.raw(String(FACES_FROM_REPLIES))}
+      ) r
+      inner join ${users} u on u.id = r.author
+      where r.deleted_at is null
+      group by o.id, u.id
+      order by max(r.seq) desc`)
+  )
+  for (const { rootId, ...person } of found) {
+    const list = byRoot.get(rootId) ?? []
+    if (list.length < FACES) byRoot.set(rootId, [...list, person])
+  }
+  return byRoot
+}
+
 export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promise<Message[]> {
   if (!found.length) return []
   const mentioned = found.map(({ message }) => mentionsIn(message.body).people)
-  const [reactions, names, reads, files] = await Promise.all([
+  const threads = found.flatMap(f => (f.message.lastReplySeq > 0 ? [f.message] : []))
+  const [reactions, names, reads, files, repliers] = await Promise.all([
     reactionsOf(
       db,
       ctx,
@@ -79,13 +118,14 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
     threadReads(
       db,
       ctx,
-      found.filter(f => f.message.lastReplySeq > 0).map(f => f.message.id)
+      threads.map(root => root.id)
     ),
     filesOf(
       db,
       ctx,
       found.map(f => f.message.id)
     ),
+    repliersOf(db, ctx, threads),
   ])
   return found.map(({ message, author }, i) => {
     const read = reads.get(message.id)
@@ -107,6 +147,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
               replyCount: message.replyCount,
               lastSeq: message.lastReplySeq,
               lastReplyAt: message.lastReplyAt,
+              repliers: repliers.get(message.id) ?? [],
               unread: read !== undefined && read < message.lastReplySeq,
             }
           : null,

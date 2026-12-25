@@ -122,7 +122,7 @@ export default function DocumentsPage() {
     <div className="max-w-6xl">
       <PageHeader
         title="Knowledge"
-        description="Documents this workspace can search. Anything indexed here can be found on the Search page, and every agent can search and read it too."
+        description="Documents this workspace can search. Anything indexed here can be found under Document search, and every agent can search and read it too."
       />
       {facts && (
         <ViewSwitch

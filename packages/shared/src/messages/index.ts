@@ -31,6 +31,12 @@ export const MESSAGE_CHANGES_MAX = 200
 
 const seqSchema = z.coerce.number().int().min(0)
 
+const personSchema = z.object({
+  id: z.uuid(),
+  name: z.string().nullable(),
+  avatarUrl: z.string().nullable(),
+})
+
 export const messageSchema = z.object({
   id: z.uuid(),
   channelId: z.uuid(),
@@ -42,9 +48,7 @@ export const messageSchema = z.object({
   seq: z.number().int(),
   rev: z.number().int(),
   /** `null` once the person's account is gone. */
-  author: z
-    .object({ id: z.uuid(), name: z.string().nullable(), avatarUrl: z.string().nullable() })
-    .nullable(),
+  author: personSchema.nullable(),
   /** Plain text; empty once deleted. */
   body: z.string(),
   createdAt: z.coerce.date(),
@@ -57,6 +61,8 @@ export const messageSchema = z.object({
       replyCount: z.number().int(),
       lastSeq: z.number().int(),
       lastReplyAt: z.coerce.date(),
+      /** Who replied last, newest first: a few faces, from the thread's latest replies only. */
+      repliers: z.array(personSchema),
       /** The caller is in this thread and has not read all of it. */
       unread: z.boolean(),
     })

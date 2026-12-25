@@ -6,12 +6,14 @@
  * the order on screen; `group` is the heading each sits under in the settings nav.
  */
 import {
+  BookOpenIcon,
   ChartBarIcon,
   Cog6ToothIcon,
   CpuChipIcon,
   DocumentTextIcon,
   KeyIcon,
   LinkIcon,
+  MagnifyingGlassIcon,
   PuzzlePieceIcon,
   RectangleGroupIcon,
   SparklesIcon,
@@ -19,11 +21,18 @@ import {
 } from '@heroicons/react/24/outline'
 import { orgWords } from '@rocketflare/kit-ui/display/words'
 import type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
-import { SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
+import {
+  AGENTS_GUARD,
+  KNOWLEDGE_GUARD,
+  SETTINGS_GUARD,
+} from '@rocketflare/kit-ui/navigation/kit-nav'
 import { BRAND } from '@/brand'
 
 export type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
 export { settingsTabPath } from '@rocketflare/kit-ui/navigation/settings-path'
+
+/** Sections that are pages with addresses of their own, shown inside the settings frame. */
+export type PageSettingsTabId = 'agents' | 'knowledge' | 'document-search'
 
 export type CoreSettingsTabId =
   | 'general'
@@ -36,9 +45,22 @@ export type CoreSettingsTabId =
   | 'agent-models'
   | 'usage'
   | 'mcp'
+  | PageSettingsTabId
 
 /** Who may open the page at all: the route's own guard (`App.tsx`), and the nav item's. */
 export const SETTINGS_PAGE_GUARD = SETTINGS_GUARD
+
+/** Agents' pages: the settings page's guard and the kit's own. The routes and the tab share it. */
+export const AGENTS_PAGE_GUARD = [SETTINGS_GUARD, AGENTS_GUARD] as const
+/** The knowledge base, a document and document search, likewise. */
+export const KNOWLEDGE_PAGE_GUARD = [SETTINGS_GUARD, KNOWLEDGE_GUARD] as const
+
+/** Where each page section lives. Its address stays, so notifications and citations still work. */
+export const PAGE_TAB_PATHS: Record<PageSettingsTabId, string> = {
+  agents: '/agents',
+  knowledge: '/documents',
+  'document-search': '/search',
+}
 
 export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] = [
   {
@@ -116,5 +138,29 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     // The deployment ships it (the flag), and the reader may change it (owners and admins).
     guard: [{ feature: 'mcp' }, { action: 'manage', subject: 'McpSettings' }],
     keywords: ['claude', 'chatgpt', 'connectors', 'model context protocol', 'clients'],
+  },
+  {
+    id: 'agents',
+    group: 'Knowledge',
+    label: 'Agents',
+    icon: CpuChipIcon,
+    guard: AGENTS_PAGE_GUARD,
+    keywords: ['runs'],
+  },
+  {
+    id: 'knowledge',
+    group: 'Knowledge',
+    label: 'Knowledge base',
+    icon: BookOpenIcon,
+    guard: KNOWLEDGE_PAGE_GUARD,
+    keywords: ['documents', 'files', 'upload'],
+  },
+  {
+    id: 'document-search',
+    group: 'Knowledge',
+    label: 'Document search',
+    icon: MagnifyingGlassIcon,
+    guard: KNOWLEDGE_PAGE_GUARD,
+    keywords: ['search documents'],
   },
 ]

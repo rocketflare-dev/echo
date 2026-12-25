@@ -5,6 +5,16 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.3.0 (2026-12-25)
+
+- One navigation panel for everything: resizable, with sections that fold and unread conversations first
+- Echo opens on your last conversation. New people get a welcome page with the public channels to join
+- Agents, the Knowledge base and its search are in Settings, for owners and admins. The kit's Chat is off
+- A new message box, with buttons for files, emoji and mentions
+- Several pictures in a message show side by side, and a message with replies shows who replied
+- Coloured headers for conversations and threads
+- Fixed: a long list on the Mentions and Threads pages could not be scrolled
+
 ## 0.2.0 (2026-12-25)
 
 - Files in messages, up to 100 MB each and ten to a message: pictures show inline, other files download

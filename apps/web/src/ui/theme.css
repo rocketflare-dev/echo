@@ -161,6 +161,15 @@
   --field-surface: oklch(0.45 0.06 118);
   --field-hover: oklch(0.5 0.065 118);
   --field-border: oklch(0.68 0.07 118);
+  /* The head of the conversation and of the thread: a band of the frame's olive, over what scrolls. */
+  --head-surface: oklch(0.915 0.045 118);
+  --head-border: oklch(0.83 0.06 118);
+  --head-text-muted: oklch(0.42 0.03 118);
+  --head-mark: oklch(0.45 0.1 118);
+  --head-shadow: 0 6px 14px -8px oklch(0.3 0.04 118 / 0.35);
+  --composer-surface: oklch(0.995 0.002 118);
+  --composer-border: oklch(0.55 0.05 118); /* an input's edge: 3:1 */
+  --composer-shadow: 0 2px 4px oklch(0.3 0.03 118 / 0.08), 0 6px 20px -6px oklch(0.3 0.04 118 / 0.28);
   /* The open thread: a sheet over the messages. Light casts a shadow to its left; dark is raised. */
   --thread-surface: oklch(0.958 0.018 118);
   --thread-edge: transparent;
@@ -250,6 +259,14 @@
   --field-surface: oklch(0.33 0.045 118);
   --field-hover: oklch(0.38 0.05 118);
   --field-border: oklch(0.58 0.06 118);
+  --head-surface: oklch(0.32 0.04 118);
+  --head-border: oklch(0.42 0.05 118);
+  --head-text-muted: oklch(0.8 0.025 118);
+  --head-mark: oklch(0.82 0.11 118);
+  --head-shadow: 0 6px 14px -8px oklch(0.1 0.01 118 / 0.8);
+  --composer-surface: oklch(0.31 0.018 118);
+  --composer-border: oklch(0.6 0.05 118);
+  --composer-shadow: 0 6px 20px -6px oklch(0.1 0.01 118 / 0.8);
   --thread-surface: oklch(0.29 0.02 118);
   --thread-edge: oklch(0.46 0.03 118);
   --thread-shadow: -10px 0 28px -8px oklch(0.1 0.01 118 / 0.8);

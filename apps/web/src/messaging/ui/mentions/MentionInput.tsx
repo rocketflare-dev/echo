@@ -6,6 +6,7 @@ import {
   type ComponentProps,
   type RefObject,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -73,6 +74,7 @@ export function MentionInput({
   draft,
   onDraft,
   inputRef,
+  insertRef,
   below = false,
   onKeyDown,
   ...props
@@ -81,6 +83,8 @@ export function MentionInput({
   draft: Draft
   onDraft: (draft: Draft) => void
   inputRef: RefObject<HTMLTextAreaElement | null>
+  /** Puts text where the caret was, for a button beside the box, and goes on typing after it. */
+  insertRef?: RefObject<((added: string) => void) | null>
   /** Open the list under the box instead of over it. */
   below?: boolean
 }) {
@@ -105,6 +109,23 @@ export function MentionInput({
     if (nextCaret.current === null) return
     inputRef.current?.setSelectionRange(nextCaret.current, nextCaret.current)
     nextCaret.current = null
+  })
+
+  useImperativeHandle(insertRef, () => (added: string) => {
+    const from = inputRef.current?.selectionStart ?? draft.text.length
+    const to = inputRef.current?.selectionEnd ?? from
+    const before = draft.text.slice(0, from)
+    // An `@` right after a word is an address, not a mention.
+    const words = added === '@' && /\S$/.test(before) ? ' @' : added
+    const end = from + words.length
+    onDraft(editDraft(draft, before + words + draft.text.slice(to), end))
+    setDismissed(null)
+    // A frame later: a picker that is closing hands the focus back to its button first.
+    requestAnimationFrame(() => {
+      inputRef.current?.focus()
+      inputRef.current?.setSelectionRange(end, end)
+      setCaret(end)
+    })
   })
 
   const pick = (option: Option | undefined) => {

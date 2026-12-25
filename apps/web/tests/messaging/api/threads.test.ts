@@ -30,6 +30,21 @@ const remove = (who: Person, channelId: string, id: string) =>
   t.call(who, 'DELETE', t.url(channelId, `messages/${id}`))
 
 describe('replying', () => {
+  it('the original shows who replied last, from what is not deleted', async () => {
+    const id = await channel('public', [a.ann, a.ben])
+    const root = await t.send(a.ann, id, 'question')
+    await t.send(a.ben, id, 'one', root.id)
+    await t.send(a.ann, id, 'two', root.id)
+    // Who replied last comes first; a reply since deleted shows nobody.
+    const faces = async () =>
+      (await t.page(a.ann, id)).items[0]?.thread?.repliers.map(person => person.id)
+    expect(await faces()).toEqual([a.ann.id, a.ben.id])
+    const third = await t.send(a.ben, id, 'three', root.id)
+    expect(await faces()).toEqual([a.ben.id, a.ann.id])
+    await remove(a.ben, id, third.id)
+    expect(await faces()).toEqual([a.ann.id, a.ben.id])
+  })
+
   it('R1: a reply is in the thread, not the channel, and the original counts it', async () => {
     const id = await channel('public', [a.ann, a.ben])
     const root = await t.send(a.ann, id, 'question')

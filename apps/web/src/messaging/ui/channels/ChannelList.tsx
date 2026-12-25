@@ -1,18 +1,48 @@
-import { MagnifyingGlassIcon, PencilSquareIcon, PlusIcon } from '@heroicons/react/24/outline'
+/** The Channels and Direct messages sections of the navigation panel (`ui/shell/EchoPanel.tsx`). */
+import {
+  ChevronDownIcon,
+  MagnifyingGlassIcon,
+  PencilSquareIcon,
+  PlusIcon,
+} from '@heroicons/react/24/outline'
 import { SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
-import { Link } from 'react-router'
+import { type ComponentType, useEffect, useId, useState } from 'react'
+import { Link, useMatch } from 'react-router'
+import { recall, remember } from '../remember'
 import { ChannelIcon } from './ChannelIcon'
 import { useChannelList } from './hooks/useChannels'
+import { isUnread, useUnreadFirst } from './hooks/useUnreadFirst'
 import { channelTitle } from './names'
 
-const ACTION = 'btn btn-ghost btn-sm justify-start gap-2 pointer-coarse:min-h-11'
+interface Action {
+  to: string
+  label: string
+  Icon: ComponentType<{ className?: string }>
+}
 
-function Row({ channel, current }: { channel: Channel; current: boolean }) {
+const CHANNEL_ACTIONS: Action[] = [
+  { to: '/channels?view=browse', label: 'Browse channels', Icon: MagnifyingGlassIcon },
+  { to: '/channels?view=new', label: 'Create channel', Icon: PlusIcon },
+]
+const DIRECT_ACTIONS: Action[] = [
+  { to: '/channels?view=dm', label: 'New direct message', Icon: PencilSquareIcon },
+]
+
+function Row({
+  channel,
+  current,
+  onChoose,
+}: {
+  channel: Channel
+  current: boolean
+  onChoose?: () => void
+}) {
   return (
     <li>
       <Link
         to={`/channels/${channel.id}`}
+        onClick={onChoose}
         aria-current={current ? 'page' : undefined}
         data-unread={channel.unread ? '' : undefined}
         className={`channel-row flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm pointer-coarse:min-h-11 ${
@@ -41,84 +71,144 @@ function Row({ channel, current }: { channel: Channel; current: boolean }) {
   )
 }
 
-function Group({
+function Section({
+  id,
   title,
   channels,
   currentId,
   empty,
+  actions,
+  onChoose,
 }: {
+  id: string
   title: string
   channels: Channel[]
   currentId?: string
   empty: string
+  actions: Action[]
+  onChoose?: () => void
 }) {
+  const listId = useId()
+  const key = `echo.folded.${id}`
+  const [folded, setFolded] = useState(() => recall(key) === 'true')
+  const toggle = () => {
+    setFolded(!folded)
+    remember(key, String(!folded))
+  }
+  const unread = channels.filter(isUnread).length
+
   return (
     <section aria-label={title}>
-      <h2 className="px-2 pb-1 text-xs font-medium text-muted">{title}</h2>
-      {channels.length === 0 ? (
-        <p className="px-2 text-sm text-muted">{empty}</p>
-      ) : (
-        <ul>
-          {channels.map(c => (
-            <Row key={c.id} channel={c} current={c.id === currentId} />
-          ))}
-        </ul>
-      )}
+      <div className="flex items-center">
+        <h2 className="min-w-0 flex-1">
+          <button
+            type="button"
+            aria-expanded={!folded}
+            aria-controls={listId}
+            onClick={toggle}
+            data-unread={folded && unread > 0 ? '' : undefined}
+            className="channel-row flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm font-medium pointer-coarse:min-h-11"
+          >
+            <ChevronDownIcon
+              aria-hidden="true"
+              className={`h-4 w-4 shrink-0 motion-safe:transition-transform ${folded ? '-rotate-90' : ''}`}
+            />
+            <span className="truncate">{title}</span>
+            {/* Folded away, what is unread is still said. */}
+            {folded && unread > 0 && (
+              <span className="badge badge-primary badge-sm shrink-0 tabular-nums">
+                {unread} <span className="sr-only">unread</span>
+              </span>
+            )}
+          </button>
+        </h2>
+        {actions.map(({ to, label, Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            onClick={onChoose}
+            aria-label={label}
+            title={label}
+            className="btn btn-ghost btn-sm btn-square shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+          >
+            <Icon aria-hidden="true" className="h-4 w-4" />
+          </Link>
+        ))}
+      </div>
+      <div id={listId} hidden={folded}>
+        {channels.length === 0 ? (
+          <p className="px-2 py-1 text-sm text-muted">{empty}</p>
+        ) : (
+          <ul>
+            {channels.map(c => (
+              <Row key={c.id} channel={c} current={c.id === currentId} onChoose={onChoose} />
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   )
 }
 
-export function ChannelList({ currentId }: { currentId?: string }) {
+/** Whether the pointer is choosing in the list. Typing says it is only resting there. */
+function usePointerOver() {
+  const [over, setOver] = useState(false)
+  useEffect(() => {
+    if (!over) return
+    const away = () => setOver(false)
+    window.addEventListener('keydown', away)
+    return () => window.removeEventListener('keydown', away)
+  }, [over])
+  return { over, onPointerMove: () => setOver(true), onPointerLeave: () => setOver(false) }
+}
+
+export function ChannelList({
+  hold = false,
+  onChoose,
+}: {
+  /** Keep the order as it is, whatever arrives. */
+  hold?: boolean
+  /** Something was chosen, also where the path stays the same. */
+  onChoose?: () => void
+}) {
+  const currentId = useMatch('/channels/:channelId')?.params.channelId
   const list = useChannelList()
-  const items = list.data?.items ?? []
-  const channels = items
-    .filter(c => c.kind !== 'dm')
-    .sort((a, b) => channelTitle(a).localeCompare(channelTitle(b)))
-  const directs = items.filter(c => c.kind === 'dm')
+  const { over, ...pointer } = usePointerOver()
+  const { channels, directs } = useUnreadFirst(list.data?.items ?? [], currentId, hold || over)
 
   return (
-    <nav aria-label="Your conversations" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-col border-b border-[color:var(--border-subtle)] p-2">
-        <Link to="/channels?view=browse" className={ACTION}>
-          <MagnifyingGlassIcon aria-hidden="true" className="h-4 w-4" />
-          Browse channels
-        </Link>
-        <Link to="/channels?view=new" className={ACTION}>
-          <PlusIcon aria-hidden="true" className="h-4 w-4" />
-          Create channel
-        </Link>
-        <Link to="/channels?view=dm" className={ACTION}>
-          <PencilSquareIcon aria-hidden="true" className="h-4 w-4" />
-          New direct message
-        </Link>
-      </div>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-2">
-        {list.isPending ? (
-          <SkeletonRows />
-        ) : list.isError && !list.data ? (
-          <div role="alert" className="space-y-2 px-2 text-sm">
-            <p>{list.error.message}</p>
-            <button type="button" className="btn btn-sm" onClick={() => list.refetch()}>
-              Try again
-            </button>
-          </div>
-        ) : (
-          <>
-            <Group
-              title="Channels"
-              channels={channels}
-              currentId={currentId}
-              empty="No channels yet."
-            />
-            <Group
-              title="Direct messages"
-              channels={directs}
-              currentId={currentId}
-              empty="No direct messages yet."
-            />
-          </>
-        )}
-      </div>
-    </nav>
+    <div role="group" aria-label="Your conversations" className="space-y-4" {...pointer}>
+      {list.isPending ? (
+        <SkeletonRows />
+      ) : list.isError && !list.data ? (
+        <div role="alert" className="space-y-2 px-2 text-sm">
+          <p>{list.error.message}</p>
+          <button type="button" className="btn btn-sm" onClick={() => list.refetch()}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        <>
+          <Section
+            id="channels"
+            title="Channels"
+            channels={channels}
+            currentId={currentId}
+            empty="No channels yet."
+            actions={CHANNEL_ACTIONS}
+            onChoose={onChoose}
+          />
+          <Section
+            id="directs"
+            title="Direct messages"
+            channels={directs}
+            currentId={currentId}
+            empty="No direct messages yet."
+            actions={DIRECT_ACTIONS}
+            onChoose={onChoose}
+          />
+        </>
+      )}
+    </div>
   )
 }

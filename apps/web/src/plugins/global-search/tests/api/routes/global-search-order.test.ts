@@ -3,7 +3,7 @@
  * failure envelope byte for byte, the ORDER of the checks (a bad body is a 400 before the role is
  * asked; the role is asked before anything is read or saved), the exact answers of the settings
  * routes, which roles may manage them, the activity row a save writes, and the provider list each
- * role is offered. Written against the handlers as they were and unchanged after.
+ * role is offered. Written against the handlers as they were; Echo's provider list differs.
  */
 
 import { activityEvents } from '@rocketflare/kit-sdk/schema-symbols'
@@ -180,7 +180,7 @@ describe('the settings answers, for an owner and an admin', () => {
 })
 
 describe('GET /api/global-search/providers', () => {
-  it('offers every role the same lists, each provider in the same shape', async () => {
+  it('R7: offers documents and agents to all but a member, each provider in the same shape', async () => {
     const ids: Record<string, string[]> = {}
     for (const role of ['owner', 'admin', 'member', 'support'] as const) {
       const { headers } = await signedIn(role)
@@ -200,12 +200,8 @@ describe('GET /api/global-search/providers', () => {
       }
       ids[role] = body.providers.map(p => p.id).filter(id => id.startsWith('global-search:'))
     }
-    const everyone = ['global-search:agents', 'global-search:chats', 'global-search:documents']
-    expect(ids).toEqual({
-      owner: everyone,
-      admin: everyone,
-      member: everyone,
-      support: everyone,
-    })
+    // Echo: no chats while the kit's Chat is off, and the settings pages' two not for a member.
+    const admins = ['global-search:agents', 'global-search:documents']
+    expect(ids).toEqual({ owner: admins, admin: admins, member: [], support: admins })
   })
 })

@@ -1,4 +1,4 @@
-/** The channels page over a small fake of the messaging routes, for threads, reactions and mentions. */
+/** The channels page and the panel's list over a small fake of the messaging routes, for threads, reactions and mentions. */
 import {
   IDS,
   makeSession,
@@ -13,6 +13,7 @@ import type { Message, MessagePage } from '@rocketflare/shared/messages/index'
 import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router'
+import { ChannelList } from '@/messaging/ui/channels/ChannelList'
 import ChannelsPage from '@/messaging/ui/channels/ChannelsPage'
 import MentionsPage from '@/messaging/ui/mentions/MentionsPage'
 import { messageKeys } from '@/messaging/ui/query-keys'
@@ -59,6 +60,7 @@ export const rootWith = (replies: number, patch: Partial<Message> = {}, unread =
           replyCount: replies,
           lastSeq: replies,
           lastReplyAt: new Date(Date.UTC(2026, 0, 2)),
+          repliers: [{ id: SAM.id, name: SAM.name, avatarUrl: null }],
           unread,
         }
       : null,
@@ -134,6 +136,7 @@ export function show({
   const base = makeSession()
   const view = renderWithProviders(
     <>
+      <ChannelList />
       <Routes>
         <Route path="/channels" element={<ChannelsPage />} />
         <Route path="/channels/:channelId" element={<ChannelsPage />} />

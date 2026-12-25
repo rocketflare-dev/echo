@@ -69,6 +69,24 @@ describe('writing a mention', () => {
     expect(body(sent('POST', `${BASE}/messages`)[0]?.[1]).body).toBe(`hi <@${ANA.id}> `)
   })
 
+  it('the buttons in the message box put an emoji and an @ where the caret was', async () => {
+    show({ members: [ANA], people: [ANA], routes: sendRoute() })
+    const field = (await box()) as HTMLTextAreaElement
+    type(field, 'hello world')
+    field.setSelectionRange(5, 5)
+    fireEvent.click(screen.getByRole('button', { name: 'Add an emoji' }))
+    const list = await screen.findByRole('list', { name: 'Emoji' })
+    fireEvent.click(within(list).getAllByRole('button')[0] as HTMLElement)
+    const chosen = within(list).getAllByRole('button')[0]?.textContent ?? ''
+    await waitFor(() => expect(field).toHaveFocus())
+    expect(field).toHaveValue(`hello${chosen} world`)
+
+    // After a word it is given a space: `word@` is an address, not a mention.
+    fireEvent.click(screen.getByRole('button', { name: 'Mention someone' }))
+    fireEvent.mouseDown(await screen.findByRole('option', { name: /Ana Ito/ }))
+    expect(field.value).toContain(`hello${chosen} @Ana Ito`)
+  })
+
   it('R3 Enter never picks from the last answer while the next is on its way', async () => {
     let release = () => {}
     const { fetchMock, sent } = show({ routes: sendRoute() })

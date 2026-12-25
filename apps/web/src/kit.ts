@@ -30,6 +30,7 @@ import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platfor
 import { contracts } from '@rocketflare/shared/contracts'
 import { AGENT_PROMPTS, agentDirectory } from './api/services/agents/registry'
 import { appPrompts } from './app-prompts'
+import { CHAT_ON } from './chat-switch'
 import { type AppConfig, loadConfig } from './config'
 import { registeredSchema } from './db/registered-schema'
 import type { AppBindings } from './env'
@@ -49,11 +50,13 @@ const roles = withAppRoles(kitRoles, contracts.roles)
  * and knowledge are optional features: leaving one's line out (with its scaffold, `pnpm examples
  * remove feature-chat` / `feature-knowledge`) removes its jobs, tools, upload target, prompts and
  * Home part; its tables leave with its line in `db/schema/index.ts`.
+ *
+ * Echo: chat is off (`./chat-switch.ts`), its code and tables kept.
  */
 const kitUnits = [
   createKitCoreUnit(roles),
   createKitAiUnit(appPrompts),
-  kitChatUnit,
+  ...(CHAT_ON ? [kitChatUnit] : []),
   kitKnowledgeUnit,
   createKitAgentsUnit(agentDirectory, AGENT_PROMPTS),
   kitIntegrationsUnit,

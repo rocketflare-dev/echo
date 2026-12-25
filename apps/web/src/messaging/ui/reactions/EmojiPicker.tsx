@@ -4,9 +4,11 @@ import { useState } from 'react'
 import { COMMON_EMOJI } from './emoji'
 
 export function EmojiPicker({
+  title = 'Add a reaction',
   onPick,
   onClose,
 }: {
+  title?: string
   onPick: (emoji: string) => void
   onClose: () => void
 }) {
@@ -17,7 +19,7 @@ export function EmojiPicker({
   const shown = COMMON_EMOJI.filter(([, words]) => words.includes(wanted))
 
   return (
-    <Modal open onClose={onClose} title="Add a reaction" className="max-w-sm">
+    <Modal open onClose={onClose} title={title} className="max-w-sm">
       <div className="space-y-3">
         <SearchInput
           value={q}

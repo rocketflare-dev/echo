@@ -40,6 +40,7 @@ import {
   type SearchProvider,
   setExtraProvidersForTests,
 } from '@rocketflare/plugin-global-search/public'
+import { globalSearchEngine } from '@rocketflare/plugin-global-search/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 /** What the registry adds on top of the installed plugins' contributions (`setExtraProvidersForTests`). */
@@ -71,6 +72,14 @@ async function search(headers: Record<string, string>, params: Record<string, st
   expect(res.status).toBe(200)
   return json<GlobalSearchResult>(res)
 }
+
+/**
+ * The engine's chats provider, which Echo leaves out while the kit's Chat is off
+ * (`../../../server.ts`): added back where a test is about it, so it stays right for its return.
+ */
+const chats = globalSearchEngine.extensions['global-search.providers'].filter(
+  p => p.id === 'global-search:chats'
+)
 
 function acme(
   over: Partial<SearchProvider> & Pick<SearchProvider, 'id' | 'search'>
@@ -186,7 +195,7 @@ describe('the search route', () => {
   })
 
   it('finds a document, deep-linked to its passage', async () => {
-    const docs = await search(memberCookie, { q: 'pelican' })
+    const docs = await search(ownerCookie, { q: 'pelican' })
     const handbook = docs.items.find(h => h.title === 'Pelican migration handbook')
     expect(handbook).toMatchObject({ kind: 'document', provider: 'global-search:documents' })
     expect(handbook?.href).toMatch(/^\/documents\/[0-9a-f-]+\?offset=\d+&q=pelican$/)
@@ -196,6 +205,7 @@ describe('the search route', () => {
   })
 
   it('narrows to the kinds asked for', async () => {
+    extra.contributions = chats
     const out = await search(memberCookie, { q: 'heron', kinds: 'chat' })
     expect(out.items.length).toBeGreaterThan(0)
     expect(out.items.every(h => h.kind === 'chat')).toBe(true)
@@ -218,7 +228,7 @@ describe('entities by name', () => {
   it('finds a registered agent by its title, linked to its runs', async () => {
     const [agent] = await listAgents(makeJobCtx({ db }))
     if (!agent) throw new Error('no agent registered')
-    const out = await search(memberCookie, { q: agent.title, kinds: 'agent' })
+    const out = await search(ownerCookie, { q: agent.title, kinds: 'agent' })
     expect(out.items[0]).toMatchObject({
       kind: 'agent',
       title: agent.title,
@@ -227,7 +237,33 @@ describe('entities by name', () => {
     })
   })
 
+  it('R7: offers a member no document or agent, and an admin both', async () => {
+    const [agent] = await listAgents(makeJobCtx({ db }))
+    if (!agent) throw new Error('no agent registered')
+    const adminUser = await createTestUser(db)
+    await linkUserToTenant(db, adminUser.id, tenantId, 'admin')
+    const adminCookie = sessionCookieHeader(await createTestSession(db, adminUser.id, tenantId))
+    for (const [q, kind] of [
+      ['pelican', 'document'],
+      [agent.title, 'agent'],
+    ] as const) {
+      expect((await search(memberCookie, { q, kinds: kind })).items, kind).toEqual([])
+      expect(
+        (await search(memberCookie, { q })).items.map(h => h.kind),
+        kind
+      ).not.toContain(kind)
+      expect((await search(adminCookie, { q, kinds: kind })).items.length, kind).toBeGreaterThan(0)
+    }
+    const meta = await json<SearchProvidersResponse>(
+      await request('/api/global-search/providers', { headers: memberCookie })
+    )
+    const ids = meta.providers.map(p => p.id)
+    expect(ids).not.toContain('global-search:documents')
+    expect(ids).not.toContain('global-search:agents')
+  })
+
   it("finds the reader's own chats and never a colleague's, owner or not", async () => {
+    extra.contributions = chats
     const owner = await search(ownerCookie, { q: `heron`, kinds: 'chat' })
     expect(owner.items.map(h => h.title)).toEqual([`Heron plans ${TAG}`])
     expect(owner.items[0]?.href).toMatch(/^\/chat\/[0-9a-f-]+$/)
@@ -247,6 +283,7 @@ describe('tenant isolation', () => {
   })
 
   it("never shows one organisation's members or chats to another", async () => {
+    extra.contributions = chats
     const mine = await search(ownerCookie, { q: 'zebedee' })
     expect(mine.items.map(h => h.title)).toContain(MEMBER_NAME)
     expect(mine.items.map(h => h.title)).not.toContain(OUTSIDER_NAME)
@@ -259,6 +296,7 @@ describe('tenant isolation', () => {
   })
 
   it("never shows a person's chats from their OTHER organisation", async () => {
+    extra.contributions = chats
     // One person, a member of both organisations, with a chat in each: the user predicate alone
     // would offer both; the tenant predicate keeps each where it was started.
     const both = await createTestUser(db)
@@ -324,6 +362,7 @@ describe('providers registered through extensions', () => {
     const seen: { tenantId: string; userId: string; actor: unknown }[] = []
     extra.sources = ['acme']
     extra.contributions = [
+      ...chats,
       acme({
         id: 'acme:tickets',
         kinds: [{ kind: 'ticket', label: 'Tickets', badge: 'ticket', tone: 'warning', order: 20 }],
@@ -464,7 +503,7 @@ describe('providers registered through extensions', () => {
       }),
     ]
     const started = Date.now()
-    const out = await search(memberCookie, { q: 'pelican' })
+    const out = await search(ownerCookie, { q: 'pelican' })
     expect(Date.now() - started).toBeLessThan(5000)
     // Checked for its members: a provider another installed plugin registers is not this test's.
     expect(out.degraded).toEqual(
@@ -481,6 +520,7 @@ describe('providers registered through extensions', () => {
   // The host's REAL installed set (whatever plugins this app has): a plugin whose registration the
   // registry would refuse at request time fails the host's gate here first.
   it('every installed provider parses, this plugin’s own three among them', async () => {
+    extra.contributions = chats
     const { installedProviders } = await import('@rocketflare/plugin-global-search/public')
     const ids = installedProviders(makeJobCtx({ db })).map(p => p.id)
     expect(ids).toEqual(

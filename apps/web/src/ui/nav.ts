@@ -1,5 +1,5 @@
 /**
- * The app's side nav: the kit's items by id (`KIT_NAV`), grouped and ordered here, with the app's
+ * The app's side nav, drawn by Echo's panel (`shell/EchoPanel.tsx`): the kit's items by id (`KIT_NAV`), grouped and ordered here, with the app's
  * own items beside them. Every unit's nav groups are spliced in by the assembly (`ui/kit.ts`): an
  * unlabelled group joins the unlabelled group above its anchor, a labelled one lands before the
  * group it names (the app's word for an organisation by default), and a group naming a kit item (`after: 'home'`)
@@ -17,7 +17,9 @@ import { BRAND } from '@/brand'
 
 export const NAV: NavConfig = [
   {
-    items: [KIT_NAV.home, KIT_NAV.chat, KIT_NAV.agents, KIT_NAV.knowledge, KIT_NAV.search],
+    // `/` opens the last conversation, so Home has an address of its own. Agents and the knowledge
+    // base are reached from Settings.
+    items: [{ ...KIT_NAV.home, to: '/home' }],
   },
   // The app's word for an organisation (`words` in `src/brand.ts`): a unit's group lands above it.
   { label: orgWords(BRAND.words).Organisation, items: [KIT_NAV.settings, KIT_NAV.activity] },

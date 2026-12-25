@@ -42,6 +42,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
     the asker may export an assistant answer
 - `packages/plugin-global-search` is edited: a claimed source ending in `:` matches as a prefix, so threads are found as
   messages and never as documents. Pinned in `apps/web/tests/messaging/api/search.test.ts`
+- `packages/kit-ui/src/components/shell/Layout.tsx` is edited: a `navPanel` prop draws Echo's one navigation panel
+  (`apps/web/src/ui/shell/EchoPanel.tsx`) in place of the kit's side nav. Pinned in `apps/web/tests/ui/shell/panel.test.tsx`
+- The kit's Chat is off, by one switch (`apps/web/src/chat-switch.ts`), until Ask Echo: `docs/app/chat.md`
 
 The kit's guidance is `KIT.md`, imported above; an agent that does not follow `@` imports reads
 it first. This file is the app's own: what the app is, its domains, its ports, and where it differs

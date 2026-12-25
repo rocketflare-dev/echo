@@ -1,6 +1,6 @@
 {
   "name": "echo",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "Elastic-2.0",
   "description": "Echo — pnpm workspace: apps/web (Hono API + React UI on Cloudflare Workers), apps/cli, packages/shared",

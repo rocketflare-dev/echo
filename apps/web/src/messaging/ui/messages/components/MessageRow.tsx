@@ -1,11 +1,12 @@
 import {
   ChatBubbleLeftRightIcon,
+  ChevronRightIcon,
   ExclamationCircleIcon,
   FaceSmileIcon,
   PencilIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline'
-import { formatDateTime } from '@rocketflare/kit-sdk/ui-kit'
+import { formatDateTime, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { memo, useEffect, useRef, useState } from 'react'
@@ -153,17 +154,25 @@ function Replies({
   onOpen: () => void
 }) {
   return (
-    <div className="pl-9">
+    <div className="py-1 pl-9">
       <button
         type="button"
-        className="btn btn-ghost btn-xs gap-2 px-1 pointer-coarse:min-h-11"
+        className="thread-row flex w-full max-w-xl items-center gap-2 rounded-lg border p-1 pr-2 text-left text-sm pointer-coarse:min-h-11"
         onClick={onOpen}
       >
+        <span aria-hidden="true" className="flex shrink-0 gap-1">
+          {thread.repliers.map(({ id, name, avatarUrl }) => (
+            <PersonAvatar key={id} person={{ id, name: name ?? '?', avatarUrl }} size="sm" />
+          ))}
+        </span>
         <span className={`text-link ${thread.unread ? 'font-bold' : 'font-medium'}`}>
           {thread.replyCount} {thread.replyCount === 1 ? 'reply' : 'replies'}
         </span>
-        <span className="text-muted font-normal tabular-nums">
-          last {formatDateTime(thread.lastReplyAt)}
+        <span
+          className="min-w-0 truncate text-muted tabular-nums"
+          title={formatDateTime(thread.lastReplyAt)}
+        >
+          Last reply {timeAgo(thread.lastReplyAt)}
         </span>
         {/* A dot and a word: never colour alone. */}
         {thread.unread && (
@@ -172,6 +181,7 @@ function Replies({
             New
           </span>
         )}
+        <ChevronRightIcon aria-hidden="true" className="ml-auto size-4 shrink-0 text-muted" />
       </button>
     </div>
   )

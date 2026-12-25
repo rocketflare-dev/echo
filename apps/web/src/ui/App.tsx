@@ -44,9 +44,7 @@ import { KNOWLEDGE_FACTS_GUARD } from '@rocketflare/kit-ui/navigation/feature-gu
 import {
   ACTIVITY_GUARD,
   ADMIN_GUARD,
-  AGENTS_GUARD,
   CHAT_GUARD,
-  KNOWLEDGE_GUARD,
   SETTINGS_GUARD,
 } from '@rocketflare/kit-ui/navigation/kit-nav'
 import { NavigationBridge } from '@rocketflare/kit-ui/navigation/navigation'
@@ -66,8 +64,8 @@ import {
   useLocation,
   useParams,
 } from 'react-router'
+import { CHAT_ON } from '@/chat-switch'
 import { kitUi } from '@/ui/kit'
-import Home from '@/ui/pages/Home'
 import {
   ADMIN_INTEGRATIONS_GUARD,
   integrationTabId,
@@ -75,6 +73,8 @@ import {
 } from '@/ui/pages/integrations-guards'
 import Login from '@/ui/pages/Login'
 import NotFound from '@/ui/pages/NotFound'
+import { AGENTS_PAGE_GUARD, KNOWLEDGE_PAGE_GUARD } from '@/ui/pages/settings/tabs'
+import { EchoPanel } from '@/ui/shell/EchoPanel'
 
 // Every lazy page is a `lazyPage`, which keeps its loader: `RoutePreloadProvider` finds it in its route.
 // Public / no-tenant pages
@@ -92,6 +92,7 @@ const Notifications = lazyPage(() => import('@/ui/pages/Notifications'))
 const Activity = lazyPage(() => import('@/ui/pages/Activity'))
 const IntegrationsLanding = lazyPage(() => import('@/ui/pages/settings/IntegrationsLanding'))
 const SettingsLayout = lazyPage(() => import('@/ui/pages/settings/SettingsLayout'))
+const SettingsFrame = lazyPage(() => import('@/ui/pages/settings/SettingsFrame'))
 // Its own chunk — the markdown renderer must not ride in the main bundle.
 const ChatPage = lazyPage(() => import('@/ui/pages/chat/ChatPage'))
 // Also carries the markdown renderer (run transcripts) — lazy for the same reason.
@@ -177,13 +178,13 @@ function isWorkspacePath(pathname: string): boolean {
   return matchRoutes(SHELL_PLUGIN_ROUTES, pathname)?.at(-1)?.route.tier === 'workspace'
 }
 
-/** Sidebar footer: which org (and as what) the reader is acting in. */
+/** The panel's footer: which org (and as what) the reader is acting in. */
 function TenantFooter() {
   const { tenant } = useAuth()
   if (!tenant) return null
   return (
     <div className="flex items-center justify-between gap-2 px-1 py-1 text-xs">
-      <span className="truncate rail-muted" title={tenant.name}>
+      <span className="truncate" title={tenant.name}>
         {tenant.name}
       </span>
       <RoleBadge role={tenant.role} />
@@ -210,7 +211,7 @@ function ShellRoutes() {
           <UserMenu />
         </>
       }
-      sidebarFooter={<TenantFooter />}
+      navPanel={drawer => <EchoPanel drawer={drawer} footer={<TenantFooter />} />}
     >
       <ConnectionBanner className={workspace ? 'rounded-none' : 'mb-4'} />
       <PendingInvitationsBanner className={workspace ? 'rounded-none' : 'mb-6'} />
@@ -260,89 +261,101 @@ function WorkspaceRoute({ children }: { children: React.ReactNode }) {
  */
 const SHELL_ROUTES = (
   <>
-    <Route path="/" element={<Home />} />
     <Route path="/profile" element={<Profile />} />
     <Route path="/notifications" element={<Notifications />} />
+    {/* Off until Stage 5 (`chat-switch.ts`): `/chat` and every old link fall to the not-found page. */}
+    {CHAT_ON && (
+      <Route
+        path="/chat/:conversationId?"
+        element={
+          <RequireGuard guard={CHAT_GUARD}>
+            <ChatPage />
+          </RequireGuard>
+        }
+      />
+    )}
+    {/* Agents, the Knowledge base and Document search: settings sections that keep their own
+        addresses, for owners and admins. */}
     <Route
-      path="/chat/:conversationId?"
       element={
-        <RequireGuard guard={CHAT_GUARD}>
-          <ChatPage />
+        <RequireGuard guard={SETTINGS_GUARD}>
+          <SettingsFrame />
         </RequireGuard>
       }
-    />
-    {/* The list and the run are two pages. A run is something a person is
-        asked to ACT on, arrives at from a notification and comes back to — so it has its own
-        route and its own lazy chunk, not a modal over the list. */}
-    <Route
-      path="/agents"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <AgentsPage />
-        </RequireGuard>
-      }
-    />
-    {/* `runs` is a static segment, so it outranks `:agentKey` — no agent may be keyed `runs`. */}
-    <Route
-      path="/agents/runs"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <AllRunsPage />
-        </RequireGuard>
-      }
-    />
-    <Route
-      path="/agents/:agentKey"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <AgentPage />
-        </RequireGuard>
-      }
-    />
-    <Route
-      path="/agents/runs/:runId"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <RunPage />
-        </RequireGuard>
-      }
-    />
-    <Route
-      path="/documents"
-      element={
-        <RequireGuard guard={KNOWLEDGE_GUARD}>
-          <DocumentsPage />
-        </RequireGuard>
-      }
-    />
-    {/*
-      React Router ranks a static segment above a dynamic sibling, so `/documents` wins over
-      `/documents/:documentId` whatever the order here.
-    */}
-    <Route
-      path="/documents/:documentId"
-      element={
-        <RequireGuard guard={KNOWLEDGE_GUARD}>
-          <DocumentViewPage />
-        </RequireGuard>
-      }
-    />
-    <Route
-      path="/knowledge/entities/:type/:id"
-      element={
-        <RequireGuard guard={KNOWLEDGE_FACTS_GUARD}>
-          <EntityPage />
-        </RequireGuard>
-      }
-    />
-    <Route
-      path="/search"
-      element={
-        <RequireGuard guard={KNOWLEDGE_GUARD}>
-          <SearchPage />
-        </RequireGuard>
-      }
-    />
+    >
+      {/* The list and the run are two pages. A run is something a person is
+          asked to ACT on, arrives at from a notification and comes back to — so it has its own
+          route and its own lazy chunk, not a modal over the list. */}
+      <Route
+        path="/agents"
+        element={
+          <RequireGuard guard={AGENTS_PAGE_GUARD}>
+            <AgentsPage />
+          </RequireGuard>
+        }
+      />
+      {/* `runs` is a static segment, so it outranks `:agentKey` — no agent may be keyed `runs`. */}
+      <Route
+        path="/agents/runs"
+        element={
+          <RequireGuard guard={AGENTS_PAGE_GUARD}>
+            <AllRunsPage />
+          </RequireGuard>
+        }
+      />
+      <Route
+        path="/agents/:agentKey"
+        element={
+          <RequireGuard guard={AGENTS_PAGE_GUARD}>
+            <AgentPage />
+          </RequireGuard>
+        }
+      />
+      <Route
+        path="/agents/runs/:runId"
+        element={
+          <RequireGuard guard={AGENTS_PAGE_GUARD}>
+            <RunPage />
+          </RequireGuard>
+        }
+      />
+      <Route
+        path="/documents"
+        element={
+          <RequireGuard guard={KNOWLEDGE_PAGE_GUARD}>
+            <DocumentsPage />
+          </RequireGuard>
+        }
+      />
+      {/*
+        React Router ranks a static segment above a dynamic sibling, so `/documents` wins over
+        `/documents/:documentId` whatever the order here.
+      */}
+      <Route
+        path="/documents/:documentId"
+        element={
+          <RequireGuard guard={KNOWLEDGE_PAGE_GUARD}>
+            <DocumentViewPage />
+          </RequireGuard>
+        }
+      />
+      <Route
+        path="/knowledge/entities/:type/:id"
+        element={
+          <RequireGuard guard={[SETTINGS_GUARD, KNOWLEDGE_FACTS_GUARD]}>
+            <EntityPage />
+          </RequireGuard>
+        }
+      />
+      <Route
+        path="/search"
+        element={
+          <RequireGuard guard={KNOWLEDGE_PAGE_GUARD}>
+            <SearchPage />
+          </RequireGuard>
+        }
+      />
+    </Route>
     <Route
       path="/activity"
       element={

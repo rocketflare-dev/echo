@@ -10,6 +10,7 @@ import { allTables } from '@rocketflare/kit-sdk/db'
 import { documents, groupMembers, groups, groupTypes } from '@rocketflare/kit-sdk/schema-symbols'
 import { FakeChatClient, scriptChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { setTestFeature } from '@rocketflare/kit-testkit/fixtures/auth'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import {
   seedDocument,
   seedEntity,
@@ -26,6 +27,7 @@ import {
   createTestTenant,
   json,
   linkUserToTenant,
+  request,
   runQueuedJobs,
   scriptPlatformChat,
   sessionCookieHeader,
@@ -156,6 +158,16 @@ async function finds(who: Person, docs: string[]): Promise<string[]> {
   return seen.sort()
 }
 
+/**
+ * Echo has the kit's Chat off (`src/chat-switch.ts`): what it can reach is asked of the app as it
+ * is with it on, which is how Ask Echo will bring it back.
+ */
+async function appWithChat() {
+  const { createApp } = await import('@/api/index')
+  // By its id, which is what mounts chat and lists its prompts: a test may not import the unit.
+  return createApp([...testHost.units, { id: 'kit:chat', kind: 'kit' }])
+}
+
 /** The assistant's own tools, called by a scripted model in this person's chat. */
 async function chatFinds(who: Person, docs: string[]): Promise<string[]> {
   const env = createTestEnv()
@@ -168,11 +180,12 @@ async function chatFinds(who: Person, docs: string[]): Promise<string[]> {
     },
     { text: 'done' },
   ])
-  const chat = await body<{ id: string }>(
-    call(who, 'POST', '/api/chat/conversations', undefined, env)
-  )
+  const app = await appWithChat()
+  const ask = (path: string, input?: unknown) =>
+    request(path, { method: 'POST', headers: who.headers }, { env, app, json: input })
+  const chat = await body<{ id: string }>(ask('/api/chat/conversations'))
   const frames = await aguiFrames(
-    await call(who, 'POST', `/api/chat/conversations/${chat.id}/messages`, { content: 'hi' }, env)
+    await ask(`/api/chat/conversations/${chat.id}/messages`, { content: 'hi' })
   )
   const results = new Map(
     frames.flatMap(f =>
@@ -501,8 +514,11 @@ describe('an agent run that read conversations', () => {
         .returning()
       return `/api/evals/export?messageId=${answer?.id}`
     }
-    expect((await get(w.admin, await answerTo(w.admin))).status).toBe(200)
-    expect((await get(w.admin, await answerTo(w.ann))).status).toBe(404)
+    const app = await appWithChat()
+    const asAdmin = async (who: Person) =>
+      (await request(await answerTo(who), { headers: w.admin.headers }, { app })).status
+    expect(await asAdmin(w.admin)).toBe(200)
+    expect(await asAdmin(w.ann)).toBe(404)
   })
 
   it('R5: facts are read from a document, and never from a conversation', async () => {

@@ -67,6 +67,7 @@ import {
   unitGrantScope,
 } from '@rocketflare/kit-core/permissions/unit-grants'
 import { wsRouter } from '@rocketflare/kit-core/realtime/ws-router'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { assertMcpPrompts, mcpDeploymentGate, mcpRouter } from '@rocketflare/kit-mcp/mcp-router'
 import { oauthRouter, wellKnownRouter } from '@rocketflare/kit-mcp/oauth-router'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
@@ -303,10 +304,15 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
     ['/api/mcp', mcpSettingsRouter, requireFeature('mcp')],
     // A person's own AI-client connections across organisations — the deployment gate only.
     ['/api/mcp-connections', mcpConnectionsRouter, mcpDeploymentGate],
-    ['/api/chat', chatRouter],
-    // A protocol surface with its own auth story, mounted beside chat rather than under it: this
+    // Chat, only where its unit is composed (`../chat-switch.ts`): left out, both are a 404. AG-UI
+    // is a protocol surface with its own auth story, mounted beside chat rather than under it: this
     // list is the enumerable auth surface.
-    ['/api/agui', aguiRouter],
+    ...(units.some(u => u.id === KIT_UNIT_IDS.chat)
+      ? ([
+          ['/api/chat', chatRouter],
+          ['/api/agui', aguiRouter],
+        ] as const)
+      : []),
     ['/api/agents', agentsRouter],
     // The local AI trace store, read by `echo traces` — admin+ (`read Trace`).
     ['/api/traces', tracesRouter],

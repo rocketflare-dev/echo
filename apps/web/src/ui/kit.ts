@@ -5,11 +5,11 @@
  * page outside React (the agent forms) imports it.
  *
  * App-owned: it names the app's units (`units/ui.ts`: the installed plugins, then the app's
- * domains), its nav (`./nav`), its core quick links and settings tabs, its brand (`./brand`: the
+ * domains), its nav (`./nav`), its settings tabs, its brand (`./brand`: the
  * name, the mark, the sign-in panel's drawing, the dev accounts' domain), its themes (`./themes`)
  * and its contracts (the
  * closed agent, flag and realtime sets, read through `useContracts()`). Eager, in the main bundle:
- * it must import no page — the two `pages/` modules here are data.
+ * it must import no page — the `pages/` modules here are data.
  */
 
 import { LinkIcon } from '@heroicons/react/24/outline'
@@ -19,7 +19,6 @@ import { contracts } from '@rocketflare/shared/contracts'
 import { uiUnits } from '@/units/ui'
 import { brand } from './brand'
 import { NAV } from './nav'
-import { CORE_QUICK_LINKS } from './pages/home-links'
 import { MY_CONNECTIONS_GUARD, MY_CONNECTIONS_PATH } from './pages/integrations-guards'
 import { CORE_SETTINGS_TABS, SETTINGS_PAGE_GUARD } from './pages/settings/tabs'
 import { themes } from './themes'
@@ -27,7 +26,8 @@ import { themes } from './themes'
 export const kitUi = createKitUi({
   units: uiUnits,
   nav: NAV,
-  quickLinks: CORE_QUICK_LINKS,
+  // Echo's Home is a welcome page: it has no shortcuts, so ⌘K lists none.
+  quickLinks: [],
   userMenu: [
     {
       to: MY_CONNECTIONS_PATH,

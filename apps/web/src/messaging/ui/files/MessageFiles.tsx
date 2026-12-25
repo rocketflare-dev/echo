@@ -16,6 +16,16 @@ export function imageBox({ width, height }: Pick<MessageFile, 'width' | 'height'
   }
 }
 
+/** Pictures side by side share a height; a very wide or tall one is cut to fit the row. */
+const STRIP_HEIGHT = 176
+export function stripBox({ width, height }: Pick<MessageFile, 'width' | 'height'>) {
+  const ratio = width && height ? width / height : 4 / 3
+  return {
+    width: Math.round(STRIP_HEIGHT * Math.min(2, Math.max(0.6, ratio))),
+    height: STRIP_HEIGHT,
+  }
+}
+
 const typeName = ({ name, contentType }: MessageFile) => {
   const extension = /\.([a-z0-9]{1,8})$/i.exec(name)?.[1]
   if (extension) return extension.toUpperCase()
@@ -23,11 +33,11 @@ const typeName = ({ name, contentType }: MessageFile) => {
   return contentType === 'application/octet-stream' ? 'File' : contentType || 'File'
 }
 
-function Image({ file }: { file: MessageFile }) {
+function Image({ file, strip = false }: { file: MessageFile; strip?: boolean }) {
   const [gone, setGone] = useState(false)
   const [open, setOpen] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
-  const { width, height } = imageBox(file)
+  const { width, height } = strip ? stripBox(file) : imageBox(file)
   const style = { width, maxWidth: '100%', aspectRatio: `${width} / ${height}` }
   const close = () => {
     setOpen(false)
@@ -59,7 +69,7 @@ function Image({ file }: { file: MessageFile }) {
           width={width}
           height={height}
           loading="lazy"
-          className="h-full w-full object-contain"
+          className={`h-full w-full ${strip ? 'object-cover' : 'object-contain'}`}
           onError={() => setGone(true)}
         />
       </button>
@@ -112,17 +122,33 @@ function Row({ file }: { file: MessageFile }) {
   )
 }
 
-/** A message's files, in the order they were attached. */
+/** A message's files, in the order they were attached: several pictures in one row, then the rest. */
 export function MessageFiles({ files }: { files: MessageFile[] }) {
   if (files.length === 0) return null
+  const pictures = files.filter(file => isInlineImage(file.contentType))
+  const strip = pictures.length > 1
+  const listed = strip ? files.filter(file => !pictures.includes(file)) : files
   return (
-    <ul aria-label="Files" className="flex flex-col items-start gap-1 py-1 pl-9">
-      {files.map(file => (
-        <li key={file.id} className="flex w-full max-w-full">
-          {isInlineImage(file.contentType) ? <Image file={file} /> : <Row file={file} />}
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col items-start gap-1 py-1 pl-9">
+      {strip && (
+        <ul aria-label="Pictures" className="flex max-w-full gap-2 overflow-x-auto pb-1">
+          {pictures.map(file => (
+            <li key={file.id} className="flex shrink-0">
+              <Image file={file} strip />
+            </li>
+          ))}
+        </ul>
+      )}
+      {listed.length > 0 && (
+        <ul aria-label="Files" className="flex w-full flex-col items-start gap-1">
+          {listed.map(file => (
+            <li key={file.id} className="flex w-full max-w-full">
+              {isInlineImage(file.contentType) ? <Image file={file} /> : <Row file={file} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

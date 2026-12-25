@@ -58,6 +58,7 @@ it('R8: switching workspace leaves no channel of the first on screen', async () 
     // As the server answers: the first workspace's channel does not exist from the second.
     [`/api/messaging/channels/${first.id}`]: () =>
       session.tenant?.id === acme.id ? first : notFoundResponse(),
+    [`/api/messaging/channels/${second.id}`]: second,
   })
   vi.stubGlobal(
     'WebSocket',
@@ -74,10 +75,10 @@ it('R8: switching workspace leaves no channel of the first on screen', async () 
   await user.click(screen.getByLabelText(/: Acme$/))
   await user.click(screen.getByRole('button', { name: /Beta/ }))
   await screen.findByLabelText(/: Beta$/)
-  await waitFor(() => expect(window.location.pathname).toBe('/'))
+  await waitFor(() => expect(window.location.pathname).toBe(`/channels/${second.id}`))
   await waitFor(() => expect(screen.queryAllByText('acme-plans')).toHaveLength(0))
 
-  await user.click(screen.getAllByRole('link', { name: 'Channels' })[0] as HTMLElement)
-  expect(await screen.findByRole('link', { name: /beta-news/ })).toBeVisible()
+  // `/` sends them on to the new workspace's own conversation.
+  expect(await screen.findByText('beta-news', { selector: '[data-testid="pane"]' })).toBeVisible()
   expect(screen.queryAllByText('acme-plans')).toHaveLength(0)
 })

@@ -74,8 +74,8 @@ export default defineConfig(({ command }) => ({
     // The build's report for `packages/kit-tools/bin/check-ui-bundle.mjs`, with this app's start-up budget: what a
     // first visit (the sign-in page, or Home) may load before anything lazy, in files and in gzip
     // bytes of the app's and the kit's JavaScript (an installed plugin's share and its own chunk
-    // are left out, and so is the stylesheet, which every plugin's classes grow), and what Home's
-    // lazy sections add; the check prints today's numbers. It also writes the app's theme list
+    // are left out, and so is the stylesheet, which every plugin's classes grow); the check prints
+    // today's numbers. It also writes the app's theme list
     // (`src/ui/themes.ts`) onto `index.html`'s `<html>`, in dev and in the build, where the
     // no-flash script reads it.
     uiBuildReport({
@@ -85,7 +85,6 @@ export default defineConfig(({ command }) => ({
       // discipline) are what hold the bundle's shape. Add the app's own heavy libraries, which no
       // start-up file may carry, with `eagerForbidden`.
       startUp: { files: 5, jsGzipBytes: 500_000 },
-      views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 65_000 } },
     }),
     // The Worker build's report for `packages/kit-tools/bin/check-worker-bundle.mjs` (CONCEPTS §10,
     // "Worker startup"): the code bytes (string and template literals left out) of the chunks

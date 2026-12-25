@@ -6,7 +6,7 @@ import { jsonResponse } from '@rocketflare/kit-testkit/integration'
 import { fileUrl, MESSAGE_FILE_MAX_BYTES, type MessageFile } from '@rocketflare/shared/files/index'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { imageBox } from '@/messaging/ui/files/MessageFiles'
+import { imageBox, stripBox } from '@/messaging/ui/files/MessageFiles'
 import { pastedFiles } from '@/messaging/ui/files/paste'
 import { BASE, body, message, mine, rootWith, show, thread, uuid } from './harness'
 
@@ -318,6 +318,13 @@ describe('files in messages', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent(
       'Its text and files are removed for everyone, and links to the files stop working.'
     )
+  })
+
+  it('several pictures share one height, side by side, whatever their shape', () => {
+    expect(stripBox({ width: 1600, height: 900 })).toEqual({ width: 313, height: 176 })
+    expect(stripBox({ width: 4000, height: 100 })).toEqual({ width: 352, height: 176 })
+    expect(stripBox({ width: 100, height: 4000 })).toEqual({ width: 106, height: 176 })
+    expect(stripBox({ width: null, height: null }).height).toBe(176)
   })
 
   it('keeps an image to a bounded box, and never enlarges it', () => {

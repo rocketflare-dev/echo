@@ -36,6 +36,7 @@ import type { ThreadListResponse, ThreadPage } from '@rocketflare/shared/threads
 import { eq, inArray, sql } from 'drizzle-orm'
 import { PostgresJsPreparedQuery } from 'drizzle-orm/postgres-js/session'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FACES_FROM_REPLIES } from '@/messaging/server/extras'
 
 const db = setupTestDatabase()
 
@@ -160,8 +161,11 @@ async function measure<T>(label: string, path: string, body?: unknown) {
 }
 
 /** No statement scans the messages, and none reads more of them than `rows`. */
-function expectBounded(queries: Measured[], rows: number) {
+function expectBounded(queries: Measured[], page: number) {
   for (const query of queries) {
+    // The faces on a thread's row are found among its latest replies: a few for each original.
+    const faces = query.text.includes('cross join lateral')
+    const rows = faces ? page * FACES_FROM_REPLIES : page
     expect(scansWholeTable(query, 'messaging_messages'), query.text).toBe(false)
     expect(rowsRead(query, 'messaging_messages'), query.text).toBeLessThanOrEqual(rows)
     // Index entries passed over without being read as rows still cost blocks.

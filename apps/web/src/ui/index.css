@@ -66,8 +66,8 @@
   opacity: 0.85;
 }
 
-/* The channel list: an olive block beside the rail. It points the shared tokens at the sidebar's, so
-   what is drawn in it (links, icons, skeletons, buttons) reads on the dark; the open channel points
+/* The navigation panel: an olive block. It points the shared tokens at the sidebar's, so what is drawn
+   in it (links, icons, skeletons, buttons) reads on the dark; the open channel points
    them back at an inverted row. */
 .channel-sidebar {
   --text-primary: var(--sidebar-text);
@@ -77,6 +77,7 @@
   --surface-inset: var(--sidebar-hover);
   --focus-ring: var(--rail-focus-ring);
   --color-base-content: var(--sidebar-text);
+  --color-base-200: var(--sidebar-hover);
   --color-base-300: var(--sidebar-hover);
   --color-primary: var(--sidebar-mark);
   --color-primary-content: var(--sidebar-mark-text);
@@ -171,7 +172,7 @@
   --person-fill: var(--person-8);
 }
 
-/* The top bar joins the rail and the channel list in one olive frame, on every page. The tokens move
+/* The top bar joins the navigation panel in one olive frame, on every page. The tokens move
    only for what is drawn on the bar: a menu that opens from it keeps its own light or dark surface. */
 .app-header {
   background: var(--sidebar-surface);
@@ -222,13 +223,103 @@
   }
 }
 
+/* The edge of a column, to drag (`EdgeResizer`): 12px to hit around a thin line. Hidden where the
+   column has no neighbour. */
+.edge-resizer {
+  display: none;
+  position: absolute;
+  inset-block: 0;
+  width: 12px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.edge-resizer::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 3px;
+  width: 3px;
+  background: transparent;
+  transition: background var(--dur-fast) ease;
+}
+.edge-resizer:is(:hover, :focus-visible, [data-dragging])::after {
+  background: var(--focus-ring);
+}
+
+/* The navigation panel's width. Below `lg` it is the kit's drawer. Beside a page it leaves 700px, what
+   the messages and a thread need together. */
+.echo-panel {
+  width: min(320px, 86vw);
+  outline: none;
+}
+@media (width >= 64rem) {
+  .echo-panel {
+    position: relative;
+    width: clamp(220px, var(--panel-width, 264px), min(480px, 100vw - 700px));
+    border-right: 1px solid var(--sidebar-border);
+    transition: none; /* DaisyUI eases a drawer's width, which trails behind a drag */
+  }
+  /* Half of the edge hangs over the page; the panel scrolls inside itself. */
+  .app-drawer > .drawer-side:has(> .echo-panel) {
+    overflow: visible;
+  }
+  .echo-panel > .edge-resizer {
+    display: block;
+    right: -8px;
+  }
+}
+
+/* The head of the conversation, and of the thread beside it. */
+.column-head {
+  --text-muted: var(--head-text-muted);
+  position: relative;
+  z-index: 1; /* its shadow falls on the messages */
+  min-height: calc(3.5rem + 1px);
+  border-bottom: 1px solid var(--head-border);
+  background: var(--head-surface);
+  box-shadow: var(--head-shadow);
+}
+.column-head [role="img"] svg {
+  color: var(--head-mark);
+}
+.column-head .btn-ghost:hover {
+  background-color: var(--head-border);
+}
+
+/* A thread's row under its original: who replied, how many, and that it opens. */
+.thread-row {
+  border-color: var(--border-subtle);
+  background: var(--thread-surface);
+}
+.thread-row:hover {
+  border-color: var(--composer-border);
+  background: var(--composer-surface);
+}
+
+/* The message box: one frame, which shows the focus of the text inside it. */
+.composer {
+  border-color: var(--composer-border);
+  background: var(--composer-surface);
+  box-shadow: var(--composer-shadow);
+}
+.composer:has(textarea:focus) {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 1px var(--focus-ring), var(--composer-shadow);
+}
+.composer textarea:focus-visible {
+  outline: none;
+}
+.composer-send:disabled {
+  background: transparent;
+  box-shadow: none;
+}
+
 /* The open thread. It lies beside the messages only where both fit: 320px for it and 380px for them,
    measured on the conversation, not the window. Narrower than that it takes the whole area. */
 .thread-sheet {
   background: var(--thread-surface);
-}
-.thread-resizer {
-  display: none;
 }
 @container (width >= 700px) {
   .thread-sheet {
@@ -239,29 +330,9 @@
     border-left: 1px solid var(--thread-edge);
     box-shadow: var(--thread-shadow);
   }
-  /* 12px to hit around a thin line. */
-  .thread-resizer {
+  .thread-sheet > .edge-resizer {
     display: block;
-    position: absolute;
-    inset-block: 0;
     left: -4px;
-    width: 12px;
-    z-index: 1;
-    cursor: col-resize;
-    touch-action: none;
-    outline: none;
-  }
-  .thread-resizer::after {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    left: 3px;
-    width: 3px;
-    background: transparent;
-    transition: background var(--dur-fast) ease;
-  }
-  .thread-resizer:is(:hover, :focus-visible, [data-dragging])::after {
-    background: var(--focus-ring);
   }
 }
 

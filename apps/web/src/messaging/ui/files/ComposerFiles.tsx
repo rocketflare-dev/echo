@@ -1,4 +1,4 @@
-import { DocumentIcon, PaperClipIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { DocumentIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { formatBytes } from '@rocketflare/kit-sdk/ui-kit'
 import { useRef } from 'react'
 import { type Attachment, addFiles, type Box, removeFile, retryUpload } from './attachments'
@@ -9,12 +9,12 @@ export function AttachButton({ box }: { box: Box }) {
     <>
       <button
         type="button"
-        className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        className="btn btn-sm btn-circle border-transparent bg-[color:var(--surface-inset)] pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         aria-label="Attach files"
         title="Attach files"
         onClick={() => input.current?.click()}
       >
-        <PaperClipIcon aria-hidden="true" className="size-4" />
+        <PlusIcon aria-hidden="true" className="size-5" />
       </button>
       <input
         ref={input}
