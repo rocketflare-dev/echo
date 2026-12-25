@@ -27,7 +27,15 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - The checkout folder is `quack`; the dev server is on port 3140 (`DEV_PORT` in `apps/web/.dev.vars`)
 - `packages/kit-ui/src/components/shell/WebSocketProvider.tsx` is edited: when the live connection opens, it
   refetches the queries marked `meta: { refetchOnSocketOpen: true }`, and a burst of events runs one refetch
-  at a time instead of cancelling each other's. Pinned in `apps/web/tests/ui/socket-catch-up.test.tsx`
+  at a time instead of cancelling each other's. Pinned in `apps/web/tests/ui/socket-catch-up.test.tsx`. A unit may also
+  take an event itself (extension `realtime.handlers`): `messaging` moves its unread marks from the numbers a nudge
+  carries (`channelHintSchema`), with no request, and takes in a public channel's new message sent with it
+  (`ui/messages/live.ts`). Text goes to the channel's members only, and never for a private channel or direct message. Pinned in `apps/web/tests/ui/arrivals.test.tsx`
+- `packages/kit-ui/src/streams/internal/websocketClient.ts` is edited: after a release each tab reconnects at its own
+  moment within five seconds. Pinned in the package's `tests/ui/websocket-client.test.ts`
+- **Performance**: `docs/app/performance/index.html` is the review and every saved run. `pnpm load` compares a working copy
+  with the last one. Run it after changing how a message is sent, nudged or read; `--save "<name>"` keeps the run. Never
+  edit the page: its words are in `review.mjs` beside it
 - `packages/kit-ui/src/hooks/useNavBadges.ts` is edited: a badge declared by a unit is refetched when the live
   connection opens. Pinned in `apps/web/tests/messaging/ui/mentions.test.tsx`
 - kit-core's sign-in is edited: a unit may say which workspace a proved email address belongs to

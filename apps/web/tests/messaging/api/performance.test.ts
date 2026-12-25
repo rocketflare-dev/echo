@@ -32,7 +32,7 @@ import {
   type MessageChanges,
   type MessagePage,
 } from '@rocketflare/shared/messages/index'
-import type { ThreadListResponse, ThreadPage } from '@rocketflare/shared/threads/index'
+import type { ThreadPage } from '@rocketflare/shared/threads/index'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { PostgresJsPreparedQuery } from 'drizzle-orm/postgres-js/session'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -518,19 +518,6 @@ describe('threads, reactions and mentions on top of it', () => {
     expect(many.answer.items).toHaveLength(50)
     expect(many.count).toBe(few.count)
     expectBounded(many.queries, 51)
-  })
-
-  it('R13: the Threads list reads no more than the caller’s threads', async () => {
-    const few = await measure<ThreadListResponse>('threads, 5', '/threads?pageSize=5')
-    const many = await measure<ThreadListResponse>('threads, 50', '/threads?pageSize=50')
-    const mine = THREADED + 1 + MY_THREADS
-    expect(many.answer.pagination.total).toBe(mine)
-    expect(many.answer.items).toHaveLength(50)
-    expect(many.count).toBe(few.count)
-    for (const q of many.queries) {
-      expect(scansWholeTable(q, 'messaging_messages'), q.text).toBe(false)
-      expect(rowsRead(q, 'messaging_messages'), q.text).toBeLessThanOrEqual(mine)
-    }
   })
 
   it('R11: says who may use @channel counting at most 51 members of each channel', async () => {

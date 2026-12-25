@@ -30,7 +30,6 @@ import {
   messagingChannelMembers,
   messagingChannels,
   messagingMentions,
-  messagingThreadMembers,
 } from '../../db/schema'
 import {
   belongsToWorkspace,
@@ -41,7 +40,7 @@ import {
 import { joinAccessGroup, removeFromChannel } from '../access-group'
 import { echoDmKey, isEchoConversation, notEchoConversation } from '../echo/conversation'
 import { mentionableChannels } from '../mentions/permission'
-import { nudgeMembership, nudgeMentioned, nudgeThreadsOf } from '../nudges'
+import { nudgeMembership, nudgeMentioned } from '../nudges'
 import { otherPeople } from '../places'
 import type { Db } from '../store'
 import { joinWaitingThreads } from '../threads/members'
@@ -241,31 +240,17 @@ async function admit(
   return ids
 }
 
-/** Which of these people have a mention, or a thread, in this channel: it appears or goes. */
+/** Which of these people have a mention in this channel: it appears or goes. */
 async function waitingFor(ctx: RequestCtx, channelId: string, userIds: string[]) {
-  if (!userIds.length) return { mentioned: [], threaded: [] }
+  if (!userIds.length) return []
   const m = messagingMentions
-  const t = messagingThreadMembers
-  const [mentioned, threaded] = await Promise.all([
-    ctx.db
-      .selectDistinct({ userId: m.userId })
-      .from(m)
-      .where(
-        and(eq(m.tenantId, ctx.tenantId), eq(m.channelId, channelId), inArray(m.userId, userIds))
-      ),
-    ctx.db
-      .selectDistinct({ userId: t.userId })
-      .from(t)
-      .where(
-        and(eq(t.tenantId, ctx.tenantId), eq(t.channelId, channelId), inArray(t.userId, userIds))
-      ),
-  ])
-  return { mentioned: mentioned.map(r => r.userId), threaded: threaded.map(r => r.userId) }
-}
-
-function nudgeWaiting(ctx: RequestCtx, waiting: { mentioned: string[]; threaded: string[] }) {
-  nudgeMentioned(ctx, waiting.mentioned)
-  nudgeThreadsOf(ctx, waiting.threaded)
+  const found = await ctx.db
+    .selectDistinct({ userId: m.userId })
+    .from(m)
+    .where(
+      and(eq(m.tenantId, ctx.tenantId), eq(m.channelId, channelId), inArray(m.userId, userIds))
+    )
+  return found.map(row => row.userId)
 }
 
 function refuseDirectMessage(ctx: RequestCtx, channel: MessagingChannelRow): void {
@@ -445,7 +430,7 @@ export async function startDirectMessage(
 
   if (result.added.length) {
     await nudgeMembership(ctx, result.channel)
-    nudgeWaiting(ctx, await waitingFor(ctx, result.channel.id, result.added))
+    nudgeMentioned(ctx, await waitingFor(ctx, result.channel.id, result.added))
   }
   const { channel, membership } = await readableChannel(ctx, result.channel.id)
   return { channel: await channelView(ctx, channel, membership), created: result.created }
@@ -525,7 +510,7 @@ export async function addMembers(ctx: RequestCtx, channelId: string, input: AddC
     const added = await ctx.db.transaction(tx => admit(tx, ctx, channel, userIds))
     if (added.length) {
       await nudgeMembership(ctx, channel)
-      nudgeWaiting(ctx, await waitingFor(ctx, channel.id, added))
+      nudgeMentioned(ctx, await waitingFor(ctx, channel.id, added))
     }
   }
   return membersOf(ctx, channel)
@@ -543,12 +528,11 @@ export async function removeMember(
     ctx.forbidden('You cannot remove people from this channel', 'cannot_remove_members')
   const target = userId.toLowerCase()
   if (target === ctx.userId) ctx.badRequest('Leave the channel instead', 'leave_instead')
-  // Read first: their threads go with their membership.
   const waiting = await waitingFor(ctx, channel.id, [target])
   if (!(await removeFromChannel(ctx.db, ctx.tenantId, channel.id, target)))
     ctx.notFound('Not in this channel')
   await nudgeMembership(ctx, channel, [target])
-  nudgeWaiting(ctx, waiting)
+  nudgeMentioned(ctx, waiting)
 }
 
 export async function joinChannel(ctx: RequestCtx, channelId: string): Promise<Channel> {
@@ -557,7 +541,7 @@ export async function joinChannel(ctx: RequestCtx, channelId: string): Promise<C
   if (membership) return channelView(ctx, channel, membership)
   const added = await ctx.db.transaction(tx => admit(tx, ctx, channel, [ctx.userId]))
   await nudgeMembership(ctx, channel)
-  nudgeWaiting(ctx, await waitingFor(ctx, channel.id, added))
+  nudgeMentioned(ctx, await waitingFor(ctx, channel.id, added))
   const joined = await joinedChannel(ctx, channel.id)
   return channelView(ctx, joined.channel, joined.membership)
 }
@@ -568,7 +552,7 @@ export async function leaveChannel(ctx: RequestCtx, channelId: string): Promise<
   const waiting = await waitingFor(ctx, channel.id, [ctx.userId])
   await removeFromChannel(ctx.db, ctx.tenantId, channel.id, ctx.userId)
   await nudgeMembership(ctx, channel, [ctx.userId])
-  nudgeWaiting(ctx, waiting)
+  nudgeMentioned(ctx, waiting)
 }
 
 export async function listPeople(ctx: RequestCtx, query: PeopleQuery): Promise<Person[]> {

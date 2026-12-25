@@ -1,21 +1,13 @@
-/** A thread's page, how far the caller has read it, and the threads they are in. */
-import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
-import { users } from '@rocketflare/kit-sdk/schema-symbols'
+/** A thread's page, and how far the caller has read it. */
+import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import type { MessagePageQuery } from '@rocketflare/shared/messages/index'
-import type { ThreadListItem, ThreadListQuery, ThreadPage } from '@rocketflare/shared/threads/index'
-import { and, count, desc, eq, gt, lt, sql } from 'drizzle-orm'
-import {
-  messagingChannelMembers,
-  messagingChannels,
-  messagingMessages,
-  messagingThreadMembers,
-} from '../../db/schema'
-import { joinedChannel, readableChannel, requireWorkspaceMember } from '../access'
-import { echoDmKey } from '../echo/conversation'
+import type { ThreadPage } from '@rocketflare/shared/threads/index'
+import { and, eq, lt } from 'drizzle-orm'
+import { messagingMessages, messagingThreadMembers } from '../../db/schema'
+import { joinedChannel, readableChannel } from '../access'
 import { toMessages } from '../extras'
 import { readMentions } from '../mentions/write'
-import { nudgeMentioned, nudgeThreadsOf } from '../nudges'
-import { placesOf } from '../places'
+import { nudgeMentioned } from '../nudges'
 import { cutPage, findRoot } from '../store'
 
 export async function readThread(ctx: RequestCtx, query: MessagePageQuery): Promise<ThreadPage> {
@@ -42,7 +34,7 @@ export async function markThreadRead(ctx: RequestCtx, upTo: number): Promise<voi
   const { message: root } = await findRoot(ctx.db, ctx, channelId, ctx.uuid('messageId'))
   const seq = Math.min(upTo, root.lastReplySeq)
   const t = messagingThreadMembers
-  const moved = await ctx.db
+  await ctx.db
     .update(t)
     .set({ lastReadSeq: seq })
     .where(
@@ -53,81 +45,5 @@ export async function markThreadRead(ctx: RequestCtx, upTo: number): Promise<voi
         lt(t.lastReadSeq, seq)
       )
     )
-    .returning({ userId: t.userId })
-  if (moved.length) nudgeThreadsOf(ctx, [ctx.userId])
   if (await readMentions(ctx, channelId, root.id, seq)) nudgeMentioned(ctx, [ctx.userId])
-}
-
-export async function listThreads(
-  ctx: RequestCtx,
-  query: ThreadListQuery
-): Promise<{ items: ThreadListItem[]; total: number }> {
-  await requireWorkspaceMember(ctx)
-  const t = messagingThreadMembers
-  const m = messagingMessages
-  const present = and(
-    eq(messagingChannelMembers.tenantId, t.tenantId),
-    eq(messagingChannelMembers.channelId, t.channelId),
-    eq(messagingChannelMembers.userId, t.userId)
-  )
-  const root = and(eq(m.tenantId, t.tenantId), eq(m.channelId, t.channelId), eq(m.id, t.rootId))
-  const itsChannel = and(
-    eq(messagingChannels.tenantId, t.tenantId),
-    eq(messagingChannels.id, t.channelId)
-  )
-  // The threads of a conversation with Echo are read there, and are not listed. Only the caller’s
-  // own holds any of theirs, looked up once rather than joined to every thread.
-  const withEcho = ctx.db
-    .select({ id: messagingChannels.id })
-    .from(messagingChannels)
-    .where(
-      and(
-        eq(messagingChannels.tenantId, ctx.tenantId),
-        eq(messagingChannels.dmKey, echoDmKey(ctx.userId))
-      )
-    )
-  const mine = and(
-    eq(t.tenantId, ctx.tenantId),
-    eq(t.userId, ctx.userId),
-    gt(m.lastReplySeq, 0),
-    sql`${t.channelId} is distinct from ${withEcho}`
-  )
-  const { limit, offset } = pageWindow(query)
-  const [found, totals] = await Promise.all([
-    ctx.db
-      .select({
-        message: m,
-        author: { id: users.id, name: users.name, avatarUrl: users.avatarUrl },
-        channel: messagingChannels,
-      })
-      .from(t)
-      .innerJoin(messagingChannelMembers, present)
-      .innerJoin(m, root)
-      .innerJoin(messagingChannels, itsChannel)
-      .leftJoin(users, eq(users.id, m.authorUserId))
-      .where(mine)
-      .orderBy(desc(sql`${t.lastReadSeq} < ${m.lastReplySeq}`), desc(m.lastReplyAt), desc(m.id))
-      .limit(limit)
-      .offset(offset),
-    ctx.db
-      .select({ total: count() })
-      .from(t)
-      .innerJoin(messagingChannelMembers, present)
-      .innerJoin(m, root)
-      .where(mine),
-  ])
-  const [messages, places] = await Promise.all([
-    toMessages(ctx.db, ctx, found),
-    placesOf(
-      ctx,
-      found.map(row => row.channel)
-    ),
-  ])
-  return {
-    items: messages.flatMap(message => {
-      const channel = places.get(message.channelId)
-      return channel ? [{ channel, root: message }] : []
-    }),
-    total: totals[0]?.total ?? 0,
-  }
 }

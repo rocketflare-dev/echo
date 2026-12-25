@@ -7,7 +7,7 @@ import { api } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
-import { noteRead } from '../../channels/hooks/useChannels'
+import { noteRead } from '../../channels/read'
 import { patchMessage } from '../cache'
 import { channelUrl } from './useMessages'
 
@@ -41,8 +41,7 @@ export function useMarkRead(
               ? { ...message, thread: { ...message.thread, unread: false } }
               : message
           )
-        // The server tells this person's own tabs, this one too, to read their lists again. Asking
-        // here as well would load each of them twice.
+        // The server tells this person's other tabs.
         else noteRead(client, id, seq)
       })
       // Asked again the next time the reader moves.

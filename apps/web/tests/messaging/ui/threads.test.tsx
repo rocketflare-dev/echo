@@ -2,7 +2,6 @@ import { errorResponse, jsonResponse } from '@rocketflare/kit-testkit/integratio
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  API,
   BASE,
   body,
   CHANNEL,
@@ -10,8 +9,6 @@ import {
   messages,
   mine,
   page,
-  paginated,
-  place,
   reply,
   rootWith,
   show,
@@ -120,23 +117,6 @@ describe('threads', () => {
     await within(await thread()).findByText('reply 3')
     await new Promise(resolve => setTimeout(resolve, 400))
     expect(sent('POST', `${THREAD}/read`)).toHaveLength(2)
-  })
-
-  it('R13 the Threads page lists where, who and the text, and links into the thread', async () => {
-    show({
-      route: '/threads',
-      routes: {
-        [`GET ${API}/threads`]: paginated([{ channel: place, root: rootWith(3, {}, true) }]),
-      },
-    })
-    const link = await screen.findByRole('link', { name: /general.*Sam Other.*New.*the original/ })
-    expect(link).toHaveAttribute('href', `/channels/${CHANNEL}?thread=${ROOT}`)
-    expect(link).toHaveTextContent('3 replies')
-  })
-
-  it('R13 an empty Threads page says what will appear', async () => {
-    show({ route: '/threads', routes: { [`GET ${API}/threads`]: paginated([]) } })
-    expect(await screen.findByText(/Threads you write in, or are mentioned in/)).toBeVisible()
   })
 
   it('R14 a deleted original keeps its place, its count and its open thread', async () => {

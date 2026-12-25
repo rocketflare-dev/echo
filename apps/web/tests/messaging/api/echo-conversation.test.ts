@@ -300,12 +300,10 @@ describe('nothing in it goes anywhere else', () => {
       expect(found).not.toContain(w.question.id)
       expect(found).not.toContain(w.reply.id)
     }
-    for (const path of ['/api/messaging/threads', '/api/messaging/mentions']) {
-      expect(await json(await call(w.ann, 'GET', path))).toMatchObject({ items: [] })
-    }
-    expect(await json(await call(w.ben, 'GET', '/api/messaging/mentions'))).toMatchObject({
-      items: [],
-    })
+    for (const who of [w.ann, w.ben])
+      expect(await json(await call(who, 'GET', '/api/messaging/mentions'))).toMatchObject({
+        items: [],
+      })
   })
 
   it('is heard and cited by no @echo elsewhere, nor by another question there', async () => {

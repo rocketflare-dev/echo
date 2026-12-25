@@ -119,7 +119,7 @@ stage adds something to the navigation.
 
 **Done when**:
 
-- There is one left-hand panel, not a rail of icons beside a list: mentions, threads, channels, direct messages and
+- There is one left-hand panel, not a rail of icons beside a list: mentions, channels, direct messages and
   settings are all in it, with their names and unread counts.
 - The kit's Chat, Knowledge base, Agents and document Search pages are not in the navigation.
 - Agents, the Knowledge base and its document search are reached from the settings pages.

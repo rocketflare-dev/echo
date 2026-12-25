@@ -1,12 +1,14 @@
 /**
  * `lib/websocketClient.ts`: backoff schedule with full jitter, the deploy fast path
- * (close 1001/1012 → 100 ms), heartbeat, event fan-out, tenant switch and disconnect — driven
+ * (close 1001/1012 → 0.1 to 5 s), heartbeat, event fan-out, tenant switch and disconnect — driven
  * through an injected fake socket factory and fake timers, no React.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   computeBackoffDelay,
+  computeUpgradeDelay,
   FAST_RECONNECT_MS,
+  FAST_RECONNECT_SPREAD_MS,
   HEARTBEAT_MS,
   isUpgradeClose,
   MAX_BACKOFF_MS,
@@ -73,6 +75,13 @@ describe('isUpgradeClose', () => {
     expect(isUpgradeClose(4000, 'new version deployed')).toBe(true)
     expect(isUpgradeClose(1006)).toBe(false)
     expect(isUpgradeClose(1000, 'bye')).toBe(false)
+  })
+})
+
+describe('computeUpgradeDelay', () => {
+  it('spreads the tabs of one deploy over five seconds', () => {
+    expect(computeUpgradeDelay(() => 0)).toBe(FAST_RECONNECT_MS)
+    expect(computeUpgradeDelay(() => 1)).toBe(FAST_RECONNECT_MS + FAST_RECONNECT_SPREAD_MS)
   })
 })
 
@@ -153,7 +162,8 @@ describe('websocketClient', () => {
     expect(status()).toBe('open')
   })
 
-  it('fast path: a 1012 (worker upgraded) close reconnects in 100 ms without counting a failure', () => {
+  it('fast path: a 1012 (worker upgraded) close reconnects soon, without counting a failure', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
     websocketClient.connect('tenant-a')
     latest().open()
     latest().serverClose(1012, 'Worker upgraded')

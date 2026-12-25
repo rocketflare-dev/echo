@@ -34,6 +34,7 @@
     "test:ui": "node ../../packages/kit-tools/bin/test.mjs ui",
     "test:config": "node ../../packages/kit-tools/bin/test.mjs config",
     "test:coverage": "NODE_ENV=test dotenv -e .env.test -- vitest run --coverage",
+    "load": "node scripts/load.mjs",
     "test:db:up": "docker compose -f docker-compose.test.yml up -d",
     "test:db:up:neon": "docker compose -f docker-compose.test.yml --profile neon up -d --wait",
     "test:db:down": "docker compose -f docker-compose.test.yml --profile neon down",

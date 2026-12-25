@@ -16,7 +16,13 @@ export const echoSays = (message: Pick<Message, 'echo' | 'body' | 'mentions'>) =
   message.echo?.state === 'thinking' ? ECHO_WORKING : plainText(message.body, message.mentions)
 
 /** Links to the messages an answer came from. Two from one place are numbered apart. */
-function Sources({ sources, channel }: { sources: EchoReply['sources']; channel: Channel }) {
+function Sources({
+  sources,
+  channel,
+}: {
+  sources: EchoReply['sources']
+  channel: Pick<Channel, 'id' | 'kind'>
+}) {
   // A private source is one the reader is in, so their own list knows it wants a lock.
   const mine = useChannelList().data?.items
   if (!sources.length) return null
@@ -50,7 +56,13 @@ function Sources({ sources, channel }: { sources: EchoReply['sources']; channel:
 }
 
 /** The words of one of Echo's messages: at work, answered with its sources, or why there is no answer. */
-export function EchoBody({ message, channel }: { message: Message; channel: Channel }) {
+export function EchoBody({
+  message,
+  channel,
+}: {
+  message: Message
+  channel: Pick<Channel, 'id' | 'kind'>
+}) {
   const state = message.echo?.state
   const thinking = state === 'thinking'
   // Only an answer that arrived while this was on screen is said aloud again.

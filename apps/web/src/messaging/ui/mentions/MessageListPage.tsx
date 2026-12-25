@@ -2,7 +2,7 @@ import { EmptyState, PaginationControls, SkeletonRows } from '@rocketflare/kit-s
 import type { ComponentProps, ReactNode } from 'react'
 import { ColumnHeader } from '../channels/ColumnHeader'
 
-/** The frame of the Mentions and Threads pages: loading, failed, empty, the rows and their pages. */
+/** The frame of the Mentions page: loading, failed, empty, the rows and their pages. */
 export function MessageListPage({
   title,
   query,

@@ -35,9 +35,12 @@ const ECHO_OPTION: Option = {
   disabled: false,
 }
 
+/** What of a channel decides who can be named in it. */
+export type MentionChannel = Pick<Channel, 'id' | 'kind' | 'canMentionChannel' | 'withEcho'>
+
 /** Who `@words` could mean: Echo, then people, those in the channel first, then `@channel`. */
 function useOptions(
-  channel: Channel,
+  channel: MentionChannel,
   q: string | null,
   echo: boolean
 ): { options: Option[]; loading: boolean } {
@@ -96,7 +99,7 @@ export function MentionInput({
   onKeyDown,
   ...props
 }: TextareaProps & {
-  channel: Channel
+  channel: MentionChannel
   draft: Draft
   onDraft: (draft: Draft) => void
   inputRef: RefObject<HTMLTextAreaElement | null>

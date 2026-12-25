@@ -10,7 +10,7 @@ import { MESSAGING_MESSAGES_ENTITY } from '@rocketflare/shared/messaging/index'
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { type Draft, EMPTY_DRAFT, type Named } from '../../mentions/draft'
-import { channelKeys, messageKeys, threadKeys } from '../../query-keys'
+import { channelKeys, messageKeys } from '../../query-keys'
 import { foldMessages } from '../cache'
 import { channelUrl } from './useMessages'
 
@@ -139,7 +139,6 @@ async function post(client: QueryClient, channelId: string, rootId: string | nul
     if (rootId) {
       // The original's count of replies comes with the changes.
       void client.invalidateQueries({ queryKey: messageKeys.changes(channelId) })
-      void client.invalidateQueries({ queryKey: threadKeys.all })
     }
   } catch (error) {
     const limited = error instanceof ApiError && error.code === 'channel_mention_limited'

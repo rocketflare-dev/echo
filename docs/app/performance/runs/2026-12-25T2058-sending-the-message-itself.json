@@ -1,0 +1,167 @@
+{
+  "at": "2026-12-25T20:58:06.809Z",
+  "label": "Sending the message itself",
+  "commit": "c5c3e37",
+  "machine": "Apple M5 Pro",
+  "profile": "p500",
+  "size": {
+    "people": 500,
+    "channels": 300,
+    "channelsEach": 40,
+    "busyMembers": 300,
+    "busyMessages": 250000,
+    "messages": 1000000,
+    "online": 200,
+    "viewing": 40,
+    "rttMs": 6
+  },
+  "scenarios": [
+    {
+      "id": "fan-out",
+      "title": "What one message sets off",
+      "about": "One person posts in the busy channel. Every member with Echo open is told, and their tabs ask the server for what they need. This counts those requests and runs them all.",
+      "metrics": [
+        {
+          "key": "fan-out.requests",
+          "label": "Requests per message",
+          "unit": "",
+          "value": 39,
+          "better": "lower"
+        },
+        {
+          "key": "fan-out.hub-calls",
+          "label": "Calls to the live connection hub per message",
+          "unit": "",
+          "value": 41,
+          "better": "lower"
+        },
+        {
+          "key": "fan-out.settled",
+          "label": "Until every tab is up to date",
+          "unit": "ms",
+          "value": 181.3,
+          "better": "lower"
+        },
+        {
+          "key": "fan-out.p95",
+          "label": "Slowest of those requests (p95)",
+          "unit": "ms",
+          "value": 178.6,
+          "better": "lower"
+        }
+      ]
+    },
+    {
+      "id": "reads",
+      "title": "Opening things",
+      "about": "The requests behind the screens people look at most, one at a time, in a workspace with a million messages.",
+      "metrics": [
+        {
+          "key": "reads.list",
+          "label": "Channel list (median)",
+          "unit": "ms",
+          "value": 98,
+          "better": "lower"
+        },
+        {
+          "key": "reads.channel",
+          "label": "One channel’s details (median)",
+          "unit": "ms",
+          "value": 85.5,
+          "better": "lower"
+        },
+        {
+          "key": "reads.page",
+          "label": "Newest page of messages (median)",
+          "unit": "ms",
+          "value": 74.5,
+          "better": "lower"
+        },
+        {
+          "key": "reads.changes",
+          "label": "What changed (median)",
+          "unit": "ms",
+          "value": 76.1,
+          "better": "lower"
+        }
+      ]
+    },
+    {
+      "id": "send",
+      "title": "Sending into a busy channel",
+      "about": "Messages in one channel are saved one after another, so the time each send holds the channel sets how many it can take a second. Edits, reactions and joins wait in the same line.",
+      "metrics": [
+        {
+          "key": "send.per-second",
+          "label": "Sends one channel takes a second",
+          "unit": "/s",
+          "value": 43.3,
+          "better": "higher"
+        },
+        {
+          "key": "send.held",
+          "label": "Channel held by each send",
+          "unit": "ms",
+          "value": 23.1,
+          "better": "lower"
+        },
+        {
+          "key": "send.p50",
+          "label": "One send and telling everyone, nobody else sending (median)",
+          "unit": "ms",
+          "value": 119.7,
+          "better": "lower"
+        },
+        {
+          "key": "send.queued-p95",
+          "label": "One send, 10 people sending (p95)",
+          "unit": "ms",
+          "value": 359.2,
+          "better": "lower"
+        },
+        {
+          "key": "send.statements",
+          "label": "Database statements per send",
+          "unit": "",
+          "value": 8,
+          "better": "lower"
+        }
+      ]
+    },
+    {
+      "id": "thread-index",
+      "title": "Keeping a lively thread searchable",
+      "about": "Each time a thread is indexed, all of its text goes to the AI model again. 10 replies, one every 3 seconds: how many times is that? Worked out from when the queued jobs would start.",
+      "metrics": [
+        {
+          "key": "thread-index.runs",
+          "label": "Times indexed for 10 replies",
+          "unit": "",
+          "value": 1,
+          "better": "lower"
+        }
+      ]
+    },
+    {
+      "id": "upkeep",
+      "title": "Work behind the scenes",
+      "about": "How much of the database two background jobs read: the hourly check for answers from Echo that never finished, and removing a person’s account. A block is 8 KB.",
+      "metrics": [
+        {
+          "key": "upkeep.echo-sweep",
+          "label": "Hourly check of Echo’s answers",
+          "unit": "blocks",
+          "value": 2,
+          "better": "lower"
+        },
+        {
+          "key": "upkeep.delete-person",
+          "label": "Finding a deleted person’s messages",
+          "unit": "blocks",
+          "value": 3,
+          "better": "lower"
+        }
+      ]
+    }
+  ]
+}

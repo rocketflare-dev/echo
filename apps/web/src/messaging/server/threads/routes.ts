@@ -6,8 +6,7 @@ import {
   markReadSchema,
   messagePageQuerySchema,
 } from '@rocketflare/shared/messages/index'
-import { type ThreadListQuery, threadListQuerySchema } from '@rocketflare/shared/threads/index'
-import { listThreads, markThreadRead, readThread } from './service'
+import { markThreadRead, readThread } from './service'
 
 export const threadsRouter = createRouter()
 
@@ -22,11 +21,4 @@ threadsRouter.post(`${PATH}/read`, validate('json', markReadSchema), async c => 
   const ctx: RequestCtx = requestCtx(c)
   await markThreadRead(ctx, ctx.valid<MarkRead>('json').seq)
   return c.body(null, 204)
-})
-
-threadsRouter.get('/threads', validate('query', threadListQuerySchema), async c => {
-  const ctx = requestCtx(c)
-  const query = ctx.valid<ThreadListQuery>('query')
-  const { items, total } = await listThreads(ctx, query)
-  return c.json(ctx.page(items, total, query))
 })

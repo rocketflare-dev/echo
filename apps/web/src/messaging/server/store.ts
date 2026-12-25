@@ -2,11 +2,17 @@
  * What every write and read of messages shares: the channel lock, the channel's counters, a message
  * with its author, and a page cut by `seq`.
  */
+import { rows } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { MessagePageQuery } from '@rocketflare/shared/messages/index'
 import { and, asc, desc, eq, gt, gte, lt, lte, type SQL, sql } from 'drizzle-orm'
-import { messagingChannelMembers, messagingChannels, messagingMessages } from '../db/schema'
+import {
+  type MessagingChannelRow,
+  messagingChannelMembers,
+  messagingChannels,
+  messagingMessages,
+} from '../db/schema'
 
 export type Db = RequestCtx['db']
 
@@ -87,21 +93,62 @@ export async function lockChannel(tx: Db, ctx: RequestCtx, channelId: string) {
   return { ...channel, isMember: Boolean(member) }
 }
 
-/** The channel's next `rev`, and its next `seq` for a new message in the channel itself. */
-export async function takeNext(
+/**
+ * `lockChannel` and `takeNext` in one round trip, for a send: everyone else writing in the channel waits
+ * from here to the commit. Refusing afterwards gives the numbers back. `send`: the caller has read their own message too.
+ *
+ * The channel first, then the caller's row, as every writer locks them. A row whose removal commits
+ * while this waits is passed over, so someone removed meanwhile is not in the channel.
+ */
+export async function lockAndTake(
   tx: Db,
   ctx: RequestCtx,
   channelId: string,
   what: 'send' | 'change'
 ) {
+  const [taken] = rows<{
+    kind: MessagingChannelRow['kind']
+    createdByUserId: string | null
+    seq: string
+    rev: string
+    isMember: boolean
+  }>(
+    await tx.execute(sql`
+      with c as (
+        update messaging_channels
+        set last_rev = last_rev + 1, last_seq = last_seq + ${what === 'send' ? 1 : 0}::int
+        where tenant_id = ${ctx.tenantId}::uuid and id = ${channelId}::uuid
+        returning kind, created_by_user_id, last_seq, last_rev
+      ), m as (
+        ${
+          what === 'send'
+            ? sql`update messaging_channel_members p set last_read_seq = c.last_seq from c`
+            : sql`select p.user_id from messaging_channel_members p, c`
+        }
+        where p.tenant_id = ${ctx.tenantId}::uuid and p.channel_id = ${channelId}::uuid
+          and p.user_id = ${ctx.userId}::uuid
+        ${what === 'send' ? sql`returning p.user_id` : sql`for no key update of p`}
+      )
+      select c.kind, c.created_by_user_id as "createdByUserId", c.last_seq as seq,
+        c.last_rev as rev, m.user_id is not null as "isMember"
+      from c left join m on true`)
+  )
+  if (!taken || (!taken.isMember && taken.kind !== 'public')) ctx.notFound('Channel not found')
+  if (!taken.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
+  return {
+    channel: { id: channelId, kind: taken.kind, createdByUserId: taken.createdByUserId },
+    seq: Number(taken.seq),
+    rev: Number(taken.rev),
+  }
+}
+
+/** The channel's next `rev`. */
+export async function takeNext(tx: Db, ctx: RequestCtx, channelId: string) {
   const [next] = await tx
     .update(messagingChannels)
-    .set({
-      lastRev: sql`${messagingChannels.lastRev} + 1`,
-      ...(what === 'send' ? { lastSeq: sql`${messagingChannels.lastSeq} + 1` } : {}),
-    })
+    .set({ lastRev: sql`${messagingChannels.lastRev} + 1` })
     .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channelId)))
-    .returning({ seq: messagingChannels.lastSeq, rev: messagingChannels.lastRev })
+    .returning({ rev: messagingChannels.lastRev })
   if (!next) ctx.notFound('Channel not found')
   return next
 }

@@ -4,8 +4,8 @@ import { messageHref } from '@rocketflare/shared/search/index'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { mentionKeys } from '../query-keys'
-import { MessageListPage } from '../threads/MessageListPage'
-import { PlaceRow } from '../threads/PlaceRow'
+import { MessageListPage } from './MessageListPage'
+import { PlaceRow } from './PlaceRow'
 
 export default function MentionsPage() {
   const [page, setPage] = useState(1)

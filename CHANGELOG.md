@@ -5,6 +5,16 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.8.0 (2026-12-25)
+
+- The Threads page is gone. Threads themselves stay: open one from its message
+- In a public channel, a new message reaches the people in it down the live connection, without each of them asking for it
+- Busy channels: a new message no longer makes everyone online load their channel list again, and a channel takes about six
+  times as many messages a second
+- Threads are brought up to date in search by meaning about 30 seconds after they change, so a lively one is indexed once
+- After a release, open tabs reconnect over five seconds and not all at once
+- `pnpm load` measures Echo at 500 people a workspace, and draws `docs/app/performance/index.html`
+
 ## 0.7.2 (2026-12-25)
 
 - Going back to a conversation shows it at once, and loads only what changed since. A private channel is still shown only

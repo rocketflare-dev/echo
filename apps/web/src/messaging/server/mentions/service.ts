@@ -2,7 +2,7 @@
 import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { Mention, MentionListQuery } from '@rocketflare/shared/mentions/index'
-import { and, count, desc, eq, sql } from 'drizzle-orm'
+import { and, count, desc, eq, isNull, sql } from 'drizzle-orm'
 import {
   messagingChannelMembers,
   messagingChannels,
@@ -13,6 +13,25 @@ import { requireWorkspaceMember } from '../access'
 import { toMessages } from '../extras'
 import { placesOf } from '../places'
 
+/** Someone outside the channel has rows that stay hidden until they are in it. */
+const present = and(
+  eq(messagingChannelMembers.tenantId, messagingMentions.tenantId),
+  eq(messagingChannelMembers.channelId, messagingMentions.channelId),
+  eq(messagingChannelMembers.userId, messagingMentions.userId)
+)
+
+/** For the navigation badge: reads the unread ones alone. */
+export async function countUnreadMentions(ctx: RequestCtx): Promise<number> {
+  await requireWorkspaceMember(ctx)
+  const n = messagingMentions
+  const [found] = await ctx.db
+    .select({ unread: count() })
+    .from(n)
+    .innerJoin(messagingChannelMembers, present)
+    .where(and(eq(n.tenantId, ctx.tenantId), eq(n.userId, ctx.userId), isNull(n.readAt)))
+  return found?.unread ?? 0
+}
+
 export async function listMentions(
   ctx: RequestCtx,
   query: MentionListQuery
@@ -20,12 +39,6 @@ export async function listMentions(
   await requireWorkspaceMember(ctx)
   const n = messagingMentions
   const m = messagingMessages
-  // Someone outside the channel has rows that stay hidden until they are in it.
-  const present = and(
-    eq(messagingChannelMembers.tenantId, n.tenantId),
-    eq(messagingChannelMembers.channelId, n.channelId),
-    eq(messagingChannelMembers.userId, n.userId)
-  )
   const mine = and(eq(n.tenantId, ctx.tenantId), eq(n.userId, ctx.userId))
   const { limit, offset } = pageWindow(query)
   const [found, totals] = await Promise.all([

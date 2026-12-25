@@ -280,7 +280,7 @@ describe('reading mentions', () => {
     })
     expect(await screen.findByText(/Messages that mention you or @channel/)).toBeVisible()
     const source = messagingUi.navBadges?.['messaging:mentions']
-    expect(source?.count?.(paginated([], { unreadCount: 3 }))).toBe(3)
+    expect(source?.count?.({ unreadCount: 3 })).toBe(3)
   })
 
   it('R3 a link to a message opens the channel around it and marks it', async () => {
@@ -363,7 +363,7 @@ describe('a mention that arrives by an edit', () => {
 })
 
 it('R3 the Mentions badge catches up when the live connection returns (the edit to useNavBadges)', async () => {
-  stubFetch({ [`GET ${API}/mentions`]: paginated([], { unreadCount: 3 }) })
+  stubFetch({ [`GET ${API}/mentions/unread`]: { unreadCount: 3 } })
   const { queryClient } = renderWithProviders(<SideNav />, { session: makeSession() })
   expect(await screen.findByRole('link', { name: /Mentions.*3 unread/ })).toBeInTheDocument()
   const badge = queryClient.getQueryCache().find({ queryKey: mentionKeys.unreadCount() })

@@ -6,7 +6,6 @@ import { sentMessageSchema } from '@rocketflare/shared/messages/index'
 import {
   MESSAGING_CHANNELS_ENTITY,
   MESSAGING_MENTIONS_ENTITY,
-  MESSAGING_THREADS_ENTITY,
 } from '@rocketflare/shared/messaging/index'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -118,9 +117,7 @@ describe('mentioning', () => {
   it('R3: a mention in a thread is read with the thread', async () => {
     const id = await channel('public', [a.ann, a.ben])
     const root = await t.send(a.ann, id)
-    const env = createTestEnv()
-    await t.send(a.ann, id, at(a.ben), root.id, env)
-    expect(told(env, MESSAGING_THREADS_ENTITY)).toEqual(ids(a.ann, a.ben))
+    await t.send(a.ann, id, at(a.ben), root.id)
     expect(await unreadMentions(a.ben, id)).toBe(1)
     await read(a.ben, id, 99)
     expect(await unreadMentions(a.ben, id)).toBe(1)
@@ -219,13 +216,10 @@ describe('someone not in the channel', () => {
     await t.send(a.ann, id, 'earlier', root.id)
     const reply = await t.send(a.ann, id, at(who), root.id)
     expect(reply.notInChannel.map(p => p.id)).toEqual([who.id])
-    expect((await t.threads(who)).items).toEqual([])
+    expect(await t.threads(who)).toEqual([])
 
-    const env = createTestEnv()
-    await t.call(who, 'POST', t.url(id, 'join'), undefined, env)
-    expect(told(env, MESSAGING_THREADS_ENTITY)).toEqual([who.id])
-    const [item] = (await t.threads(who)).items
-    expect([item?.root.id, item?.root.thread?.unread]).toEqual([root.id, true])
+    await t.call(who, 'POST', t.url(id, 'join'))
+    expect((await t.thread(who, id, root.id)).root.thread?.unread).toBe(true)
     expect((await t.mentions(who)).unreadCount).toBe(1)
   })
 

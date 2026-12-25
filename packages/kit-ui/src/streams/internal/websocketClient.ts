@@ -3,8 +3,8 @@
  * Vite proxy forwards it in dev and the Worker serves it deployed. Reconnects with exponential
  * backoff + full jitter (1 s → 30 s cap) so a fleet of tabs recovering from one drop does not
  * stampede the hub; a close with code 1001/1012 or an "upgraded"/"new version" reason means the
- * Worker was redeployed (Durable Objects evict sockets on a new version) and reconnects in 100 ms
- * without counting as a failure (and asks `/api/health` which build serves: `api/app-version.ts`). Sends `{"type":"ping"}` every 30 s — the DO answers without waking.
+ * Worker was redeployed (Durable Objects evict sockets on a new version) and reconnects within 5 s, each tab
+ * at its own moment (App edit, Echo: they all came back 100 ms after it, together), without counting as a failure (and asks `/api/health` which build serves: `api/app-version.ts`). Sends `{"type":"ping"}` every 30 s — the DO answers without waking.
  *
  * State is pushed into `streams/internal/websocketStore.ts`; events go to `onEvent` subscribers
  * (`WebSocketProvider` turns them into query invalidations). Components never touch this module.
@@ -19,6 +19,7 @@ import { useWebSocketStore } from './websocketStore'
 export const BASE_BACKOFF_MS = 1000
 export const MAX_BACKOFF_MS = 30_000
 export const FAST_RECONNECT_MS = 100
+export const FAST_RECONNECT_SPREAD_MS = 4900
 export const HEARTBEAT_MS = 30_000
 /** Close codes the runtime uses when the Worker behind the socket was replaced. */
 export const UPGRADE_CLOSE_CODES = new Set([1001, 1012])
@@ -31,7 +32,12 @@ export function computeBackoffDelay(attempt: number, random: () => number = Math
   return Math.round(base / 2 + random() * (base / 2))
 }
 
-/** A deploy closed the socket: reconnect at once, the new version is already serving. */
+/** After a deploy: soon, and not in step with every other tab. */
+export function computeUpgradeDelay(random: () => number = Math.random): number {
+  return Math.round(FAST_RECONNECT_MS + random() * FAST_RECONNECT_SPREAD_MS)
+}
+
+/** A deploy closed the socket: the new version is already serving. */
 export function isUpgradeClose(code: number, reason = ''): boolean {
   if (UPGRADE_CLOSE_CODES.has(code)) return true
   const text = reason.toLowerCase()
@@ -167,7 +173,7 @@ class WebSocketClient {
 
   private scheduleReconnect(upgraded: boolean): void {
     if (!this.tenantId) return
-    const delay = upgraded ? FAST_RECONNECT_MS : computeBackoffDelay(++this.attempt)
+    const delay = upgraded ? computeUpgradeDelay() : computeBackoffDelay(++this.attempt)
     useWebSocketStore.getState().setStatus('closed', this.attempt)
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null

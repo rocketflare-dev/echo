@@ -3,7 +3,6 @@ import {
   makeSession,
   makeTenant,
   makeUser,
-  paged,
   renderWithProviders,
   rulesFor,
   stubFetch,
@@ -52,7 +51,7 @@ function show({
   stubFetch({
     '/api/health': { status: 'ok', version: '1.2.3', env: 'production' },
     '/api/messaging/channels': () => ({ items: server.items }),
-    '/api/messaging/mentions': { ...paged([]), unreadCount: 3 },
+    '/api/messaging/mentions/unread': { unreadCount: 3 },
   })
   const view = renderWithProviders(
     <Layout workspace navPanel={drawer => <EchoPanel drawer={drawer} footer="Acme" />}>
@@ -107,7 +106,6 @@ describe('one panel', () => {
     expect(names).toEqual([
       'Home',
       'Mentions3 unread',
-      'Threads',
       'Ask Echo',
       'Browse channels',
       'Create channel',
@@ -126,11 +124,11 @@ describe('one panel', () => {
   })
 
   it('R1 shows Settings and Activity only to those who may open them, and marks the open page', async () => {
-    show({ role: 'member', route: '/threads' })
+    show({ role: 'member', route: '/mentions' })
     await section('Channels')
     expect(nav().queryByRole('link', { name: 'Settings' })).toBeNull()
     expect(nav().queryByRole('link', { name: 'Activity' })).toBeNull()
-    expect(nav().getByRole('link', { current: 'page' })).toHaveTextContent('Threads')
+    expect(nav().getByRole('link', { current: 'page' })).toHaveTextContent('Mentions')
   })
 
   it("R2 names none of the kit's Knowledge, Agents and Search, even to an owner", async () => {

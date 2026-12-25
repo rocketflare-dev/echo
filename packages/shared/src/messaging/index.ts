@@ -6,6 +6,7 @@
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
 import { ASK_ECHO_JOB, askEchoPayloadSchema, ECHO_AGENT, ECHO_PROMPT } from '../at-echo/index'
+import { messageSchema } from '../messages/index'
 
 export const MESSAGING_ID = 'messaging'
 
@@ -17,15 +18,37 @@ export const MESSAGING_CHANNEL_SUBJECT = 'MessagingChannel'
  * or a direct message goes only to the people in it, never to the whole workspace.
  */
 export const MESSAGING_CHANNELS_ENTITY = 'messaging:channels'
+/**
+ * What a nudge of `MESSAGING_CHANNELS_ENTITY` may add when only a number moved, so a tab changes its own
+ * list instead of asking for it: a message arrived, or the person read further. Sent to the channel's
+ * people alone. Without one, everything is read again.
+ *
+ * `message`: the new message itself, for the tabs that have its channel open. In a public channel only: someone
+ * just removed from a private one could still be on the list it is sent to, so there it is asked for.
+ */
+export const channelHintSchema = z.object({
+  arrived: z
+    .object({
+      channelId: z.uuid(),
+      seq: z.number().int(),
+      authorId: z.uuid(),
+      message: messageSchema.optional(),
+    })
+    .optional(),
+  read: z.object({ channelId: z.uuid(), seq: z.number().int() }).optional(),
+})
+export type ChannelHint = z.infer<typeof channelHintSchema>
 /** The loaded pages of messages. Never nudged: a nudge would read every loaded page again. */
 export const MESSAGING_MESSAGES_ENTITY = 'messaging:messages'
 /** One root per channel, so a message moves only the tabs that have its channel open. */
 export const messagingChangesEntity = (channelId: string) => `messaging:changes.${channelId}`
+/** What its nudge may add: the one change is this `rev`, which a tab may have been sent already. */
+export const changesHintSchema = z.object({ rev: z.number().int() })
+/** A longer message is asked for by the tabs that show it, not sent to every member's. */
+export const PUSHED_BODY_MAX = 2000
 
 /** The caller's Mentions list and its badge: nudged only to the people a message reaches. */
 export const MESSAGING_MENTIONS_ENTITY = 'messaging:mentions'
-/** The caller's Threads list: nudged only to the people in a thread. */
-export const MESSAGING_THREADS_ENTITY = 'messaging:threads'
 
 /** Bring one thread's document in the index up to date, or remove it. Safe to run twice. */
 export const INDEX_THREAD_JOB = 'messaging.index-thread'

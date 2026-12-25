@@ -289,6 +289,14 @@ export function ConversationPane({
             }`
           : ''
 
+  // The same object until one of these moves: a new message changes the channel's numbers, and must not
+  // draw every row again.
+  const { id, kind, isMember, canMentionChannel, withEcho } = channel
+  const rowChannel = useMemo(
+    () => ({ id, kind, isMember, canMentionChannel, withEcho }),
+    [id, kind, isMember, canMentionChannel, withEcho]
+  )
+
   const myself = { id: me ?? '', name: user?.name ?? null, avatarUrl: user?.avatarUrl ?? null }
   let previous: { authorId: string | undefined; at: Date } | undefined
 
@@ -296,7 +304,7 @@ export function ConversationPane({
     const mine = message.author?.id === me && channel.isMember
     return (
       <MessageRow
-        channel={channel}
+        channel={rowChannel}
         message={message}
         grouped={grouped}
         isRoot={isRoot}
