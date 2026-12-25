@@ -151,7 +151,8 @@ workspace, so workspaces do not slow each other down.
 
 ## Ownership
 
-**Decision (default):** all rights reserved, as for rocketcrm. The legal name is open.
+**Decision:** the Elastic License 2.0, as for Launch, with Clifton Cunningham as the copyright holder. The repository
+is public. Decided by the owner on 2026-12-25, replacing "all rights reserved".
 
 ## Connections
 

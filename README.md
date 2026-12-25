@@ -146,4 +146,8 @@ audited: [rocketflare.dev/security](https://rocketflare.dev/security/).
 
 ## Licence
 
-[MIT](LICENSE).
+Copyright © 2026 Clifton Cunningham. Echo is source-available under the [Elastic License 2.0](LICENSE). You may use,
+modify and self-host it, including inside your company for commercial work. You may not offer it to others as a hosted or
+managed service.
+
+[Rocketflare](https://rocketflare.dev), which Echo is built on, is [MIT](LICENSES/kit-MIT.txt).

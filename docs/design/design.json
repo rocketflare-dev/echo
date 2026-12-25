@@ -8,8 +8,8 @@
     "tagline": "Everything your team said, and where to find it."
   },
   "owner": {
-    "legalName": null,
-    "licence": "all-rights-reserved"
+    "legalName": "Clifton Cunningham",
+    "licence": "Elastic-2.0"
   },
   "tenancy": {
     "mode": "multi",

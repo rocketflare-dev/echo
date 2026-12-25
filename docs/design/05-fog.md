@@ -2,7 +2,6 @@
 
 | Open question | Who can answer | By stage |
 |---|---|---|
-| The company's legal name, for the licence | the owner | before sign-off, or left open |
 | Echo's return addresses added to the shared Google client, and its consent screen open to outside accounts | the owner | 2 |
 | Is browser push on phones enough, through an installed web page, or is a native app needed? | the owner, after using it | 4 |
 | How long messages are kept, per workspace or for all, and whether a policy needs a limit | the owner, with advice | 3 |
