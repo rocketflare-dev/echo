@@ -20,6 +20,7 @@ import {
   timestamps,
   users,
 } from '@rocketflare/kit-sdk/schema-symbols'
+import type { EchoAsk } from '@rocketflare/shared/echo-tools/index'
 import { sql } from 'drizzle-orm'
 import {
   bigint,
@@ -28,6 +29,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -44,6 +46,7 @@ export const messagingNotifyLevel = pgEnum('messaging_notify_level', ['all', 'me
 
 export const messagingEchoState = pgEnum('messaging_echo_state', [
   'thinking',
+  'asking',
   'answered',
   'failed',
   'limit',
@@ -172,6 +175,15 @@ export const messagingMessages = pgTable(
     echoSourceIds: uuid('echo_source_ids').array(),
     /** On a person's question to Echo: the message of the same thread that it is about. */
     echoAboutId: uuid('echo_about_id'),
+    /**
+     * On a message of Echo's that one person alone may read: them. Everyone else gets a line in place of
+     * `body` (`toMessages`). It refers to nobody by design: a key that cleared it would show the text to all.
+     */
+    privateToUserId: uuid('private_to_user_id'),
+    /** While `asking`: the run that waits, and what it asks, first to last. */
+    echoAsk: jsonb('echo_ask').$type<{ runId: string; asks: EchoAsk[] }>(),
+    /** The connected services an answer used, by name. */
+    echoServices: text('echo_services').array(),
     ...timestamps(),
   },
   table => [
@@ -219,6 +231,15 @@ export const messagingMessages = pgTable(
     check(
       'messaging_messages_echo_whole',
       sql`(${table.echoState} is null) = (${table.echoQuestionId} is null) and (${table.echoState} is null or ${table.authorUserId} is null)`
+    ),
+    check(
+      'messaging_messages_private_echo',
+      sql`${table.echoState} is not null or (${table.privateToUserId} is null and ${table.echoAsk} is null)`
+    ),
+    // An ask is one person's to see and to answer.
+    check(
+      'messaging_messages_ask_private',
+      sql`${table.echoAsk} is null or ${table.privateToUserId} is not null`
     ),
     // What changed since a `rev`.
     index('messaging_messages_rev_idx').on(table.tenantId, table.channelId, table.rev),

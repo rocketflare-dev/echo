@@ -16,11 +16,22 @@ export const authorName = ({
   return author ? (author.name ?? 'Unnamed') : 'Someone who left'
 }
 
+export const ECHO_ASKS = `${ECHO_NAME} needs your approval`
 export const ECHO_WORKING = `${ECHO_NAME} is looking for an answer…`
 
 /** What a screen reader and a list say of one of Echo's messages. */
-export const echoSays = (message: Pick<Message, 'echo' | 'body' | 'mentions'>) =>
-  message.echo?.state === 'thinking' ? ECHO_WORKING : plainText(message.body, message.mentions)
+export function echoSays({ echo, body, mentions }: Pick<Message, 'echo' | 'body' | 'mentions'>) {
+  if (echo?.state === 'thinking') return ECHO_WORKING
+  if (echo?.state === 'asking') return `${ECHO_ASKS}: ${echo.ask?.question ?? ''}`
+  return plainText(body, mentions)
+}
+
+/** "Used Google Calendar and Linear", or nothing. */
+export function usedWords(services: readonly string[] = []): string {
+  if (!services.length) return ''
+  const last = services.at(-1)
+  return `Used ${services.length > 1 ? `${services.slice(0, -1).join(', ')} and ${last}` : last}`
+}
 
 /** Its text, or the names of its files when it has none. */
 export const saidIn = (message: Pick<Message, 'body' | 'mentions' | 'files'>) =>

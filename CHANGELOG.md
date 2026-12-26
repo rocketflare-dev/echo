@@ -3,7 +3,17 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
-## Unreleased
+## 0.13.0 (2026-12-26)
+
+- The row under a message with replies is only the faces and how many there are. Its frame, the time of the last one and the arrow
+  show when the mouse is on it
+- Echo's answers use the message formatting: bold, lists, quotes and code
+- Code in a message has a darker background of its own, so it stands out in a thread too
+- Echo can use the services the workspace has connected (AI tool connections and integrations), as the person asking, in Ask Echo and
+  as @echo anywhere. It knows who asks, what time it is for them, and can look up the workspace's people by name
+- Where others read, an answer that used one is shown to the person who asked and nobody else. Everyone else sees "Replied privately"
+- A tool that needs approval shows what it would do, with Approve and Cancel, to the person who asked alone
+- Version 0.3.0 of the Android app has all of this. Older ones must be updated: they cannot read every message sent from now on
 
 ## 0.12.0 (2026-12-26)
 

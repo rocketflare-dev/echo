@@ -1,0 +1,128 @@
+/**
+ * Asking the person before a tool that needs approval runs (`@rocketflare/shared/echo-tools`). The run
+ * stops, its reply in the thread shows what it would do to the asker alone, and their answer resumes it.
+ * The kit holds the question itself (`agent_run_interrupts`), found by the run and the tool call's id.
+ */
+import type { InterruptRequest } from '@rocketflare/kit-sdk/ai'
+import { allTables, transaction } from '@rocketflare/kit-sdk/db'
+import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { AnswerAsk, EchoAsk } from '@rocketflare/shared/echo-tools/index'
+import type { Message } from '@rocketflare/shared/messages/index'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { messagingChannels, messagingMessages } from '../../db/schema'
+import { readableChannel } from '../access'
+import { toMessage } from '../extras'
+import { nudgeMessages } from '../nudges'
+import { type Db, findMessage, inChannel, lockChannel, takeNext } from '../store'
+import { nudgeFromRun, type ReplyContext, readableQuestion } from './reply'
+
+const m = messagingMessages
+const VALUE_MAX = 500
+const DETAILS_MAX = 20
+
+const shown = (value: unknown) =>
+  (typeof value === 'string' ? value : (JSON.stringify(value) ?? '')).slice(0, VALUE_MAX)
+
+export function askOf({ key, spec }: InterruptRequest): EchoAsk {
+  const input = 'tool' in spec && spec.tool ? spec.tool.input : null
+  const entries = input && typeof input === 'object' ? Object.entries(input) : []
+  return {
+    id: key,
+    question: spec.message ?? 'May Echo do this?',
+    details: entries.slice(0, DETAILS_MAX).map(([name, value]) => ({ name, value: shown(value) })),
+  }
+}
+
+/** The reply now asks. Nothing is written once it has ended or been deleted. */
+export async function showAsk(
+  ctx: ReplyContext,
+  channelId: string,
+  questionId: string,
+  runId: string,
+  requests: InterruptRequest[]
+): Promise<void> {
+  const { tenantId } = ctx
+  const channel = await transaction(ctx.db, async tx => {
+    const [found] = await tx
+      .select({ id: messagingChannels.id, kind: messagingChannels.kind })
+      .from(messagingChannels)
+      .where(and(eq(messagingChannels.tenantId, tenantId), eq(messagingChannels.id, channelId)))
+      .for('no key update')
+    const question = found && (await readableQuestion(tx, tenantId, found, questionId))
+    if (!question) return null
+    const waiting = and(
+      inChannel(tenantId, channelId),
+      eq(m.echoQuestionId, questionId),
+      inArray(m.echoState, ['thinking', 'asking']),
+      isNull(m.deletedAt)
+    )
+    const [reply] = await tx.select({ id: m.id }).from(m).where(waiting)
+    if (!reply) return null
+    const [next] = await tx
+      .update(messagingChannels)
+      .set({ lastRev: sql`${messagingChannels.lastRev} + 1` })
+      .where(and(eq(messagingChannels.tenantId, tenantId), eq(messagingChannels.id, channelId)))
+      .returning({ rev: messagingChannels.lastRev })
+    if (!next) return null
+    const asks = requests.map(askOf)
+    await tx
+      .update(m)
+      .set({
+        echoState: 'asking',
+        echoAsk: { runId, asks },
+        privateToUserId: question.askerId,
+        rev: next.rev,
+      })
+      .where(waiting)
+    return found
+  })
+  if (channel) await nudgeFromRun(ctx, channel)
+}
+
+async function interruptId(db: Db, tenantId: string, runId: string, key: string) {
+  const { agentRunInterrupts: asked } = allTables(db)
+  const [row] = await db
+    .select({ id: asked.id, status: asked.status })
+    .from(asked)
+    .where(and(eq(asked.tenantId, tenantId), eq(asked.runId, runId), eq(asked.key, key)))
+  return row
+}
+
+export async function answerAsk(ctx: RequestCtx, { askId, approve }: AnswerAsk): Promise<Message> {
+  const channelId = ctx.uuid('id')
+  await readableChannel(ctx, channelId)
+  const messageId = ctx.uuid('messageId')
+  const { message } = await findMessage(ctx.db, ctx, channelId, messageId)
+  // Its person's alone: to anyone else, owners included, there is no ask here.
+  if (message.privateToUserId !== ctx.userId) ctx.notFound('Message not found')
+  const over = () => ctx.conflict('This is no longer waiting for an answer', 'ask_over')
+  const { echoAsk } = message
+  if (message.echoState !== 'asking' || !echoAsk?.asks.some(ask => ask.id === askId)) over()
+  const { runId } = echoAsk as NonNullable<typeof echoAsk>
+  const asked = await interruptId(ctx.db, ctx.tenantId, runId, askId)
+  if (asked?.status !== 'pending') over()
+
+  await ctx.answerAgentRun(runId, {
+    interruptId: (asked as NonNullable<typeof asked>).id,
+    status: approve ? 'resolved' : 'cancelled',
+  })
+  const channel = await transaction(ctx.db, async tx => {
+    const locked = await lockChannel(tx, ctx, channelId)
+    const now = (await findMessage(tx, ctx, channelId, messageId)).message
+    // The run may already have answered, or asked something else.
+    if (now.echoState !== 'asking' || !now.echoAsk?.asks.some(ask => ask.id === askId)) return null
+    const asks = now.echoAsk.asks.filter(ask => ask.id !== askId)
+    const { rev } = await takeNext(tx, ctx, channelId)
+    await tx
+      .update(m)
+      .set(
+        asks.length
+          ? { rev, echoAsk: { runId, asks } }
+          : { rev, echoState: 'thinking', echoAsk: null }
+      )
+      .where(and(inChannel(ctx.tenantId, channelId), eq(m.id, messageId)))
+    return locked
+  })
+  if (channel) await nudgeMessages(ctx, channel)
+  return toMessage(ctx.db, ctx, await findMessage(ctx.db, ctx, channelId, messageId))
+}

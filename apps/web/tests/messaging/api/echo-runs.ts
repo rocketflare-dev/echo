@@ -80,12 +80,16 @@ export function echoRuns(db: ReturnType<typeof setupTestDatabase>) {
     /** Between the run's end and what hears of it. */
     beforeHeard?: () => Promise<unknown>,
     /** While the model is first answering. */
-    whileThinking?: () => Promise<unknown>
+    whileThinking?: () => Promise<unknown>,
+    /** While the run waits for a person's approval. */
+    whileAsking?: () => Promise<unknown>
   ) {
     const calls = scriptPlatformChat(env, script)
     if (whileThinking) during(env, whileThinking)
     for (const run of (await runsOf(tenantId)).filter(r => r.status === 'queued')) {
-      const { step } = createFakeWorkflowStep()
+      const { step } = createFakeWorkflowStep({
+        ...(whileAsking && { onWait: async () => (await whileAsking()) ?? {} }),
+      })
       await new AgentRunWorkflow(createExecutionContext(), env).run(
         {
           payload: { runId: run.id, tenantId },

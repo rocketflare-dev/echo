@@ -22,6 +22,7 @@
 import { z } from 'zod'
 import { aboutSchema } from '../ask-about/index'
 import { echoReplySchema } from '../at-echo/index'
+import { timeZoneSchema } from '../echo-tools/index'
 import { MESSAGE_FILES_MAX, messageFileSchema } from '../files/index'
 import { reactionSchema } from '../reactions/index'
 
@@ -145,6 +146,8 @@ export const sendMessageSchema = z
     rootId: z.uuid().optional(),
     /** The message in this thread that a question to Echo is about (`../ask-about`). */
     aboutId: z.uuid().optional(),
+    /** Where the sender is, for a question to Echo that names a day or a time. */
+    timeZone: timeZoneSchema.optional(),
     /** The caller's own confirmed uploads to this channel, not yet in a message. */
     fileIds: z
       .array(z.uuid())

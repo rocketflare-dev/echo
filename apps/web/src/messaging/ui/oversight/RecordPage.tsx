@@ -59,7 +59,7 @@ function Row({
       {before.map((body, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: earlier texts only ever grow at the end
         <Note key={i}>
-          Before it was changed: <MessageText plain body={body} mentions={message.mentions} />
+          Before it was changed: <MessageText body={body} mentions={message.mentions} />
         </Note>
       ))}
     </>

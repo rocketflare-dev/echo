@@ -42,7 +42,8 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 - The members list has each person's picture, a Groups column only when someone has a group, and icon actions
   named for the person. In a narrow panel each person is a stacked block, never a table scrolling sideways.
 - Several pictures in a message are one row at one height, which scrolls sideways. One alone keeps its shape.
-- A message with replies has a framed row below it: up to three faces, the count, when the last came, an arrow.
+- A message with replies has a quiet row below it: up to three faces, the count, and "New". With a mouse on it or the focus
+  in it, it also has a frame, when the last came and an arrow. The Android app has the quiet row alone.
 - A message's buttons are hidden until it is hovered, reached by keyboard or, on a touch screen, tapped. A click shows and
   keeps nothing. They lie over its top edge and take no room.
 - A message is changed in the message box, never where it stands, where it is highlighted. The draft that was there comes back.

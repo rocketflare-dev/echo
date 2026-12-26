@@ -414,7 +414,7 @@ describe('a reply never stays thinking', () => {
     expect((await stateOf(w))[0]).toBe('thinking')
     await db
       .update(messagingMessages)
-      .set({ createdAt: new Date(Date.now() - 3_600_000) })
+      .set({ updatedAt: new Date(Date.now() - 3_600_000) })
       .where(eq(messagingMessages.echoQuestionId, w.question.id))
     await sweep()
     expect(await stateOf(w)).toEqual(['failed', ECHO_SAYS.failed])

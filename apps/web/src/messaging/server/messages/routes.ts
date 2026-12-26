@@ -1,5 +1,6 @@
 /** `/api/messaging`, the messages half: the paths in `@rocketflare/shared/messages/index`. */
 import { createRouter, type RequestCtx, requestCtx, validate } from '@rocketflare/kit-sdk/http'
+import { type AnswerAsk, answerAskSchema } from '@rocketflare/shared/echo-tools/index'
 import {
   type EditMessage,
   editMessageSchema,
@@ -13,6 +14,7 @@ import {
   sendMessageSchema,
 } from '@rocketflare/shared/messages/index'
 import { type Typing, typingSchema } from '@rocketflare/shared/typing/index'
+import { answerAsk } from '../echo/ask-person'
 import { sayTyping } from '../typing'
 import {
   deleteMessage,
@@ -58,6 +60,15 @@ messagesRouter.delete('/channels/:id/messages/:messageId', async c => {
   const ctx: RequestCtx = requestCtx(c)
   return c.json(await deleteMessage(ctx))
 })
+
+messagesRouter.post(
+  '/channels/:id/messages/:messageId/answer',
+  validate('json', answerAskSchema),
+  async c => {
+    const ctx: RequestCtx = requestCtx(c)
+    return c.json(await answerAsk(ctx, ctx.valid<AnswerAsk>('json')))
+  }
+)
 
 messagesRouter.post('/channels/:id/read', validate('json', markReadSchema), async c => {
   const ctx: RequestCtx = requestCtx(c)

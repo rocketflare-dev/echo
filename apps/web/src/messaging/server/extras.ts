@@ -6,6 +6,7 @@
 import { rows } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
+import { type PrivateTo, privateLine } from '@rocketflare/shared/echo-tools/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { REACTION_NAMES_MAX, type Reaction } from '@rocketflare/shared/reactions/index'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
@@ -164,15 +165,63 @@ async function sourcesOf(db: Db, ctx: RequestCtx, ids: string[]) {
   return byId
 }
 
+/** Whose private messages these are, by message. A person who has left keeps theirs, unnamed. */
+async function privatesOf(db: Db, ctx: RequestCtx, found: Found[]) {
+  const whose = found.flatMap(({ message: { id, privateToUserId } }) =>
+    privateToUserId ? [{ id, userId: privateToUserId }] : []
+  )
+  const names = await namesOf(db, ctx, [...new Set(whose.map(one => one.userId))])
+  return new Map(
+    whose.map(({ id, userId }) => [
+      id,
+      { mine: userId === ctx.userId, name: names.get(userId)?.name ?? null },
+    ])
+  )
+}
+
+/**
+ * Echo's message as this reader gets it. The one place that decides who gets a private message's text:
+ * for anyone but its person there is a line in its place, and nothing of where it came from.
+ */
+function echoOf(
+  { message }: Found,
+  privateTo: PrivateTo | undefined,
+  sources: Map<string, Source>
+): { body: string; echo: Message['echo'] } {
+  const { echoState: state, body, deletedAt } = message
+  if (!state) return { body, echo: null }
+  if (privateTo && !privateTo.mine && !deletedAt)
+    return state === 'thinking'
+      ? { body: '', echo: { state, sources: [] } }
+      : { body: privateLine(privateTo.name), echo: { state: 'answered', sources: [], privateTo } }
+  const ask = message.echoAsk?.asks[0]
+  return {
+    body,
+    echo: {
+      state,
+      sources: (message.echoSourceIds ?? []).flatMap(id => sources.get(id) ?? []),
+      ...(privateTo && { privateTo }),
+      ...(message.echoServices?.length && { services: message.echoServices }),
+      ...(state === 'asking' && ask && { ask }),
+    },
+  }
+}
+
 export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promise<Message[]> {
   if (!found.length) return []
   const mentioned = found.map(({ message }) => mentionsIn(message.body).people)
   const threads = found.flatMap(f => (f.message.lastReplySeq > 0 ? [f.message] : []))
-  const cited = [...new Set(found.flatMap(f => f.message.echoSourceIds ?? []))]
+  const cited = [
+    ...new Set(
+      found.flatMap(({ message: m }) =>
+        !m.privateToUserId || m.privateToUserId === ctx.userId ? (m.echoSourceIds ?? []) : []
+      )
+    ),
+  ]
   const asked = found.flatMap(f =>
     f.message.echoAboutId && !f.message.deletedAt ? [f.message.echoAboutId] : []
   )
-  const [reactions, names, reads, files, faces, sources, abouts] = await Promise.all([
+  const [reactions, names, reads, files, faces, sources, abouts, privates] = await Promise.all([
     reactionsOf(
       db,
       ctx,
@@ -192,6 +241,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
     repliersOf(db, ctx, threads),
     sourcesOf(db, ctx, cited),
     aboutsOf(db, ctx, [...new Set(asked)]),
+    privatesOf(db, ctx, found),
   ])
   return found.map(({ message, author }, i) => {
     const read = reads.get(message.id)
@@ -204,14 +254,8 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
       seq: message.seq,
       rev: message.rev,
       author,
-      echo: message.echoState
-        ? {
-            state: message.echoState,
-            sources: (message.echoSourceIds ?? []).flatMap(id => sources.get(id) ?? []),
-          }
-        : null,
+      ...echoOf({ message, author }, privates.get(message.id), sources),
       ...(about && { about }),
-      body: message.body,
       createdAt: message.createdAt,
       editedAt: message.editedAt,
       deletedAt: message.deletedAt,

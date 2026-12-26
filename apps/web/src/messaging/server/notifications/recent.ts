@@ -92,6 +92,7 @@ export async function recentNotifications(
         sql`${saidAt} > now() - make_interval(secs => ${WINDOW_SECONDS})`,
         isNull(m.deletedAt),
         or(isNull(m.echoState), eq(m.echoState, 'answered')),
+        or(isNull(m.privateToUserId), eq(m.privateToUserId, userId)),
         sql`${m.authorUserId} is distinct from ${userId}`,
         // Not read yet, on any device.
         sql`case when ${m.rootId} is null then ${member.lastReadSeq}

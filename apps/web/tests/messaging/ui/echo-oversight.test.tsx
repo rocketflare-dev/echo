@@ -106,7 +106,7 @@ it('R1: it looks as their own does: formatted, a thread beside it, oldest at the
   const list = await screen.findByRole('list', { name: 'Messages' })
   expect(list).toHaveTextContent(/spare key\?.*Asked before owners could read it.*Files only/)
   expect(within(list).getByText('spare').tagName).toBe('STRONG')
-  expect(list).toHaveTextContent('Before it was changed: Where is the *key*?')
+  expect(list).toHaveTextContent('Before it was changed: Where is the key?')
   await user.click(within(list).getByRole('button', { name: /1 reply/ }))
   const thread = await screen.findByRole('complementary', { name: 'Thread' })
   expect(within(thread).getByRole('list', { name: 'Replies' })).toHaveTextContent(

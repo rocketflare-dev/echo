@@ -15,5 +15,5 @@ export const identity: { name: string; scheme: string; verifiedOrigins?: string[
    * The version of Echo's own routes and live events, as the native screens use them: `contract.ts` and
    * `docs/app/mobile.md`. It is not the version the stores show.
    */
-  api: '1.1.0',
+  api: '2.0.0',
 }

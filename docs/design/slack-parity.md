@@ -20,6 +20,8 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 | A rich message box on web and desktop: bold, italic, strikethrough, code, lists, quotes, `:emoji:`, @mentions as chips | 0.12.0 |
 | The same message box, and all of the above, in the Android app. Channel settings stay on the web | 0.12.0, app 0.2.0 |
 | Owners can read Ask Echo, for a family's workspace: off by default, and members are told | 0.12.0 |
+| Echo's answers with formatting | next release |
+| Echo using connected services, with replies only the asker sees and an Approve button | next release |
 
 ## Next
 
@@ -31,7 +33,6 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 
 | What | Notes |
 |---|---|
-| Echo's answers with formatting | shown as plain words today |
 | Lists inside lists | a message has one level |
 | Links with words of their own | `[words](address)` or Slack's paste-over-a-selection |
 | Previews of links | the server would fetch the page, so it needs care |

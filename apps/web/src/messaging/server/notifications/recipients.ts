@@ -85,7 +85,9 @@ export async function recipientDevices(
         eq(m.tenantId, d.tenantId),
         eq(m.channelId, channelId),
         eq(m.id, messageId),
-        isNull(m.deletedAt)
+        isNull(m.deletedAt),
+        // A private message is news to its person alone.
+        or(isNull(m.privateToUserId), eq(m.privateToUserId, d.userId))
       )
     )
     .innerJoin(

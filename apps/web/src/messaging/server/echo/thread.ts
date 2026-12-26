@@ -26,6 +26,7 @@ const columns = {
   body: messagingMessages.body,
   echoAboutId: messagingMessages.echoAboutId,
   echoState: messagingMessages.echoState,
+  privateToUserId: messagingMessages.privateToUserId,
   author: users.name,
   dmKey: messagingChannels.dmKey,
   echoContext: messagingChannels.echoContext,
@@ -59,7 +60,9 @@ export async function readQuestion(
   const said = and(
     inChannel,
     ne(messagingMessages.id, messageId),
-    or(isNull(messagingMessages.echoState), eq(messagingMessages.echoState, 'answered'))
+    or(isNull(messagingMessages.echoState), eq(messagingMessages.echoState, 'answered')),
+    // Somebody else's private answer is not the asker's to have read out.
+    or(isNull(messagingMessages.privateToUserId), eq(messagingMessages.privateToUserId, userId))
   )
   const aboutId = await aboutIdOf(db, tenantId, { ...question, channelId, userId })
   const [root, replies, [about]] = await Promise.all([
@@ -88,6 +91,8 @@ export async function readQuestion(
     channelContext: question.echoContext,
     /** What a follow-up is about: the thread's first message. Null where the question is it. */
     first: question.rootId && root[0] ? asText(root[0].body) : null,
+    /** Some of what is given here is the asker's alone, so the answer to it is too. */
+    private: [...rows, ...(about ? [about] : [])].some(row => row.privateToUserId !== null),
     /** The one message it was asked about, while that is still there. */
     about: about ? asRead(about) : null,
     thread: rows.map(asRead),

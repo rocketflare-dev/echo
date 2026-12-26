@@ -7,25 +7,10 @@ import {
   mentionOf,
   parseMessage,
 } from '@rocketflare/shared/messages/format'
-import { splitLinks } from '@rocketflare/shared/messages/links'
 
 export type Piece = { kind: 'words'; lines: Inline[][] } | Exclude<Block, { kind: 'line' }>
 
-/** `plain`: any marks are shown as they are, as in Echo's answers. */
-export function piecesOf(body: string, plain = false): Piece[] {
-  if (plain)
-    return [
-      {
-        kind: 'words',
-        lines: [
-          splitMentions(body).flatMap((part): Inline[] =>
-            part.kind === 'text'
-              ? splitLinks(part.text).map(one => ({ kind: 'text', ...one, marks: [] }))
-              : [{ ...part, marks: [] }]
-          ),
-        ],
-      },
-    ]
+export function piecesOf(body: string): Piece[] {
   const pieces: Piece[] = []
   for (const block of parseMessage(body)) {
     const last = pieces.at(-1)

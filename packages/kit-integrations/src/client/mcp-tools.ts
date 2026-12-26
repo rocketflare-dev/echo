@@ -190,6 +190,8 @@ function connectTool(
     sideEffects: false,
     surfaces: ['chat', 'agents'],
     remoteMcp: { serverId: server.id, slug: server.slug },
+    // App edit (Echo).
+    service: server.title,
     cards(result) {
       return isNotConnected(result)
         ? [
@@ -255,6 +257,8 @@ function remoteTool(
         }),
     surfaces,
     remoteMcp: { serverId: server.id, slug: server.slug },
+    // App edit (Echo).
+    service: server.title,
     mcp: { annotations: { openWorldHint: true } },
     cards(result) {
       return isNotConnected(result)

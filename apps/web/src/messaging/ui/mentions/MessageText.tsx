@@ -10,7 +10,6 @@ import {
   parseMessage,
 } from '@rocketflare/shared/messages/format'
 import { Fragment, type ReactNode } from 'react'
-import { splitLinks } from '../messages/links'
 import { PersonButton } from '../people/PersonButton'
 
 const TAG: Record<Mark, 'strong' | 'em' | 's' | 'code'> = {
@@ -20,34 +19,19 @@ const TAG: Record<Mark, 'strong' | 'em' | 's' | 'code'> = {
   code: 'code',
 }
 
-/** Words without formatting, still with their mentions and addresses. */
-const unformatted = (body: string): Block[] => [
-  {
-    kind: 'line',
-    content: splitMentions(body).flatMap((part): Inline[] =>
-      part.kind === 'text'
-        ? splitLinks(part.text).map(one => ({ kind: 'text', ...one, marks: [] }))
-        : [{ ...part, marks: [] }]
-    ),
-  },
-]
-
 /**
  * A message as it was formatted, each mention a chip; mine and `@channel` stand out. `links` makes web
  * addresses open in a new tab and a mention open the person's profile: leave it out where the text is
- * already inside a link, and lists and quotes stay lines of text there. `plain`: any marks are shown as
- * they are. Goes in an element that keeps line breaks.
+ * already inside a link, and lists and quotes stay lines of text there. Goes in an element that keeps line breaks.
  */
 export function MessageText({
   body,
   mentions,
   links = false,
-  plain = false,
 }: {
   body: string
   mentions: readonly Named[]
   links?: boolean
-  plain?: boolean
 }) {
   const { user } = useAuth()
   const label = labelOf(mentions)
@@ -131,7 +115,7 @@ export function MessageText({
     }
   }
 
-  const blocks = plain ? unformatted(body) : parseMessage(body)
+  const blocks = parseMessage(body)
   if (!links) return lines(blocks.map(flat))
   // A line break only between two lines: a list or a quote makes its own.
   return blocks.map((block, i) => (

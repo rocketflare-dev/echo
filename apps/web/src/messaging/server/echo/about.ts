@@ -35,6 +35,9 @@ export async function isInThread(
   return Boolean(found)
 }
 
+/** In place of the words of a private message of somebody else's. */
+const PRIVATE_ELSEWHERE = 'A private reply'
+
 /** The questions about this message are to be read again: it changed, and they show its words. */
 export async function touchQuestionsAbout(
   tx: Db,
@@ -64,6 +67,7 @@ export async function aboutsOf(
       body: m.body,
       deletedAt: m.deletedAt,
       echo: m.echoState,
+      privateTo: m.privateToUserId,
       author: { name: users.name },
     })
     .from(m)
@@ -75,14 +79,17 @@ export async function aboutsOf(
     found.map(row => row.body)
   )
   return new Map(
-    found.map(({ id, rootId, seq, body, deletedAt, echo, author }) => [
+    found.map(({ id, rootId, seq, body, deletedAt, echo, author, privateTo }) => [
       id,
       {
         id,
         rootId,
         seq,
         author: authorName({ author, echo: echo ? {} : null }),
-        text: asText(body).slice(0, ABOUT_TEXT_MAX),
+        text:
+          privateTo && privateTo !== ctx.userId
+            ? PRIVATE_ELSEWHERE
+            : asText(body).slice(0, ABOUT_TEXT_MAX),
         deleted: deletedAt !== null,
       },
     ])

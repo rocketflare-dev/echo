@@ -78,7 +78,7 @@ const fileSchema: z.ZodType<MessageFile> = messageFileSchema.extend({
 const namedSchema = z.object({ id: z.uuid(), name: wordOr(null) })
 const { echo: echoSchema } = messageSchema.shape
 const sourceSchema = echoSchema.unwrap().shape.sources.element
-const stateSchema = echoSchema.unwrap().shape.state
+const { state: stateSchema, privateTo, services, ask: askSchema } = echoSchema.unwrap().shape
 
 function authorOf(author: unknown): Message['author'] {
   if (!isObject(author)) return null
@@ -122,10 +122,16 @@ export function readMessage(raw: unknown): ReadMessage | null {
   const files = deletedAt ? [] : some(fileSchema, got.files)
   const state = isObject(got.echo) ? stateSchema.safeParse(got.echo.state).data : undefined
   const echo = isObject(got.echo)
-    ? { state: state ?? ('answered' as const), sources: some(sourceSchema, got.echo.sources) }
+    ? {
+        state: state ?? ('answered' as const),
+        sources: some(sourceSchema, got.echo.sources),
+        privateTo: privateTo.safeParse(got.echo.privateTo).data,
+        services: services.safeParse(got.echo.services).data,
+        ask: askSchema.safeParse(got.echo.ask).data,
+      }
     : null
   const body = typeof got.body === 'string' ? got.body : ''
-  const seen = body.trim() !== '' || files.length > 0 || state === 'thinking'
+  const seen = body.trim() !== '' || files.length > 0 || state === 'thinking' || Boolean(echo?.ask)
   // What an older server does not send at all is not missing.
   const lost =
     (got.body !== undefined && typeof got.body !== 'string') ||

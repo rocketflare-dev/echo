@@ -153,6 +153,7 @@ async function post(client: QueryClient, channelId: string, rootId: string | nul
         body,
         ...(rootId && { rootId }),
         ...(about && { aboutId: about.id }),
+        timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
         ...(fileIds?.length ? { fileIds } : {}),
       },
       // It is marked "Not sent" where it stands.

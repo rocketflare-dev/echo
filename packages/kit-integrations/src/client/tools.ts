@@ -253,6 +253,8 @@ function wrap(
   const base: Tool = {
     ...tool,
     name,
+    // App edit (Echo).
+    service: definition.title,
     ...(tool.egress && !tool.egressAccepted && !tool.egressGuard
       ? { egressAccepted: `the organisation connected ${definition.title}` }
       : {}),

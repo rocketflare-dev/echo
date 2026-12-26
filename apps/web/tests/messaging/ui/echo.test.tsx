@@ -223,3 +223,74 @@ describe("Echo's messages", () => {
     expect(within(list).getByText('Echo is looking for an answer…')).toBeInTheDocument()
   })
 })
+
+it('formats an answer as any message', async () => {
+  openThread([echoed(1, 'answered', { body: '*Friday* it is:\n- one\n- two' })])
+  const aside = await thread()
+  expect((await within(aside).findByText('Friday')).tagName).toBe('STRONG')
+  expect(within(aside).getByText('two').closest('li')?.parentElement?.tagName).toBe('UL')
+})
+
+describe('an answer from a connected service', () => {
+  const ASK = {
+    id: 'call-1',
+    question: 'Create an event on Team Calendar?',
+    details: [{ name: 'title', value: 'Catch up' }],
+  }
+  const answerPath = `${BASE}/messages/${reply(1).id}/answer`
+
+  it('says only the asker sees it, and what it used', async () => {
+    openThread([
+      echoed(1, 'answered', {
+        echo: {
+          state: 'answered',
+          sources: [],
+          privateTo: { mine: true, name: 'Ann' },
+          services: ['Team Calendar', 'Linear'],
+        },
+      }),
+    ])
+    const aside = await thread()
+    expect(await within(aside).findByText('Only you can see this')).toBeInTheDocument()
+    expect(within(aside).getByText('Used Team Calendar and Linear')).toBeInTheDocument()
+  })
+
+  it('claims no such thing to anyone else', async () => {
+    openThread([
+      echoed(1, 'answered', {
+        body: 'Replied privately to Ann.',
+        echo: { state: 'answered', sources: [], privateTo: { mine: false, name: 'Ann' } },
+      }),
+    ])
+    const aside = await thread()
+    expect(await within(aside).findByText('Replied privately to Ann.')).toBeInTheDocument()
+    expect(within(aside).queryByText('Only you can see this')).toBeNull()
+  })
+
+  it.each([
+    ['Approve', true],
+    ['Cancel', false],
+  ])('shows what it would do, and %s answers it', async (name, approve) => {
+    const asking = echoed(1, 'asking', {
+      body: '',
+      echo: { state: 'asking', sources: [], privateTo: { mine: true, name: 'Ann' }, ask: ASK },
+    })
+    const { sent } = show({
+      route: `/channels/${CHANNEL}?thread=${uuid(1)}`,
+      items: [rootWith(1)],
+      replies: [asking],
+      routes: {
+        [`POST ${answerPath}`]: () => jsonResponse(echoed(1, 'thinking', { rev: asking.rev + 1 })),
+      },
+    })
+    const card = await screen.findByRole('region', { name: 'Echo needs your approval' })
+    expect(card).toHaveTextContent('Create an event on Team Calendar?')
+    expect(card).toHaveTextContent('Catch up')
+    fireEvent.click(within(card).getByRole('button', { name }))
+    await waitFor(() => expect(sent('POST', answerPath)).toHaveLength(1))
+    expect(body(sent('POST', answerPath)[0]?.[1])).toEqual({ askId: 'call-1', approve })
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Echo needs your approval' })).toBeNull()
+    )
+  })
+})

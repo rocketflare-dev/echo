@@ -16,14 +16,13 @@ export const MENTION = {
   /** It calls the reader. */
   me: { backgroundColor: '#5e6b13', color: '#fbfcfa' },
 } as const
-/** Code, in a line and by itself: `--thread-surface` there. */
+/** Code, in a line and by itself: `--code-surface` there. */
 export const CODE = {
-  inline: { fontFamily: 'monospace', fontSize: 14.5, backgroundColor: '#ebeee0' },
-  block: { marginVertical: 4, borderWidth: 1, borderRadius: 8, backgroundColor: '#f0f3e6' },
+  inline: { fontFamily: 'monospace', fontSize: 14.5, backgroundColor: '#dce1ce' },
+  block: { marginVertical: 4, borderWidth: 1, borderRadius: 8, backgroundColor: '#dce1ce' },
   text: { fontFamily: 'monospace', fontSize: 14, lineHeight: 20 },
 } as const
 export const TARGET = '#e1eac1'
-export const THREAD = '#f0f3e6'
 
 /** Behind the initials of someone without a photo: `personColour` says which, `--person-N` there. */
 export const PERSON = [

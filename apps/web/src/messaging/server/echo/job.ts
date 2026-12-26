@@ -22,9 +22,9 @@ export function refusal(err: unknown): Outcome {
 }
 
 /** One run a message, in its own slot: a second question in a thread never gets the first's run. */
-const runOf = (channelId: string, messageId: string) => ({
+const runOf = (channelId: string, messageId: string, timeZone?: string) => ({
   agentKey: ECHO_AGENT as typeof ECHO_AGENT,
-  input: { channelId, messageId },
+  input: { channelId, messageId, ...(timeZone && { timeZone }) },
   concurrencyKey: messageId,
 })
 
@@ -32,11 +32,12 @@ const runOf = (channelId: string, messageId: string) => ({
 export async function startEcho(
   ctx: RequestCtx,
   channelId: string,
-  messageId: string
+  messageId: string,
+  timeZone?: string
 ): Promise<void> {
   try {
     await ctx.startAgentRun({
-      ...runOf(channelId, messageId),
+      ...runOf(channelId, messageId, timeZone),
       idempotencyKey: `echo:${messageId}`,
     })
   } catch (err) {
@@ -44,7 +45,10 @@ export async function startEcho(
     const outcome = refusal(err)
     if (outcome.kind !== 'failed') return void (await endReply(ctx, channelId, messageId, outcome))
     try {
-      await ctx.enqueue({ type: ASK_ECHO_JOB, payload: { channelId, messageId } })
+      await ctx.enqueue({
+        type: ASK_ECHO_JOB,
+        payload: { channelId, messageId, ...(timeZone && { timeZone }) },
+      })
     } catch (queueErr) {
       ctx.logger.warn({ err: queueErr, messageId }, 'messaging: @echo could not be queued')
       await endReply(ctx, channelId, messageId, { kind: 'failed' })
@@ -54,7 +58,7 @@ export async function startEcho(
 
 export const handleAskEcho: JobHandler<typeof ASK_ECHO_JOB> = async (job, raw) => {
   const base = jobCtx(raw)
-  const { channelId, messageId } = job.payload
+  const { channelId, messageId, timeZone } = job.payload
   // A person's stamp names the workspace; an API key's send may not, so the channel says.
   const stamped = job.actor?.kind === 'person' ? job.actor.tenantId : null
   const [found] = stamped
@@ -94,7 +98,7 @@ export const handleAskEcho: JobHandler<typeof ASK_ECHO_JOB> = async (job, raw) =
   try {
     await base.startAgentRun({
       tenantId,
-      ...runOf(channelId, messageId),
+      ...runOf(channelId, messageId, timeZone),
       triggeredBy: question.askerId,
       // As the send's start is stored (`ctx.startAgentRun` keys it to the person).
       idempotencyKey: `user:${question.askerId}:echo:${messageId}`,

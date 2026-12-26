@@ -603,6 +603,13 @@
       "when": 1798310658359,
       "tag": "0085_echo-oversight-notice",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798313930093,
+      "tag": "0086_echo-tools",
+      "breakpoints": true
     }
   ]
 }
