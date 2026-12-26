@@ -1,7 +1,7 @@
 /**
  * A message as the API answers it: its thread, reactions, files and mentioned names added. At
- * most six queries, run together, however many messages there are: one for what no message has (a mention, a
- * thread, a source) is not sent.
+ * most eight queries, however many messages there are: one for what no message has (a mention, a
+ * thread, a source, a message asked about) is not sent.
  */
 import { rows } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
@@ -16,6 +16,7 @@ import {
   messagingThreadMembers,
 } from '../db/schema'
 import { belongsToWorkspace } from './access'
+import { aboutsOf } from './echo/about'
 import { filesOf } from './files/service'
 import { mentionsIn } from './mentions/parse'
 import { readableBy } from './search/readable'
@@ -52,7 +53,7 @@ async function reactionsOf(db: Db, ctx: RequestCtx, messageIds: string[]) {
 }
 
 /** Names of this workspace's members only: an id from elsewhere stays an id. */
-async function namesOf(db: Db, ctx: RequestCtx, userIds: string[]) {
+export async function namesOf(db: Db, ctx: RequestCtx, userIds: string[]) {
   if (!userIds.length) return new Map<string, { id: string; name: string | null }>()
   const rows = await db
     .select({ id: users.id, name: users.name })
@@ -83,35 +84,50 @@ async function threadReads(db: Db, ctx: RequestCtx, rootIds: string[]) {
 const FACES = 3
 export const FACES_FROM_REPLIES = 10
 
-/** Who replied last in each of these threads. A long thread costs what a short one does. */
+interface Faces {
+  repliers: NonNullable<Message['author']>[]
+  /** How many of them replied after Echo, when it is among the last to reply. */
+  echoAt?: number
+}
+
+/** Who replied last in each of these threads, Echo included. A long thread costs what a short one does. */
 async function repliersOf(db: Db, ctx: RequestCtx, roots: { id: string; channelId: string }[]) {
-  type Person = NonNullable<Message['author']>
-  const byRoot = new Map<string, Person[]>()
+  const byRoot = new Map<string, Faces>()
   if (!roots.length) return byRoot
   const m = messagingMessages
   const wanted = sql.join(
     roots.map(root => sql`(${root.id}::uuid, ${root.channelId}::uuid)`),
     sql`, `
   )
-  const found = rows<{ rootId: string; id: string; name: string | null; avatarUrl: string | null }>(
+  const found = rows<{
+    rootId: string
+    /** `null`: Echo. */
+    id: string | null
+    name: string | null
+    avatarUrl: string | null
+  }>(
     await db.execute(sql`
       select o.id as "rootId", u.id, u.name, u.avatar_url as "avatarUrl"
       from (values ${wanted}) as o(id, channel_id)
       cross join lateral (
-        select ${m.authorUserId} as author, ${m.seq} as seq, ${m.deletedAt} as deleted_at
+        select ${m.authorUserId} as author, ${m.seq} as seq, ${m.deletedAt} as deleted_at,
+          ${m.echoState} is not null as echo
         from ${m}
         where ${m.tenantId} = ${ctx.tenantId} and ${m.channelId} = o.channel_id and ${m.rootId} = o.id
         order by ${m.seq} desc
         limit ${sql.raw(String(FACES_FROM_REPLIES))}
       ) r
-      inner join ${users} u on u.id = r.author
-      where r.deleted_at is null
+      left join ${users} u on u.id = r.author
+      where r.deleted_at is null and (r.echo or u.id is not null)
       group by o.id, u.id
       order by max(r.seq) desc`)
   )
-  for (const { rootId, ...person } of found) {
-    const list = byRoot.get(rootId) ?? []
-    if (list.length < FACES) byRoot.set(rootId, [...list, person])
+  for (const { rootId, id, ...person } of found) {
+    const faces = byRoot.get(rootId) ?? { repliers: [] }
+    byRoot.set(rootId, faces)
+    if (faces.repliers.length >= FACES) continue
+    if (id === null) faces.echoAt = faces.repliers.length
+    else faces.repliers.push({ id, ...person })
   }
   return byRoot
 }
@@ -153,7 +169,10 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
   const mentioned = found.map(({ message }) => mentionsIn(message.body).people)
   const threads = found.flatMap(f => (f.message.lastReplySeq > 0 ? [f.message] : []))
   const cited = [...new Set(found.flatMap(f => f.message.echoSourceIds ?? []))]
-  const [reactions, names, reads, files, repliers, sources] = await Promise.all([
+  const asked = found.flatMap(f =>
+    f.message.echoAboutId && !f.message.deletedAt ? [f.message.echoAboutId] : []
+  )
+  const [reactions, names, reads, files, faces, sources, abouts] = await Promise.all([
     reactionsOf(
       db,
       ctx,
@@ -172,9 +191,11 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
     ),
     repliersOf(db, ctx, threads),
     sourcesOf(db, ctx, cited),
+    aboutsOf(db, ctx, [...new Set(asked)]),
   ])
   return found.map(({ message, author }, i) => {
     const read = reads.get(message.id)
+    const about = message.deletedAt ? undefined : abouts.get(message.echoAboutId ?? '')
     return {
       id: message.id,
       channelId: message.channelId,
@@ -189,6 +210,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
             sources: (message.echoSourceIds ?? []).flatMap(id => sources.get(id) ?? []),
           }
         : null,
+      ...(about && { about }),
       body: message.body,
       createdAt: message.createdAt,
       editedAt: message.editedAt,
@@ -199,7 +221,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
               replyCount: message.replyCount,
               lastSeq: message.lastReplySeq,
               lastReplyAt: message.lastReplyAt,
-              repliers: repliers.get(message.id) ?? [],
+              ...(faces.get(message.id) ?? { repliers: [] }),
               unread: read !== undefined && read < message.lastReplySeq,
               lastReadSeq: read ?? null,
             }

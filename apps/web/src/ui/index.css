@@ -300,7 +300,7 @@
   background: var(--head-surface);
   box-shadow: var(--head-shadow);
 }
-.column-head [role="img"] svg {
+.column-head [role="img"] > svg {
   color: var(--head-mark);
 }
 .column-head .btn-ghost:hover {
@@ -323,16 +323,100 @@
   background: var(--composer-surface);
   box-shadow: var(--composer-shadow);
 }
-.composer:has(textarea:focus) {
+.composer:has([contenteditable]:focus) {
   border-color: var(--focus-ring);
   box-shadow: 0 0 0 1px var(--focus-ring), var(--composer-shadow);
 }
-.composer textarea:focus-visible {
+.composer [contenteditable]:focus-visible {
   outline: none;
 }
 .composer-send:disabled {
   background: transparent;
   box-shadow: none;
+}
+
+/* A message under the mouse, tapped, linked to, or in the message box being changed. Its buttons come with the
+   mouse or the keyboard; a click leaves nothing behind. Only a finger, which has no hover, taps for them. */
+.message-row {
+  transition: background-color 0.15s;
+}
+.message-row[data-target],
+.message-row[data-editing] {
+  background: var(--message-target);
+}
+/* Buttons that float over the words: a message's own, and those for selected text. */
+.floating-tools {
+  border: 1px solid var(--composer-border);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    0 6px 16px rgb(0 0 0 / 0.18);
+}
+.message-row:has(:focus-visible) > .message-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .message-row:hover:not([data-target], [data-editing]) {
+    background: var(--message-active);
+  }
+  .message-row:hover > .message-tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (pointer: coarse) {
+  .message-row:focus-within:not([data-target], [data-editing]) {
+    background: var(--message-active);
+  }
+  .message-row:focus-within > .message-tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* A message's words, in the list and in the box they are written in: the same look in both. */
+.message-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.message-text :is(ul, ol) {
+  padding-left: 1.5rem;
+  white-space: normal;
+}
+.message-text li {
+  white-space: pre-wrap;
+}
+.message-text ul {
+  list-style: disc;
+}
+.message-text ol {
+  list-style: decimal;
+}
+.message-text blockquote {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--composer-border);
+}
+.message-text code {
+  padding: 0.1em 0.3em;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.25rem;
+  background: var(--thread-surface);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.message-text pre {
+  margin-block: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.375rem;
+  background: var(--thread-surface);
+  white-space: pre;
+}
+.message-text pre code {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 /* The open thread. It lies beside the messages only where both fit: 320px for it and 380px for them,
@@ -359,4 +443,102 @@
 dialog [role="option"][aria-selected="true"] {
   background: var(--mention-surface);
   --color-accent: var(--color-primary);
+}
+
+/* Settings → People. Rows with room, the outer cells in line with the panel's title, and in a
+   narrow panel each person a stacked block in place of a table scrolling sideways. */
+.people-table tbody td {
+  padding-block: 0.75rem;
+}
+@container (width >= 40rem) {
+  .people-table :is(th, td):first-child {
+    padding-left: 1.25rem;
+  }
+  .people-table :is(th, td):last-child {
+    padding-right: 1.25rem;
+  }
+}
+/* The first to go where the panel has no room for every column. */
+@container (width < 48rem) {
+  .people-table :is(th, td).people-joined {
+    display: none;
+  }
+}
+@container (width < 40rem) {
+  .people-table,
+  .people-table tbody {
+    display: block;
+  }
+  .people-table thead {
+    display: none;
+  }
+  .people-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .people-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .people-table tbody tr td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .people-table tbody tr td:empty {
+    display: none;
+  }
+  .people-table tbody tr td.people-who {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .people-table tbody tr td.people-actions {
+    margin-left: auto;
+  }
+  .people-table td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--text-muted);
+  }
+}
+
+/* A touch screen reads at arm's length: the small sizes go up a step, and every field is 16px, under
+   which an iPhone zooms when it takes the focus. In rem, so the reader's own setting still counts.
+   A mouse sees none of this. */
+@media (pointer: coarse) {
+  :root {
+    --text-sm: 1rem;
+    --text-xs: 0.8125rem;
+  }
+  body {
+    font-size: 1rem;
+  }
+  :is(input, select, textarea, [contenteditable="true"], .input, .select, .textarea) {
+    font-size: 1rem;
+  }
+  .data-table,
+  .menu,
+  .tab,
+  .alert,
+  .nav-item {
+    font-size: 1rem;
+  }
+  .data-table thead th,
+  .nav-group-label,
+  .status-badge,
+  .badge-sm {
+    font-size: 0.8125rem;
+  }
+  .btn:not(.btn-xs, .btn-sm, .btn-lg, .btn-xl) {
+    --fontsize: 1rem;
+  }
+  .btn-sm {
+    --fontsize: 0.875rem;
+  }
+  .btn-xs {
+    --fontsize: 0.8125rem;
+  }
 }

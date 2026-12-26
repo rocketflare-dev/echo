@@ -27,6 +27,22 @@ or admin in a public channel. A cap reached while a run is going is told apart f
 by the run's error sentence (`SPENT` in `settled.ts`): the kit's settled event carries only a status.
 There is one cap, `ECHO_DAILY_COST_USD` a day for a workspace.
 
+## What a channel tells Echo
+
+A channel's settings hold up to 2,000 characters for Echo (`echo_context`, `packages/shared/src/channel-settings/`). A
+question asked in that channel carries them, as data; one asked anywhere else, Ask Echo included, does not. Everyone in the
+channel can read them. They widen nothing Echo may read.
+
+## Asked about one message
+
+"Ask Echo about this" on a message sends an ordinary question in its thread, with `aboutId`
+(`packages/shared/src/ask-about/`). It must be the thread's original or one of its replies, or the send is a 409.
+
+- The run always reads that message, which a long thread would otherwise leave out, searches with its words beside the
+  question's, and tells the model that "this" means it. What Echo may read does not change
+- A follow-up that does not mention Echo is about the same message; a new `@echo` is about none (`echo/about.ts`)
+- Editing or deleting the message gives the questions about it a new `rev`, so open tabs stop showing its old words
+
 ## Ask Echo, a person's own conversation
 
 A direct message with one member, made on first use (`POST /api/messaging/direct-messages/echo`,
@@ -42,3 +58,22 @@ A direct message with one member, made on first use (`POST /api/messaging/direct
   the conversation. There is no column for it: `lastRev` jumps to the next multiple of 10⁹, and
   `/changes` answers `reset` to a tab that last read before it (`clear.ts`). The agent runs, which
   only their requester can see, keep their input and output.
+
+### Owners reading it ("family mode")
+
+An owner may turn on reading Ask Echo, in Settings, Ask Echo. It is off until then. The contract is
+`packages/shared/src/echo-oversight/`; the server is `echo/oversight.ts`.
+
+- **It is a record beside the conversation, and no way into it.** While it is on, each question, each edit of one and each
+  answer is also written to `messaging_echo_records`, in the transaction that saves it. Owners read only that table.
+  `access.ts`, search and the runs have no exception
+- Owners only. The service asks the database for the caller's role, so an admin, and a platform admin who is no owner here, get a 403
+- An edit or an answer is kept only when its question is, so nothing asked before it was turned on is ever in it
+- Deleting a message or Clear leaves the record. It goes when the person leaves the workspace
+- Every record refers to the setting's own row (`messaging_echo_oversight`), so turning it off deletes them all. A send at that
+  moment holds that row, so none is left behind
+- Members are told twice: an email to each when it is turned on, and a line over the message box for as long as it is on
+  (`channelSchema.ownersRead`). An owner may hide the line (`notice`): someone who joins after that is told by nothing
+- An owner opens a person from Settings, Ask Echo and reads it on the screen Ask Echo has (`/ask-echo/of/:userId`), with nothing
+  to write in or press. An edited question shows what it said before
+- It holds words only. An answer can quote a private channel or direct message the asker is in, which the page says

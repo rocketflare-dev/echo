@@ -1,10 +1,12 @@
 /**
- * What this tab alone knows about a channel, and about each thread: unsent messages, the draft and
- * whom the last one did not reach. It lives in the query
+ * What this tab alone knows about a channel, and about each thread: unsent messages, the draft, the
+ * message a question to Echo is about and whom the last one did not reach. It lives in the query
  * cache, so it outlasts a move to another channel and is dropped with the session.
  */
 import { ApiError, api } from '@rocketflare/kit-sdk/ui-kit'
+import type { About } from '@rocketflare/shared/ask-about/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
+import type { Named } from '@rocketflare/shared/mentions/draft'
 import { type Message, sentMessageSchema } from '@rocketflare/shared/messages/index'
 import {
   createLines,
@@ -15,19 +17,21 @@ import {
 import { MESSAGING_MESSAGES_ENTITY } from '@rocketflare/shared/messaging/index'
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
-import { type Draft, EMPTY_DRAFT, type Named } from '../../mentions/draft'
+import { type Draft, EMPTY_DRAFT } from '../../editor/body'
 import { channelKeys, messageKeys } from '../../query-keys'
 import { foldMessages } from '../cache'
 import { channelUrl } from './useMessages'
 
 export interface Unsent extends UnsentMessage {
+  /** The message it asks Echo about, sent again by a retry. */
+  about?: About
   /** Told the message as the server saved it, after a retry too. */
   onSaved?: (message: Message) => void
 }
 
 const NOTHING_UNSENT: Unsent[] = []
 const NOBODY: Named[] = []
-type Kind = 'outbox' | 'draft' | 'outsiders'
+type Kind = 'outbox' | 'draft' | 'outsiders' | 'about'
 const keptKey = (kind: Kind, channelId: string, rootId: string | null) =>
   [MESSAGING_MESSAGES_ENTITY, kind, channelId, rootId ?? 'channel'] as const
 
@@ -60,6 +64,34 @@ export function useDraft(channelId: string, rootId: string | null) {
     [client, channelId, rootId]
   )
   return [draft, change] as const
+}
+
+/** `asked`: the button was just pressed, and the box has yet to be made ready. */
+export interface Asking {
+  about: About
+  asked: boolean
+}
+
+const NOT_ASKING = null as Asking | null
+
+/** The message the question being written in this thread is about. Another replaces it. */
+export function askAbout(client: QueryClient, channelId: string, rootId: string, about: About) {
+  client.setQueryData<Asking>(keptKey('about', channelId, rootId), { about, asked: true })
+}
+
+export function useAsking(channelId: string, rootId: string | null) {
+  const client = useQueryClient()
+  const asking = useKept(keptKey('about', channelId, rootId), NOT_ASKING)
+  const set = useCallback(
+    (next: Asking | null) => client.setQueryData(keptKey('about', channelId, rootId), next),
+    [client, channelId, rootId]
+  )
+  /** As the cache has it now: a render can be a tick behind. */
+  const current = useCallback(
+    () => client.getQueryData<Asking | null>(keptKey('about', channelId, rootId))?.about,
+    [client, channelId, rootId]
+  )
+  return { asking, set, current }
 }
 
 /** Whom the last message here mentioned who is not in the channel. */
@@ -108,7 +140,7 @@ function deliver(
 
 /** Never rejects. Not tied to a component: the answer lands even after the reader has moved on. */
 async function post(client: QueryClient, channelId: string, rootId: string | null, unsent: Unsent) {
-  const { clientId, body } = unsent
+  const { clientId, body, about } = unsent
   const fileIds = unsent.files?.map(file => file.id)
   const mark = (failed: boolean, reason?: string) =>
     update(client, channelId, rootId, all => marked(all, clientId, { failed, reason }))
@@ -116,7 +148,13 @@ async function post(client: QueryClient, channelId: string, rootId: string | nul
   try {
     const message = await api.post(
       `${channelUrl(channelId)}/messages`,
-      { clientId, body, ...(rootId && { rootId }), ...(fileIds?.length ? { fileIds } : {}) },
+      {
+        clientId,
+        body,
+        ...(rootId && { rootId }),
+        ...(about && { aboutId: about.id }),
+        ...(fileIds?.length ? { fileIds } : {}),
+      },
       // It is marked "Not sent" where it stands.
       { schema: sentMessageSchema, showErrorToast: false }
     )
@@ -129,8 +167,10 @@ async function post(client: QueryClient, channelId: string, rootId: string | nul
       void client.invalidateQueries({ queryKey: messageKeys.changes(channelId) })
     }
   } catch (error) {
-    const limited = error instanceof ApiError && error.code === 'channel_mention_limited'
-    mark(true, limited ? error.message : undefined)
+    const explained =
+      error instanceof ApiError &&
+      (error.code === 'channel_mention_limited' || error.code === 'about_not_in_thread')
+    mark(true, explained ? error.message : undefined)
     // Ask Echo was switched off while this was open: its conversation is not there any more.
     if (error instanceof ApiError && error.code === 'domain_unavailable')
       client.setQueryData(channelKeys.detail(channelId), null)
@@ -142,9 +182,16 @@ export function useOutbox(channelId: string, rootId: string | null) {
   const unsent = useKept(keptKey('outbox', channelId, rootId), NOTHING_UNSENT)
 
   const send = useCallback(
-    (body: string, mentions: Named[], files: MessageFile[] = [], onSaved?: Unsent['onSaved']) => {
+    (
+      body: string,
+      mentions: Named[],
+      files: MessageFile[] = [],
+      onSaved?: Unsent['onSaved'],
+      about?: About
+    ) => {
       const one = {
         files,
+        about,
         onSaved,
         clientId: crypto.randomUUID(),
         body,

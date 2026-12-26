@@ -15,13 +15,12 @@ function Sources({
   channel,
 }: {
   sources: EchoReply['sources']
-  channel: Pick<Channel, 'id' | 'kind'>
+  channel: Pick<Channel, 'id' | 'kind' | 'pictureUrl'>
 }) {
   // A private source is one the reader is in, so their own list knows it wants a lock.
   const mine = useChannelList().data?.items
   if (!sources.length) return null
-  const kindOf = (id: string) =>
-    id === channel.id ? channel.kind : (mine?.find(one => one.id === id)?.kind ?? 'public')
+  const known = (id: string) => (id === channel.id ? channel : mine?.find(one => one.id === id))
   const names = sources.map(source => source.channelName ?? 'Direct message')
   return (
     <div className="flex flex-wrap items-center gap-x-3 pt-1 pl-9 text-xs">
@@ -37,7 +36,12 @@ function Sources({
                 to={messageHref(source)}
                 className="inline-flex items-center gap-1 text-link underline-offset-2 hover:underline pointer-coarse:min-h-11"
               >
-                {source.channelName !== null && <ChannelIcon kind={kindOf(source.channelId)} />}
+                {source.channelName !== null && (
+                  <ChannelIcon
+                    kind={known(source.channelId)?.kind ?? 'public'}
+                    pictureUrl={known(source.channelId)?.pictureUrl}
+                  />
+                )}
                 {name}
                 {same && ` (${nth})`}
               </Link>
@@ -55,7 +59,7 @@ export function EchoBody({
   channel,
 }: {
   message: Message
-  channel: Pick<Channel, 'id' | 'kind'>
+  channel: Pick<Channel, 'id' | 'kind' | 'pictureUrl'>
 }) {
   const state = message.echo?.state
   const thinking = state === 'thinking'
@@ -82,7 +86,7 @@ export function EchoBody({
       </div>
       {!thinking && (
         <p className="whitespace-pre-wrap break-words pl-9 text-sm">
-          <MessageText links body={message.body} mentions={message.mentions} />
+          <MessageText links plain body={message.body} mentions={message.mentions} />
         </p>
       )}
       {state === 'answered' && <Sources sources={message.echo?.sources ?? []} channel={channel} />}

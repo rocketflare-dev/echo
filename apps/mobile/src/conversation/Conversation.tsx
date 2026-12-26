@@ -13,13 +13,15 @@ import {
   useQueryClient,
   useSession,
 } from '@rocketflare/plugin-mobile/native'
+import type { About } from '@rocketflare/shared/ask-about/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import type { Named } from '@rocketflare/shared/mentions/draft'
-import { splitMentions } from '@rocketflare/shared/mentions/index'
+import { asksEcho } from '@rocketflare/shared/mentions/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { rightsOver } from '@rocketflare/shared/messages/rights'
 import { messagesOf, openingAt } from '@rocketflare/shared/messages/window'
+import { aboutOf } from '@rocketflare/shared/messages/words'
 import { selectionAsync } from 'expo-haptics'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, ScrollView, View } from 'react-native'
@@ -41,6 +43,7 @@ import { firstUnread, landingRow, type Row, rowsOf } from './rows'
 import { isClosed, reaches, saysReplies, threadOpening, threadReadTo } from './thread'
 import { UnsentRow } from './UnsentRow'
 import { useAloud } from './useAloud'
+import { useAsking } from './useAsking'
 import { useFeed } from './useFeed'
 import { useKeep } from './useKeep'
 import { useLinked, type Visit } from './useLinked'
@@ -50,8 +53,6 @@ import { useWaiting } from './useWaiting'
 import { WhoReacted } from './WhoReacted'
 import { Writing } from './Writing'
 import { dayOf } from './when'
-
-const asksEcho = (body: string) => splitMentions(body).some(part => part.kind === 'echo')
 
 export function Conversation({
   channel,
@@ -185,8 +186,8 @@ export function Conversation({
   }, [])
 
   // Writing.
-  const onSend = (body: string, mentions: Named[], files: SendingFile[]) => {
-    const kept = send(body, mentions, files)
+  const onSend = (body: string, mentions: Named[], files: SendingFile[], about?: About) => {
+    const kept = send(body, mentions, files, about)
     if (kept) void toNewest()
     return kept
   }
@@ -204,6 +205,23 @@ export function Conversation({
     Keyboard.dismiss()
     setHeld(message)
   }, [])
+  const { set: setAsking } = useAsking({ channelId: id, rootId })
+  // A question about a message is asked in its thread.
+  const onAsk = (message: Message) => {
+    const thread = message.rootId ?? message.id
+    setEditing(null)
+    setAsking({ about: aboutOf(message), asked: true }, thread)
+    if (!rootId) openThread(id, thread)
+  }
+  const placeOf = useRef((_: About) => {})
+  placeOf.current = about => {
+    const at = rows.findIndex(
+      row => (row.kind === 'root' || row.kind === 'message') && row.message.id === about.id
+    )
+    if (at >= 0) list.current?.toRow(at)
+    else if (about.rootId) openThread(id, about.rootId, about.seq)
+  }
+  const onAbout = useCallback((about: About) => placeOf.current(about), [])
   const waitingBelow = !newestLoaded && waiting.some(one => one.failed)
 
   const renderRow = (row: Row) => {
@@ -220,6 +238,7 @@ export function Conversation({
             onPicture={onPicture}
             onMenu={onMenu}
             onWho={setWho}
+            onAbout={onAbout}
           />
         )
       case 'unsent':
@@ -330,6 +349,7 @@ export function Conversation({
             ...rightsOver(held, channel, { id: user.id, role: tenant?.role }),
           }}
           onReply={rootId || !channel.isMember ? undefined : onThread}
+          onAsk={echoOn && channel.isMember && !channel.withEcho ? onAsk : undefined}
           onEdit={setEditing}
           onDelete={remove}
           onClose={() => setHeld(null)}

@@ -15,7 +15,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - The kit's Chat is off, by one switch (`apps/web/src/chat-switch.ts`, `docs/app/chat.md`). Ask Echo is not it. AI uses the kit's own
   settings; with none, Cloudflare Workers AI answers (no Anthropic key on the live site)
 - Nobody, platform admins included, may read a private channel or direct message they are not in
-  (`docs/design/02-shape.md`, "Private conversations and search")
+  (`docs/design/02-shape.md`, "Private conversations and search"). One owner's switch records Ask Echo questions and answers
+  for owners, in a table of its own (`docs/app/at-echo.md`, "Owners reading it"): it adds no exception to the membership check
 - Production only, no staging. Publishing a GitHub Release deploys it: `docs/app/releasing.md`. The Worker runs beside the
   database in London and reaches Neon through Hyperdrive (`echo-production`, the `postgres` driver)
 - Logs, spans and metrics go to houston when `HOUSTON_API_KEY` is set, all through the allowlist in
@@ -24,6 +25,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`: `docs/app/notifications.md`
 - A conversation shows a small copy of each picture, made by Cloudflare Images (`IMAGES`) and kept in R2: `docs/app/images.md`
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
+- A message's body is plain text with Slack-like marks, read and written only by `packages/shared/src/messages/format.ts`:
+  `docs/app/formatting.md`
 - The Android app is `apps/mobile`, on the `mobile` plugin: `docs/app/mobile.md`. A changed route or live event it uses must keep
   installed phones working; the gate checks it against `apps/mobile/contract.shapes.json`
 - The desktop app is `apps/desktop`, on the `desktop` plugin: `docs/app/desktop.md`. It shows the live site and has no browser push,

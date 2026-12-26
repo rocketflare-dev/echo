@@ -60,6 +60,12 @@ What it needs:
 - Files get their own upload target, which asks the channel's membership check: the kit gives files no
   visibility of their own.
 
+**Changed on 2026-12-26, for a family's workspace:** owners may read what members ask in **Ask Echo**, and its answers, once an
+owner turns that on. It is off by default, members are told, only what is asked from then on is kept, and turning it off deletes
+it. It is a separate record, so the rule above stands for every channel, every other direct message, search and AI answers. An answer
+may quote a private conversation the asker is in: accepted by the owner. Admins and platform admins get nothing
+(`docs/app/at-echo.md`).
+
 Whoever runs the database or the Cloudflare account can still read everything. Messages are not end-to-end
 encrypted.
 
@@ -100,12 +106,16 @@ must be open to outside accounts.
 |---|---|---|
 | Platform admin | global admin | approves requests. When they enter a workspace they are not a member of, they read no messages there, public channels included (default) |
 | Owner | owner | no access to private conversations they are not in |
-| Admin | admin | as Owner. Manages webhooks and import; can archive any public channel |
+| Admin | admin | as Owner. Manages webhooks and import; can archive any public channel, change its settings and make it a starting channel |
 | Member | member | creates channels, invites people to channels they are in |
 | Guest | new, Stage 7 | sees only the channels they were added to. An ordinary added role, not a "confined" one: those get no live updates |
 
 Default: any member may create public and private channels. Alternative: admins only, which slows people
 down in a small company.
+
+A channel's settings (its name, its picture, what Echo should know): in a public channel its creator, owners and admins
+change them; in a private one, whoever may remove people from it, and an owner who is in it may change its picture. Everyone new to a workspace joins its starting
+channels, once (owner, 2026-12-26).
 
 ## AI
 

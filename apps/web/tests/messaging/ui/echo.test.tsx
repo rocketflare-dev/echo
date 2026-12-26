@@ -17,9 +17,12 @@ import {
   reply,
   rootWith,
   SAM,
+  said,
   show,
   thread,
+  typeIn,
   uuid,
+  write,
 } from './harness'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -52,8 +55,7 @@ const sendRoute = {
 }
 
 const box = (name = 'Message #general') => screen.findByRole('combobox', { name })
-const type = (field: HTMLElement, value: string) =>
-  fireEvent.change(field, { target: { value, selectionStart: value.length } })
+const type = (field: HTMLElement, value: string) => write(field, value)
 /** As a person types it, one character at a time. */
 const typeOut = (field: HTMLElement, value: string) => {
   for (let i = 1; i <= value.length; i++) type(field, value.slice(0, i))
@@ -83,7 +85,7 @@ describe('asking Echo', () => {
     expect(screen.getAllByRole('option')[0]).toBe(option)
     expect(option).toHaveTextContent('answers here from past conversations')
     fireEvent.keyDown(field, { key: 'Enter' })
-    expect(field).toHaveValue('@Echo ')
+    expect(said(field)).toBe('@Echo ')
     expect(await sentBody(field, sent)).toBe('<@echo> ')
   })
 
@@ -99,7 +101,7 @@ describe('asking Echo', () => {
     const field = await box()
     typeOut(field, '@ec')
     fireEvent.keyDown(field, { key: 'Escape' })
-    typeOut(field, '@echo and me@echo ok')
+    typeIn(field, 'ho and me@echo ok')
     expect(await sentBody(field, sent)).toBe('@echo and me@echo ok')
   })
 
@@ -130,7 +132,7 @@ describe('asking Echo', () => {
     expect(chip).toHaveAttribute('data-mention', 'other')
     fireEvent.click(within(list).getByRole('button', { name: 'Edit message' }))
     const field = screen.getByRole('combobox', { name: 'Edit your message' })
-    expect(field).toHaveValue('@Echo hello')
+    expect(said(field)).toBe('@Echo hello')
     type(field, '@')
     expect(screen.queryByRole('option', { name: /answers here/ })).not.toBeInTheDocument()
   })

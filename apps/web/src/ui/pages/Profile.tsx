@@ -42,6 +42,7 @@ import {
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { hardNavigate } from '@rocketflare/kit-ui/navigation/navigation'
 import { type ComponentType, useEffect, useRef, useState } from 'react'
+import { squarePhoto } from './square-photo'
 
 export default function Profile() {
   return (
@@ -224,8 +225,8 @@ function Avatar({
 }
 
 /**
- * Upload a photo. The file is checked against the shared allowlist/limit before any
- * request; the server's 415/413 remain the backstop. "Remove" clears `avatarUrl` via PATCH — the
+ * Upload a photo, cut to a small square first (`square-photo.ts`). The file is checked against the shared
+ * allowlist/limit before any request; the server's 415/413 remain the backstop. "Remove" clears `avatarUrl` via PATCH — the
  * stored object stays until its file is deleted (see CONCEPTS: storage).
  */
 function AvatarUpload({ hasAvatar }: { hasAvatar: boolean }) {
@@ -233,15 +234,24 @@ function AvatarUpload({ hasAvatar }: { hasAvatar: boolean }) {
   const update = useUpdateProfile()
   const inputRef = useRef<HTMLInputElement>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  const busy = upload.isPending || update.isPending
+  const [cutting, setCutting] = useState(false)
+  const busy = cutting || upload.isPending || update.isPending
 
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
     const message = validateAvatarFile(file)
     setProblem(message)
-    if (!message) upload.mutate(file)
+    if (message) return
+    setCutting(true)
+    try {
+      upload.mutate(await squarePhoto(file))
+    } catch {
+      setProblem('This picture could not be read. Try another one.')
+    } finally {
+      setCutting(false)
+    }
   }
 
   return (
@@ -263,7 +273,7 @@ function AvatarUpload({ hasAvatar }: { hasAvatar: boolean }) {
           disabled={busy}
           onClick={() => inputRef.current?.click()}
         >
-          {upload.isPending ? (
+          {cutting || upload.isPending ? (
             <span className="loading loading-spinner loading-xs" />
           ) : (
             'Upload photo'

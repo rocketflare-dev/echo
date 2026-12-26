@@ -568,6 +568,41 @@
       "when": 1798281185247,
       "tag": "0080_kit-1-19-0",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798304983644,
+      "tag": "0081_plugin-example-feature-remove",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798305117390,
+      "tag": "0082_ask-about",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798306023064,
+      "tag": "0083_channel-settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798309525174,
+      "tag": "0084_echo-oversight",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798310658359,
+      "tag": "0085_echo-oversight-notice",
+      "breakpoints": true
     }
   ]
 }

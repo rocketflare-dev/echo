@@ -15,7 +15,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { imageBox, stripBox } from '@/messaging/ui/files/MessageFiles'
 import { pastedFiles } from '@/messaging/ui/files/paste'
-import { BASE, body, message, mine, rootWith, show, thread, uuid } from './harness'
+import { BASE, body, message, mine, rootWith, said, show, thread, uuid, write } from './harness'
 
 const MB = 1024 * 1024
 
@@ -279,13 +279,13 @@ describe('files in messages', () => {
     const { sent, user } = show({ items: [message(1)], routes: saves([]) })
     const store = storage({ hold: true })
     const field = await box()
-    fireEvent.change(field, { target: { value: 'here it is' } })
+    write(field, 'here it is')
     attach([file('slow.pdf')])
     await screen.findByRole('progressbar', { name: 'Uploading slow.pdf' })
     expect(sendButton()).toBeDisabled()
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(sent('POST', `${BASE}/messages`)).toHaveLength(0)
-    expect(field).toHaveValue('here it is')
+    expect(said(field)).toBe('here it is')
 
     await user.click(screen.getByRole('button', { name: 'Remove slow.pdf' }))
     await store.finish()
@@ -300,11 +300,11 @@ describe('files in messages', () => {
     const { user } = show({ items: [message(1)] })
     const store = storage({ fail: 1 })
     const field = await box()
-    fireEvent.change(field, { target: { value: 'keep me' } })
+    write(field, 'keep me')
     attach([file('a.pdf')])
     expect(await screen.findByText(/Not uploaded/)).toBeInTheDocument()
     expect(sendButton()).toBeDisabled()
-    expect(field).toHaveValue('keep me')
+    expect(said(field)).toBe('keep me')
     await user.click(screen.getByRole('button', { name: 'Try a.pdf again' }))
     await ready()
     expect(store.asked).toHaveLength(2)

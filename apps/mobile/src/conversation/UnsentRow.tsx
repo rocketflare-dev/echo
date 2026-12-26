@@ -1,10 +1,11 @@
 /** A message still on its way, or one that did not get there and waits for a tap. */
 import { useColors } from '@rocketflare/plugin-mobile/native'
-import { plainText } from '@rocketflare/shared/mentions/draft'
+import { plainText } from '@rocketflare/shared/messages/format'
 import { memo } from 'react'
 import { Text, View } from 'react-native'
 import { Progress, UnsentFiles } from '../files/UnsentFiles'
 import { SymbolView } from '../symbol'
+import { AboutLine } from './AboutLine'
 import { copy } from './clipboard'
 import { MessageText } from './MessageText'
 import { useGone } from './OutboxProvider'
@@ -35,9 +36,10 @@ export const UnsentRow = memo(function UnsentRow({
   isMember: boolean
 }) {
   const c = useColors()
-  const { body, mentions, files, failed, reason, createdAt, clientId } = unsent
+  const { body, mentions, about, files, failed, reason, createdAt, clientId } = unsent
   const text = plainText(body, mentions)
   const what = text || files.map(file => file.name).join(', ')
+  const said = `${what.slice(0, 200)} (${failed ? 'not sent' : 'sending'})`
   const gone = useGone(clientId)
   const askFirst = () =>
     say('Delete this message?', 'It was not sent, and is only on this phone.', [
@@ -46,16 +48,18 @@ export const UnsentRow = memo(function UnsentRow({
     ])
   return (
     <RowFrame author={author} at={createdAt} grouped={grouped}>
-      <Text
-        accessibilityLabel={`${what.slice(0, 200)} (${failed ? 'not sent' : 'sending'})`}
-        style={
-          body
-            ? { fontSize: 16, lineHeight: 23, color: failed ? c.text : c.muted }
-            : { height: 1, opacity: 0 }
-        }
-      >
-        <MessageText body={body} mentions={mentions} />
-      </Text>
+      {about ? <AboutLine about={about} /> : null}
+      {body ? (
+        <MessageText
+          body={body}
+          mentions={mentions}
+          color={failed ? c.text : c.muted}
+          said={said}
+          before={failed ? 'Not sent: ' : 'Sending: '}
+        />
+      ) : (
+        <Text accessibilityLabel={said} style={{ height: 1, opacity: 0 }} />
+      )}
       {files.length > 0 ? <UnsentFiles files={files} failed={failed} /> : null}
       {gone !== undefined && !failed ? (
         <View style={{ maxWidth: 360, flexDirection: 'row', alignItems: 'center', gap: 8 }}>

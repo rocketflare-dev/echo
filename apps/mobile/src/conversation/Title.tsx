@@ -4,6 +4,7 @@ import type { Channel } from '@rocketflare/shared/channels/index'
 import { channelTitle } from '@rocketflare/shared/channels/names'
 import { Stack } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
+import { ChannelIcon } from '../conversations/ChannelIcon'
 import { SymbolView } from '../symbol'
 import { BAR, HEAD } from '../theme'
 import { pageOf } from './params'
@@ -42,21 +43,31 @@ export function Title({
         headerStyle: { backgroundColor: HEAD.surface },
         headerShadowVisible: true,
         headerTitle: () => (
-          <View accessible accessibilityRole="header" accessibilityLabel={channel ? said : title}>
-            <Text
-              numberOfLines={1}
-              style={{ fontSize: 18, fontWeight: '700', color: BAR.tileText }}
-            >
-              {title}
-            </Text>
-            {channel ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <SymbolView name={icon} size={13} tintColor={HEAD.mark} />
-                <Text numberOfLines={1} style={{ fontSize: 13, color: HEAD.muted }}>
-                  {below}
-                </Text>
-              </View>
+          <View
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={channel ? said : title}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
+          >
+            {channel?.pictureUrl && !thread ? (
+              <ChannelIcon channel={channel} size={36} mark={20} tint={HEAD.mark} />
             ) : null}
+            <View style={{ flexShrink: 1 }}>
+              <Text
+                numberOfLines={1}
+                style={{ fontSize: 18, fontWeight: '700', color: BAR.tileText }}
+              >
+                {title}
+              </Text>
+              {channel ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <SymbolView name={icon} size={13} tintColor={HEAD.mark} />
+                  <Text numberOfLines={1} style={{ fontSize: 13, color: HEAD.muted }}>
+                    {below}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </View>
         ),
         headerRight:

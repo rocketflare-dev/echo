@@ -62,6 +62,8 @@ export const messagePlaceSchema = z.object({
   name: z.string().nullable(),
   /** The other people in a direct message; empty for a channel. */
   people: z.array(personSchema),
+  /** A channel's picture (`../channel-settings`); absent when it has none. */
+  pictureUrl: z.string().optional(),
 })
 export type MessagePlace = z.infer<typeof messagePlaceSchema>
 
@@ -81,3 +83,6 @@ export type MentionListResponse = z.infer<typeof mentionListResponseSchema>
 /** `GET /mentions/unread`: the navigation badge, without the list. */
 export const unreadMentionsResponseSchema = z.object({ unreadCount: z.number().int() })
 export type UnreadMentionsResponse = z.infer<typeof unreadMentionsResponseSchema>
+
+/** It mentions Echo. */
+export const asksEcho = (body: string) => splitMentions(body).some(part => part.kind === 'echo')

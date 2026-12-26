@@ -1,6 +1,7 @@
-/** Messages as plain text: each person a message mentions by name instead of by id. */
+/** Messages as plain text: no marks, and each person a message mentions by name instead of by id. */
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
-import { CHANNEL_MENTION, splitMentions } from '@rocketflare/shared/mentions/index'
+import { CHANNEL_MENTION } from '@rocketflare/shared/mentions/index'
+import { plainWords } from '@rocketflare/shared/messages/format'
 import { and, eq, inArray } from 'drizzle-orm'
 import { belongsToWorkspace } from '../access'
 import { mentionsIn } from '../mentions/parse'
@@ -28,14 +29,10 @@ export async function plainText(
     : []
   const names = new Map(people.map(person => [person.id, person.name]))
   return body =>
-    splitMentions(body)
-      .map(part => {
-        if (part.kind === 'text') return part.text
-        if (part.kind === 'channel') return CHANNEL_MENTION.slice(1, -1)
-        if (part.kind === 'echo') return ''
-        const name = names.get(part.userId)
-        return name ? `@${name}` : ''
-      })
-      .join('')
-      .trim()
+    plainWords(body, mention => {
+      if (mention.kind === 'channel') return CHANNEL_MENTION.slice(1, -1)
+      if (mention.kind === 'echo') return ''
+      const name = names.get(mention.userId)
+      return name ? `@${name}` : ''
+    }).trim()
 }

@@ -25,10 +25,12 @@ import { and, asc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import { assertEchoOn } from '../../../ask-echo/public'
 import { messagingChannelMembers, messagingMessages, messagingReactions } from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
+import { isInThread, touchQuestionsAbout } from '../echo/about'
 import { asksEcho, echoIsOn, mayAskEcho, postThinking } from '../echo/ask'
 import { clearedBetween } from '../echo/clear'
 import { isEchoConversation } from '../echo/conversation'
 import { startEcho } from '../echo/job'
+import { keepRecord } from '../echo/oversight'
 import { endReply } from '../echo/reply'
 import { toMessage, toMessages } from '../extras'
 import { attachFiles, deleteBytes, removeFiles } from '../files/service'
@@ -134,7 +136,7 @@ function queuePush(ctx: RequestCtx, channelId: string, messageId: string): void 
 /** `created: false`: a retry, answered with the message the first try saved. */
 export async function sendMessage(
   ctx: RequestCtx,
-  { clientId, body, rootId, fileIds }: SendMessage
+  { clientId, body, rootId, aboutId, fileIds }: SendMessage
 ): Promise<{ message: SentMessage; created: boolean }> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const channelId = ctx.uuid('id')
@@ -157,6 +159,20 @@ export async function sendMessage(
       await refuseReply(tx, ctx, channelId, rootId)
     }
     const seq = root ? root.lastReplySeq : next.seq
+    const asked =
+      own ||
+      (echoOn && (await asksEcho(tx, ctx, channelId, { body, rootId: root?.id ?? null, seq })))
+    const about = asked ? aboutId : undefined
+    if (
+      about &&
+      !(root && (await isInThread(tx, ctx, channelId, { id: about, rootId: root.id })))
+    ) {
+      if (await savedMessage(tx, ctx, channelId, clientId)) throw new AlreadySent()
+      ctx.conflict(
+        'The message you asked about is not in this thread any more',
+        'about_not_in_thread'
+      )
+    }
     const [row] = await tx
       .insert(messagingMessages)
       .values({
@@ -168,6 +184,7 @@ export async function sendMessage(
         seq,
         rev,
         body,
+        echoAboutId: about ?? null,
         // Echo's conversation is never indexed, so never due.
         indexDueRev: own ? null : root ? undefined : rev,
       })
@@ -181,6 +198,14 @@ export async function sendMessage(
       })
       .returning({ id: messagingMessages.id })
     if (!row) throw new AlreadySent()
+    if (own)
+      await keepRecord(tx, ctx.tenantId, 'question', {
+        userId: ctx.userId,
+        threadId: root?.id ?? row.id,
+        messageId: row.id,
+        questionId: row.id,
+        body,
+      })
     if (fileIds?.length) await attachFiles(tx, ctx, channelId, row.id, fileIds)
     // Nobody else can be in an Echo conversation, so a name there reaches nobody.
     const mentions = own
@@ -195,9 +220,6 @@ export async function sendMessage(
       await joinAsReplier(tx, ctx, root, seq)
       await addThreadMembers(tx, ctx, channelId, root.id, mentions.named, seq - 1)
     }
-    const asked =
-      own ||
-      (echoOn && (await asksEcho(tx, ctx, channelId, { body, rootId: root?.id ?? null, seq })))
     if (asked) {
       const thread = root?.id ?? row.id
       const { rev: replyRev } = await takeNext(tx, ctx, channelId)
@@ -263,7 +285,16 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
       .update(messagingMessages)
       .set({ body, rev, editedAt: new Date() })
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
+    await touchQuestionsAbout(tx, ctx, channelId, message.id, rev)
     const { rootId, seq } = message
+    if (isEchoConversation(channel) && body !== message.body)
+      await keepRecord(tx, ctx.tenantId, 'edit', {
+        userId: ctx.userId,
+        threadId: rootId ?? message.id,
+        messageId: message.id,
+        questionId: message.id,
+        body,
+      })
     await markThreadDue(tx, ctx, channelId, rootId ?? message.id, rev)
     const mentions = isEchoConversation(channel)
       ? { reached: [], lost: [], named: [] }
@@ -326,8 +357,9 @@ export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
     const { rev } = await takeNext(tx, ctx, channelId)
     await tx
       .update(messagingMessages)
-      .set({ body: '', rev, deletedAt: new Date(), echoSourceIds: null })
+      .set({ body: '', rev, deletedAt: new Date(), echoSourceIds: null, echoAboutId: null })
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
+    await touchQuestionsAbout(tx, ctx, channelId, message.id, rev)
     if (message.rootId) {
       // `lastReplySeq` stays: a place in a thread is never used twice.
       await tx

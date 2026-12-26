@@ -16,6 +16,7 @@ import {
   type MessagingMemberRow,
   messagingChannelMembers,
   messagingChannels,
+  messagingPlacedMembers,
 } from '../db/schema'
 
 /** Someone who belongs to the workspace, as opposed to a visiting platform admin. */
@@ -65,12 +66,22 @@ export async function joinedChannel(
   return { channel, membership }
 }
 
-/** 403 for someone with no membership of this workspace: a visiting platform admin. */
-export async function requireWorkspaceMember(ctx: RequestCtx): Promise<void> {
+/**
+ * 403 for someone with no membership of this workspace: a visiting platform admin. `placed`: they have been
+ * put in its starting channels, asked here because every list of channels makes this query anyway.
+ */
+export async function requireWorkspaceMember(ctx: RequestCtx): Promise<{ placed: boolean }> {
   ctx.guard('read', MESSAGING_CHANNEL_SUBJECT)
   const [row] = await ctx.db
-    .select({ userId: tenantUsers.userId })
+    .select({ placed: messagingPlacedMembers.userId })
     .from(tenantUsers)
+    .leftJoin(
+      messagingPlacedMembers,
+      and(
+        eq(messagingPlacedMembers.tenantId, tenantUsers.tenantId),
+        eq(messagingPlacedMembers.userId, tenantUsers.userId)
+      )
+    )
     .where(
       and(
         eq(tenantUsers.tenantId, ctx.tenantId),
@@ -80,4 +91,5 @@ export async function requireWorkspaceMember(ctx: RequestCtx): Promise<void> {
     )
     .limit(1)
   if (!row) ctx.forbidden('Only members of this workspace can use its channels', 'not_a_member')
+  return { placed: row.placed !== null }
 }

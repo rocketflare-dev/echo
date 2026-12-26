@@ -123,5 +123,18 @@ export function useScrollPlace({
     measure()
   }, [measure])
 
-  return { ref, following, measure, toBottom, toTarget }
+  /** The message being changed, all of it above the box that has just grown to hold it. */
+  const toEditing = useCallback(() => {
+    const el = ref.current
+    const row = el?.querySelector<HTMLElement>('[data-editing]')
+    if (!el || !row) return
+    const top = row.offsetTop
+    const bottom = top + row.offsetHeight - el.clientHeight
+    if (el.scrollTop >= bottom && el.scrollTop <= top) return
+    held.current = null
+    el.scrollTop = Math.min(top, bottom > el.scrollTop ? bottom : top)
+    measure()
+  }, [measure])
+
+  return { ref, following, measure, toBottom, toTarget, toEditing }
 }

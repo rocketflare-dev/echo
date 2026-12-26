@@ -1,7 +1,7 @@
 import type { Channel } from '@rocketflare/shared/channels/index'
+import type { Named } from '@rocketflare/shared/mentions/draft'
 import { saysOutside } from '@rocketflare/shared/mentions/options'
 import { useAddMembers } from '../channels/hooks/useChannels'
-import type { Named } from './draft'
 
 /** Told to the author only: whom they mentioned who has not been reached. */
 export function OutsiderNotice({

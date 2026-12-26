@@ -32,13 +32,16 @@ import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { useClearPrompt, usePrompts, useUpdatePrompt } from '@rocketflare/kit-ui/hooks/usePrompts'
 import { type FormEvent, useRef, useState } from 'react'
+import { HIDDEN_PROMPT_KEYS } from './hidden-prompts'
 
 export default function PromptsSettings() {
   const { can } = usePermissions()
   const canManage = can('manage', 'Prompt')
   const { data, isLoading, isError } = usePrompts()
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  const items = data?.items ?? []
+  const items = (data?.items ?? []).filter(
+    p => p.isOverridden || !HIDDEN_PROMPT_KEYS.has(p.definition.key)
+  )
   const selected = items.find(p => p.definition.key === selectedKey) ?? null
 
   return (

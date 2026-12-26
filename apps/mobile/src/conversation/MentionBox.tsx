@@ -1,17 +1,31 @@
-/** The words being written, and over them the people an `@` could mean. */
+/** The words being written, over them the people an `@` or the emoji a `:` could mean, and under them the formatting. */
 import { useColors } from '@rocketflare/plugin-mobile/native'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { MentionOption } from '@rocketflare/shared/mentions/options'
-import type { ReactNode } from 'react'
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
+import { type ReactNode, useEffect, useState } from 'react'
+import { Pressable, ScrollView, Text, View } from 'react-native'
+import { EnrichedTextInput, type HtmlStyle } from 'react-native-enriched-html'
 import { SymbolView } from '../symbol'
-import { picked, queryIn } from './box'
+import { CODE, MENTION } from '../theme'
+import { emojiIn, isClosed } from './box'
+import { FormatBar } from './FormatBar'
+import { RoundTool } from './RoundTool'
 import type { BoxState } from './useBox'
+import { useEmojiOptions } from './useEmojiOptions'
 import { useMentionOptions } from './useMentionOptions'
 
 const LINE = 23
 /** More than this scrolls inside the box. */
 const MOST_LINES = 6
+
+const NO_INDICATORS = [':']
+const INDICATORS = ['@', ':']
+/** One line of what a mark does as it is typed; the rest are read when the message is sent. */
+const SHORTCUTS = [
+  { trigger: '- ', style: 'unordered_list' as const },
+  { trigger: '1. ', style: 'ordered_list' as const },
+  { trigger: '> ', style: 'blockquote' as const },
+]
 
 export function MentionBox({
   channel,
@@ -19,6 +33,7 @@ export function MentionBox({
   label,
   echo,
   onText,
+  tools,
   children,
 }: {
   channel: Channel
@@ -27,19 +42,40 @@ export function MentionBox({
   /** Echo can be asked from here. */
   echo: boolean
   onText: (text: string) => void
-  /** Under the words: what can be added to them, and send. */
+  /** Under the words: what can be added to them. */
+  tools?: ReactNode
+  /** Send, or save. */
   children: ReactNode
 }) {
   const c = useColors()
-  const { box, put, input, onSelection } = state
+  const { input, html, query, style, mention, emoji } = state
+  const [formatting, setFormatting] = useState(false)
   // Nobody to mention in the conversation with Echo: everything said there asks it.
-  const query = channel.withEcho ? null : queryIn(box)
-  const options = useMentionOptions(channel, query?.q ?? null, echo)
+  const who = query?.indicator === '@' && !channel.withEcho ? query.q : null
+  const options = useMentionOptions(channel, who, echo)
+  const { found, named } = useEmojiOptions(emojiIn(query))
+  const written = isClosed(query) ? named : undefined
+  useEffect(() => {
+    if (written) emoji(written)
+  }, [written, emoji])
+
+  const htmlStyle: HtmlStyle = {
+    mention: {
+      '@': { ...MENTION.other, textDecorationLine: 'none' },
+      // An emoji from the list is only that.
+      ':': { color: c.text, backgroundColor: 'transparent', textDecorationLine: 'none' },
+    },
+    code: { color: c.text, backgroundColor: CODE.inline.backgroundColor },
+    codeblock: { color: c.text, backgroundColor: CODE.block.backgroundColor, borderRadius: 8 },
+    blockquote: { borderColor: c.muted, borderWidth: 3, gapWidth: 10, color: c.text },
+    ul: { bulletColor: c.text, bulletSize: 6, marginLeft: 8, gapWidth: 10 },
+    ol: { markerColor: c.text, marginLeft: 8, gapWidth: 8 },
+  }
   return (
     <View style={{ paddingHorizontal: 12, paddingBottom: 8, gap: 6 }}>
-      {options.length > 0 ? (
+      {options.length > 0 || found.length > 0 ? (
         <ScrollView
-          accessibilityLabel="People to mention"
+          accessibilityLabel={options.length > 0 ? 'People to mention' : 'Emoji'}
           keyboardShouldPersistTaps="always"
           style={{
             maxHeight: 220,
@@ -53,9 +89,32 @@ export function MentionBox({
             <Suggestion
               key={option.target}
               option={option}
-              onPress={() => put(now => picked(now, option.target, option.label))}
+              onPress={() => mention(option.target, option.label)}
             />
           ))}
+          {options.length > 0
+            ? null
+            : found.map(one => (
+                <Pressable
+                  key={one.emoji}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Emoji ${one.names[0]}`}
+                  onPress={() => emoji(one.emoji)}
+                  android_ripple={{ color: '#00000014' }}
+                  style={{
+                    minHeight: 44,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    paddingHorizontal: 12,
+                  }}
+                >
+                  <Text style={{ fontSize: 21 }}>{one.emoji}</Text>
+                  <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, color: c.text }}>
+                    :{one.names[0]}:
+                  </Text>
+                </Pressable>
+              ))}
         </ScrollView>
       ) : null}
       <View
@@ -66,18 +125,23 @@ export function MentionBox({
           backgroundColor: c.surface,
         }}
       >
-        <TextInput
+        <EnrichedTextInput
           ref={input}
-          multiline
-          value={box.draft.text}
-          onChangeText={onText}
-          onSelectionChange={({ nativeEvent }) => onSelection(nativeEvent.selection)}
+          defaultValue={html}
+          mentionIndicators={channel.withEcho ? NO_INDICATORS : INDICATORS}
+          textShortcuts={SHORTCUTS}
+          // Addresses are found when the message is shown.
+          linkRegex={null}
+          onChangeText={({ nativeEvent }) => onText(nativeEvent.value)}
+          onChangeState={({ nativeEvent }) => state.onStyle(nativeEvent)}
+          onStartMention={indicator => state.onQuery(indicator, '')}
+          onChangeMention={({ indicator, text }) => state.onQuery(indicator, text)}
+          onEndMention={state.onQueryEnd}
           accessibilityLabel={label}
           placeholder={label}
           placeholderTextColor={c.muted}
           cursorColor={c.brand}
-          selectionHandleColor={c.brand}
-          textAlignVertical="top"
+          htmlStyle={htmlStyle}
           style={{
             minHeight: 44,
             maxHeight: LINE * MOST_LINES + 20,
@@ -89,6 +153,7 @@ export function MentionBox({
             color: c.text,
           }}
         />
+        {formatting ? <FormatBar input={input} style={style} /> : null}
         <View
           style={{
             flexDirection: 'row',
@@ -97,6 +162,14 @@ export function MentionBox({
             paddingBottom: 4,
           }}
         >
+          {tools}
+          <RoundTool
+            label="Formatting"
+            icon={{ android: 'text_format', ios: 'textformat' }}
+            on={formatting}
+            onPress={() => setFormatting(now => !now)}
+          />
+          <View style={{ flex: 1 }} />
           {children}
         </View>
       </View>

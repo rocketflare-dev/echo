@@ -2,12 +2,12 @@
 import { IDS } from '@rocketflare/kit-testkit/integration'
 import { MESSAGING_TYPING_ENTITY } from '@rocketflare/shared/messaging/index'
 import { TYPING_AGAIN_MS, TYPING_SHOWN_MS } from '@rocketflare/shared/typing/index'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { messageKeys } from '@/messaging/ui/query-keys'
 import { typingText } from '@/messaging/ui/typing/TypingLine'
 import { takeTyping } from '@/messaging/ui/typing/typing'
-import { BASE, CHANNEL, message, page, SAM, show, uuid } from './harness'
+import { BASE, CHANNEL, message, page, SAM, show, uuid, write } from './harness'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -77,7 +77,7 @@ it('stops at their message, though word of the typing comes after it', async () 
 it('says so after a second, then seldom, and not for a word sent at once', async () => {
   const { said } = await open()
   const box = screen.getByRole('combobox', { name: 'Message #general' })
-  const type = (value: string) => fireEvent.change(box, { target: { value } })
+  const type = (value: string) => write(box, value)
   type('ok')
   type('')
   await wait(1500)
@@ -98,7 +98,7 @@ it('says so after a second, then seldom, and not for a word sent at once', async
 
 it('says nothing to Echo', async () => {
   const { said } = await open({ withEcho: true, kind: 'dm', name: null })
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'what is new' } })
+  write(screen.getByRole('combobox'), 'what is new')
   await wait(1500)
   expect(said()).toBe(0)
   expect(screen.queryByTestId('typing')).not.toBeInTheDocument()

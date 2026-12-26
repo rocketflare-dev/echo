@@ -16,13 +16,11 @@
 
 import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import { desktopServer } from './desktop/server'
-import { exampleFeatureServer } from './example-feature/server'
 import { globalSearchServer } from './global-search/server'
 import { mobileServer } from './mobile/server'
 
 export const SERVER_PLUGINS = [
   desktopServer,
-  exampleFeatureServer,
   globalSearchServer,
   mobileServer,
 ] as const satisfies readonly AnyServerPlugin[]

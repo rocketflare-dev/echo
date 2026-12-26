@@ -10,6 +10,10 @@ export const echoDmKey = (userId: string) => `${PREFIX}${userId}`
 export const isEchoConversation = (channel: Pick<MessagingChannelRow, 'dmKey'>) =>
   channel.dmKey?.startsWith(PREFIX) ?? false
 
+/** Whose conversation with Echo this is; `null` for any other. */
+export const echoPersonOf = (channel: Pick<MessagingChannelRow, 'dmKey'>) =>
+  isEchoConversation(channel) ? (channel.dmKey as string).slice(PREFIX.length) : null
+
 /** For a query with `messaging_channels` in its `from`: what nothing searches, indexes or cites. */
 export const notEchoConversation = () =>
   or(isNull(messagingChannels.dmKey), notLike(messagingChannels.dmKey, `${PREFIX}%`))

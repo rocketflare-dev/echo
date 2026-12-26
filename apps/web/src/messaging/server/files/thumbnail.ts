@@ -18,12 +18,15 @@ const TYPE = 'image/webp'
 /** Never reused for another size: change the ending with `BOX`. */
 const thumbnailKey = (key: string) => `${key}.thumb-720.webp`
 
+/** A channel picture's small square (`../channels/picture`). */
+export const squareKey = (key: string) => `${key}.square-256.webp`
+
 /** What storage deletes in one call. */
 const DELETE_MAX = 1000
 
-/** Delete stored files with their small copies. */
+/** Delete stored files with their small copies, whichever they have. */
 export async function deleteStored(storage: StorageService, keys: string[]): Promise<void> {
-  const all = keys.flatMap(key => [key, thumbnailKey(key)])
+  const all = keys.flatMap(key => [key, thumbnailKey(key), squareKey(key)])
   for (let at = 0; at < all.length; at += DELETE_MAX)
     await storage.deleteMany(all.slice(at, at + DELETE_MAX))
 }

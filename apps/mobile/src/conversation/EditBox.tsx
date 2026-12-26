@@ -1,11 +1,10 @@
 /** In the message box's place while a message is being changed. Give it `key={message.id}`. */
 import { ErrorText, messageOf, useColors, useMutation } from '@rocketflare/plugin-mobile/native'
 import type { Channel } from '@rocketflare/shared/channels/index'
-import { fromWire, toWire } from '@rocketflare/shared/mentions/draft'
+import { bodyOf, htmlOf } from '@rocketflare/shared/messages/html'
 import { MESSAGE_BODY_MAX, type Message } from '@rocketflare/shared/messages/index'
 import { useEffect, useRef } from 'react'
 import { BackHandler, Text, View } from 'react-native'
-import { boxOf } from './box'
 import { MentionBox } from './MentionBox'
 import { RoundTool } from './RoundTool'
 import { SmallButton } from './SmallButton'
@@ -24,8 +23,8 @@ export function EditBox({
 }) {
   const c = useColors()
   // An edit asks nothing of Echo.
-  const state = useBox(() => boxOf(fromWire(message.body, message.mentions)), false)
-  const body = toWire(state.box.draft)
+  const state = useBox({ body: message.body, mentions: message.mentions }, false)
+  const { body } = state.draft
   const save = useMutation({
     mutationFn: (body: string) => onSave(message.id, body),
     onSuccess: onDone,
@@ -48,11 +47,15 @@ export function EditBox({
   }, [])
 
   // The menu this came from is still closing, and Android opens no keyboard under it.
-  const { put } = state
+  const { input } = state
   useEffect(() => {
-    const timer = setTimeout(() => put(now => now), 300)
+    const timer = setTimeout(() => {
+      input.current?.focus()
+      // It opens with the caret before the first word. Past the end is the end.
+      input.current?.setSelection(MESSAGE_BODY_MAX, MESSAGE_BODY_MAX)
+    }, 300)
     return () => clearTimeout(timer)
-  }, [put])
+  }, [input])
 
   return (
     <View style={{ borderTopWidth: 1, borderColor: c.line }}>
@@ -78,16 +81,17 @@ export function EditBox({
         echo={false}
         onText={state.onText}
       >
-        <View style={{ flex: 1 }} />
         <RoundTool
           solid
           label="Save"
           icon={{ android: 'check', ios: 'checkmark' }}
-          disabled={!body.trim() || tooLong || save.isPending}
-          onPress={() => {
-            const now = toWire(state.now().draft)
-            if (now === message.body) onDone()
-            else save.mutate(now)
+          disabled={state.empty || tooLong || save.isPending}
+          onPress={async () => {
+            const { body: now } = await state.read()
+            // As the box writes it, which may be another way to say the same.
+            const before = bodyOf(htmlOf(message.body, message.mentions))
+            if (now === message.body || now === before) onDone()
+            else if (now.trim() && now.length <= MESSAGE_BODY_MAX) save.mutate(now)
           }}
         />
       </MentionBox>

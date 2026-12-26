@@ -9,13 +9,14 @@ import {
 import { formatDateTime, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Message } from '@rocketflare/shared/messages/index'
-import { authorName } from '@rocketflare/shared/messages/words'
-import { memo, useEffect, useRef, useState } from 'react'
+import { aboutWords, authorName } from '@rocketflare/shared/messages/words'
+import { memo } from 'react'
+import { RobotOutlineIcon } from '@/ask-echo/ui/public'
+import { AboutLink } from '../../echo/AboutLine'
 import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
+import type { MentionChannel } from '../../editor/useSuggestions'
 import { MessageFiles } from '../../files/MessageFiles'
-import { fromWire, toWire } from '../../mentions/draft'
-import { type MentionChannel, MentionInput } from '../../mentions/MentionInput'
 import { MessageText } from '../../mentions/MessageText'
 import { PersonAvatar } from '../../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../../people/PersonButton'
@@ -67,7 +68,7 @@ function Frame({
   )
 }
 
-const BODY = 'whitespace-pre-wrap break-words pl-9 text-sm'
+const BODY = 'message-text whitespace-pre-wrap break-words pl-9 text-sm'
 
 /** What a row uses of its channel. None of it moves when a message arrives, so the other rows stay as they are. */
 export type RowChannel = Pick<Channel, 'isMember'> & MentionChannel
@@ -82,90 +83,20 @@ interface MessageRowProps {
   isRoot?: boolean
   canEdit: boolean
   canDelete: boolean
+  /** It is in the message box, being changed. */
   editing: boolean
-  saving: boolean
-  onEdit: (id: string) => void
-  onCancelEdit: () => void
-  onSave: (id: string, body: string) => void
+  onEdit: (message: Message) => void
   onDelete: (message: Message) => void
   /** Absent inside a thread, where there is nothing further to open. */
   onReply?: (id: string) => void
   onReact: (id: string, emoji: string, on: boolean) => void
   onAddReaction: (id: string) => void
+  /** Absent where this message cannot be asked about. */
+  onAsk?: (message: Message) => void
   onWho: (id: string) => void
 }
 
-function Editor({
-  channel,
-  message,
-  saving,
-  onCancel,
-  onSave,
-}: {
-  channel: RowChannel
-  message: Message
-  saving: boolean
-  onCancel: () => void
-  onSave: (id: string, body: string) => void
-}) {
-  const [draft, setDraft] = useState(() => fromWire(message.body, message.mentions))
-  const field = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    const el = field.current
-    el?.focus()
-    el?.setSelectionRange(el.value.length, el.value.length)
-  }, [])
-  const save = () => {
-    if (!draft.text.trim() || saving) return
-    const body = toWire(draft)
-    if (body === message.body) onCancel()
-    else onSave(message.id, body)
-  }
-  return (
-    <div className="pl-9">
-      <MentionInput
-        channel={channel}
-        draft={draft}
-        onDraft={setDraft}
-        inputRef={field}
-        below
-        aria-label="Edit your message"
-        className="textarea textarea-sm w-full field-sizing-content max-h-40"
-        onKeyDown={e => {
-          if (e.key === 'Escape') {
-            e.preventDefault()
-            e.stopPropagation()
-            onCancel()
-          } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault()
-            save()
-          }
-        }}
-      />
-      <div className="mt-1 flex gap-2">
-        <button
-          type="button"
-          className="btn btn-primary btn-xs pointer-coarse:min-h-11"
-          title="Save (Enter)"
-          disabled={saving || !draft.text.trim()}
-          onClick={save}
-        >
-          Save
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
-          title="Cancel (Esc)"
-          onClick={onCancel}
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
-  )
-}
-
-const TOOL = 'btn btn-ghost btn-xs btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+const TOOL = 'btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 
 /** "3 replies" under an original, marked when the reader has some to read. */
 function Replies({
@@ -175,6 +106,11 @@ function Replies({
   thread: NonNullable<Message['thread']>
   onOpen: () => void
 }) {
+  // Echo has no account, so it is not among the repliers: it takes its place in the order.
+  const faces = thread.repliers.map(({ id, name, avatarUrl }) => (
+    <PersonAvatar key={id} person={{ id, name: name ?? '?', avatarUrl }} size="sm" />
+  ))
+  if (thread.echoAt !== undefined) faces.splice(thread.echoAt, 0, <EchoAvatar key="echo" />)
   return (
     <div className="py-1 pl-9">
       <button
@@ -182,12 +118,12 @@ function Replies({
         className="thread-row flex w-full max-w-xl items-center gap-2 rounded-lg border p-1 pr-2 text-left text-sm pointer-coarse:min-h-11"
         onClick={onOpen}
       >
-        <span aria-hidden="true" className="flex shrink-0 gap-1">
-          {thread.repliers.map(({ id, name, avatarUrl }) => (
-            <PersonAvatar key={id} person={{ id, name: name ?? '?', avatarUrl }} size="sm" />
-          ))}
+        <span aria-hidden="true" className="flex shrink-0 items-center gap-1">
+          {faces.slice(0, 3)}
         </span>
-        <span className={`text-link ${thread.unread ? 'font-bold' : 'font-medium'}`}>
+        <span
+          className={`text-link whitespace-nowrap ${thread.unread ? 'font-bold' : 'font-medium'}`}
+        >
           {thread.replyCount} {thread.replyCount === 1 ? 'reply' : 'replies'}
         </span>
         <span
@@ -218,14 +154,12 @@ export const MessageRow = memo(function MessageRow({
   canEdit,
   canDelete,
   editing,
-  saving,
   onEdit,
-  onCancelEdit,
-  onSave,
   onDelete,
   onReply,
   onReact,
   onAddReaction,
+  onAsk,
   onWho,
 }: MessageRowProps) {
   const deleted = message.deletedAt !== null
@@ -236,32 +170,28 @@ export const MessageRow = memo(function MessageRow({
       data-row={message.id}
       data-seq={isRoot ? undefined : message.seq}
       data-target={target ? '' : undefined}
+      data-editing={editing ? '' : undefined}
       aria-current={target ? 'location' : undefined}
       // A finger has no hover: a tap focuses the message, which shows its buttons over it.
       tabIndex={-1}
-      className={`group relative px-3 py-0.5 outline-none pointer-coarse:focus-within:bg-[color:var(--message-active)] motion-safe:transition-colors motion-safe:duration-700 ${target ? 'bg-[color:var(--message-target)]' : ''}`}
+      className="message-row relative px-3 py-0.5 outline-none"
       title={grouped ? formatDateTime(message.createdAt) : undefined}
     >
       <Frame author={message.author} echo={message.echo} at={message.createdAt} grouped={grouped} />
+      {!deleted && message.about && (
+        <AboutLink about={message.about} channelId={message.channelId} threadId={message.rootId} />
+      )}
       {deleted ? (
         <p className="text-muted pl-9 text-sm italic">Message deleted</p>
       ) : message.echo ? (
         <EchoBody message={message} channel={channel} />
-      ) : editing ? (
-        <Editor
-          channel={channel}
-          message={message}
-          saving={saving}
-          onCancel={onCancelEdit}
-          onSave={onSave}
-        />
       ) : (
         // A message of files alone has no line of text.
         (message.body || message.editedAt) && (
-          <p className={BODY}>
+          <div className={BODY}>
             <MessageText links body={message.body} mentions={message.mentions} />
             {message.editedAt && <span className="text-muted text-xs"> (edited)</span>}
-          </p>
+          </div>
         )
       )}
       {!deleted && <MessageFiles files={message.files} />}
@@ -277,8 +207,10 @@ export const MessageRow = memo(function MessageRow({
         <Replies thread={message.thread} onOpen={() => onReply(message.id)} />
       )}
       {/* Hidden, it takes no tap: a finger on the corner of a message must not delete it. */}
-      {!deleted && !editing && (canReact || canReply || canEdit || canDelete) && (
-        <div className="surface-panel pointer-events-none absolute top-0 right-2 z-10 flex rounded-lg! p-0.5! opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+      {!deleted && !editing && (canReact || onAsk || canReply || canEdit || canDelete) && (
+        <div
+          className={`message-tools floating-tools surface-panel pointer-events-none absolute right-2 z-10 flex rounded-lg! p-0.5! opacity-0 pointer-coarse:top-0 ${isRoot ? 'top-0' : '-top-4'}`}
+        >
           {canReact && (
             <button
               type="button"
@@ -287,7 +219,18 @@ export const MessageRow = memo(function MessageRow({
               title="Add reaction"
               onClick={() => onAddReaction(message.id)}
             >
-              <FaceSmileIcon className="size-4" />
+              <FaceSmileIcon className="size-5" />
+            </button>
+          )}
+          {onAsk && (
+            <button
+              type="button"
+              className={TOOL}
+              aria-label="Ask Echo about this"
+              title="Ask Echo about this"
+              onClick={() => onAsk(message)}
+            >
+              <RobotOutlineIcon className="size-5" />
             </button>
           )}
           {canReply && (
@@ -298,7 +241,7 @@ export const MessageRow = memo(function MessageRow({
               title="Reply in thread"
               onClick={() => onReply(message.id)}
             >
-              <ChatBubbleLeftRightIcon className="size-4" />
+              <ChatBubbleLeftRightIcon className="size-5" />
             </button>
           )}
           {canEdit && (
@@ -307,9 +250,9 @@ export const MessageRow = memo(function MessageRow({
               className={TOOL}
               aria-label="Edit message"
               title="Edit (↑ in an empty box edits your last)"
-              onClick={() => onEdit(message.id)}
+              onClick={() => onEdit(message)}
             >
-              <PencilIcon className="size-4" />
+              <PencilIcon className="size-5" />
             </button>
           )}
           {canDelete && (
@@ -320,7 +263,7 @@ export const MessageRow = memo(function MessageRow({
               title="Delete"
               onClick={() => onDelete(message)}
             >
-              <TrashIcon className="size-4" />
+              <TrashIcon className="size-5" />
             </button>
           )}
         </div>
@@ -344,10 +287,13 @@ export const UnsentRow = memo(function UnsentRow({
   return (
     <li data-row={unsent.clientId} className="px-3 py-0.5">
       <Frame author={author} at={unsent.createdAt} grouped={grouped} />
-      <p className={`${BODY} ${unsent.failed ? '' : 'text-muted'}`}>
+      {unsent.about && (
+        <p className="truncate pl-9 text-muted text-xs">{aboutWords(unsent.about)}</p>
+      )}
+      <div className={`${BODY} ${unsent.failed ? '' : 'text-muted'}`}>
         <MessageText links body={unsent.body} mentions={unsent.mentions} />
         {!unsent.failed && <span className="sr-only"> (sending)</span>}
-      </p>
+      </div>
       <MessageFiles files={unsent.files ?? []} />
       {unsent.failed && (
         <div className="flex items-center gap-2 pl-9 text-error text-xs">

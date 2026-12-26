@@ -2,6 +2,7 @@
 import { defineDomain } from '@rocketflare/kit-sdk/domain'
 import { lazyHandler } from '@rocketflare/kit-sdk/units'
 import { ASK_ECHO_JOB, ECHO_AGENT, ECHO_PROMPT } from '@rocketflare/shared/at-echo/index'
+import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
 import {
   DELETE_FILES_JOB,
   INDEX_THREAD_JOB,
@@ -11,6 +12,7 @@ import {
   PUSH_MESSAGE_JOB,
   PUSH_TEST_JOB,
 } from '@rocketflare/shared/messaging/index'
+import { channelPictureTarget } from './server/channels/picture'
 import { echoAgent } from './server/echo/agent'
 import { echoPrompt } from './server/echo/prompt'
 import { echoRunSettled } from './server/echo/settled'
@@ -28,7 +30,7 @@ export const messaging = defineDomain({
   dependsOn: ['ask-echo', 'desktop'],
   mounts: [['/api/messaging', messagingRouter]],
   // Ask Echo's search, for the chat alone (docs/app/chat.md).
-  uploadTargets: [messageFileTarget],
+  uploadTargets: [messageFileTarget, channelPictureTarget],
   agents: { [ECHO_AGENT]: echoAgent },
   prompts: { [ECHO_PROMPT]: echoPrompt },
   jobHandlers: {
@@ -54,9 +56,12 @@ export const messaging = defineDomain({
     'src/messaging/server/notifications/job.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/echo/job.ts': 'finds the workspace of a queued channel id',
   },
-  // The same for every role but `support`, a visiting platform admin, who gets nothing: which channel a person may open is `server/access.ts`'s question.
+  // Channels: the same for every role but `support`, a visiting platform admin, who gets nothing: which channel a person may open is `server/access.ts`'s question.
   grants: {
-    owner: can => can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT),
+    owner: can => {
+      can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT)
+      can('manage', ECHO_OVERSIGHT_SUBJECT)
+    },
     admin: can => can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT),
     member: can => can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT),
   },

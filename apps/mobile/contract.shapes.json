@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "routes": {
     "channels": {
       "method": "GET",
@@ -63,6 +63,9 @@
                   "enum": ["all", "mentions", "muted"],
                   "type": "string"
                 },
+                "ownersRead": {
+                  "type": "boolean"
+                },
                 "people": {
                   "items": {
                     "properties": {
@@ -84,6 +87,9 @@
                     "type": "object"
                   },
                   "type": "array"
+                },
+                "pictureUrl": {
+                  "type": "string"
                 },
                 "unread": {
                   "type": "boolean"
@@ -183,6 +189,9 @@
             "enum": ["all", "mentions", "muted"],
             "type": "string"
           },
+          "ownersRead": {
+            "type": "boolean"
+          },
           "people": {
             "items": {
               "properties": {
@@ -204,6 +213,9 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "pictureUrl": {
+            "type": "string"
           },
           "unread": {
             "type": "boolean"
@@ -297,6 +309,9 @@
             "enum": ["all", "mentions", "muted"],
             "type": "string"
           },
+          "ownersRead": {
+            "type": "boolean"
+          },
           "people": {
             "items": {
               "properties": {
@@ -318,6 +333,9 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "pictureUrl": {
+            "type": "string"
           },
           "unread": {
             "type": "boolean"
@@ -411,6 +429,9 @@
             "enum": ["all", "mentions", "muted"],
             "type": "string"
           },
+          "ownersRead": {
+            "type": "boolean"
+          },
           "people": {
             "items": {
               "properties": {
@@ -432,6 +453,9 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "pictureUrl": {
+            "type": "string"
           },
           "unread": {
             "type": "boolean"
@@ -652,6 +676,41 @@
           "items": {
             "items": {
               "properties": {
+                "about": {
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "deleted": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "rootId": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "seq": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "rootId", "seq", "author", "text", "deleted"],
+                  "type": "object"
+                },
                 "author": {
                   "anyOf": [
                     {
@@ -885,6 +944,11 @@
                   "anyOf": [
                     {
                       "properties": {
+                        "echoAt": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
                         "lastReadSeq": {
                           "anyOf": [
                             {
@@ -1020,6 +1084,41 @@
           "items": {
             "items": {
               "properties": {
+                "about": {
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "deleted": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "rootId": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "seq": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "rootId", "seq", "author", "text", "deleted"],
+                  "type": "object"
+                },
                 "author": {
                   "anyOf": [
                     {
@@ -1253,6 +1352,11 @@
                   "anyOf": [
                     {
                       "properties": {
+                        "echoAt": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
                         "lastReadSeq": {
                           "anyOf": [
                             {
@@ -1340,6 +1444,41 @@
           },
           "root": {
             "properties": {
+              "about": {
+                "properties": {
+                  "author": {
+                    "type": "string"
+                  },
+                  "deleted": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "rootId": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "seq": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "rootId", "seq", "author", "text", "deleted"],
+                "type": "object"
+              },
               "author": {
                 "anyOf": [
                   {
@@ -1573,6 +1712,11 @@
                 "anyOf": [
                   {
                     "properties": {
+                      "echoAt": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
                       "lastReadSeq": {
                         "anyOf": [
                           {
@@ -1680,6 +1824,41 @@
           "items": {
             "items": {
               "properties": {
+                "about": {
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "deleted": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "rootId": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "seq": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "rootId", "seq", "author", "text", "deleted"],
+                  "type": "object"
+                },
                 "author": {
                   "anyOf": [
                     {
@@ -1913,6 +2092,11 @@
                   "anyOf": [
                     {
                       "properties": {
+                        "echoAt": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
                         "lastReadSeq": {
                           "anyOf": [
                             {
@@ -2016,6 +2200,10 @@
       "query": null,
       "body": {
         "properties": {
+          "aboutId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "body": {
             "maxLength": 8000,
             "type": "string"
@@ -2042,6 +2230,41 @@
       },
       "response": {
         "properties": {
+          "about": {
+            "properties": {
+              "author": {
+                "type": "string"
+              },
+              "deleted": {
+                "type": "boolean"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "rootId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "seq": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "rootId", "seq", "author", "text", "deleted"],
+            "type": "object"
+          },
           "author": {
             "anyOf": [
               {
@@ -2291,6 +2514,11 @@
             "anyOf": [
               {
                 "properties": {
+                  "echoAt": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
                   "lastReadSeq": {
                     "anyOf": [
                       {
@@ -2391,6 +2619,41 @@
       },
       "response": {
         "properties": {
+          "about": {
+            "properties": {
+              "author": {
+                "type": "string"
+              },
+              "deleted": {
+                "type": "boolean"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "rootId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "seq": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "rootId", "seq", "author", "text", "deleted"],
+            "type": "object"
+          },
           "author": {
             "anyOf": [
               {
@@ -2640,6 +2903,11 @@
             "anyOf": [
               {
                 "properties": {
+                  "echoAt": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
                   "lastReadSeq": {
                     "anyOf": [
                       {
@@ -2731,6 +2999,41 @@
       "body": null,
       "response": {
         "properties": {
+          "about": {
+            "properties": {
+              "author": {
+                "type": "string"
+              },
+              "deleted": {
+                "type": "boolean"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "rootId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "seq": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "rootId", "seq", "author", "text", "deleted"],
+            "type": "object"
+          },
           "author": {
             "anyOf": [
               {
@@ -2964,6 +3267,11 @@
             "anyOf": [
               {
                 "properties": {
+                  "echoAt": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
                   "lastReadSeq": {
                     "anyOf": [
                       {
@@ -3066,6 +3374,41 @@
       },
       "response": {
         "properties": {
+          "about": {
+            "properties": {
+              "author": {
+                "type": "string"
+              },
+              "deleted": {
+                "type": "boolean"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "rootId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "seq": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "rootId", "seq", "author", "text", "deleted"],
+            "type": "object"
+          },
           "author": {
             "anyOf": [
               {
@@ -3299,6 +3642,11 @@
             "anyOf": [
               {
                 "properties": {
+                  "echoAt": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
                   "lastReadSeq": {
                     "anyOf": [
                       {
@@ -3891,6 +4239,41 @@
               },
               "message": {
                 "properties": {
+                  "about": {
+                    "properties": {
+                      "author": {
+                        "type": "string"
+                      },
+                      "deleted": {
+                        "type": "boolean"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "rootId": {
+                        "anyOf": [
+                          {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "seq": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "rootId", "seq", "author", "text", "deleted"],
+                    "type": "object"
+                  },
                   "author": {
                     "anyOf": [
                       {
@@ -4124,6 +4507,11 @@
                     "anyOf": [
                       {
                         "properties": {
+                          "echoAt": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
                           "lastReadSeq": {
                             "anyOf": [
                               {

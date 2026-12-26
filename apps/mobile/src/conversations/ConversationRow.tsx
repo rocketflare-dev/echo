@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { SymbolView } from '../symbol'
 import { Avatar } from './Avatar'
+import { ChannelIcon } from './ChannelIcon'
 
 /** A line of Home's list, or of the DMs when `large`. */
 export function ListRow({
@@ -108,15 +109,7 @@ export function ConversationRow({ channel, large }: { channel: Channel; large?: 
         channel.kind === 'dm' ? (
           <Avatar channel={channel} size={large ? 40 : 24} />
         ) : (
-          <SymbolView
-            name={
-              channel.kind === 'private'
-                ? { android: 'lock', ios: 'lock' }
-                : { android: 'tag', ios: 'number' }
-            }
-            size={20}
-            tintColor={unread ? c.text : c.muted}
-          />
+          <ChannelIcon channel={channel} size={24} mark={20} tint={unread ? c.text : c.muted} />
         )
       }
     >

@@ -126,14 +126,16 @@ function holdSends(save: (sent: { clientId: string; body: string }) => Message) 
   return { bodies, answer: (n: number) => act(async () => answers[n]?.()) }
 }
 
+import { said, write } from './harness'
+
 const list = () => screen.findByRole('list', { name: 'Messages' })
 const box = () => screen.findByRole('combobox', { name: 'Message #general' })
 const sentBody = (init: RequestInit | undefined) =>
   JSON.parse(String(init?.body)) as { clientId: string; body: string }
 
-const write = async (text: string) => {
+const send = async (text: string) => {
   const field = await box()
-  fireEvent.change(field, { target: { value: text } })
+  write(field, text)
   fireEvent.keyDown(field, { key: 'Enter' })
 }
 
@@ -159,7 +161,7 @@ describe('conversation', () => {
       return saved
     })
     await screen.findByText('No messages yet')
-    await write('quick one')
+    await send('quick one')
     expect(await within(await list()).findByText('quick one')).toBeVisible()
     expect(screen.getByText('(sending)')).toBeInTheDocument()
     await waitFor(() => expect(saved).toBeDefined())
@@ -212,8 +214,8 @@ describe('conversation', () => {
     show()
     let seq = 0
     const { bodies, answer } = holdSends(sent => mine(++seq, sent))
-    await write('one')
-    await write('two')
+    await send('one')
+    await send('two')
     await waitFor(() => expect(bodies).toEqual(['one']))
     // Both are on screen at once, whatever the server has answered.
     expect(within(await list()).getByText('two')).toBeVisible()
@@ -237,7 +239,7 @@ describe('conversation', () => {
     await list()
     fireEvent.keyDown(await box(), { key: 'ArrowUp' })
     const editor = await screen.findByRole('combobox', { name: 'Edit your message' })
-    fireEvent.change(editor, { target: { value: 'the typo' } })
+    write(editor, 'the typo')
     fireEvent.keyDown(editor, { key: 'Enter' })
     expect(await screen.findByText('(edited)')).toBeVisible()
     expect(screen.getByText('the typo')).toBeVisible()
@@ -279,7 +281,7 @@ describe('conversation', () => {
     await list()
     fireEvent.click(screen.getByRole('button', { name: 'Edit message' }))
     const editor = await screen.findByRole('combobox', { name: 'Edit your message' })
-    fireEvent.change(editor, { target: { value: 'new words' } })
+    write(editor, 'new words')
     fireEvent.keyDown(editor, { key: 'Enter' })
     expect(await screen.findByText('Message deleted')).toBeVisible()
     expect(screen.queryByRole('combobox', { name: 'Edit your message' })).not.toBeInTheDocument()
@@ -323,7 +325,7 @@ describe('conversation', () => {
       },
     })
     await screen.findByText('No messages yet')
-    await write('please arrive')
+    await send('please arrive')
     expect(await screen.findByText('Not sent')).toBeVisible()
 
     // To another channel and back.
@@ -342,11 +344,11 @@ describe('conversation', () => {
   it('keeps one draft per channel, and Shift+Enter does not send', async () => {
     const { rerender, calls } = show()
     const field = await box()
-    fireEvent.change(field, { target: { value: 'half a thought' } })
+    write(field, 'half a thought')
     fireEvent.keyDown(field, { key: 'Enter', shiftKey: true })
     rerender(<p>elsewhere</p>)
     rerender(<ConversationPane channel={channel()} />)
-    expect(await box()).toHaveValue('half a thought')
+    expect(said(await box())).toBe('half a thought\n')
     expect(calls('POST', `${BASE}/messages`)).toHaveLength(0)
   })
 

@@ -7,6 +7,7 @@
 import { containsPattern } from '@rocketflare/kit-sdk/db'
 import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
+import { channelPictureUrl } from '@rocketflare/shared/channel-settings/index'
 import type {
   AddChannelMembers,
   BrowseChannel,
@@ -30,6 +31,7 @@ import {
   messagingChannelMembers,
   messagingChannels,
   messagingMentions,
+  messagingPlacedMembers,
 } from '../../db/schema'
 import {
   belongsToWorkspace,
@@ -39,6 +41,7 @@ import {
 } from '../access'
 import { joinAccessGroup, removeFromChannel } from '../access-group'
 import { echoDmKey, isEchoConversation, notEchoConversation } from '../echo/conversation'
+import { saysOwnersRead } from '../echo/oversight'
 import { mentionableChannels } from '../mentions/permission'
 import { nudgeMembership, nudgeMentioned } from '../nudges'
 import { otherPeople } from '../places'
@@ -89,6 +92,9 @@ function toChannel(
     canMentionChannel,
     notify: membership?.notify ?? 'mentions',
     people,
+    ...(channel.pictureFileId && {
+      pictureUrl: channelPictureUrl(channel.id, channel.pictureFileId),
+    }),
   }
 }
 
@@ -96,7 +102,7 @@ function toChannel(
  * Who may take people out of each of these private channels: its creator while in it, else whoever
  * has been in it longest. The members are read only for a channel its creator has left.
  */
-async function removersOf(
+export async function removersOf(
   ctx: RequestCtx,
   channels: MessagingChannelRow[]
 ): Promise<Map<string, string>> {
@@ -165,7 +171,7 @@ export async function channelView(
   membership: MessagingMemberRow | null
 ): Promise<Channel> {
   const mine = membership ? [channel] : []
-  const [people, removers, unread, mentionable] = await Promise.all([
+  const [people, removers, unread, mentionable, read] = await Promise.all([
     otherPeople(ctx, channel.kind === 'dm' ? [channel.id] : []),
     removersOf(ctx, mine),
     unreadMentionsIn(
@@ -173,13 +179,17 @@ export async function channelView(
       mine.map(c => c.id)
     ),
     mentionableChannels(ctx.db, ctx, mine),
+    isEchoConversation(channel) && saysOwnersRead(ctx.db, ctx.tenantId),
   ])
-  return toChannel(ctx, channel, membership, {
-    people: people.get(channel.id) ?? [],
-    remover: removers.get(channel.id),
-    unreadMentions: unread.get(channel.id),
-    canMentionChannel: mentionable.has(channel.id),
-  })
+  return {
+    ...toChannel(ctx, channel, membership, {
+      people: people.get(channel.id) ?? [],
+      remover: removers.get(channel.id),
+      unreadMentions: unread.get(channel.id),
+      canMentionChannel: mentionable.has(channel.id),
+    }),
+    ...(read && { ownersRead: true }),
+  }
 }
 
 /** 400 unless every id is a member of this workspace: one query. */
@@ -253,13 +263,42 @@ async function waitingFor(ctx: RequestCtx, channelId: string, userIds: string[])
   return found.map(row => row.userId)
 }
 
-function refuseDirectMessage(ctx: RequestCtx, channel: MessagingChannelRow): void {
+export function refuseDirectMessage(ctx: RequestCtx, channel: MessagingChannelRow): void {
   if (channel.kind === 'dm')
     ctx.forbidden('A direct message has a fixed set of people', 'direct_message_fixed')
 }
 
+/**
+ * Put someone new to the workspace in its starting channels. There is no one place that every way of joining
+ * passes through, so it is done when they first ask for their channels.
+ */
+async function placeNewcomer(ctx: RequestCtx): Promise<void> {
+  const joined = await ctx.db.transaction(async tx => {
+    // Two first requests at once: the second waits here, then finds it done.
+    const [first] = await tx
+      .insert(messagingPlacedMembers)
+      .values({ tenantId: ctx.tenantId, userId: ctx.userId })
+      .onConflictDoNothing()
+      .returning({ userId: messagingPlacedMembers.userId })
+    if (!first) return []
+    const starting = await tx
+      .select()
+      .from(messagingChannels)
+      .where(
+        and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.isStarting, true))
+      )
+      // Everyone locks them in one order.
+      .orderBy(asc(messagingChannels.id))
+    const entered: MessagingChannelRow[] = []
+    for (const channel of starting)
+      if ((await admit(tx, ctx, channel, [ctx.userId])).length) entered.push(channel)
+    return entered
+  })
+  for (const channel of joined) await nudgeMembership(ctx, channel)
+}
+
 export async function listChannels(ctx: RequestCtx): Promise<Channel[]> {
-  await requireWorkspaceMember(ctx)
+  if (!(await requireWorkspaceMember(ctx)).placed) await placeNewcomer(ctx)
   const rows = await ctx.db
     .select({ channel: messagingChannels, membership: messagingChannelMembers })
     .from(messagingChannelMembers)
@@ -316,7 +355,11 @@ export async function browseChannels(
   // The page first, then its members alone: counted in one pass, every public channel's members
   // were read to show one page of them.
   const page = ctx.db
-    .select({ id: messagingChannels.id, name: messagingChannels.name })
+    .select({
+      id: messagingChannels.id,
+      name: messagingChannels.name,
+      pictureFileId: messagingChannels.pictureFileId,
+    })
     .from(messagingChannels)
     .where(where)
     .orderBy(asc(messagingChannels.name))
@@ -328,6 +371,7 @@ export async function browseChannels(
       .select({
         id: page.id,
         name: page.name,
+        pictureFileId: page.pictureFileId,
         memberCount: count(messagingChannelMembers.userId),
         isMember: sql<boolean>`coalesce(bool_or(${messagingChannelMembers.userId} = ${ctx.userId}), false)`,
       })
@@ -339,13 +383,17 @@ export async function browseChannels(
           eq(messagingChannelMembers.channelId, page.id)
         )
       )
-      .groupBy(page.id, page.name)
+      .groupBy(page.id, page.name, page.pictureFileId)
       .orderBy(asc(page.name)),
     ctx.db.select({ total: count() }).from(messagingChannels).where(where),
   ])
   return {
     // A public channel always has a name (the table's check).
-    items: rows.map(row => ({ ...row, name: row.name ?? '' })),
+    items: rows.map(({ pictureFileId, ...row }) => ({
+      ...row,
+      name: row.name ?? '',
+      ...(pictureFileId && { pictureUrl: channelPictureUrl(row.id, pictureFileId) }),
+    })),
     total: totals[0]?.total ?? 0,
   }
 }

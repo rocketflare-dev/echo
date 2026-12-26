@@ -1,12 +1,15 @@
 import { AtSymbolIcon } from '@heroicons/react/24/outline'
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
+import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
 import { unreadMentionsResponseSchema } from '@rocketflare/shared/mentions/index'
 import {
   MESSAGING_CHANNEL_SUBJECT,
   MESSAGING_ID,
   messagingShared,
 } from '@rocketflare/shared/messaging/index'
+import { createElement, lazy, Suspense } from 'react'
+import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { takeChannelHint } from './channels/live'
 import { takeMessage } from './messages/live'
 import { DesktopBadge } from './notifications/DesktopBadge'
@@ -21,6 +24,9 @@ import { takeTyping } from './typing/typing'
 export const MESSAGING_GUARD: NavGuard = { action: 'read', subject: MESSAGING_CHANNEL_SUBJECT }
 
 const loadChannels = () => import('./channels/ChannelsPage')
+
+// A settings tab takes a node, not a `load`, so its chunk is lazy by hand.
+const OversightSection = lazy(() => import('./oversight/OversightSection'))
 
 const MENTIONS_BADGE = 'messaging:mentions'
 
@@ -40,6 +46,19 @@ export const messagingUi = defineDomainUi({
     },
     { path: '/channels', tier: 'workspace', load: loadChannels, guard: MESSAGING_GUARD },
     { path: '/channels/:channelId', tier: 'workspace', load: loadChannels, guard: MESSAGING_GUARD },
+    {
+      path: '/channels/:channelId/settings',
+      tier: 'workspace',
+      load: loadChannels,
+      guard: MESSAGING_GUARD,
+    },
+    // From Settings, Ask Echo: one person's, as its owners may read it.
+    {
+      path: '/ask-echo/of/:userId',
+      tier: 'workspace',
+      load: () => import('./oversight/RecordPage'),
+      guard: { action: 'manage', subject: ECHO_OVERSIGHT_SUBJECT },
+    },
     {
       path: '/mentions',
       tier: 'workspace',
@@ -83,6 +102,18 @@ export const messagingUi = defineDomainUi({
       guard: MESSAGING_GUARD,
     },
   },
+  settingsTabs: ({ can }) =>
+    can('manage', ECHO_OVERSIGHT_SUBJECT)
+      ? [
+          {
+            id: 'ask-echo',
+            label: 'Ask Echo',
+            icon: createElement(RobotOutlineIcon, { className: 'w-4 h-4' }),
+            group: 'Workspace',
+            content: createElement(Suspense, { fallback: null }, createElement(OversightSection)),
+          },
+        ]
+      : [],
   queryKeys: messagingQueryKeys,
   extensions: {
     // Mounted by `App.tsx` on every page, signed in or not.

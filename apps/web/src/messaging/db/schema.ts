@@ -65,6 +65,11 @@ export const messagingChannels = pgTable(
     lastRev: bigint('last_rev', { mode: 'number' }).notNull().default(0),
     /** The kit group its threads are shared with in the index. It follows the member list. */
     accessGroupId: uuid('access_group_id').references(() => groups.id, { onDelete: 'set null' }),
+    /** What its people want Echo to know when it is asked here. */
+    echoContext: text('echo_context').notNull().default(''),
+    /** Everyone new to the workspace is put in it: `messagingPlacedMembers`. */
+    isStarting: boolean('is_starting').notNull().default(false),
+    pictureFileId: uuid('picture_file_id').references(() => files.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
   table => [
@@ -78,6 +83,7 @@ export const messagingChannels = pgTable(
       'messaging_channels_kind_fields',
       sql`(${table.kind} = 'dm') = (${table.name} is null) and (${table.kind} = 'dm') = (${table.dmKey} is not null)`
     ),
+    check('messaging_channels_starting', sql`not ${table.isStarting} or ${table.kind} = 'public'`),
     tenantIsolation('messaging_channels'),
   ]
 )
@@ -108,6 +114,28 @@ export const messagingChannelMembers = pgTable(
       foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
     }).onDelete('cascade'),
     tenantIsolation('messaging_channel_members'),
+  ]
+)
+
+/**
+ * Who has been put in the workspace's starting channels already, or was here before there were any. It is
+ * done once, so leaving one is final. Leaving the workspace forgets it.
+ */
+export const messagingPlacedMembers = pgTable(
+  'messaging_placed_members',
+  {
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.userId] }),
+    foreignKey({
+      name: 'messaging_placed_members_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_placed_members'),
   ]
 )
 
@@ -142,6 +170,8 @@ export const messagingMessages = pgTable(
     echoQuestionId: uuid('echo_question_id'),
     /** The messages the answer came from. Who may see each is asked when it is read. */
     echoSourceIds: uuid('echo_source_ids').array(),
+    /** On a person's question to Echo: the message of the same thread that it is about. */
+    echoAboutId: uuid('echo_about_id'),
     ...timestamps(),
   },
   table => [
@@ -175,6 +205,15 @@ export const messagingMessages = pgTable(
     foreignKey({
       name: 'messaging_messages_echo_question_fk',
       columns: [table.tenantId, table.channelId, table.echoQuestionId],
+      foreignColumns: [table.tenantId, table.channelId, table.id],
+    }).onDelete('cascade'),
+    // Deleting a conversation looks for what pointed at each of its messages.
+    index('messaging_messages_echo_about_idx')
+      .on(table.tenantId, table.channelId, table.echoAboutId)
+      .where(sql`${table.echoAboutId} is not null`),
+    foreignKey({
+      name: 'messaging_messages_echo_about_fk',
+      columns: [table.tenantId, table.channelId, table.echoAboutId],
       foreignColumns: [table.tenantId, table.channelId, table.id],
     }).onDelete('cascade'),
     check(
@@ -404,6 +443,61 @@ export const messagingFiles = pgTable(
       ],
     }).onDelete('cascade'),
     tenantIsolation('messaging_files'),
+  ]
+)
+
+/** Owners may read what is asked in Ask Echo from here on (`../server/echo/oversight.ts`): no row, they may not. */
+export const messagingEchoOversight = pgTable(
+  'messaging_echo_oversight',
+  {
+    tenantId: tenantRef(tenants).primaryKey(),
+    turnedOnByUserId: uuid('turned_on_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** The person asking is shown a line that says so. */
+    notice: boolean('notice').notNull().default(true),
+    ...timestamps(),
+  },
+  () => [tenantIsolation('messaging_echo_oversight')]
+)
+
+export const messagingEchoRecordKind = pgEnum('messaging_echo_record_kind', [
+  'question',
+  'edit',
+  'answer',
+])
+
+/**
+ * What was asked and answered in people's own conversations with Echo while that was on. Only ever added to:
+ * the ids name messages that may since be gone, so they refer to nothing. Turning it off deletes them all.
+ */
+export const messagingEchoRecords = pgTable(
+  'messaging_echo_records',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    threadId: uuid('thread_id').notNull(),
+    /** The question or, for an answer, Echo's reply. */
+    messageId: uuid('message_id').notNull(),
+    kind: messagingEchoRecordKind('kind').notNull(),
+    body: text('body').notNull(),
+    ...timestamps(),
+  },
+  table => [
+    index('messaging_echo_records_thread_idx').on(table.tenantId, table.userId, table.threadId),
+    index('messaging_echo_records_message_idx').on(table.tenantId, table.messageId),
+    foreignKey({
+      name: 'messaging_echo_records_oversight_fk',
+      columns: [table.tenantId],
+      foreignColumns: [messagingEchoOversight.tenantId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'messaging_echo_records_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_echo_records'),
   ]
 )
 

@@ -10,13 +10,13 @@ import {
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { messagingUi } from '@/messaging/ui'
-import { editDraft, fromWire, insertMention, toWire } from '@/messaging/ui/mentions/draft'
 import { channelKeys, mentionKeys } from '@/messaging/ui/query-keys'
 import {
   API,
   BASE,
   body,
   CHANNEL,
+  caretAt,
   channel,
   message,
   messages,
@@ -25,8 +25,11 @@ import {
   place,
   reply,
   SAM,
+  said,
   show,
+  typeIn,
   uuid,
+  write,
 } from './harness'
 
 const ANA = { id: uuid(900_020), name: 'Ana Ito', email: 'ana@example.test', avatarUrl: null }
@@ -35,9 +38,7 @@ const ANA2 = { ...ANA, id: uuid(900_021), email: 'ana.two@example.test' }
 afterEach(() => vi.unstubAllGlobals())
 
 const box = () => screen.findByRole('combobox', { name: 'Message #general' })
-/** Type at the end, as a person does: the caret follows the text. */
-const type = (field: HTMLElement, value: string) =>
-  fireEvent.change(field, { target: { value, selectionStart: value.length } })
+const type = (field: HTMLElement, value: string) => write(field, value)
 
 const sendRoute = (notInChannel: { id: string; name: string | null }[] = []) => ({
   [`POST ${BASE}/messages`]: (init: RequestInit | undefined) => {
@@ -62,7 +63,7 @@ describe('writing a mention', () => {
     expect(field).toHaveAttribute('aria-activedescendant', options[0]?.id)
     fireEvent.keyDown(field, { key: 'ArrowDown' })
     fireEvent.keyDown(field, { key: 'Enter' })
-    expect(field).toHaveValue('hi @Ana Ito ')
+    expect(said(field)).toBe('hi @Ana Ito ')
     expect(sent('POST', `${BASE}/messages`)).toHaveLength(0)
     fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() => expect(sent('POST', `${BASE}/messages`)).toHaveLength(1))
@@ -71,20 +72,20 @@ describe('writing a mention', () => {
 
   it('the buttons in the message box put an emoji and an @ where the caret was', async () => {
     show({ members: [ANA], people: [ANA], routes: sendRoute() })
-    const field = (await box()) as HTMLTextAreaElement
+    const field = await box()
     type(field, 'hello world')
-    field.setSelectionRange(5, 5)
+    caretAt(field, 5)
     fireEvent.click(screen.getByRole('button', { name: 'Add an emoji' }))
     const list = await screen.findByRole('list', { name: 'Emoji' })
     fireEvent.click(within(list).getAllByRole('button')[0] as HTMLElement)
     const chosen = within(list).getAllByRole('button')[0]?.textContent ?? ''
     await waitFor(() => expect(field).toHaveFocus())
-    expect(field).toHaveValue(`hello${chosen} world`)
+    expect(said(field)).toBe(`hello${chosen} world`)
 
     // After a word it is given a space: `word@` is an address, not a mention.
     fireEvent.click(screen.getByRole('button', { name: 'Mention someone' }))
     fireEvent.mouseDown(await screen.findByRole('option', { name: /Ana Ito/ }))
-    expect(field.value).toContain(`hello${chosen} @Ana Ito`)
+    expect(said(field)).toContain(`hello${chosen} @Ana Ito`)
   })
 
   it('R3 Enter never picks from the last answer while the next is on its way', async () => {
@@ -103,7 +104,7 @@ describe('writing a mention', () => {
     await screen.findByRole('option', { name: /Ana Ito/ })
     type(field, '@Sam')
     fireEvent.keyDown(field, { key: 'Enter' })
-    expect(field).toHaveValue('@Sam Other ')
+    expect(said(field)).toBe('@Sam Other ')
     type(field, '@Sam Other @zed')
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(sent('POST', `${BASE}/messages`)).toHaveLength(0)
@@ -137,10 +138,10 @@ describe('writing a mention', () => {
     // Past Echo, which is first.
     fireEvent.keyDown(field, { key: 'ArrowDown' })
     fireEvent.keyDown(field, { key: 'Tab' })
-    expect(field).toHaveValue('@Ana Ito ')
+    expect(said(field)).toBe('@Ana Ito ')
     await user.click(screen.getByRole('link', { name: 'Browse channels' }))
     await user.click(await screen.findByRole('link', { name: /general/ }))
-    expect(await box()).toHaveValue('@Ana Ito ')
+    expect(said(await box())).toBe('@Ana Ito ')
     fireEvent.keyDown(await box(), { key: 'Enter' })
     await waitFor(() => expect(sent('POST', `${BASE}/messages`)).toHaveLength(1))
     expect(body(sent('POST', `${BASE}/messages`)[0]?.[1]).body).toBe(`<@${ANA.id}> `)
@@ -154,7 +155,7 @@ describe('writing a mention', () => {
     expect(option).toHaveAttribute('aria-disabled', 'true')
     expect(option).toHaveTextContent('more than 50 people, only its creator, owners and admins')
     fireEvent.keyDown(field, { key: 'Enter' })
-    expect(field).toHaveValue('@chan')
+    expect(said(field)).toBe('@chan')
     expect(sent('POST', `${BASE}/messages`)).toHaveLength(0)
   })
 
@@ -177,12 +178,12 @@ describe('writing a mention', () => {
       },
     })
     const field = await box()
-    fireEvent.change(field, { target: { value: 'hello all' } })
+    write(field, 'hello all')
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(await screen.findByText('Only admins may use @channel here')).toBeVisible()
   })
 
-  it('R3 editing shows names, sends tokens back, and an edited name is no mention', async () => {
+  it('R3 editing shows names and sends tokens back', async () => {
     const { sent } = show({
       items: [mine(1, { body: `ask <@${ANA.id}>`, mentions: [ANA] })],
       routes: {
@@ -192,35 +193,21 @@ describe('writing a mention', () => {
         }),
       },
     })
-    const edit = async (value: string) => {
+    const edit = async (change: (editor: HTMLElement) => void) => {
       fireEvent.click(await screen.findByRole('button', { name: 'Edit message' }))
       const editor = await screen.findByRole('combobox', { name: 'Edit your message' })
-      type(editor, value)
+      change(editor)
       fireEvent.keyDown(editor, { key: 'Enter' })
     }
-    await edit('please ask @Ana Ito')
+    await edit(editor => {
+      expect(said(editor)).toBe('ask @Ana Ito')
+      caretAt(editor, 0)
+      typeIn(editor, 'please ')
+    })
     await waitFor(() => expect(sent('PATCH', `${BASE}/messages/${uuid(1)}`)).toHaveLength(1))
     expect(body(sent('PATCH', `${BASE}/messages/${uuid(1)}`)[0]?.[1]).body).toBe(
       `please ask <@${ANA.id}>`
     )
-    await edit('please ask @Ana Itoh')
-    await waitFor(() => expect(sent('PATCH', `${BASE}/messages/${uuid(1)}`)).toHaveLength(2))
-    expect(body(sent('PATCH', `${BASE}/messages/${uuid(1)}`)[1]?.[1]).body).toBe(
-      'please ask @Ana Itoh'
-    )
-  })
-
-  it('R3 the spans follow edits around them', () => {
-    const one = insertMention({ text: '@a', mentions: [] }, 0, 2, ANA.id, 'Ana').draft
-    const two = insertMention({ ...one, text: '@Ana @a' }, 5, 7, ANA2.id, 'Ana').draft
-    expect(toWire(two)).toBe(`<@${ANA.id}> <@${ANA2.id}> `)
-    // Deleting the first of two equal names leaves the second's person.
-    expect(toWire(editDraft(two, '@Ana ', 0))).toBe(`<@${ANA2.id}> `)
-    expect(toWire(editDraft(two, 'hi @Ana @Ana ', 3))).toBe(`hi <@${ANA.id}> <@${ANA2.id}> `)
-    expect(toWire(editDraft(two, '@Aa @Ana ', 2))).toBe(`@Aa <@${ANA2.id}> `)
-    const stored = `x <@${ANA.id}> <@channel>`
-    expect(fromWire(stored, []).text).toBe('x @someone @channel')
-    expect(toWire(fromWire(stored, []))).toBe(stored)
   })
 })
 
@@ -309,7 +296,7 @@ describe('mentioning someone outside', () => {
   const outside = [{ id: ANA.id, name: 'Ana' }]
   const send = async (label = 'Message #general') => {
     const field = await screen.findByRole('combobox', { name: label })
-    fireEvent.change(field, { target: { value: 'hello' } })
+    write(field, 'hello')
     fireEvent.keyDown(field, { key: 'Enter' })
   }
 

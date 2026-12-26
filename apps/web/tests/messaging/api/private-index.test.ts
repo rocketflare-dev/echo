@@ -34,6 +34,7 @@ import {
   setupTestDatabase,
   stubs,
 } from '@rocketflare/kit-testkit/integration'
+import { ECHO_AGENT } from '@rocketflare/shared/at-echo/index'
 import { channelSchema } from '@rocketflare/shared/channels/index'
 import { MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import { threadSource } from '@rocketflare/shared/search/index'
@@ -465,7 +466,7 @@ describe('an agent run that read conversations', () => {
       .insert(agentRuns)
       .values({
         tenantId: w.tenantId,
-        agentKey: 'example-feature.note-stats',
+        agentKey: ECHO_AGENT,
         domain: MESSAGING_ID,
         requestedByUserId: w.ann.id,
         status: 'succeeded',

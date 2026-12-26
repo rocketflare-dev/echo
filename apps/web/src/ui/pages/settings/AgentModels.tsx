@@ -31,6 +31,7 @@ import { configsForScope, useAiConfigs } from '@rocketflare/kit-ui/hooks/useAiCo
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
+import { HIDDEN_PROMPT_KEYS } from './hidden-prompts'
 
 const SOURCE_LABELS: Record<AgentModelSource, string> = {
   assignment: 'agent',
@@ -55,7 +56,9 @@ export default function AgentModelsSettings() {
   const [editing, setEditing] = useState<AgentModelEntry | null>(null)
 
   const chatConfigs = configsForScope(configs.data?.items, 'chat')
-  const items = entries.data?.items ?? []
+  const items = (entries.data?.items ?? []).filter(
+    e => e.assignment || !HIDDEN_PROMPT_KEYS.has(e.promptKey)
+  )
   const configLabel = (id: string | undefined) =>
     chatConfigs.find(c => c.id === id)?.label ?? (id ? id.slice(0, 8) : undefined)
 
@@ -168,7 +171,7 @@ export default function AgentModelsSettings() {
               </tbody>
             </table>
           </div>
-          {entries.data?.items.every(e => e.effective.source === 'none') && (
+          {items.every(e => e.effective.source === 'none') && (
             <div className="px-5 py-4">
               <EmptyState
                 icon={CpuChipIcon}

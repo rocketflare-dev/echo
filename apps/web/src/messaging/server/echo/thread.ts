@@ -8,6 +8,7 @@ import { and, asc, desc, eq, isNull, ne, or, type SQL } from 'drizzle-orm'
 import { messagingChannels, messagingMessages } from '../../db/schema'
 import { readableBy, type Searcher } from '../search/readable'
 import { plainText } from '../search/text'
+import { aboutIdOf } from './about'
 import { isEchoConversation } from './conversation'
 
 /** The thread's latest replies given to the model, beside its original message. */
@@ -21,10 +22,13 @@ export interface ThreadMessage {
 const columns = {
   id: messagingMessages.id,
   rootId: messagingMessages.rootId,
+  seq: messagingMessages.seq,
   body: messagingMessages.body,
+  echoAboutId: messagingMessages.echoAboutId,
   echoState: messagingMessages.echoState,
   author: users.name,
   dmKey: messagingChannels.dmKey,
+  echoContext: messagingChannels.echoContext,
 }
 
 /** Null when the asker did not write it, it is deleted, or they may no longer read it. */
@@ -57,25 +61,35 @@ export async function readQuestion(
     ne(messagingMessages.id, messageId),
     or(isNull(messagingMessages.echoState), eq(messagingMessages.echoState, 'answered'))
   )
-  const [root, replies] = await Promise.all([
+  const aboutId = await aboutIdOf(db, tenantId, { ...question, channelId, userId })
+  const [root, replies, [about]] = await Promise.all([
     read(and(said, eq(messagingMessages.id, rootId))).limit(1),
     read(and(said, eq(messagingMessages.rootId, rootId)))
       .orderBy(desc(messagingMessages.seq), asc(messagingMessages.id))
       .limit(THREAD_MAX),
+    // By itself, or a long thread would leave it out.
+    aboutId ? read(and(said, eq(messagingMessages.id, aboutId))).limit(1) : [],
   ])
   const rows = [...root, ...replies.reverse()]
-  const asText = await plainText(db, tenantId, [question.body, ...rows.map(row => row.body)])
+  const asText = await plainText(db, tenantId, [
+    question.body,
+    ...(about ? [about.body] : []),
+    ...rows.map(row => row.body),
+  ])
+  const asRead = (row: (typeof rows)[number]): ThreadMessage => ({
+    author: row.echoState ? 'Echo' : (row.author ?? 'Someone'),
+    text: asText(row.body),
+  })
   return {
     /** Asked in the person's own conversation with Echo. */
     own: isEchoConversation(question),
     text: asText(question.body),
+    /** What the channel's people want Echo to know here: empty when they wrote nothing. */
+    channelContext: question.echoContext,
     /** What a follow-up is about: the thread's first message. Null where the question is it. */
     first: question.rootId && root[0] ? asText(root[0].body) : null,
-    thread: rows.map(
-      (row): ThreadMessage => ({
-        author: row.echoState ? 'Echo' : (row.author ?? 'Someone'),
-        text: asText(row.body),
-      })
-    ),
+    /** The one message it was asked about, while that is still there. */
+    about: about ? asRead(about) : null,
+    thread: rows.map(asRead),
   }
 }

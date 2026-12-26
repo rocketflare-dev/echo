@@ -18,6 +18,10 @@ screens. The original loads only when someone opens or downloads it. The code is
 because React Native's own loader keeps pictures on the disk past sign-out. They are used only while the app runs, and go when a
 conversation closes to someone and on sign-out. With no connection a picture is only its name.
 
+**Profile photos and channel pictures** are cut to a small square when they are uploaded: a profile photo to 320 pixels, by
+the browser (`apps/web/src/ui/pages/square-photo.ts`), a channel picture to 256, by Cloudflare Images. Profile photos from
+before this stay as they were.
+
 **Cost:** 5,000 different resizes a month are included in the paid Workers plan, then $0.50 for each 1,000. A picture needs one.
 
 **Where it happens:** the picture passes through Cloudflare Images to be resized, wherever that runs. `DATA_JURISDICTION` covers

@@ -5,6 +5,33 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.12.0 (2026-12-26)
+
+- The message box shows formatting as you type: `*bold*`, `_italic_`, `~strike~`, `` `code` ``, lists, quotes and blocks of code,
+  by typing the marks, from the buttons or with keys. A mention is a chip. Messages are shown the same way, older ones too. It is
+  the same in the Android app, from its version 0.2.0
+- Version 0.2.0 of the Android app also has Echo's face among those who replied, channel pictures and Ask Echo about one message
+- A message is edited in the message box, marked in the list, and what you were writing comes back afterwards
+- A message's buttons are larger, show only for the message under the mouse, and no longer stay after a click
+- `:tada:` becomes its emoji, `:ta` offers some, and the emoji picker finds every emoji by name
+- Channels have a settings page: the name, a picture, and what Echo should know when it is asked there. A public channel's
+  creator, owners and admins change them; in a private one, whoever may remove people. An owner in a private channel can change its
+  picture too
+- Owners and admins can make a public channel a starting channel: everyone new to the workspace joins it. People already here
+  are not added
+- Ask Echo about one message: the robot on any message opens its thread with the question started, and Echo knows which
+  message you mean
+- Owners can turn on reading what members ask in Ask Echo, in Settings, Ask Echo. It is off by default. Members get an email
+  and see a line saying so, which owners can hide. Only questions from then on are kept, and turning it off deletes them. Each
+  person opens as their own Ask Echo, read only
+- Echo's face shows among those who replied, on the row under a message
+- Text is a readable size in a phone's browser
+- A new profile photo is made small when it is uploaded, so pages with many people load faster
+- Settings no longer list prompts and agent models that Echo never uses
+- The members list has everyone's picture and more room, and fits a phone
+- There is a list of what is still missing next to Slack: `docs/design/slack-parity.md`
+- The kit's example feature is gone, with its agent, its prompt and its empty table
+
 ## 0.11.0 (2026-12-26)
 
 - Echo has a desktop app for Mac and Windows: a window of its own, with notifications for direct messages and mentions, the number

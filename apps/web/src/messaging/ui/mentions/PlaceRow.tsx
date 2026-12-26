@@ -35,7 +35,7 @@ export function PlaceRow({
         className="block rounded-md px-2 py-2 text-sm hover:bg-base-200 pointer-coarse:min-h-11"
       >
         <span className="flex flex-wrap items-center gap-x-2">
-          <ChannelIcon kind={channel.kind} />
+          <ChannelIcon kind={channel.kind} pictureUrl={channel.pictureUrl} />
           <span className="font-medium">{where}</span>
           <span>{authorName(message)}</span>
           {message.echo && <AssistantLabel />}

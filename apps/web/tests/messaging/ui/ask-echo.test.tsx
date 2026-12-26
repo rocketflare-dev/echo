@@ -1,7 +1,7 @@
 /** Ask Echo: the person's own conversation with it, drawn as the direct message it is. */
 import { errorResponse, jsonResponse } from '@rocketflare/kit-testkit/integration'
 import type { Message } from '@rocketflare/shared/messages/index'
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { messageKeys } from '@/messaging/ui/query-keys'
 import {
@@ -14,10 +14,12 @@ import {
   messages,
   mine,
   page,
+  pressEnter,
   reply,
   show,
   thread,
   uuid,
+  write,
 } from './harness'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -67,14 +69,15 @@ describe('the conversation with Echo', () => {
     for (const name of ['Members', 'Leave', 'Attach files', 'Mention someone', 'Clear'])
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     expect(screen.queryByTestId('file-input')).not.toBeInTheDocument()
-    fireEvent.change(field, { target: { value: '@', selectionStart: 1 } })
+    write(field, '@')
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 
   it('R16 a question opens its thread, where Echo is at work and a follow-up is asked', async () => {
-    const { sent, user } = show({ props: ECHO, routes: answering([thinking]) })
+    const { sent } = show({ props: ECHO, routes: answering([thinking]) })
     const field = await open()
-    await user.type(field, `${QUESTION}{Enter}`)
+    write(field, QUESTION)
+    pressEnter(field)
     const panel = await thread()
     expect(await within(panel).findByText('Echo is looking for an answer…')).toBeInTheDocument()
     expect(within(panel).getByRole('combobox', { name: 'Ask a follow-up' })).toBeInTheDocument()
@@ -88,16 +91,20 @@ describe('the conversation with Echo', () => {
       addEventListener: () => {},
       removeEventListener: () => {},
     }))
-    const { user } = show({ props: ECHO, routes: answering([thinking]) })
-    await user.type(await open(), `${QUESTION}{Enter}`)
+    show({ props: ECHO, routes: answering([thinking]) })
+    const field = await open()
+    write(field, QUESTION)
+    pressEnter(field)
     const panel = await thread()
     await within(panel).findByText('Echo is looking for an answer…')
     expect(document.activeElement?.tagName).not.toBe('TEXTAREA')
   })
 
   it('with a mouse the follow-up box is ready to write in', async () => {
-    const { user } = show({ props: ECHO, routes: answering([thinking]) })
-    await user.type(await open(), `${QUESTION}{Enter}`)
+    show({ props: ECHO, routes: answering([thinking]) })
+    const field = await open()
+    write(field, QUESTION)
+    pressEnter(field)
     const panel = await thread()
     await waitFor(() =>
       expect(within(panel).getByRole('combobox', { name: 'Ask a follow-up' })).toHaveFocus()
@@ -105,11 +112,10 @@ describe('the conversation with Echo', () => {
   })
 
   it('asked with @echo in a channel, its thread opens too', async () => {
-    const { sent, user } = show({ routes: answering([thinking]) })
-    await user.type(
-      await screen.findByRole('combobox', { name: /^Message / }),
-      '@echo when is it?{Enter}'
-    )
+    const { sent } = show({ routes: answering([thinking]) })
+    const field = await screen.findByRole('combobox', { name: /^Message / })
+    write(field, '@echo when is it?')
+    pressEnter(field)
     expect(
       await within(await thread()).findByText('Echo is looking for an answer…')
     ).toBeInTheDocument()
@@ -117,11 +123,17 @@ describe('the conversation with Echo', () => {
   })
 
   it.each([
-    ['a message that asks nobody', 'hello all{Enter}', undefined],
-    ['@echo while Ask Echo is off', '@echo when?{Enter}', { domains: ['messaging'] }],
+    ['a message that asks nobody', 'hello all', undefined],
+    ['@echo while Ask Echo is off', '@echo when?', { domains: ['messaging'] }],
   ])('%s opens no thread', async (_, typed, session) => {
-    const { sent, user } = show({ routes: answering([thinking]), ...(session && { session }) })
-    await user.type(await screen.findByRole('combobox', { name: /^Message / }), typed)
+    const { sent } = show({ routes: answering([thinking]), ...(session && { session }) })
+    const field = await screen.findByRole('combobox', { name: /^Message / })
+    write(field, typed)
+    // Enter waits while who `@echo` could mean is looked up.
+    await act(async () => {
+      await new Promise(done => setTimeout(done, 50))
+    })
+    pressEnter(field)
     await waitFor(() => expect(sent('POST', `${BASE}/messages`)).toHaveLength(1))
     // Its answer has come: the row is no longer on its way.
     await act(async () => {
@@ -183,11 +195,13 @@ describe('the conversation with Echo', () => {
   })
 
   it('R9 switched off while open, it is not there', async () => {
-    const { user } = show({
+    show({
       props: ECHO,
       routes: { [`POST ${BASE}/messages`]: () => domainOff() },
     })
-    await user.type(await open(), 'anyone there?{Enter}')
+    const field = await open()
+    write(field, 'anyone there?')
+    pressEnter(field)
     expect(await screen.findByRole('heading', { name: 'Not found' })).toBeInTheDocument()
   })
 

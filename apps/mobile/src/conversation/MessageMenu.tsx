@@ -1,6 +1,6 @@
 /** What can be done with a message that was held down. Its words can be selected here. */
 import { useColors, useMobile } from '@rocketflare/plugin-mobile/native'
-import { plainText } from '@rocketflare/shared/mentions/draft'
+import { plainText } from '@rocketflare/shared/messages/format'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { authorName } from '@rocketflare/shared/messages/words'
 import { messageHref } from '@rocketflare/shared/search/index'
@@ -17,6 +17,7 @@ export function MessageMenu({
   message,
   may,
   onReply,
+  onAsk,
   onEdit,
   onDelete,
   onClose,
@@ -25,6 +26,8 @@ export function MessageMenu({
   may: { react: boolean; edit: boolean; delete: boolean }
   /** Absent inside a thread, and for someone who cannot write here. */
   onReply?: (message: Message) => void
+  /** Absent where Echo cannot be asked about it. */
+  onAsk?: (message: Message) => void
   onEdit: (message: Message) => void
   onDelete: (message: Message) => void
   onClose: () => void
@@ -71,6 +74,13 @@ export function MessageMenu({
           label="Reply in thread"
           icon={{ android: 'reply', ios: 'arrowshape.turn.up.left' }}
           onPress={then(() => onReply(message))}
+        />
+      ) : null}
+      {onAsk ? (
+        <Choice
+          label="Ask Echo about this"
+          icon={{ android: 'smart_toy', ios: 'sparkles' }}
+          onPress={then(() => onAsk(message))}
         />
       ) : null}
       {text ? (

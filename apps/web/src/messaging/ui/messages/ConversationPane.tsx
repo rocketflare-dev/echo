@@ -3,23 +3,25 @@ import {
   ApiError,
   ConfirmModal,
   EmptyState,
-  formatDate,
   SkeletonRows,
   useAuth,
 } from '@rocketflare/kit-sdk/ui-kit'
 import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
+import type { About } from '@rocketflare/shared/ask-about/index'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import { OWNERS_READ } from '@rocketflare/shared/echo-oversight/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
 import { follows, sameDay } from '@rocketflare/shared/messages/grouping'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { stillUnsent } from '@rocketflare/shared/messages/outbox'
 import { deleteWarning, rightsOver } from '@rocketflare/shared/messages/rights'
-import { saysArrived } from '@rocketflare/shared/messages/words'
+import { aboutOf, saysArrived } from '@rocketflare/shared/messages/words'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EchoStart } from '../echo/EchoStart'
+import type { MessageBox } from '../editor/MessageInput'
 import { addFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
 import { OutsiderNotice } from '../mentions/OutsiderNotice'
@@ -27,10 +29,13 @@ import { EmojiPicker } from '../reactions/EmojiPicker'
 import { ReactionPeople } from '../reactions/ReactionPeople'
 import { useSetReaction } from '../reactions/useReactions'
 import { useLinkedMessage } from '../search/useLinkedMessage'
+import { isTouch } from '../touch'
 import { TypingLine } from '../typing/TypingLine'
 import { Composer } from './components/Composer'
+import { DayLine } from './components/DayLine'
+import { EditComposer } from './components/EditComposer'
 import { MessageRow, UnsentRow } from './components/MessageRow'
-import { useOutbox, useOutsiders } from './hooks/useLocalState'
+import { askAbout, useOutbox, useOutsiders } from './hooks/useLocalState'
 import { useMarkRead } from './hooks/useMarkRead'
 import { useMessageActions, useMessages } from './hooks/useMessages'
 import { useScrollPlace } from './hooks/useScrollPlace'
@@ -57,19 +62,7 @@ export interface ConversationPaneProps {
 
 const asksEcho = (body: string) => splitMentions(body).some(part => part.kind === 'echo')
 
-/** Writing brings up a keyboard over the messages, so there only a tap puts the cursor in the box. */
-const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches === true
-
 const EDGE = 200
-
-/** Names the day the messages under it were written. */
-function DayLine({ at }: { at: Date }) {
-  return (
-    <li data-day-line className="divider my-1 px-3 font-medium text-muted text-xs">
-      {formatDate(at)}
-    </li>
-  )
-}
 
 function useOnline() {
   const [online, setOnline] = useState(() => navigator.onLine)
@@ -186,7 +179,7 @@ export function ConversationPane({
     toBottom()
   }, [newestLoaded, loadNewest, toBottom])
 
-  const box = useRef<HTMLTextAreaElement>(null)
+  const box = useRef<MessageBox>(null)
   const shown = useRef(true)
   useEffect(() => {
     shown.current = true
@@ -197,7 +190,12 @@ export function ConversationPane({
   // A question to Echo is answered in its thread, which opens beside it.
   const echoOn = useNavGuard()({ domain: ASK_ECHO_ID })
   const onSend = useCallback(
-    (body: string, mentions: { id: string; name: string | null }[], files: MessageFile[]) => {
+    (
+      body: string,
+      mentions: { id: string; name: string | null }[],
+      files: MessageFile[],
+      about?: About
+    ) => {
       void goToNewest()
       send(
         body,
@@ -209,13 +207,27 @@ export function ConversationPane({
               if (isTouch()) box.current?.blur()
               onReply(saved.id)
             }
-          : undefined
+          : undefined,
+        // Only a question to Echo is about anything.
+        asksEcho(body) ? about : undefined
       )
     },
     [goToNewest, send, onReply, channel.withEcho, echoOn]
   )
 
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const client = useQueryClient()
+  // Asked in the message's thread, which opens when this is the channel.
+  const onAsk = useCallback(
+    (message: Message) => {
+      const threadId = message.rootId ?? message.id
+      askAbout(client, channel.id, threadId, aboutOf(message))
+      if (!rootId) onReply?.(threadId)
+    },
+    [client, channel.id, rootId, onReply]
+  )
+  const mayAsk = echoOn && channel.isMember && !channel.withEcho && Boolean(rootId || onReply)
+
+  const [editing, setEditing] = useState<Message | null>(null)
   const [deleting, setDeleting] = useState<Message | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
   const [who, setWho] = useState<string | null>(null)
@@ -223,10 +235,15 @@ export function ConversationPane({
   useEffect(() => {
     if (rootId && isLoaded && !isTouch()) box.current?.focus()
   }, [rootId, isLoaded])
-  const stopEditing = useCallback(() => {
-    setEditingId(null)
-    box.current?.focus()
-  }, [])
+  const stopEditing = useCallback(() => setEditing(null), [])
+  // Back to the box that was put aside, and its draft.
+  const wasEditing = useRef(false)
+  const { toEditing } = scroll
+  useEffect(() => {
+    if (wasEditing.current && !editing) box.current?.focus()
+    wasEditing.current = editing !== null
+    if (editing) toEditing()
+  }, [editing, toEditing])
   const { mutate: saveEdit } = edit
   const onSave = useCallback(
     (id: string, body: string) =>
@@ -244,7 +261,7 @@ export function ConversationPane({
   )
   const editLast = () => {
     const last = messages.filter(m => m.author?.id === me && !m.deletedAt).at(-1)
-    if (last) setEditingId(last.id)
+    if (last) setEditing(last)
   }
 
   const to = channel.withEcho
@@ -282,15 +299,15 @@ export function ConversationPane({
         target={!isRoot && message.seq === linked.mark}
         canEdit={may.edit}
         canDelete={may.delete}
-        editing={editingId === message.id}
-        saving={editingId === message.id && edit.isPending}
-        onEdit={setEditingId}
-        onCancelEdit={stopEditing}
-        onSave={onSave}
+        editing={editing?.id === message.id}
+        onEdit={setEditing}
         onDelete={setDeleting}
         onReply={rootId ? undefined : onReply}
         onReact={react}
         onAddReaction={setAdding}
+        onAsk={
+          mayAsk && !message.deletedAt && message.echo?.state !== 'thinking' ? onAsk : undefined
+        }
         onWho={setWho}
       />
     )
@@ -298,7 +315,6 @@ export function ConversationPane({
   // A deleted message with no replies takes none.
   const closed = root?.deletedAt != null && !root.thread?.replyCount
 
-  const client = useQueryClient()
   const drop = useFileDrop(channel.isMember && !closed && !channel.withEcho, files =>
     addFiles({ client, channelId: channel.id, rootId }, files)
   )
@@ -442,7 +458,19 @@ export function ConversationPane({
       {channel.isMember && !closed && !channel.withEcho && (
         <TypingLine channelId={channel.id} rootId={rootId} messages={messages} />
       )}
-      {channel.isMember && !closed && (
+      {channel.ownersRead && <p className="px-4 pb-1 text-muted text-xs">{OWNERS_READ}</p>}
+      {channel.isMember && !closed && editing && (
+        <EditComposer
+          key={editing.id}
+          channel={rowChannel}
+          message={editing}
+          saving={edit.isPending}
+          inputRef={box}
+          onCancel={stopEditing}
+          onSave={onSave}
+        />
+      )}
+      {channel.isMember && !closed && !editing && (
         <Composer
           channel={channel}
           rootId={rootId}

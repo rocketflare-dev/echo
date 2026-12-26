@@ -17,7 +17,8 @@ import { type Nudger, nudgeMessages } from '../nudges'
 import { readableBy, type Searcher } from '../search/readable'
 import { type Db, inChannel } from '../store'
 import { echoIsOn } from './ask'
-import { askedReach, isEchoConversation } from './conversation'
+import { askedReach, echoPersonOf, isEchoConversation } from './conversation'
+import { keepRecord } from './oversight'
 
 export type ReplyContext = Pick<PluginContext, 'db' | 'platform'> & { tenantId: string }
 
@@ -173,15 +174,25 @@ export async function endReply(
       .returning({ rev: messagingChannels.lastRev })
     if (!next) return null
     const { rev } = next
+    const body = kind === 'answer' ? text : ECHO_SAYS[kind]
     await tx
       .update(m)
       .set({
-        body: kind === 'answer' ? text : ECHO_SAYS[kind],
+        body,
         echoState: state,
         echoSourceIds: sourceIds,
         rev,
       })
       .where(and(inChannel(tenantId, channelId), eq(m.id, reply.id)))
+    const asker = echoPersonOf(channel)
+    if (asker)
+      await keepRecord(tx, tenantId, 'answer', {
+        userId: asker,
+        threadId: reply.rootId ?? questionId,
+        messageId: reply.id,
+        questionId,
+        body,
+      })
     return { id: reply.id, rootId: reply.rootId, state, channel } as const
   })
   if (!ended) return null
