@@ -345,7 +345,7 @@ describe('how soon it answers', () => {
 })
 
 describe('how often it asks the model', () => {
-  it('asks at most twice, however much the model goes on searching', async () => {
+  it('ends in an answer, however much the model goes on searching', async () => {
     const w = await asked()
     await startJobs(w.env)
     const three = ['one', 'two', 'three'].flatMap(q => search(q).toolCalls ?? [])
@@ -353,8 +353,9 @@ describe('how often it asks the model', () => {
     const calls = await finishRuns(w.env, w.tenantId, call =>
       call.tools.length > 1 ? { toolCalls: three } : submit({ found: false, text: 'Nothing.' })
     )
-    expect(calls).toHaveLength(2)
-    expect(calls[1]?.tools).toHaveLength(1)
+    // The app's own `AGENT_MAX_TURNS`, then one made to answer.
+    expect(calls).toHaveLength(31)
+    expect(calls.at(-1)?.tools).toHaveLength(1)
     const reply = await onlyEcho(w.ann, w.channelId, w.question.id)
     expect([reply.echo?.state, reply.body]).toEqual(['answered', 'Nothing.'])
   })

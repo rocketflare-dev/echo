@@ -2,8 +2,10 @@
 
 import { jsonResponse } from '@rocketflare/kit-testkit/integration'
 import type { Message } from '@rocketflare/shared/messages/index'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { MESSAGING_ECHO_STEPS_ENTITY } from '@rocketflare/shared/messaging/index'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { takeSteps } from '@/messaging/ui/echo/steps'
 import {
   API,
   BASE,
@@ -229,6 +231,49 @@ it('formats an answer as any message', async () => {
   const aside = await thread()
   expect((await within(aside).findByText('Friday')).tagName).toBe('STRONG')
   expect(within(aside).getByText('two').closest('li')?.parentElement?.tagName).toBe('UL')
+})
+
+it('shows the asker what it is doing, and stops when told to', async () => {
+  const working = echoed(1, 'thinking', {
+    echo: { state: 'thinking', sources: [], mayStop: true },
+  })
+  const stopped = echoed(1, 'failed', { rev: 90, body: 'Stopped before Echo finished.' })
+  const view = show({
+    route: `/channels/${CHANNEL}?thread=${uuid(1)}`,
+    items: [rootWith(1)],
+    replies: [working],
+    routes: { [`POST ${BASE}/messages/${working.id}/stop`]: () => jsonResponse(stopped) },
+  })
+  const aside = await thread()
+  const stop = await within(aside).findByRole('button', { name: 'Stop Echo' })
+  const hear = (steps: object[]) =>
+    act(async () => {
+      takeSteps(
+        {
+          type: 'entity.changed',
+          payload: { entity: MESSAGING_ECHO_STEPS_ENTITY, messageId: working.id, steps },
+        },
+        { queryClient: view.queryClient }
+      )
+    })
+  await hear([{ n: 1, text: 'Fling: list sites', done: false }])
+  const list = await within(aside).findByRole('list', { name: 'What Echo is doing' })
+  expect(list).toHaveTextContent(/^Fling: list sites$/)
+  await hear([
+    { n: 1, text: 'Fling: list sites', done: true },
+    { n: 2, text: 'Searching messages for “site”', done: false },
+  ])
+  await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2))
+  expect(list).toHaveTextContent('(done)')
+  fireEvent.click(stop)
+  expect(await within(aside).findByText('Stopped before Echo finished.')).toBeVisible()
+  expect(within(aside).queryByRole('list', { name: 'What Echo is doing' })).toBeNull()
+})
+
+it('has no Stop for anyone else', async () => {
+  openThread([echoed(1, 'thinking')])
+  await within(await thread()).findByText(/looking for an answer/)
+  expect(screen.queryByRole('button', { name: 'Stop Echo' })).toBeNull()
 })
 
 describe('an answer from a connected service', () => {

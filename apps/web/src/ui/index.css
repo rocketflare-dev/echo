@@ -547,3 +547,16 @@ dialog [role="option"][aria-selected="true"] {
     --fontsize: 0.8125rem;
   }
 }
+
+/* A step of Echo's work rolls in under the ones before it. */
+@media (prefers-reduced-motion: no-preference) {
+  .echo-step {
+    animation: echo-step-in 180ms ease-out;
+  }
+  @keyframes echo-step-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+  }
+}

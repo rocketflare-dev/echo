@@ -18,12 +18,14 @@ import { isPartly, isUnknown } from '../server/read'
 import { LINK } from '../theme'
 import { AboutLine } from './AboutLine'
 import { AskCard } from './AskCard'
+import { EchoSteps } from './EchoSteps'
 import { MENU, MessageText } from './MessageText'
 import { NewerNote } from './NewerNote'
 import { Picture } from './Picture'
 import { Reactions } from './Reactions'
 import { RowFrame } from './RowFrame'
 import { Sources } from './Sources'
+import { StopButton } from './StopButton'
 import { aloud } from './spoken'
 import { shortWhen, timeOf } from './when'
 
@@ -117,13 +119,17 @@ function Words({ message, onMenu }: { message: Message; onMenu?: () => void }) {
     )
   if (echo?.state === 'thinking')
     return (
-      <View
-        accessible
-        accessibilityLabel={said}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
-      >
-        <ActivityIndicator size="small" color={c.brand} />
-        <Text style={{ ...style, flex: 1, color: c.muted }}>{ECHO_WORKING}</Text>
+      <View style={{ gap: 2 }}>
+        <View
+          accessible
+          accessibilityLabel={said}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+        >
+          <ActivityIndicator size="small" color={c.brand} />
+          <Text style={{ ...style, flex: 1, color: c.muted }}>{ECHO_WORKING}</Text>
+        </View>
+        <EchoSteps messageId={message.id} />
+        {echo.mayStop ? <StopButton message={message} /> : null}
       </View>
     )
   const edited = editedAt ? '(edited)' : ''

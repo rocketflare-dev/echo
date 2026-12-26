@@ -1,6 +1,7 @@
 /** Where the web app and the phone app each hold what they were sent, in their query caches. */
 import {
   MESSAGING_CHANNELS_ENTITY,
+  MESSAGING_ECHO_STEPS_ENTITY,
   MESSAGING_MENTIONS_ENTITY,
   MESSAGING_MESSAGES_ENTITY,
   MESSAGING_TYPING_ENTITY,
@@ -43,6 +44,11 @@ export const typingKeys = {
     [MESSAGING_TYPING_ENTITY, channelId, rootId ?? 'channel'] as const,
 }
 
+export const echoStepKeys = {
+  all: [MESSAGING_ECHO_STEPS_ENTITY] as const,
+  of: (messageId: string) => [MESSAGING_ECHO_STEPS_ENTITY, messageId] as const,
+}
+
 const NOTIFICATIONS = 'messaging:notifications'
 export const notificationKeys = {
   all: [NOTIFICATIONS] as const,
@@ -57,4 +63,5 @@ export const messagingQueryKeys = {
   [MESSAGING_MESSAGES_ENTITY]: messageKeys,
   [MESSAGING_MENTIONS_ENTITY]: mentionKeys,
   [MESSAGING_TYPING_ENTITY]: typingKeys,
+  [MESSAGING_ECHO_STEPS_ENTITY]: echoStepKeys,
 } as const

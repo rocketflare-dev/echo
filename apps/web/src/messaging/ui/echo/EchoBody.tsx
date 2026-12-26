@@ -11,6 +11,8 @@ import { ChannelIcon } from '../channels/ChannelIcon'
 import { useChannelList } from '../channels/hooks/useChannels'
 import { MessageText } from '../mentions/MessageText'
 import { AskCard } from './AskCard'
+import { EchoSteps } from './EchoSteps'
+import { StopButton } from './StopButton'
 
 /** Links to the messages an answer came from. Two from one place are numbered apart. */
 function Sources({
@@ -90,6 +92,12 @@ export function EchoBody({
           )
         )}
       </div>
+      {thinking && <EchoSteps messageId={message.id} />}
+      {thinking && message.echo?.mayStop && (
+        <div className="pt-1 pl-9">
+          <StopButton message={message} />
+        </div>
+      )}
       {privateTo?.mine && !thinking && (
         <p className="flex items-center gap-1 pl-9 text-muted text-xs">
           <LockClosedIcon aria-hidden="true" className="size-3.5" />

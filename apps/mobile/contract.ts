@@ -7,10 +7,12 @@
  * Tests and the command that records it load this file. It must reach no phone library.
  */
 import type { AppContract } from '@rocketflare/plugin-mobile/testing'
+import { echoStepsHintSchema } from '@rocketflare/shared/echo-steps/index'
 import {
   changesHintSchema,
   channelHintSchema,
   MESSAGING_CHANNELS_ENTITY,
+  MESSAGING_ECHO_STEPS_ENTITY,
   MESSAGING_THREADS_ENTITY,
   MESSAGING_TYPING_ENTITY,
   messagingChangesEntity,
@@ -26,5 +28,6 @@ export const contract: AppContract = {
     [messagingChangesEntity(':id')]: changesHintSchema,
     [MESSAGING_THREADS_ENTITY]: threadReadHintSchema,
     [MESSAGING_TYPING_ENTITY]: typingHintSchema,
+    [MESSAGING_ECHO_STEPS_ENTITY]: echoStepsHintSchema,
   },
 }

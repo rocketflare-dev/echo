@@ -2,11 +2,12 @@
  * `messaging.echo`: answers one message that mentioned @echo (`@rocketflare/shared/at-echo`). It
  * runs as the person who asked (`triggeredBy`), reads the question and its thread, searches what
  * `search.ts` lets it, and returns the answer. The first search, with the question's own words, is
- * made before the model is asked, so a simple question takes one turn. Its last step posts the
- * answer into the waiting reply; `settled.ts` does so if it could not.
+ * made before the model is asked, so a simple question takes one turn. Anything harder takes as many as it
+ * needs, and the asker sees each step as it is taken (`steps.ts`). Its last step posts the answer into the
+ * waiting reply; `settled.ts` does so if it could not.
  *
- * Where the workspace has connected services, their tools are offered too (`services.ts`), and it may take
- * more steps. A tool that needs approval stops the run until the asker answers (`ask-person.ts`).
+ * Where the workspace has connected services, their tools are offered too (`services.ts`). A tool that needs
+ * approval stops the run until the asker answers (`ask-person.ts`).
  */
 import {
   type AgentContext,
@@ -39,6 +40,7 @@ import {
   servicesOf,
   serviceTools,
 } from './services'
+import { stepTeller } from './steps'
 import { readQuestion } from './thread'
 
 const SUBMIT_TOOL = 'submit_answer'
@@ -51,19 +53,15 @@ const ANSWER_MAX_CHARS = 4000
  * What one model call may write. A usual one takes a few hundred tokens, but the model sometimes
  * thinks on and on: one wrote 13,000 in 95 seconds. Cut off, it is made to answer from what it has.
  */
-export const TURN_MAX_TOKENS = 1500
-/** For all of an answer's model calls. Past it the asker is told to ask again, not kept waiting. */
-export const ANSWER_DEADLINE_MS = 45_000
-/** With connected services to call, whose answers are waited for too. Not the wait for an approval. */
-const SERVICES_DEADLINE_MS = 120_000
-const SERVICES_POLICY = {
-  maxTurns: 8,
-  maxToolCalls: 16,
-  maxConcurrentToolCalls: 3,
-  onExhaustion: 'final-answer',
-} as const
-/** Searches of messages in one attempt, so having services makes no other question slower. */
-const SEARCHES_MAX = 3
+export const TURN_MAX_TOKENS = 4000
+/**
+ * There is no limit on steps but the app's own (`AGENT_MAX_TURNS`), and none on time but the platform's:
+ * one attempt may take 10 minutes. Shortly before, it answers from what it has. The wait for an approval
+ * is not counted.
+ */
+const WORK_MAX_SECONDS = 8 * 60
+/** For a model or a service that never answers at all: past it the asker is told to ask again. */
+export const ANSWER_DEADLINE_MS = 9.5 * 60_000
 
 const answerSchema = z.object({
   found: z.boolean().describe('False when nothing you may read answers the question.'),
@@ -126,23 +124,6 @@ async function post(ctx: AgentContext<AskEchoPayload>, answer: EchoOutput): Prom
   }
 }
 
-/** At most `SEARCHES_MAX` of them. */
-function limited(tool: Tool): Tool {
-  let searches = 0
-  return {
-    ...tool,
-    handler: async (input, call) => {
-      searches += 1
-      if (searches > SEARCHES_MAX || !tool.handler)
-        return JSON.stringify({
-          messages: [],
-          note: 'No more searches: answer from what you have.',
-        })
-      return tool.handler(input, call)
-    },
-  }
-}
-
 export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
   meta: {
     key: ECHO_AGENT,
@@ -156,12 +137,11 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     approvers: 'requester',
     // GLM 5.3 thinks at its deepest unless told, which is slow and at times never ends in an answer.
     modelCall: { reasoning: 'light' },
-    budget: { dailyCostUsd: ECHO_DAILY_COST_USD, maxCostUsd: 0.5, maxTokens: 400_000 },
-    // At most two model calls, for speed: one that answers or searches (up to three at once), then,
-    // out of turns, one made to call `submit_answer`. With connected services: `SERVICES_POLICY`.
+    budget: { dailyCostUsd: ECHO_DAILY_COST_USD, maxCostUsd: 2, maxTokens: 2_000_000 },
+    // Out of any of these, it is made to answer from what it has.
     policy: {
-      maxTurns: 1,
-      maxToolCalls: 3,
+      maxDurationSeconds: WORK_MAX_SECONDS,
+      repeatedFailureLimit: 5,
       maxConcurrentToolCalls: 3,
       onExhaustion: 'final-answer',
     },
@@ -198,10 +178,13 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     const asker = services.length
       ? await agentCtx(ctx).once('asker', () => askerOf(searcher, ctx.input.timeZone))
       : null
-    const deadline = AbortSignal.timeout(asker ? SERVICES_DEADLINE_MS : ANSWER_DEADLINE_MS)
+    const deadline = AbortSignal.timeout(ANSWER_DEADLINE_MS)
     const signal = AbortSignal.any([ctx.signal, deadline])
     const search = searchTool(searcher, ctx.input, signal, question.own)
+    const context = replyContext(ctx)
+    const steps = await stepTeller(context, ctx.input, userId, ctx.logger)
     const looping = agentCtx(ctx).toolLoop({
+      maxTurns: ctx.cfg.AGENT_MAX_TURNS,
       maxTokens: TURN_MAX_TOKENS,
       system: asker ? `${await ctx.prompt()}\n\n${SERVICES_PROMPT}` : await ctx.prompt(),
       messages: [
@@ -235,12 +218,12 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
           ].join('\n'),
         },
       ],
-      tools: asker
-        ? [limited(search), peopleTool(searcher), ...services, submitTool as Tool]
-        : [search, submitTool as Tool],
-      policy: asker ? SERVICES_POLICY : echoAgent.meta.policy,
+      tools: [
+        ...[search, ...(asker ? [peopleTool(searcher), ...services] : [])].map(steps.watched),
+        submitTool as Tool,
+      ],
+      policy: echoAgent.meta.policy,
       onInterrupt: async requests => {
-        const context = replyContext(ctx)
         const { channelId, messageId } = ctx.input
         if (context) await showAsk(context, channelId, messageId, ctx.runId, requests)
         return 'throw'
@@ -250,7 +233,7 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
       onStep: () => ctx.checkCancelled(),
       signal,
     })
-    const loop = await looping.catch(err => {
+    const loop = await looping.finally(steps.told).catch(err => {
       // The loop's own error for this would be retried, and the asker would wait again.
       if (deadline.aborted && !ctx.signal.aborted) throw new Error('@echo took too long to answer')
       throw err

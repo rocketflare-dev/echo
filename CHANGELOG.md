@@ -3,6 +3,12 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
+## 0.14.0 (2026-12-26)
+
+- Echo takes as many steps as a question needs, for up to about 8 minutes, instead of two. Then it answers from what it has
+- While it works, the person who asked sees what it is doing, step by step, and can stop it. Nobody else sees the steps
+- Version 0.4.0 of the Android app shows the steps and the Stop button. 0.3.0 keeps working without them
+
 ## 0.13.0 (2026-12-26)
 
 - The row under a message with replies is only the faces and how many there are. Its frame, the time of the last one and the arrow
