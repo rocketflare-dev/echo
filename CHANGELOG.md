@@ -3,6 +3,14 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
+## Unreleased
+
+- People can connect their own Google account, so Echo can read their calendar and change it for them. An admin turns Google on, and
+  chooses its products (Calendar, Tasks, Contacts, Drive, Docs, Sheets, Slides, Gmail); only Calendar starts on
+- Echo asks the person who asked before it changes anything in Google. Where Google has a question of its own, such as whether to send
+  invitations, it comes next on the same card, with Google's choices
+- The next version of the Android app shows those choices. 0.4.0 keeps working: where there are several, it says to answer in a browser
+
 ## 0.14.0 (2026-12-26)
 
 - Echo takes as many steps as a question needs, for up to about 8 minutes, instead of two. Then it answers from what it has
