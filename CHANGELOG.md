@@ -11,7 +11,13 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - Someone removed from a workspace cannot come back by their company address, even after their account was deleted
 - Pages and answers from Echo are no longer kept on disk by the browser after you sign out. Pictures and files are checked
   again each time they are opened
-- Built on Rocketflare 1.18.1, which adds the sign-in a phone app needs. The app itself comes later
+- Echo has an Android app, to install by hand for now. Channels, direct messages, threads, reactions, mentions, pictures,
+  files and Ask Echo, live. Recent conversations open with no signal, and a message that could not be sent waits for you.
+  It does not send notifications yet
+- A thread you read on one device is no longer marked new on your phone
+- A new picture on the sign-in page
+- Sending and opening conversations is faster
+- Built on Rocketflare 1.19.0
 
 ## 0.9.0 (2026-12-25)
 

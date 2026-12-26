@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.rocketflare.echo",
+      "sha256_cert_fingerprints": [
+        "41:19:AA:DD:15:8C:A1:9C:3E:60:CC:98:53:07:13:42:C6:3A:E5:70:F6:40:30:E6:C8:E8:33:CE:76:32:D0:44"
+      ]
+    }
+  }
+]

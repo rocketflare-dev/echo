@@ -3,7 +3,6 @@
 | Open question | Who can answer | By stage |
 |---|---|---|
 | Echo's return addresses added to the shared Google client, and its consent screen open to outside accounts | the owner | 2 |
-| Is browser push on phones enough, through an installed web page, or is a native app needed? | the owner, after using it | 4 |
 | How long messages are kept, per workspace or for all, and whether a policy needs a limit | the owner, with advice | 3 |
 | The largest file people need to share (100 MB assumed), and the R2 key pair for it | the owner | 3 |
 | Which AI model, and whose key. With none, the kit uses Cloudflare Workers AI | the owner | 5 |

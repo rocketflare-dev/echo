@@ -50,7 +50,7 @@ rules for the screens (`DESIGN.md`). Read it before building.
     `identity/sessions/internal/sessions.ts` hide group types named `system:…` from every list, session and write
   - kit-ai `knowledge/documents/{document-visibility,documents,reindex}.ts` and `knowledge/home-knowledge.ts` apply it, and
     leave conversations out of the Documents and Search pages, their counts and Home. `knowledge/facts/internal/extract.ts`
-    reads no facts from them. kit-ai's own `retrieval-reads.test.ts` counts one more round trip for an admin's search
+    reads no facts from them.
   - kit-agents `runs/internal/visibility.ts` and `evals/evals.ts`: a run in `messaging` is its requester's alone, and only
     the asker may export an assistant answer
 - `packages/plugin-global-search` is edited: a claimed source ending in `:` matches as a prefix, so threads are found as

@@ -39,3 +39,20 @@ files. Older apps show only "Update Echo". An app two majors behind the server i
 right is ignored and logged. `MOBILE_MIN_CLIENT_VERSION` does the same for the plugin's own routes.
 
 The Update button needs `updateUrl` in `apps/mobile/mobile.config.ts`. Without it the words show alone.
+
+## Build an APK to install
+
+It is signed with the upload key: `~/.config/echo-android/upload.keystore`, whose passwords are in
+`~/.gradle/gradle.properties`. Keep a copy of both somewhere safe. An app signed with another key cannot update this one, and
+the live site lets no other key return from sign-in (`ids` in `mobile.config.ts`, then `pnpm cli mobile links`). Raise
+`version` and `versionCode` in `app.config.ts` first.
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17 ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
+export EXPO_PUBLIC_ORIGIN=https://echo.rocketflare.dev   # apps/mobile/.env may name the local server
+pnpm --dir apps/mobile exec expo prebuild --platform android
+cd apps/mobile/android && ./gradlew :app:assembleRelease  # app/build/outputs/apk/release/app-release.apk
+```
+
+Release the server first. To go back to the development app, unset `EXPO_PUBLIC_ORIGIN`, run `prebuild` again, then
+`./gradlew :app:installDebug -PreactNativeDevServerPort=8082`.

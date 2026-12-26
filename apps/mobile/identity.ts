@@ -9,11 +9,8 @@ export const identity: { name: string; scheme: string; verifiedOrigins?: string[
   name: 'Echo',
   /** Lower case. Yours alone: another app on the phone may claim the same one. */
   scheme: 'rocketflare-echo',
-  /**
-   * Before a release: everywhere the app is deployed. Sign-in then returns to a link no other app can
-   * claim. First fill in `ids` in `mobile.config.ts`, run `mobile links` and deploy.
-   */
-  // verifiedOrigins: ['https://app.example.com'],
+  /** Sign-in from here returns to a link no other app can claim, by the keys in `ids` (`mobile links`). */
+  verifiedOrigins: ['https://echo.rocketflare.dev'],
   /**
    * The version of Echo's own routes and live events, as the native screens use them: `contract.ts` and
    * `docs/app/mobile.md`. It is not the version the stores show.
