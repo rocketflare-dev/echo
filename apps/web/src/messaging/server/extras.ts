@@ -23,24 +23,27 @@ import type { Db, Found } from './store'
 
 async function reactionsOf(db: Db, ctx: RequestCtx, messageIds: string[]) {
   const r = messagingReactions
-  const first = sql`min(${r.createdAt})`
-  const rows = await db
-    .select({
-      messageId: r.messageId,
-      emoji: r.emoji,
-      count: sql<number>`count(*)::int`,
-      mine: sql<boolean>`bool_or(${r.userId} = ${ctx.userId})`,
-      // Cut in the database: a popular reaction sends ten names, not everyone's.
-      names: sql<string[] | null>`(array_agg(${users.name} order by ${r.createdAt}, ${r.userId})
-        filter (where ${users.name} is not null))[1:${sql.raw(String(REACTION_NAMES_MAX))}]`,
-    })
-    .from(r)
-    .innerJoin(users, eq(users.id, r.userId))
-    .where(and(eq(r.tenantId, ctx.tenantId), inArray(r.messageId, messageIds)))
-    .groupBy(r.messageId, r.emoji)
-    .orderBy(first, r.emoji)
+  // `offset 0` has these messages' reactions read first, and no others. Joined directly, Postgres may start
+  // from the people instead, whose policy it takes to be costly, and read every reaction they ever made.
+  // The names are cut in the database: a popular reaction sends ten, not everyone's.
+  const found = rows<Reaction & { messageId: string; names: string[] | null }>(
+    await db.execute(sql`
+      select r.message_id as "messageId", r.emoji, count(*)::int as count,
+        bool_or(r.user_id = ${ctx.userId}) as mine,
+        (array_agg(u.name order by r.created_at, r.user_id)
+          filter (where u.name is not null))[1:${sql.raw(String(REACTION_NAMES_MAX))}] as names
+      from (
+        select ${r.messageId}, ${r.emoji}, ${r.userId}, ${r.createdAt}
+        from ${r}
+        where ${and(eq(r.tenantId, ctx.tenantId), inArray(r.messageId, messageIds))}
+        offset 0
+      ) r
+      inner join ${users} u on u.id = r.user_id
+      group by r.message_id, r.emoji
+      order by min(r.created_at), r.emoji`)
+  )
   const byMessage = new Map<string, Reaction[]>()
-  for (const { messageId, names, ...reaction } of rows) {
+  for (const { messageId, names, ...reaction } of found) {
     const list = byMessage.get(messageId) ?? []
     list.push({ ...reaction, names: names ?? [] })
     byMessage.set(messageId, list)

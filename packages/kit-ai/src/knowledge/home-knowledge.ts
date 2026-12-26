@@ -6,8 +6,9 @@
  * count that includes one) its reader could not open.
  */
 import type { HomeKnowledge } from '@rocketflare/kit-contracts/home'
+import { newestFirst } from '@rocketflare/kit-core/db/internal/order'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, count, eq, inArray, ne, sql } from 'drizzle-orm'
 import { documents, knowledgeFacts } from '../schema'
 import { libraryScopeOf, visibleDocuments } from './documents/document-visibility'
 import type { AiKnowledgeDatabase } from './internal/database'
@@ -34,7 +35,7 @@ export async function homeKnowledge(
       })
       .from(documents)
       .where(where)
-      .orderBy(desc(documents.createdAt))
+      .orderBy(newestFirst(documents.createdAt))
       .limit(HOME_RECENT_DOCUMENTS),
     db
       .select({

@@ -52,7 +52,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |assembly:{withPages,withRoutes}
 |auth:{AbilityCheck,Actions,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,staffOnly,Subjects,User}
 |chat:{streamChat}
-|db:{affected,allTables,asDatabaseOwner,containsPattern,escapeLike,forgetForRequest,HookCtx,isUniqueViolation,pgErrorCode,prefixPattern,rememberForRequest,rows,SeedCtx,Tenant,tenantDatabase,transaction}
+|db:{affected,allTables,asDatabaseOwner,containsPattern,escapeLike,forgetForRequest,HookCtx,isUniqueViolation,newestFirst,pgErrorCode,prefixPattern,rememberForRequest,rows,SeedCtx,Tenant,tenantDatabase,transaction}
 |domain:{defineDomain,defineDomainUi}
 |email:{emailButton,emailShell,enqueueEmail,escapeHtml,queueEmail,writeEmail}
 |emit:{DeliveredEvent,eventCtx,EventCtx,EventHandler,EventName}

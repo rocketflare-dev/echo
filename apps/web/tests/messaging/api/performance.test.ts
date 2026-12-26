@@ -161,7 +161,7 @@ async function measure<T>(label: string, path: string, body?: unknown) {
 }
 
 /** No statement scans the messages, and none reads more of them than `rows`. */
-function expectBounded(queries: Measured[], page: number) {
+function expectBounded(queries: Measured[], page: number, blocksPerRow = 8) {
   for (const query of queries) {
     // The faces on a thread's row are found among its latest replies: a few for each original.
     const faces = query.text.includes('cross join lateral')
@@ -170,7 +170,7 @@ function expectBounded(queries: Measured[], page: number) {
     expect(rowsRead(query, 'messaging_messages'), query.text).toBeLessThanOrEqual(rows)
     // Index entries passed over without being read as rows still cost blocks.
     if (query.nodes.some(n => n['Relation Name'] === 'messaging_messages'))
-      expect(query.blocks, query.text).toBeLessThan(rows * 8 + 100)
+      expect(query.blocks, query.text).toBeLessThan(rows * blocksPerRow + 100)
   }
 }
 
@@ -517,7 +517,9 @@ describe('threads, reactions and mentions on top of it', () => {
     expect(many.answer.unreadCount).toBe(MY_MENTIONS)
     expect(many.answer.items).toHaveLength(50)
     expect(many.count).toBe(few.count)
-    expectBounded(many.queries, 51)
+    // Each row also looks up its channel, its author, and whether this workspace may see the author (the
+    // kit's policy on `users`, one person at a time since 1.19.0): three or four blocks each.
+    expectBounded(many.queries, 51, 16)
   })
 
   it('R11: says who may use @channel counting at most 51 members of each channel', async () => {
