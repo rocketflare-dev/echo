@@ -52,6 +52,13 @@ export const messagingUi = defineDomainUi({
       load: loadChannels,
       guard: MESSAGING_GUARD,
     },
+    // From Settings, Ask Echo: one person's, as its owners may read it.
+    {
+      path: '/ask-echo/of/:userId',
+      tier: 'workspace',
+      load: () => import('./oversight/RecordPage'),
+      guard: { action: 'manage', subject: ECHO_OVERSIGHT_SUBJECT },
+    },
     {
       path: '/mentions',
       tier: 'workspace',

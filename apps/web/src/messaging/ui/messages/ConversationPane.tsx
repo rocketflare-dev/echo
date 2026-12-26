@@ -3,7 +3,6 @@ import {
   ApiError,
   ConfirmModal,
   EmptyState,
-  formatDate,
   SkeletonRows,
   useAuth,
 } from '@rocketflare/kit-sdk/ui-kit'
@@ -33,6 +32,7 @@ import { useLinkedMessage } from '../search/useLinkedMessage'
 import { isTouch } from '../touch'
 import { TypingLine } from '../typing/TypingLine'
 import { Composer } from './components/Composer'
+import { DayLine } from './components/DayLine'
 import { EditComposer } from './components/EditComposer'
 import { MessageRow, UnsentRow } from './components/MessageRow'
 import { askAbout, useOutbox, useOutsiders } from './hooks/useLocalState'
@@ -63,15 +63,6 @@ export interface ConversationPaneProps {
 const asksEcho = (body: string) => splitMentions(body).some(part => part.kind === 'echo')
 
 const EDGE = 200
-
-/** Names the day the messages under it were written. */
-function DayLine({ at }: { at: Date }) {
-  return (
-    <li data-day-line className="divider my-1 px-3 font-medium text-muted text-xs">
-      {formatDate(at)}
-    </li>
-  )
-}
 
 function useOnline() {
   const [online, setOnline] = useState(() => navigator.onLine)

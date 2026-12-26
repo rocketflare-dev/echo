@@ -73,5 +73,7 @@ An owner may turn on reading Ask Echo, in Settings, Ask Echo. It is off until th
 - Every record refers to the setting's own row (`messaging_echo_oversight`), so turning it off deletes them all. A send at that
   moment holds that row, so none is left behind
 - Members are told twice: an email to each when it is turned on, and a line over the message box for as long as it is on
-  (`channelSchema.ownersRead`)
+  (`channelSchema.ownersRead`). An owner may hide the line (`notice`): someone who joins after that is told by nothing
+- An owner opens a person from Settings, Ask Echo and reads it on the screen Ask Echo has (`/ask-echo/of/:userId`), with nothing
+  to write in or press. An edited question shows what it said before
 - It holds words only. An answer can quote a private channel or direct message the asker is in, which the page says

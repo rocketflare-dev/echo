@@ -4,8 +4,9 @@ import {
   echoOversightSchema,
   echoRecordPageSchema,
   echoRecordPeopleSchema,
+  type SetEchoOversight,
 } from '@rocketflare/shared/echo-oversight/index'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { channelKeys, oversightKeys } from '../query-keys'
 
 const BASE = '/api/messaging/echo-oversight'
@@ -19,7 +20,8 @@ export const useOversight = () =>
 export function useSetOversight() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (on: boolean) => api.put(BASE, { on }, { schema: echoOversightSchema }),
+    mutationFn: (change: SetEchoOversight) =>
+      api.put(BASE, change, { schema: echoOversightSchema }),
     onSuccess: saved => {
       client.setQueryData(oversightKeys.setting(), saved)
       // Off, nothing that was read may stay in this tab.
@@ -35,12 +37,16 @@ export const useRecordPeople = () =>
     queryFn: () => api.get(`${BASE}/people`, { schema: echoRecordPeopleSchema }),
   })
 
-export const useRecord = (userId: string, page: number) =>
-  useQuery({
-    queryKey: oversightKeys.person(userId, page),
-    queryFn: () =>
-      api.get(`${BASE}/people/${encodeURIComponent(userId)}?page=${page}&pageSize=20`, {
+/** The latest threads, then older ones as they are asked for. Nobody is nudged, so it looks again by itself. */
+export const useRecord = (userId: string) =>
+  useInfiniteQuery({
+    queryKey: oversightKeys.person(userId),
+    queryFn: ({ pageParam }) =>
+      api.get(`${BASE}/people/${encodeURIComponent(userId)}?page=${pageParam}&pageSize=20`, {
         schema: echoRecordPageSchema,
       }),
-    placeholderData: keepPreviousData,
+    initialPageParam: 1,
+    getNextPageParam: ({ pagination: { page, totalPages } }) =>
+      page < totalPages ? page + 1 : undefined,
+    refetchInterval: 15_000,
   })

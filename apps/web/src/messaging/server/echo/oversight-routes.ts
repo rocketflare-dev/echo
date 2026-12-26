@@ -14,7 +14,7 @@ oversightRouter.get('/echo-oversight', async c => c.json(await getOversight(requ
 
 oversightRouter.put('/echo-oversight', validate('json', setEchoOversightSchema), async c => {
   const ctx = requestCtx(c)
-  return c.json(await setOversight(ctx, ctx.valid<SetEchoOversight>('json').on))
+  return c.json(await setOversight(ctx, ctx.valid<SetEchoOversight>('json')))
 })
 
 oversightRouter.get('/echo-oversight/people', async c =>
@@ -27,7 +27,7 @@ oversightRouter.get(
   async c => {
     const ctx = requestCtx(c)
     const query = ctx.valid<PaginationQuery>('query')
-    const { items, total } = await listRecordThreads(ctx, ctx.uuid('userId'), query)
-    return c.json(ctx.page(items, total, query))
+    const { person, items, total } = await listRecordThreads(ctx, ctx.uuid('userId'), query)
+    return c.json({ ...ctx.page(items, total, query), person })
   }
 )

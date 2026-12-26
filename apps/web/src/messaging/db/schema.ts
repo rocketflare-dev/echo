@@ -454,6 +454,8 @@ export const messagingEchoOversight = pgTable(
     turnedOnByUserId: uuid('turned_on_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
+    /** The person asking is shown a line that says so. */
+    notice: boolean('notice').notNull().default(true),
     ...timestamps(),
   },
   () => [tenantIsolation('messaging_echo_oversight')]

@@ -19,7 +19,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - Ask Echo about one message: the robot on any message opens its thread with the question started, and Echo knows which
   message you mean
 - Owners can turn on reading what members ask in Ask Echo, in Settings, Ask Echo. It is off by default. Members get an email
-  and see a line saying so, only questions from then on are kept, and turning it off deletes them
+  and see a line saying so, which owners can hide. Only questions from then on are kept, and turning it off deletes them. Each
+  person opens as their own Ask Echo, read only
 - Echo's face shows among those who replied, on the row under a message
 - Text is a readable size in a phone's browser
 - A new profile photo is made small when it is uploaded, so pages with many people load faster

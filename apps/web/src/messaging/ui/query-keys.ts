@@ -16,6 +16,5 @@ export const channelSettingsKey = (id: string) => [...channelKeys.all, 'settings
 export const oversightKeys = {
   setting: () => [...channelKeys.all, 'oversight'] as const,
   people: () => [...channelKeys.all, 'oversight-people'] as const,
-  person: (userId: string, page: number) =>
-    [...channelKeys.all, 'oversight-people', userId, page] as const,
+  person: (userId: string) => [...channelKeys.all, 'oversight-people', userId] as const,
 }

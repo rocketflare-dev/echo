@@ -82,7 +82,7 @@ export const channelSchema = z.object({
   notify: notifyLevelSchema,
   /** The caller's own conversation with Echo (`../at-echo`): a direct message with nobody in `people`. */
   withEcho: z.boolean(),
-  /** On the conversation with Echo: the workspace's owners can read what is asked here (`../echo-oversight`). */
+  /** On the conversation with Echo: say that the workspace's owners can read what is asked here (`../echo-oversight`). */
   ownersRead: z.boolean().optional(),
   /** The other people in a direct message; empty for a channel. */
   people: z.array(personSchema),

@@ -17,30 +17,33 @@ import {
 } from '@rocketflare/kit-sdk/email'
 import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenants, tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
+import type { Person } from '@rocketflare/shared/channels/index'
 import {
   ECHO_OVERSIGHT_SUBJECT,
   type EchoOversight,
   type EchoRecordKind,
   type EchoRecordPeople,
   type EchoRecordThread,
+  type SetEchoOversight,
 } from '@rocketflare/shared/echo-oversight/index'
 import { MESSAGING_CHANNELS_ENTITY } from '@rocketflare/shared/messaging/index'
-import { and, asc, desc, eq, inArray, max, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, max, min, ne, sql } from 'drizzle-orm'
 import { messagingEchoOversight, messagingEchoRecords } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
-import { plainText } from '../search/text'
+import { namesOf } from '../extras'
+import { mentionsIn } from '../mentions/parse'
 import { type Db, workspaceRole } from '../store'
 
 const oversight = messagingEchoOversight
 const records = messagingEchoRecords
 
-/** Whether a question asked now would be recorded: what the asker is told. */
-export async function ownersRead(db: Db, tenantId: string): Promise<boolean> {
+/** Whether the conversation tells the person in it that owners can read it. */
+export async function saysOwnersRead(db: Db, tenantId: string): Promise<boolean> {
   const [row] = await db
-    .select({ on: oversight.tenantId })
+    .select({ notice: oversight.notice })
     .from(oversight)
     .where(eq(oversight.tenantId, tenantId))
-  return Boolean(row)
+  return row?.notice ?? false
 }
 
 interface Said {
@@ -96,13 +99,18 @@ async function requireOwner(ctx: RequestCtx): Promise<void> {
 
 async function current(ctx: RequestCtx): Promise<EchoOversight> {
   const [row] = await ctx.db
-    .select({ since: oversight.createdAt, name: users.name, email: users.email })
+    .select({
+      since: oversight.createdAt,
+      notice: oversight.notice,
+      name: users.name,
+      email: users.email,
+    })
     .from(oversight)
     .leftJoin(users, eq(users.id, oversight.turnedOnByUserId))
     .where(eq(oversight.tenantId, ctx.tenantId))
   return row
-    ? { on: true, since: row.since, by: row.name ?? row.email }
-    : { on: false, since: null, by: null }
+    ? { on: true, since: row.since, by: row.name ?? row.email, notice: row.notice }
+    : { on: false, since: null, by: null, notice: true }
 }
 
 export async function getOversight(ctx: RequestCtx): Promise<EchoOversight> {
@@ -157,19 +165,25 @@ async function tellMembers(tx: Db, ctx: RequestCtx): Promise<EmailRef[]> {
   return refs
 }
 
-export async function setOversight(ctx: RequestCtx, on: boolean): Promise<EchoOversight> {
+export async function setOversight(
+  ctx: RequestCtx,
+  { on, notice }: SetEchoOversight
+): Promise<EchoOversight> {
   await requireOwner(ctx)
   if (on) {
     const emails = await transaction(ctx.db, async tx => {
       const [row] = await tx
         .insert(oversight)
-        .values({ tenantId: ctx.tenantId, turnedOnByUserId: ctx.userId })
+        .values({ tenantId: ctx.tenantId, turnedOnByUserId: ctx.userId, notice })
         .onConflictDoNothing()
         .returning({ tenantId: oversight.tenantId })
       return row ? tellMembers(tx, ctx) : null
     })
     if (emails) {
       ctx.defer(() => Promise.all(emails.map(ref => enqueueEmail(ctx, ref))))
+      ctx.nudge(MESSAGING_CHANNELS_ENTITY)
+    } else if (notice !== undefined) {
+      await ctx.db.update(oversight).set({ notice }).where(eq(oversight.tenantId, ctx.tenantId))
       ctx.nudge(MESSAGING_CHANNELS_ENTITY)
     }
   } else {
@@ -180,12 +194,14 @@ export async function setOversight(ctx: RequestCtx, on: boolean): Promise<EchoOv
   return current(ctx)
 }
 
+const PERSON = { id: users.id, name: users.name, email: users.email, avatarUrl: users.avatarUrl }
+
 export async function listRecordPeople(ctx: RequestCtx): Promise<EchoRecordPeople> {
   await requireOwner(ctx)
   const lastAt = max(records.createdAt)
   const rows = await ctx.db
     .select({
-      person: { id: users.id, name: users.name, email: users.email, avatarUrl: users.avatarUrl },
+      person: PERSON,
       questions: sql<number>`count(*) filter (where ${records.kind} = 'question')::int`,
       lastAt,
     })
@@ -197,31 +213,42 @@ export async function listRecordPeople(ctx: RequestCtx): Promise<EchoRecordPeopl
   return { items: rows.map(row => ({ ...row, lastAt: row.lastAt as Date })) }
 }
 
-/** Nobody, and somebody of another workspace, are both an empty page. */
+/** Nobody, and somebody of another workspace, are both an empty page of nobody. */
 export async function listRecordThreads(
   ctx: RequestCtx,
   userId: string,
   query: PaginationQuery
-): Promise<{ items: EchoRecordThread[]; total: number }> {
+): Promise<{ person: Person | null; items: EchoRecordThread[]; total: number }> {
   await requireOwner(ctx)
   const theirs = and(eq(records.tenantId, ctx.tenantId), eq(records.userId, userId))
   const { limit, offset } = pageWindow(query)
-  const [threads, [all]] = await Promise.all([
+  const [threads, [all], [person]] = await Promise.all([
     ctx.db
       .select({ id: records.threadId })
       .from(records)
       .where(theirs)
       .groupBy(records.threadId)
-      .orderBy(desc(max(records.createdAt)), asc(records.threadId))
+      .orderBy(desc(min(records.createdAt)), asc(records.threadId))
       .limit(limit)
       .offset(offset),
     ctx.db
       .select({ total: sql<number>`count(distinct ${records.threadId})::int` })
       .from(records)
       .where(theirs),
+    ctx.db
+      .select(PERSON)
+      .from(tenantUsers)
+      .innerJoin(users, eq(users.id, tenantUsers.userId))
+      .where(
+        and(
+          eq(tenantUsers.tenantId, ctx.tenantId),
+          eq(tenantUsers.userId, userId),
+          belongsToWorkspace
+        )
+      ),
   ])
-  const total = all?.total ?? 0
-  if (!threads.length) return { items: [], total }
+  const who = { person: person ?? null, total: all?.total ?? 0 }
+  if (!threads.length) return { ...who, items: [] }
   const rows = await ctx.db
     .select()
     .from(records)
@@ -235,24 +262,22 @@ export async function listRecordThreads(
       )
     )
     .orderBy(asc(records.createdAt), asc(records.id))
-  const said = await plainText(
-    ctx.db,
-    ctx.tenantId,
-    rows.filter(row => row.kind !== 'answer').map(row => row.body)
-  )
+  const named = (body: string) => mentionsIn(body).people
+  const names = await namesOf(ctx.db, ctx, [...new Set(rows.flatMap(row => named(row.body)))])
   return {
+    ...who,
     items: threads.map(({ id }) => ({
       id,
       entries: rows
         .filter(row => row.threadId === id)
-        .map(row => ({
-          id: row.id,
-          kind: row.kind,
-          // Echo's answers are plain already.
-          text: row.kind === 'answer' ? row.body : said(row.body),
-          at: row.createdAt,
+        .map(({ id, messageId, kind, body, createdAt }) => ({
+          id,
+          messageId,
+          kind,
+          body,
+          mentions: named(body).flatMap(one => names.get(one) ?? []),
+          at: createdAt,
         })),
     })),
-    total,
   }
 }

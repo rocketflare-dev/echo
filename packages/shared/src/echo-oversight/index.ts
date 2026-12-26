@@ -11,13 +11,14 @@
  *   each answer is also written to a record. Owners read the record and never the conversation, so nothing from
  *   before is in it, and what the person clears or deletes stays in it
  * - Turning it off deletes every record. Turning it on emails every member, and `channelSchema.ownersRead` says
- *   so in the conversation for as long as it is on
+ *   so in the conversation for as long as it is on, unless an owner hides that line (`notice`)
  * - It holds text only: no files, and no list of an answer's sources
  * - No other direct message, private channel or @echo question is ever in it
  */
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import { z } from 'zod'
 import { personSchema } from '../channels/index'
+import { messageSchema } from '../messages/index'
 
 /** The CASL subject. Owners `manage` it; the service asks the database for their role as well. */
 export const ECHO_OVERSIGHT_SUBJECT = 'EchoOversight'
@@ -28,10 +29,16 @@ export const echoOversightSchema = z.object({
   since: z.coerce.date().nullable(),
   /** Who turned it on; `null` while off, and once they are gone. */
   by: z.string().nullable(),
+  /** The conversation says so to the person in it. */
+  notice: z.boolean(),
 })
 export type EchoOversight = z.infer<typeof echoOversightSchema>
 
-export const setEchoOversightSchema = z.object({ on: z.boolean() })
+export const setEchoOversightSchema = z.object({
+  on: z.boolean(),
+  /** Left out: as it is, and shown when this turns it on. */
+  notice: z.boolean().optional(),
+})
 export type SetEchoOversight = z.infer<typeof setEchoOversightSchema>
 
 /** Everyone with a record, the latest to ask first: at most the workspace's members, so it has no pages. */
@@ -45,21 +52,29 @@ export type EchoRecordPeople = z.infer<typeof echoRecordPeopleSchema>
 export const echoRecordKindSchema = z.enum(['question', 'edit', 'answer'])
 export type EchoRecordKind = z.infer<typeof echoRecordKindSchema>
 
-/** One thread of questions and answers, oldest first. */
+/** One thread, oldest first. Its original is missing when that was asked before this was turned on. */
 export const echoRecordThreadSchema = z.object({
+  /** The original's id. */
   id: z.uuid(),
   entries: z.array(
     z.object({
       id: z.uuid(),
+      /** The question it is or changed or, for an answer, Echo's reply. */
+      messageId: z.uuid(),
       kind: echoRecordKindSchema,
-      /** Plain text. Empty when only files were sent. */
-      text: z.string(),
+      /** As it was written, marks and all. Empty when only files were sent. */
+      body: z.string(),
+      /** The people it mentions. */
+      mentions: messageSchema.shape.mentions,
       at: z.coerce.date(),
     })
   ),
 })
 export type EchoRecordThread = z.infer<typeof echoRecordThreadSchema>
 
-/** One person's threads, the newest first. */
-export const echoRecordPageSchema = paginatedResponse(echoRecordThreadSchema)
+/** One person's threads, the last to be started first. */
+export const echoRecordPageSchema = paginatedResponse(echoRecordThreadSchema).extend({
+  /** `null`: nobody of this workspace. */
+  person: personSchema.nullable(),
+})
 export type EchoRecordPage = z.infer<typeof echoRecordPageSchema>

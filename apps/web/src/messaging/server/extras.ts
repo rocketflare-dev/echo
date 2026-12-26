@@ -53,7 +53,7 @@ async function reactionsOf(db: Db, ctx: RequestCtx, messageIds: string[]) {
 }
 
 /** Names of this workspace's members only: an id from elsewhere stays an id. */
-async function namesOf(db: Db, ctx: RequestCtx, userIds: string[]) {
+export async function namesOf(db: Db, ctx: RequestCtx, userIds: string[]) {
   if (!userIds.length) return new Map<string, { id: string; name: string | null }>()
   const rows = await db
     .select({ id: users.id, name: users.name })

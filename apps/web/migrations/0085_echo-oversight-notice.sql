@@ -1,0 +1,1 @@
+ALTER TABLE "messaging_echo_oversight" ADD COLUMN "notice" boolean DEFAULT true NOT NULL;

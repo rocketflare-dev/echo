@@ -32,7 +32,7 @@ const people = async (who: Person) =>
 const record = async (who: Person, of: Person, query = '') =>
   echoRecordPageSchema.parse(await json(await call(who, 'GET', `${API}/people/${of.id}${query}`)))
 const words = async (who: Person, of: Person) =>
-  (await record(who, of)).items.map(t => t.entries.map(e => [e.kind, e.text]))
+  (await record(who, of)).items.map(t => t.entries.map(e => [e.kind, e.body]))
 const rowsOf = (tenantId: string) =>
   db.select().from(messagingEchoRecords).where(eq(messagingEchoRecords.tenantId, tenantId))
 
@@ -44,21 +44,24 @@ async function ask(tenantId: string, who: Person, channelId: string, body: strin
 }
 
 describe('R1: owners read what members ask Echo', () => {
-  it('R1: is off until turned on, then holds the question and the answer in words', async () => {
+  it('R1: is off until turned on, then holds the question and the answer as written', async () => {
     const w = await workspace()
     const off = echoOversightSchema.parse(await json(await call(w.owner, 'GET', API)))
-    expect(off).toEqual({ on: false, since: null, by: null })
+    expect(off).toEqual({ on: false, since: null, by: null, notice: true })
     const on = echoOversightSchema.parse(await json(await turn(w.owner, true)))
     expect(on).toMatchObject({ on: true, by: w.owner.name })
     expect(on.since).toBeInstanceOf(Date)
 
     const mine = await open(w.ann)
-    await ask(w.tenantId, w.ann, mine, 'Is *bold* fine? <@echo>', 'It flies on Friday.')
+    await ask(w.tenantId, w.ann, mine, `Is *bold* fine, <@${w.ben.id}>?`, 'It flies on Friday.')
     const [first] = await people(w.owner)
     expect(first).toMatchObject({ person: { id: w.ann.id }, questions: 1 })
+    const read = await record(w.owner, w.ann)
+    expect(read.person).toMatchObject({ id: w.ann.id, name: w.ann.name })
+    expect(read.items[0]?.entries[0]?.mentions).toEqual([{ id: w.ben.id, name: w.ben.name }])
     expect(await words(w.owner, w.ann)).toEqual([
       [
-        ['question', 'Is bold fine?'],
+        ['question', `Is *bold* fine, <@${w.ben.id}>?`],
         ['answer', 'It flies on Friday.'],
       ],
     ])
@@ -81,7 +84,7 @@ describe('R1: owners read what members ask Echo', () => {
     ])
   })
 
-  it('R1: a follow-up is in its thread, the newest thread is first, and pages are cut by thread', async () => {
+  it('R1: a follow-up is in its thread, the last to start is first, and pages are cut by thread', async () => {
     const w = await workspace()
     await turn(w.owner, true)
     const mine = await open(w.ann)
@@ -90,10 +93,10 @@ describe('R1: owners read what members ask Echo', () => {
     const all = async () => (await words(w.owner, w.ann)).map(t => t.map(([, text]) => text))
     expect(await all()).toEqual([['two'], ['one']])
     await send(w.ann, mine, 'one again', one.id)
-    expect(await all()).toEqual([['one', 'one again'], ['two']])
+    expect(await all()).toEqual([['two'], ['one', 'one again']])
     const second = await record(w.owner, w.ann, '?page=2&pageSize=1')
     expect(second.pagination.total).toBe(2)
-    expect(second.items.map(t => t.entries.map(e => e.text))).toEqual([['two']])
+    expect(second.items.map(t => t.entries.map(e => e.body))).toEqual([['one', 'one again']])
   })
 
   it('R1: keeps nothing said anywhere else, @echo included', async () => {
@@ -132,7 +135,7 @@ describe('R2: owners only', () => {
 
     const elsewhere = await workspace()
     expect(await people(elsewhere.owner)).toEqual([])
-    expect((await record(elsewhere.owner, w.ann)).items).toEqual([])
+    expect(await record(elsewhere.owner, w.ann)).toMatchObject({ person: null, items: [] })
     expect((await turn(elsewhere.owner, false)).status).toBe(200)
     expect(await rowsOf(w.tenantId)).toHaveLength(1)
   })
@@ -198,6 +201,23 @@ describe('R3: told, and new messages only', () => {
     expect((await view(general)).ownersRead).toBeUndefined()
     await turn(w.owner, false)
     expect((await view(mine.id)).ownersRead).toBeUndefined()
+  })
+
+  it('the line can be hidden and shown again, with the records and the date as they were', async () => {
+    const w = await workspace()
+    const first = echoOversightSchema.parse(await json(await turn(w.owner, true)))
+    const mine = await open(w.ann)
+    await send(w.ann, mine, 'kept')
+    const env = createTestEnv()
+    const set = (who: Person, notice: boolean) => call(who, 'PUT', API, { on: true, notice }, env)
+    expect((await set(w.admin, false)).status).toBe(403)
+    expect(await json(await set(w.owner, false))).toMatchObject({ on: true, notice: false })
+    expect((await openChannel(w.ann)).ownersRead).toBeUndefined()
+    expect(told(env, MESSAGING_CHANNELS_ENTITY)).toEqual(['everyone'])
+    expect(stubs(env).queue.messages).toEqual([])
+    expect(echoOversightSchema.parse(await json(await set(w.owner, true)))).toEqual(first)
+    expect((await openChannel(w.ann)).ownersRead).toBe(true)
+    expect(await rowsOf(w.tenantId)).toHaveLength(1)
   })
 
   it('R3: what the member deletes or clears stays with the owner', async () => {
