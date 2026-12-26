@@ -10,9 +10,11 @@ import {
   type ChannelHint,
   MESSAGING_CHANNELS_ENTITY,
   MESSAGING_MENTIONS_ENTITY,
+  MESSAGING_THREADS_ENTITY,
   MESSAGING_TYPING_ENTITY,
   messagingChangesEntity,
   PUSHED_BODY_MAX,
+  type ThreadReadHint,
 } from '@rocketflare/shared/messaging/index'
 import type { TypingHint } from '@rocketflare/shared/typing/index'
 import { and, eq } from 'drizzle-orm'
@@ -145,4 +147,13 @@ export async function nudgeMembership(
 /** The caller's own tabs. `read`: how far they have now read a channel, and nothing else moved. */
 export function nudgeOwnChannels(ctx: RequestCtx, read?: { channelId: string; seq: number }): void {
   nudgePeople(ctx, [ctx.userId], MESSAGING_CHANNELS_ENTITY, read && { read })
+}
+
+/** The caller's own devices: they have read a thread up to here. */
+export function nudgeThreadRead(ctx: RequestCtx, hint: ThreadReadHint): void {
+  nudgeUsers(
+    ctx.realtime,
+    [ctx.userId],
+    realtimeEvent('entity.changed', ctx.tenantId, { entity: MESSAGING_THREADS_ENTITY, ...hint })
+  )
 }

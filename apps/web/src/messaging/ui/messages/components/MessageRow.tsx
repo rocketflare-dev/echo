@@ -7,9 +7,9 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline'
 import { formatDateTime, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
-import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Message } from '@rocketflare/shared/messages/index'
+import { authorName } from '@rocketflare/shared/messages/words'
 import { memo, useEffect, useRef, useState } from 'react'
 import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
@@ -26,12 +26,6 @@ export interface Author {
   id: string
   name: string | null
   avatarUrl: string | null
-}
-
-/** Echo's messages have no author and say so with `echo`: it has not left. */
-export const authorName = ({ author, echo }: { author: Author | null; echo?: object | null }) => {
-  if (echo) return ECHO_NAME
-  return author ? (author.name ?? 'Unnamed') : 'Someone who left'
 }
 
 /** The name and time a run of one person's messages shares; a grouped row only indents. */

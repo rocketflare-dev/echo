@@ -24,6 +24,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`: `docs/app/notifications.md`
 - A conversation shows a small copy of each picture, made by Cloudflare Images (`IMAGES`) and kept in R2: `docs/app/images.md`
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
+- The Android app is `apps/mobile`, on the `mobile` plugin: `docs/app/mobile.md`. A changed route or live event it uses must keep
+  installed phones working; the gate checks it against `apps/mobile/contract.shapes.json`
 - `apps/web/src/ui/App.tsx` and `pages/Profile.tsx` draw what a unit adds through the extensions `app.root` and
   `account.sections`
 - The checkout folder is `quack`; the dev server is on port 3140 (`DEV_PORT` in `apps/web/.dev.vars`)
@@ -32,7 +34,7 @@ rules for the screens (`DESIGN.md`). Read it before building.
   only after a loss. Pinned in `apps/web/tests/ui/socket-catch-up.test.tsx`. A unit may also
   take an event itself (extension `realtime.handlers`): `messaging` moves its unread marks from the numbers a nudge
   carries (`channelHintSchema`), with no request, and takes in a public channel's new message sent with it
-  (`ui/messages/live.ts`). Text goes to the channel's members only, and never for a private channel or direct message. Pinned in `apps/web/tests/ui/arrivals.test.tsx`
+  (`packages/shared/src/messaging/live.ts`). Text goes to the channel's members only, and never for a private channel or direct message. Pinned in `apps/web/tests/ui/arrivals.test.tsx`
 - **Performance**: `docs/app/performance/index.html` is the review and every saved run. `pnpm load` compares a working copy
   with the last one. Run it after changing how a message is sent, nudged or read; `--save "<name>"` keeps the run. Never
   edit the page: its words are in `review.mjs` beside it

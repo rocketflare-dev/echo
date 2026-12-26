@@ -11,8 +11,9 @@
 
 import type { AnyCliPlugin } from '@rocketflare/kit-cli/plugins/types'
 import { exampleFeatureCli } from './example-feature'
+import { mobileCli } from './mobile'
 
-export const CLI_PLUGINS = [exampleFeatureCli] as const satisfies readonly AnyCliPlugin[]
+export const CLI_PLUGINS = [exampleFeatureCli, mobileCli] as const satisfies readonly AnyCliPlugin[]
 
 /** The barrel as a plain list. Iterate this; `CLI_PLUGINS` is for type derivation. */
 export const cliPlugins: readonly AnyCliPlugin[] = CLI_PLUGINS

@@ -1,13 +1,8 @@
 import type { Message } from '@rocketflare/shared/messages/index'
+import { typingText } from '@rocketflare/shared/typing/typists'
 import { useTypists } from './typing'
 
-export function typingText(names: (string | null)[]): string {
-  const [one, two, ...more] = names.map(name => name ?? 'Someone')
-  if (!one) return ''
-  if (!two) return `${one} is typing…`
-  if (!more.length) return `${one} and ${two} are typing…`
-  return `${one}, ${two} and ${more.length} ${more.length === 1 ? 'other' : 'others'} are typing…`
-}
+export { typingText }
 
 /** Its room is always there, so the messages do not move as people start and stop. */
 export function TypingLine({

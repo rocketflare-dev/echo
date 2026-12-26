@@ -198,6 +198,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
               lastReplyAt: message.lastReplyAt,
               repliers: repliers.get(message.id) ?? [],
               unread: read !== undefined && read < message.lastReplySeq,
+              lastReadSeq: read ?? null,
             }
           : null,
       reactions: reactions.get(message.id) ?? [],

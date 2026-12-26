@@ -4,17 +4,11 @@
  * the same result again is a new visit (the location's `key`), so it does all of that again.
  */
 import type { Message } from '@rocketflare/shared/messages/index'
+import { saysLinked } from '@rocketflare/shared/messages/words'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
-import { plainText } from '../mentions/draft'
-import { authorName } from '../messages/components/MessageRow'
 
 export const MARK_MS = 4000
-
-/** Its text, or the names of its files when it has none. */
-const said = (message: Message) =>
-  plainText(message.body, message.mentions).slice(0, 200) ||
-  message.files.map(file => file.name).join(', ')
 
 export function useLinkedMessage({
   target,
@@ -59,11 +53,6 @@ export function useLinkedMessage({
     return () => clearTimeout(timer)
   }, [visit, present])
 
-  const announcement =
-    mark !== undefined && found
-      ? found.deletedAt
-        ? 'Linked message: deleted'
-        : `Linked message from ${authorName(found)}: ${said(found)}`
-      : ''
+  const announcement = mark !== undefined && found ? saysLinked(found) : ''
   return { mark, visit, announcement }
 }

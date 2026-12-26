@@ -11,6 +11,8 @@
  *   channel unread. Its `rev` is the channel's: `/changes` carries it, and its original message with it
  * - The people in a thread are the author of the original, whoever replied, and whoever a message in
  *   it mentions, while they are in the channel. Only they see that it has new replies
+ * - Reading one is told to the reader's own devices (`threadReadHintSchema` in `messaging/index`): it moves
+ *   no `rev`, so `/changes` never carries it. The original's `thread.lastReadSeq` is how far they have read
  * - The original deleted, the thread stays. A deleted message with no replies takes none (409
  *   `message_deleted`)
  */

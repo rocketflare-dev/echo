@@ -1,19 +1,13 @@
 import { ECHO_NAME, type EchoReply } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Message } from '@rocketflare/shared/messages/index'
+import { ECHO_WORKING, echoSays } from '@rocketflare/shared/messages/words'
 import { messageHref } from '@rocketflare/shared/search/index'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ChannelIcon } from '../channels/ChannelIcon'
 import { useChannelList } from '../channels/hooks/useChannels'
-import { plainText } from '../mentions/draft'
 import { MessageText } from '../mentions/MessageText'
-
-export const ECHO_WORKING = `${ECHO_NAME} is looking for an answer…`
-
-/** What a screen reader and a list say of one of Echo's messages. */
-export const echoSays = (message: Pick<Message, 'echo' | 'body' | 'mentions'>) =>
-  message.echo?.state === 'thinking' ? ECHO_WORKING : plainText(message.body, message.mentions)
 
 /** Links to the messages an answer came from. Two from one place are numbered apart. */
 function Sources({

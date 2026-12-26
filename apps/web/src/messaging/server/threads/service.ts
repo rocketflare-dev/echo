@@ -7,7 +7,7 @@ import { messagingMessages, messagingThreadMembers } from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
 import { toMessages } from '../extras'
 import { readMentions } from '../mentions/write'
-import { nudgeMentioned } from '../nudges'
+import { nudgeMentioned, nudgeThreadRead } from '../nudges'
 import { cutPage, findRoot } from '../store'
 
 export async function readThread(ctx: RequestCtx, query: MessagePageQuery): Promise<ThreadPage> {
@@ -34,7 +34,7 @@ export async function markThreadRead(ctx: RequestCtx, upTo: number): Promise<voi
   const { message: root } = await findRoot(ctx.db, ctx, channelId, ctx.uuid('messageId'))
   const seq = Math.min(upTo, root.lastReplySeq)
   const t = messagingThreadMembers
-  await ctx.db
+  const moved = await ctx.db
     .update(t)
     .set({ lastReadSeq: seq })
     .where(
@@ -45,5 +45,7 @@ export async function markThreadRead(ctx: RequestCtx, upTo: number): Promise<voi
         lt(t.lastReadSeq, seq)
       )
     )
+    .returning({ rootId: t.rootId })
+  if (moved.length) nudgeThreadRead(ctx, { channelId, rootId: root.id, seq })
   if (await readMentions(ctx, channelId, root.id, seq)) nudgeMentioned(ctx, [ctx.userId])
 }

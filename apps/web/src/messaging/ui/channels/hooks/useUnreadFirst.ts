@@ -1,13 +1,8 @@
 import type { Channel } from '@rocketflare/shared/channels/index'
+import { goesFirst, inSections, isUnread } from '@rocketflare/shared/channels/unread'
 import { useState } from 'react'
-import { channelTitle } from '../names'
 
-/** A muted conversation's ordinary messages do not count: only a mention there does. */
-export const isUnread = (channel: Channel) =>
-  (channel.unread && channel.notify !== 'muted') || channel.unreadMentions > 0
-
-/** A muted one never moves up, even for a mention: it keeps its place and shows the count. */
-const goesFirst = (channel: Channel) => channel.notify !== 'muted' && isUnread(channel)
+export { isUnread }
 
 /**
  * The conversations with unread ones first (`goesFirst`): channels by name, direct messages as the server sent them.
@@ -25,12 +20,9 @@ export function useUnreadFirst(items: Channel[], currentId: string | undefined, 
   if (opened.id !== currentId || (opened.unread === undefined && current))
     setOpened({ id: currentId, unread: current && goesFirst(current) })
 
-  const first = (c: Channel) =>
-    (c.id === opened.id && opened.unread !== undefined ? opened.unread : goesFirst(c)) ? 0 : 1
-  const channels = items
-    .filter(c => c.kind !== 'dm')
-    .sort((a, b) => first(a) - first(b) || channelTitle(a).localeCompare(channelTitle(b)))
-  const directs = items.filter(c => c.kind === 'dm').sort((a, b) => first(a) - first(b))
+  const { channels, directs } = inSections(items, c =>
+    c.id === opened.id && opened.unread !== undefined ? opened.unread : goesFirst(c)
+  )
 
   if (hold && !held && items.length > 0) setHeld([...channels, ...directs].map(c => c.id))
   if (!hold && held) setHeld(null)

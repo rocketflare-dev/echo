@@ -6,6 +6,12 @@
 import { ApiError, api } from '@rocketflare/kit-sdk/ui-kit'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { type Message, sentMessageSchema } from '@rocketflare/shared/messages/index'
+import {
+  createLines,
+  marked,
+  stillUnsent,
+  type Unsent as UnsentMessage,
+} from '@rocketflare/shared/messages/outbox'
 import { MESSAGING_MESSAGES_ENTITY } from '@rocketflare/shared/messaging/index'
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
@@ -14,18 +20,7 @@ import { channelKeys, messageKeys } from '../../query-keys'
 import { foldMessages } from '../cache'
 import { channelUrl } from './useMessages'
 
-export interface Unsent {
-  clientId: string
-  /** As it is sent, mentions as tokens. */
-  body: string
-  /** The names to show them by meanwhile. */
-  mentions: Named[]
-  /** Already uploaded; a retry names the same ones. */
-  files?: MessageFile[]
-  createdAt: Date
-  failed: boolean
-  /** Why it was refused, when the server has something the sender can act on. */
-  reason?: string
+export interface Unsent extends UnsentMessage {
   /** Told the message as the server saved it, after a retry too. */
   onSaved?: (message: Message) => void
 }
@@ -98,7 +93,7 @@ const update = (
   )
 
 /** The send each channel and thread is on. One at a time, so messages arrive in written order. */
-const sending = new WeakMap<QueryClient, Map<string, Promise<void>>>()
+const sending = new WeakMap<QueryClient, ReturnType<typeof createLines>>()
 
 function deliver(
   client: QueryClient,
@@ -106,14 +101,9 @@ function deliver(
   rootId: string | null,
   unsent: Unsent
 ): Promise<void> {
-  const queues = sending.get(client) ?? new Map<string, Promise<void>>()
-  sending.set(client, queues)
-  const queue = `${channelId}/${rootId ?? ''}`
-  const turn = (queues.get(queue) ?? Promise.resolve()).then(() =>
-    post(client, channelId, rootId, unsent)
-  )
-  queues.set(queue, turn)
-  return turn
+  const inLine = sending.get(client) ?? createLines()
+  sending.set(client, inLine)
+  return inLine(`${channelId}/${rootId ?? ''}`, () => post(client, channelId, rootId, unsent))
 }
 
 /** Never rejects. Not tied to a component: the answer lands even after the reader has moved on. */
@@ -121,9 +111,7 @@ async function post(client: QueryClient, channelId: string, rootId: string | nul
   const { clientId, body } = unsent
   const fileIds = unsent.files?.map(file => file.id)
   const mark = (failed: boolean, reason?: string) =>
-    update(client, channelId, rootId, all =>
-      all.map(one => (one.clientId === clientId ? { ...one, failed, reason } : one))
-    )
+    update(client, channelId, rootId, all => marked(all, clientId, { failed, reason }))
   mark(false)
   try {
     const message = await api.post(
@@ -176,7 +164,7 @@ export function useOutbox(channelId: string, rootId: string | null) {
   )
   const forget = useCallback(
     (clientIds: ReadonlySet<string>) =>
-      update(client, channelId, rootId, all => all.filter(one => !clientIds.has(one.clientId))),
+      update(client, channelId, rootId, all => stillUnsent(all, clientIds)),
     [client, channelId, rootId]
   )
   return { unsent, send, retry, forget }

@@ -1,13 +1,11 @@
 import type { Channel, ChannelListResponse } from '@rocketflare/shared/channels/index'
+import { withRead } from '@rocketflare/shared/channels/unread'
 import type { QueryClient } from '@tanstack/react-query'
 import { channelKeys } from '../query-keys'
 
 /** The reader has read up to `seq`: shown at once, here and in the list. */
 export function noteRead(queryClient: QueryClient, id: string, seq: number) {
-  const read = (channel: Channel): Channel =>
-    channel.id !== id || seq <= channel.lastReadSeq
-      ? channel
-      : { ...channel, lastReadSeq: seq, unread: channel.unread && seq < channel.lastSeq }
+  const read = (channel: Channel): Channel => (channel.id === id ? withRead(channel, seq) : channel)
   queryClient.setQueryData<Channel | null>(channelKeys.detail(id), held => held && read(held))
   queryClient.setQueryData<ChannelListResponse>(
     channelKeys.list(),

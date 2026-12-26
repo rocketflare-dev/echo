@@ -119,6 +119,37 @@
         "plugins": []
       },
       "history": []
+    },
+    {
+      "id": "mobile",
+      "kind": "plugin",
+      "label": "Mobile app",
+      "anchor": "packages/plugin-mobile/plugin.json",
+      "package": "@rocketflare/plugin-mobile",
+      "paths": [
+        "packages/plugin-mobile/**",
+        "apps/web/src/plugins/mobile/**",
+        "apps/cli/src/plugins/mobile/**",
+        "apps/mobile/**"
+      ],
+      "registries": [
+        "packages/shared/src/plugins/index.ts",
+        "apps/web/src/plugins/server.ts",
+        "apps/cli/src/plugins/index.ts"
+      ],
+      "source": {
+        "repo": "https://github.com/rocketflare-dev/rocketflare-commercial-plugins.git",
+        "subdir": "",
+        "version": "0.2.0",
+        "commit": "45a5f4fe533bfef672b3fa36cec26d16a7547508"
+      },
+      "installedAt": "2026-12-26",
+      "kit": ">=1.18.0 <2",
+      "requires": {
+        "surfaces": [],
+        "plugins": []
+      },
+      "history": []
     }
   ],
   "kitOnlyScripts": [

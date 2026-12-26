@@ -34,6 +34,12 @@ import { z } from 'zod'
 
 export const ECHO_MENTION = '<@echo>'
 export const ECHO_NAME = 'Echo'
+/** Questions to begin with, sent as they are. */
+export const ECHO_EXAMPLES = [
+  'What did we decide this week?',
+  'What is still waiting on an answer?',
+  'Where did we talk about the offsite?',
+]
 
 export const ECHO_AGENT = 'messaging.echo'
 export const ECHO_PROMPT = 'messaging-echo'

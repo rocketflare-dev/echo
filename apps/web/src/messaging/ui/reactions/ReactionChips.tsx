@@ -1,13 +1,6 @@
 import { UsersIcon } from '@heroicons/react/24/outline'
 import type { Reaction } from '@rocketflare/shared/reactions/index'
-
-const list = new Intl.ListFormat('en', { type: 'conjunction' })
-
-export function reactedBy({ count, names }: Reaction): string {
-  const rest = count - names.length
-  const others = rest > 0 ? [`${rest} ${rest === 1 ? 'other' : 'others'}`] : []
-  return list.format([...names, ...others])
-}
+import { reactedBy } from '@rocketflare/shared/reactions/show'
 
 export function ReactionChips({
   reactions,

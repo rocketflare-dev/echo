@@ -1,9 +1,8 @@
 import { useAuth } from '@rocketflare/kit-sdk/ui-kit'
 import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
-import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
-import { CHANNEL_MENTION_OPEN_MAX } from '@rocketflare/shared/mentions/index'
+import { type MentionOption, mentionOptions } from '@rocketflare/shared/mentions/options'
 import { MESSAGE_BODY_MAX } from '@rocketflare/shared/messages/index'
 import {
   type ComponentProps,
@@ -15,73 +14,31 @@ import {
   useState,
 } from 'react'
 import { useChannelMembers, usePeople } from '../channels/hooks/useChannels'
-import { personName } from '../channels/names'
 import { EchoAvatar } from '../echo/EchoIdentity'
 import { type Draft, editDraft, insertMention, mentionQuery, typedEcho } from './draft'
-
-const SHOWN = 8
-
-interface Option {
-  target: string
-  label: string
-  detail: string | null
-  disabled: boolean
-}
-
-const ECHO_OPTION: Option = {
-  target: 'echo',
-  label: ECHO_NAME,
-  detail: 'Assistant: answers here from past conversations',
-  disabled: false,
-}
 
 /** What of a channel decides who can be named in it. */
 export type MentionChannel = Pick<Channel, 'id' | 'kind' | 'canMentionChannel' | 'withEcho'>
 
-/** Who `@words` could mean: Echo, then people, those in the channel first, then `@channel`. */
 function useOptions(
   channel: MentionChannel,
   q: string | null,
   echo: boolean
-): { options: Option[]; loading: boolean } {
+): { options: MentionOption[]; loading: boolean } {
   const { user } = useAuth()
   const open = q !== null
   const members = useChannelMembers(channel.id, open)
   const people = usePeople(q ?? '', open)
   if (q === null) return { options: [], loading: false }
 
-  const wanted = q.toLowerCase()
-  // Everyone is matched here too: until the server answers, `people` holds the last letter's answer,
-  // and Enter would pick someone who was not typed.
-  const matches = (p: { id: string; name: string | null; email: string }) =>
-    p.id !== user?.id && `${p.name ?? ''} ${p.email}`.toLowerCase().includes(wanted)
-  const memberIds = new Set((members.data?.items ?? []).map(p => p.id))
-  const inChannel = (members.data?.items ?? []).filter(matches)
-  const outside = members.data
-    ? (people.data?.items ?? []).filter(p => !memberIds.has(p.id) && matches(p))
-    : []
-  const options: Option[] = [
-    ...inChannel.map(p => ({ person: p, note: null })),
-    ...outside.map(p => ({ person: p, note: 'not in this channel' })),
-  ]
-    .slice(0, SHOWN)
-    .map(({ person, note }) => ({
-      target: person.id,
-      label: personName(person),
-      // The address tells two people of one name apart.
-      detail: note ? `${person.email}, ${note}` : person.email,
-      disabled: false,
-    }))
-  if (echo && ECHO_NAME.toLowerCase().startsWith(wanted)) options.unshift(ECHO_OPTION)
-  if (channel.kind !== 'dm' && 'channel'.startsWith(wanted))
-    options.push({
-      target: 'channel',
-      label: 'channel',
-      detail: channel.canMentionChannel
-        ? 'Everyone in this channel'
-        : `In a channel of more than ${CHANNEL_MENTION_OPEN_MAX} people, only its creator, owners and admins can use it`,
-      disabled: !channel.canMentionChannel,
-    })
+  const options = mentionOptions({
+    q,
+    me: user?.id,
+    channel,
+    members: members.data?.items,
+    people: people.data?.items,
+    echo,
+  })
   return { options, loading: members.isFetching || people.isFetching }
 }
 
@@ -154,7 +111,7 @@ export function MentionInput({
     })
   })
 
-  const pick = (option: Option | undefined) => {
+  const pick = (option: MentionOption | undefined) => {
     if (!option || option.disabled || !shown || caret === null) return
     const next = insertMention(draft, shown.from, caret, option.target, option.label)
     onDraft(next.draft)

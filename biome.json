@@ -109,7 +109,8 @@
       "!packages/kit-tools",
       "!packages/kit-ui",
       "!packages/plugin-example-feature",
-      "!packages/plugin-global-search"
+      "!packages/plugin-global-search",
+      "!packages/plugin-mobile"
     ]
   },
   "overrides": [

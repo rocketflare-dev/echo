@@ -50,6 +50,18 @@ export const PUSHED_BODY_MAX = 2000
 /** The caller's Mentions list and its badge: nudged only to the people a message reaches. */
 export const MESSAGING_MENTIONS_ENTITY = 'messaging:mentions'
 
+/**
+ * The person has read a thread up to here, on another device. Sent to them alone, with a `ThreadReadHint`:
+ * reading moves no `rev`, so `/changes` never says it. There is nothing to fetch.
+ */
+export const MESSAGING_THREADS_ENTITY = 'messaging:threads'
+export const threadReadHintSchema = z.object({
+  channelId: z.uuid(),
+  rootId: z.uuid(),
+  seq: z.number().int(),
+})
+export type ThreadReadHint = z.infer<typeof threadReadHintSchema>
+
 /** Someone is writing. Sent to the others in the channel alone, with a `TypingHint`; there is nothing to fetch. */
 export const MESSAGING_TYPING_ENTITY = 'messaging:typing'
 
