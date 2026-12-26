@@ -6,6 +6,7 @@
  */
 
 import { allTables } from '@rocketflare/kit-sdk/db'
+import { provisionFor } from '@rocketflare/kit-sdk/identity'
 import { tenants, tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { createTestInvitation } from '@rocketflare/kit-testkit/fixtures/auth'
 import { RecordingSendEmail } from '@rocketflare/kit-testkit/fixtures/bindings'
@@ -22,6 +23,7 @@ import {
   sessionCookieHeader,
   setupTestDatabase,
 } from '@rocketflare/kit-testkit/integration'
+import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
 import { workspaceDomainSchema } from '@rocketflare/shared/joining/index'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -419,6 +421,36 @@ describe('joining by a proved address', () => {
     expect(res.status).toBeLessThan(300)
     expect((await session(await byLink(email))).tenants).toEqual([])
     expect(await membership(tenantId, first.user.id)).toBeUndefined()
+  })
+
+  it('R6 someone removed whose account was then deleted is not back in it, and a colleague still joins', async () => {
+    const domain = company()
+    const { tenantId, owner } = await tiedWorkspace(domain)
+    // The address of a deleted account is remembered by a hash, which needs the key.
+    const e = { ...env(), OAUTH_ENCRYPTION_KEY: 'joining-tests-key-0123456789-abcdefghijklmnop' }
+    const email = at(domain)
+    const first = await session(await byLink(email, e), e)
+    expect(await membership(tenantId, first.user.id)).toBe('member')
+    const headers = sessionCookieHeader(await createTestSession(db, owner.id, tenantId))
+    const res = await request(
+      `/api/members/${first.user.id}`,
+      { method: 'DELETE', headers },
+      { env: e }
+    )
+    expect(res.status).toBeLessThan(300)
+    // The kit deletes only accounts that a public site made, and Echo has none: say this one was.
+    await db.update(users).set({ externalOnly: true }).where(eq(users.id, first.user.id))
+    const provision = provisionFor(makeJobCtx({ db, env: e }), 'joining')
+    expect(await provision.deleteFormerExternal({ tenantId, userId: first.user.id })).toBe(true)
+    expect(await userOf(email)).toBeUndefined()
+
+    const again = await session(await byLink(email, e), e)
+    expect(again.user.id).not.toBe(first.user.id)
+    expect(again.tenants).toEqual([])
+    expect(again.accessRequest?.status).toBe('pending')
+
+    const colleague = await session(await byLink(at(domain), e), e)
+    expect(colleague.tenants.map(t => t.id)).toEqual([tenantId])
   })
 })
 
