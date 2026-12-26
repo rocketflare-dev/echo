@@ -26,6 +26,7 @@ export const ECHO_SAYS = {
   failed: 'Echo could not answer this. Ask again in a moment.',
   off: 'Echo is turned off in this workspace.',
   unreadable: 'Echo did not answer: the question can no longer be read.',
+  stopped: 'Stopped before Echo finished.',
   textOnly: 'Echo reads text only. Write your question as a message.',
   limit:
     'Echo has reached today’s spending limit for this workspace, so it cannot answer. Ask again tomorrow (the limit starts again at midnight UTC).',

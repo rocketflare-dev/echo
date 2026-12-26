@@ -10,19 +10,23 @@ import {
   json,
   type PlatformChatTurn,
   setupTestDatabase,
+  stubs,
 } from '@rocketflare/kit-testkit/integration'
+import { echoStepsHintSchema } from '@rocketflare/shared/echo-steps/index'
 import { privateLine } from '@rocketflare/shared/echo-tools/index'
 import { type Message, messageSchema } from '@rocketflare/shared/messages/index'
+import { MESSAGING_ECHO_STEPS_ENTITY } from '@rocketflare/shared/messaging/index'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { messagingMessages } from '@/messaging/db/schema'
+import { ECHO_SAYS } from '@/messaging/server/echo/reply'
 import { conversation, type Person } from './conversation'
 import { echoRuns, search, submit } from './echo-runs'
 
 const db = setupTestDatabase()
 const { workspace, channel, send, page, thread, changes, call, url } = conversation(db)
-const { startJobs, finishRuns } = echoRuns(db)
+const { startJobs, finishRuns, runsOf } = echoRuns(db)
 
 const SECRET = 'You are free from nine until eleven.'
 let booked: unknown[] = []
@@ -249,6 +253,63 @@ describe('R3: a tool that needs approval', () => {
       },
     })
     expect(status).toBe(404)
+  })
+})
+
+describe('while Echo works', () => {
+  /** What was sent live about its steps, and to whom. */
+  const told = () =>
+    stubs(w.env).hub.broadcasts.flatMap(({ args }) => {
+      const event = args.at(-1) as { payload?: { entity?: string } }
+      return event.payload?.entity === MESSAGING_ECHO_STEPS_ENTITY
+        ? [{ to: JSON.stringify(args.slice(0, -1)), ...echoStepsHintSchema.parse(event.payload) }]
+        : []
+    })
+
+  it('takes as many steps as it needs, and shows each to the asker alone', async () => {
+    const searches = Array.from({ length: 9 }, (_, i) => search(`word ${i + 1}`))
+    const { rootId, calls } = await w.ask([...searches, free, submit()])
+    expect(calls).toHaveLength(11)
+    const mine = await w.replyTo(w.ann, rootId)
+    const sent = told()
+    expect(sent.length).toBe(20)
+    expect(sent.every(one => one.messageId === mine.id && one.steps.length <= 3)).toBe(true)
+    expect(sent.every(one => one.to.includes(w.ann.id))).toBe(true)
+    for (const other of [w.ben, w.owner, w.admin])
+      expect(sent.some(one => one.to.includes(other.id))).toBe(false)
+    expect(sent[0]?.steps).toEqual([{ n: 1, text: 'Searching messages for “word 1”', done: false }])
+    expect(sent.at(-1)?.steps.at(-1)).toEqual({
+      n: 10,
+      text: 'Team Calendar: cal free',
+      done: true,
+    })
+  })
+
+  const stop = (who: Person, messageId: string) =>
+    call(who, 'POST', url(w.open, `messages/${messageId}/stop`), {}, w.env)
+
+  it('stops for the asker alone, and cancels the run', async () => {
+    const other = await workspace()
+    const question = await send(w.ann, w.open, '<@echo> are we free?', undefined, w.env)
+    await startJobs(w.env)
+    const seen: unknown[] = []
+    const calls = await finishRuns(w.env, w.tenantId, [free, submit()], undefined, async () => {
+      const mine = await w.replyTo(w.ann, question.id)
+      seen.push(mine.echo?.mayStop, (await w.replyTo(w.ben, question.id)).echo?.mayStop)
+      for (const who of [w.ben, w.owner, w.admin, other.owner])
+        seen.push((await stop(who, mine.id)).status)
+      seen.push((await stop(w.ann, question.id)).status)
+      const stopped = messageSchema.parse(await json(await stop(w.ann, mine.id)))
+      seen.push(stopped.echo?.state, stopped.echo?.mayStop)
+    })
+    expect(seen).toEqual([true, undefined, 404, 404, 404, 404, 404, 'failed', undefined])
+    expect(calls.length).toBeLessThan(2)
+    expect((await runsOf(w.tenantId)).map(run => run.status)).toEqual(['cancelled'])
+    const reply = await w.replyTo(w.ann, question.id)
+    expect(reply.body).toBe(ECHO_SAYS.stopped)
+    // Again, or too late: it stays as it ended.
+    expect((await stop(w.ann, reply.id)).status).toBe(200)
+    expect((await w.replyTo(w.ann, question.id)).body).toBe(ECHO_SAYS.stopped)
   })
 })
 

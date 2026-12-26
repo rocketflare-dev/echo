@@ -2,6 +2,7 @@ import { channelKeys } from '@rocketflare/shared/messaging/query-keys'
 
 export {
   channelKeys,
+  echoStepKeys,
   mentionKeys,
   messageKeys,
   messagingQueryKeys,

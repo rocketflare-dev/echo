@@ -140,6 +140,12 @@ export const routes = {
     body: answerAskSchema,
     response: messageSchema,
   }),
+  stopEcho: defineRoute({
+    id: 'message.stop-echo',
+    method: 'POST',
+    path: `${MESSAGE}/stop`,
+    response: messageSchema,
+  }),
   remove: defineRoute({
     id: 'message.delete',
     method: 'DELETE',

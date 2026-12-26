@@ -5,10 +5,12 @@
 import { nudge, nudgeUsers, realtimeEvent } from '@rocketflare/kit-sdk/events'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
+import type { EchoStepsHint } from '@rocketflare/shared/echo-steps/index'
 import { type Message, messageSchema } from '@rocketflare/shared/messages/index'
 import {
   type ChannelHint,
   MESSAGING_CHANNELS_ENTITY,
+  MESSAGING_ECHO_STEPS_ENTITY,
   MESSAGING_MENTIONS_ENTITY,
   MESSAGING_THREADS_ENTITY,
   MESSAGING_TYPING_ENTITY,
@@ -122,6 +124,19 @@ export async function nudgeTyping(
     ctx.realtime,
     others,
     realtimeEvent('entity.changed', ctx.tenantId, { entity: MESSAGING_TYPING_ENTITY, ...hint })
+  )
+}
+
+/** What Echo is doing, to the person who asked it and nobody else. */
+export function nudgeSteps(
+  ctx: Pick<Nudger, 'realtime' | 'tenantId'>,
+  userId: string,
+  hint: EchoStepsHint
+): void {
+  nudgeUsers(
+    ctx.realtime,
+    [userId],
+    realtimeEvent('entity.changed', ctx.tenantId, { entity: MESSAGING_ECHO_STEPS_ENTITY, ...hint })
   )
 }
 

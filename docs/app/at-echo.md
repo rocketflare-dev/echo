@@ -8,8 +8,9 @@ The contract is `packages/shared/src/at-echo/`; the server is `apps/web/src/mess
    (`startEcho`). If that fails for a reason that may pass, `messaging.ask-echo` is queued and tries
    again. A limit reached or Echo switched off ends the reply at once.
 3. The run searches with the question's own words (and, for a follow-up, the thread's first message)
-   before it asks the model, so a simple question takes one model call. There are never more than two:
-   the first answers or searches again (up to three searches at once), the second must answer.
+   before it asks the model, so a simple question takes one model call. A harder one takes as many
+   steps as it needs, up to the app's `AGENT_MAX_TURNS`. After 8 minutes it answers from what it has, because one attempt
+   of a run may take 10. One answer may cost $2 at most, inside the workspace's daily limit.
 4. The run's last step writes the answer into the reply, after asking again whether Echo is on and the
    asker may still read the question and its sources. The `kit.agent-run.settled` event does the same
    for a run that failed or could not post, and queues the notification.
@@ -26,6 +27,14 @@ Echo's messages are never edited, indexed or searched. Its asker may delete one,
 or admin in a public channel. A cap reached while a run is going is told apart from another failure
 by the run's error sentence (`SPENT` in `settled.ts`): the kit's settled event carries only a status.
 There is one cap, `ECHO_DAILY_COST_USD` a day for a workspace.
+
+## While it works
+
+- **Steps** (`packages/shared/src/echo-steps/`, `echo/steps.ts`): as each tool starts and ends, the last three are sent to the
+  asker's own devices and to nobody else, because a search's words or a service's name may be private. They are stored
+  nowhere, so a page opened halfway shows them from the next one on. Everyone else sees only that Echo is at work
+- **Stop** (`echo/stop.ts`): on the reply, for the asker alone (`mayStop`). It ends the reply first, then cancels the run. What
+  a connected service was already doing may still finish there
 
 ## What a channel tells Echo
 
@@ -66,8 +75,7 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
 - A run is offered the tools the kit hands every agent run (`ctx.tools`): AI tool connections, integrations, and any a plugin
   brings, built for the asker, with their rights and their own connection where they have one. The kit's document and fact
   search is left out: `search_messages` knows who reads the answer, and those do not
-- With no such tool nothing changes: one or two model calls. With some it may take 8 turns and two minutes, but searches messages
-  three times at most, so another question is not slower. It is also told who asks, their time (`timeZone`, sent with the
+- With such tools it is also told who asks, their time (`timeZone`, sent with the
   message) and may look up people by name (`find_people`)
 - **Who sees the answer is decided by code**, from the tools the model called: anything but `search_messages` makes it the
   asker's alone (`private_to_user_id`), and so does being given an earlier private answer. Nothing the model writes changes it.

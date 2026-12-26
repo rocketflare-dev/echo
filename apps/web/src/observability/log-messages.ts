@@ -171,6 +171,8 @@ export const LOG_MESSAGES = [
   'messaging: a notification retry could not be queued',
   'messaging: a push service could not be reached',
   'messaging: a push service refused a notification',
+  'messaging: a step of @echo could not be shown',
+  'messaging: a stopped run was not cancelled',
   'messaging: a thread was not indexed',
   'messaging: a thumbnail could not be made',
   'messaging: could not queue file deletion, deleting now',

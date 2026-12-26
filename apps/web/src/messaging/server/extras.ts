@@ -1,7 +1,7 @@
 /**
  * A message as the API answers it: its thread, reactions, files and mentioned names added. At
- * most eight queries, however many messages there are: one for what no message has (a mention, a
- * thread, a source, a message asked about) is not sent.
+ * most ten queries, however many messages there are: one for what no message has (a mention, a
+ * thread, a source, a message asked about, an answer in the making) is not sent.
  */
 import { rows } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
@@ -179,6 +179,30 @@ async function privatesOf(db: Db, ctx: RequestCtx, found: Found[]) {
   )
 }
 
+/** Echo's messages still in the making that answer the caller, who may stop them. */
+async function stoppable(db: Db, ctx: RequestCtx, found: Found[]): Promise<Set<string>> {
+  const working = found.flatMap(({ message: { id, echoState, echoQuestionId, deletedAt } }) =>
+    echoState === 'thinking' && echoQuestionId && !deletedAt ? [{ id, echoQuestionId }] : []
+  )
+  if (!working.length) return new Set()
+  const m = messagingMessages
+  const own = await db
+    .select({ id: m.id })
+    .from(m)
+    .where(
+      and(
+        eq(m.tenantId, ctx.tenantId),
+        inArray(
+          m.id,
+          working.map(one => one.echoQuestionId)
+        ),
+        eq(m.authorUserId, ctx.userId)
+      )
+    )
+  const asked = new Set(own.map(row => row.id))
+  return new Set(working.flatMap(one => (asked.has(one.echoQuestionId) ? [one.id] : [])))
+}
+
 /**
  * Echo's message as this reader gets it. The one place that decides who gets a private message's text:
  * for anyone but its person there is a line in its place, and nothing of where it came from.
@@ -186,7 +210,8 @@ async function privatesOf(db: Db, ctx: RequestCtx, found: Found[]) {
 function echoOf(
   { message }: Found,
   privateTo: PrivateTo | undefined,
-  sources: Map<string, Source>
+  sources: Map<string, Source>,
+  mayStop: boolean
 ): { body: string; echo: Message['echo'] } {
   const { echoState: state, body, deletedAt } = message
   if (!state) return { body, echo: null }
@@ -203,6 +228,7 @@ function echoOf(
       ...(privateTo && { privateTo }),
       ...(message.echoServices?.length && { services: message.echoServices }),
       ...(state === 'asking' && ask && { ask }),
+      ...(mayStop && { mayStop }),
     },
   }
 }
@@ -221,28 +247,31 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
   const asked = found.flatMap(f =>
     f.message.echoAboutId && !f.message.deletedAt ? [f.message.echoAboutId] : []
   )
-  const [reactions, names, reads, files, faces, sources, abouts, privates] = await Promise.all([
-    reactionsOf(
-      db,
-      ctx,
-      found.map(f => f.message.id)
-    ),
-    namesOf(db, ctx, [...new Set(mentioned.flat())]),
-    threadReads(
-      db,
-      ctx,
-      threads.map(root => root.id)
-    ),
-    filesOf(
-      db,
-      ctx,
-      found.map(f => f.message.id)
-    ),
-    repliersOf(db, ctx, threads),
-    sourcesOf(db, ctx, cited),
-    aboutsOf(db, ctx, [...new Set(asked)]),
-    privatesOf(db, ctx, found),
-  ])
+  const [reactions, names, reads, files, faces, sources, abouts, privates, own] = await Promise.all(
+    [
+      reactionsOf(
+        db,
+        ctx,
+        found.map(f => f.message.id)
+      ),
+      namesOf(db, ctx, [...new Set(mentioned.flat())]),
+      threadReads(
+        db,
+        ctx,
+        threads.map(root => root.id)
+      ),
+      filesOf(
+        db,
+        ctx,
+        found.map(f => f.message.id)
+      ),
+      repliersOf(db, ctx, threads),
+      sourcesOf(db, ctx, cited),
+      aboutsOf(db, ctx, [...new Set(asked)]),
+      privatesOf(db, ctx, found),
+      stoppable(db, ctx, found),
+    ]
+  )
   return found.map(({ message, author }, i) => {
     const read = reads.get(message.id)
     const about = message.deletedAt ? undefined : abouts.get(message.echoAboutId ?? '')
@@ -254,7 +283,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
       seq: message.seq,
       rev: message.rev,
       author,
-      ...echoOf({ message, author }, privates.get(message.id), sources),
+      ...echoOf({ message, author }, privates.get(message.id), sources, own.has(message.id)),
       ...(about && { about }),
       createdAt: message.createdAt,
       editedAt: message.editedAt,

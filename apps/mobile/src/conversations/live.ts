@@ -3,16 +3,18 @@
  * what it is about is asked for again: a newer server says more in one than this app knows. Pure.
  */
 import { withArrived, withRead } from '@rocketflare/shared/channels/unread'
+import { type EchoStep, echoStepsHintSchema } from '@rocketflare/shared/echo-steps/index'
 import { noteThreadRead, type QueryCache } from '@rocketflare/shared/messaging/cache'
 import {
   channelHintSchema,
   MESSAGING_CHANNELS_ENTITY,
+  MESSAGING_ECHO_STEPS_ENTITY,
   MESSAGING_THREADS_ENTITY,
   MESSAGING_TYPING_ENTITY,
   threadReadHintSchema,
 } from '@rocketflare/shared/messaging/index'
 import { takeMessage } from '@rocketflare/shared/messaging/live'
-import { channelKeys, typingKeys } from '@rocketflare/shared/messaging/query-keys'
+import { channelKeys, echoStepKeys, typingKeys } from '@rocketflare/shared/messaging/query-keys'
 import { typingHintSchema } from '@rocketflare/shared/typing/index'
 import { heardTyping, type Typist } from '@rocketflare/shared/typing/typists'
 import { z } from 'zod'
@@ -65,6 +67,13 @@ function takeTyping(payload: unknown, queries: QueryCache, me: string): boolean 
   return true
 }
 
+/** Echo's steps are never asked for either. */
+function takeSteps(payload: unknown, queries: QueryCache): boolean {
+  const hint = echoStepsHintSchema.safeParse(payload).data
+  if (hint) queries.setQueryData<EchoStep[]>(echoStepKeys.of(hint.messageId), hint.steps)
+  return true
+}
+
 /** `true`: there is nothing left to ask for. */
 export function takeEvent(event: LiveEvent, queries: QueryCache, me: string): boolean {
   if (event.type !== 'entity.changed') return false
@@ -79,5 +88,6 @@ export function takeEvent(event: LiveEvent, queries: QueryCache, me: string): bo
   }
   if (entity === MESSAGING_THREADS_ENTITY) return takeThreadRead(payload, queries)
   if (entity === MESSAGING_TYPING_ENTITY) return takeTyping(payload, queries, me)
+  if (entity === MESSAGING_ECHO_STEPS_ENTITY) return takeSteps(payload, queries)
   return takeMessage(event, { queryClient: queries })
 }

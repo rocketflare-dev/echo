@@ -66,6 +66,9 @@ export type ThreadReadHint = z.infer<typeof threadReadHintSchema>
 /** Someone is writing. Sent to the others in the channel alone, with a `TypingHint`; there is nothing to fetch. */
 export const MESSAGING_TYPING_ENTITY = 'messaging:typing'
 
+/** A step of Echo's work, with an `EchoStepsHint`. Sent to the person who asked alone; there is nothing to fetch. */
+export const MESSAGING_ECHO_STEPS_ENTITY = 'messaging:echo-steps'
+
 /** Bring one thread's document in the index up to date, or remove it. Safe to run twice. */
 export const INDEX_THREAD_JOB = 'messaging.index-thread'
 export const indexThreadPayloadSchema = z.object({ channelId: z.uuid(), rootId: z.uuid() })

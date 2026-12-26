@@ -68,10 +68,11 @@ describe('every request of the phone app is declared', () => {
   it('R6: every live event it reads is declared', () => {
     const read = sources.find(({ path }) => path === 'conversations/live.ts')?.text ?? ''
     const named = new Set([...read.matchAll(/MESSAGING_(\w+)_ENTITY/g)].map(match => match[1]))
-    expect([...named].sort()).toEqual(['CHANNELS', 'THREADS', 'TYPING'])
+    expect([...named].sort()).toEqual(['CHANNELS', 'ECHO_STEPS', 'THREADS', 'TYPING'])
     expect(Object.keys(contract.events ?? {}).sort()).toEqual([
       'messaging:changes.:id',
       'messaging:channels',
+      'messaging:echo-steps',
       'messaging:threads',
       'messaging:typing',
     ])

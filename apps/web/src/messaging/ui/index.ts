@@ -11,6 +11,7 @@ import {
 import { createElement, lazy, Suspense } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { takeChannelHint } from './channels/live'
+import { takeSteps } from './echo/steps'
 import { takeMessage } from './messages/live'
 import { DesktopBadge } from './notifications/DesktopBadge'
 import { noteForDesktop } from './notifications/desktop'
@@ -119,7 +120,7 @@ export const messagingUi = defineDomainUi({
     // Mounted by `App.tsx` on every page, signed in or not.
     'app.root': [NotificationsKeeper, DesktopBadge],
     // Asked first about every live update (`WebSocketProvider`).
-    'realtime.handlers': [noteForDesktop, takeMessage, takeChannelHint, takeTyping],
+    'realtime.handlers': [noteForDesktop, takeMessage, takeChannelHint, takeTyping, takeSteps],
     // Sections of the account page (`ui/pages/Profile.tsx`).
     'account.sections': [NotificationsLink],
     'global-search.commands': messagingCommands(MESSAGING_GUARD),

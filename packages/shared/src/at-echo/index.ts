@@ -28,7 +28,8 @@
  *
  * - The reply is saved at once, `thinking`, and filled in later: one per question
  * - Its own messages are never searched, indexed or given as a source
- * - Only the asker may open the run behind an answer
+ * - Only the asker may open the run behind an answer, sees its steps as they are taken (`../echo-steps`), and may
+ *   stop it: POST /channels/:id/messages/:messageId/stop → `messageSchema`. To anyone else that is a 404
  */
 import { z } from 'zod'
 import {
@@ -106,5 +107,7 @@ export const echoReplySchema = z.object({
   services: z.array(z.string()).optional(),
   /** What waits for the caller's approval, while `asking`. */
   ask: echoAskSchema.optional(),
+  /** While `thinking`: the caller asked, so they may stop it. */
+  mayStop: z.boolean().optional(),
 })
 export type EchoReply = z.infer<typeof echoReplySchema>
