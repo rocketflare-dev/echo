@@ -76,6 +76,7 @@
     "@rocketflare/kit-platform-cloudflare": "workspace:*",
     "@rocketflare/kit-sdk": "workspace:*",
     "@rocketflare/kit-ui": "workspace:*",
+    "@rocketflare/plugin-desktop": "workspace:*",
     "@rocketflare/plugin-example-feature": "workspace:*",
     "@rocketflare/plugin-global-search": "workspace:*",
     "@rocketflare/plugin-mobile": "workspace:*",

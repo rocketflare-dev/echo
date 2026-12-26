@@ -1,0 +1,36 @@
+{
+  "name": "@rocketflare/plugin-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./contracts": "./src/contracts/index.ts",
+    "./server": "./src/server.ts",
+    "./ui": "./src/ui/index.ts",
+    "./ui/page": "./src/ui/page.ts",
+    "./cli": "./src/cli/index.ts",
+    "./web": "./src/web/index.ts",
+    "./config": "./src/build/config.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rocketflare/kit-cli": "workspace:*",
+    "@rocketflare/kit-contracts": "workspace:*",
+    "@rocketflare/kit-sdk": "workspace:*",
+    "semver": "^7.8.5"
+  },
+  "peerDependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@rocketflare/kit-core": "workspace:*",
+    "@rocketflare/kit-testkit": "workspace:*",
+    "@types/node": "^26.6.6",
+    "@types/semver": "^7.7.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

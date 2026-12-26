@@ -168,6 +168,39 @@
           "at": "2026-12-26"
         }
       ]
+    },
+    {
+      "id": "desktop",
+      "kind": "plugin",
+      "label": "Desktop app",
+      "anchor": "packages/plugin-desktop/plugin.json",
+      "package": "@rocketflare/plugin-desktop",
+      "paths": [
+        "packages/plugin-desktop/**",
+        "apps/web/src/plugins/desktop/**",
+        "apps/cli/src/plugins/desktop/**",
+        "apps/desktop/**",
+        ".claude/skills/desktop-release/**"
+      ],
+      "registries": [
+        "packages/shared/src/plugins/index.ts",
+        "apps/web/src/plugins/server.ts",
+        "apps/web/src/plugins/ui.ts",
+        "apps/cli/src/plugins/index.ts"
+      ],
+      "source": {
+        "repo": "https://github.com/rocketflare-dev/rocketflare-commercial-plugins.git",
+        "subdir": "plugins/desktop",
+        "version": "0.1.0",
+        "commit": "91bc3891b94ba2bcef280520fb6763725142aff9"
+      },
+      "installedAt": "2026-12-26",
+      "kit": ">=1.19.0 <2",
+      "requires": {
+        "surfaces": [],
+        "plugins": []
+      },
+      "history": []
     }
   ],
   "kitOnlyScripts": [

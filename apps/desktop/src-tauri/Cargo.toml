@@ -1,0 +1,19 @@
+[package]
+name = "desktop-app"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+desktop-engine = { path = "../../../packages/plugin-desktop/engine" }
+# Used by what `tauri::generate_context!()` writes.
+serde_json = "1"
+tauri = { version = "2.13", features = [] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
