@@ -5,6 +5,14 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.10.0 (2026-12-26)
+
+- Lost a phone or a laptop? "Sign out everywhere" on your account page ends every session you have, in every browser
+- Someone removed from a workspace cannot come back by their company address, even after their account was deleted
+- Pages and answers from Echo are no longer kept on disk by the browser after you sign out. Pictures and files are checked
+  again each time they are opened
+- Built on Rocketflare 1.18.1, which adds the sign-in a phone app needs. The app itself comes later
+
 ## 0.9.0 (2026-12-25)
 
 - Echo has its own logo: a dot with three waves spreading from each side. It is also the tab, phone and notification icon
