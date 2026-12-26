@@ -173,6 +173,8 @@
   --composer-shadow: 0 2px 4px oklch(0.3 0.03 118 / 0.08), 0 6px 20px -6px oklch(0.3 0.04 118 / 0.28);
   /* The open thread: a sheet over the messages. Light casts a shadow to its left; dark is raised. */
   --thread-surface: oklch(0.958 0.018 118);
+  --code-surface: oklch(0.9 0.026 118); /* code in a message: apart from the page, the thread and a row under the mouse */
+  --code-border: oklch(0.83 0.034 118);
   --thread-edge: transparent;
   --thread-shadow: -10px 0 28px -8px oklch(0.3 0.03 118 / 0.3), -2px 0 6px -2px oklch(0.3 0.03 118 / 0.14);
 }
@@ -270,6 +272,8 @@
   --composer-border: oklch(0.6 0.05 118);
   --composer-shadow: 0 6px 20px -6px oklch(0.1 0.01 118 / 0.8);
   --thread-surface: oklch(0.29 0.02 118);
+  --code-surface: oklch(0.2 0.016 118); /* code in a message: apart from the page, the thread and a row under the mouse */
+  --code-border: oklch(0.4 0.024 118);
   --thread-edge: oklch(0.46 0.03 118);
   --thread-shadow: -10px 0 28px -8px oklch(0.1 0.01 118 / 0.8);
 }

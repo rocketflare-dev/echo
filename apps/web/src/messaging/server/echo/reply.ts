@@ -107,6 +107,22 @@ async function keptSources(
   return { kept: ids.filter(id => found.has(id)), lost: there.length > readable.length }
 }
 
+/** Tells open tabs, from where there is no request. */
+export async function nudgeFromRun(
+  { db, tenantId, platform }: ReplyContext,
+  channel: Parameters<typeof nudgeMessages>[1]
+): Promise<void> {
+  const step = stepRealtime(platform.realtime)
+  const nudger: Nudger = {
+    db,
+    tenantId,
+    realtime: step.realtime,
+    nudge: entity => nudgeEntity(step.realtime, tenantId, entity),
+  }
+  await nudgeMessages(nudger, channel)
+  await step.settle()
+}
+
 /** `null`: there was no reply left to end (already ended, deleted, or never asked). */
 export async function endReply(
   ctx: ReplyContext,
@@ -129,13 +145,13 @@ export async function endReply(
     if (!channel) return null
     const m = messagingMessages
     const [reply] = await tx
-      .select({ id: m.id, rootId: m.rootId })
+      .select({ id: m.id, rootId: m.rootId, privateToUserId: m.privateToUserId })
       .from(m)
       .where(
         and(
           inChannel(tenantId, channelId),
           eq(m.echoQuestionId, questionId),
-          eq(m.echoState, 'thinking'),
+          inArray(m.echoState, ['thinking', 'asking']),
           isNull(m.deletedAt)
         )
       )
@@ -144,6 +160,9 @@ export async function endReply(
     let kind = outcome.kind
     let sourceIds: string[] = []
     let text = ''
+    let services: string[] = []
+    // Once private, it stays so, however it ends. In their own conversation nobody else reads it.
+    let privateToUserId = isEchoConversation(channel) ? null : reply.privateToUserId
     if (outcome.kind === 'answer') {
       const question = on && (await readableQuestion(tx, tenantId, channel, questionId))
       if (!on) kind = 'off'
@@ -163,6 +182,8 @@ export async function endReply(
         else {
           text = answer.text.slice(0, MESSAGE_BODY_MAX)
           sourceIds = sources.kept
+          services = answer.services
+          if (answer.private && !isEchoConversation(channel)) privateToUserId = question.askerId
         }
       }
     }
@@ -181,6 +202,9 @@ export async function endReply(
         body,
         echoState: state,
         echoSourceIds: sourceIds,
+        echoServices: services.length ? services : null,
+        echoAsk: null,
+        privateToUserId,
         rev,
       })
       .where(and(inChannel(tenantId, channelId), eq(m.id, reply.id)))
@@ -197,14 +221,6 @@ export async function endReply(
   })
   if (!ended) return null
 
-  const step = stepRealtime(ctx.platform.realtime)
-  const nudger: Nudger = {
-    db: ctx.db,
-    tenantId,
-    realtime: step.realtime,
-    nudge: entity => nudgeEntity(step.realtime, tenantId, entity),
-  }
-  await nudgeMessages(nudger, ended.channel)
-  await step.settle()
+  await nudgeFromRun(ctx, ended.channel)
   return { id: ended.id, state: ended.state }
 }

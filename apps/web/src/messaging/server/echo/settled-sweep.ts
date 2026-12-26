@@ -21,7 +21,8 @@ export async function sweepReplies(ctx: TenantCronCtx): Promise<void> {
         eq(m.tenantId, ctx.tenantId),
         eq(m.echoState, 'thinking'),
         isNull(m.deletedAt),
-        lt(m.createdAt, new Date(Date.now() - ECHO_GIVE_UP_MINUTES * 60_000))
+        // Since it was last touched: an approved one starts thinking again long after it was asked.
+        lt(m.updatedAt, new Date(Date.now() - ECHO_GIVE_UP_MINUTES * 60_000))
       )
     )
     .limit(BATCH)

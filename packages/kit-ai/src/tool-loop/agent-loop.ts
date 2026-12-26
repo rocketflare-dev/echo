@@ -323,6 +323,11 @@ export interface Tool<Input = unknown> {
    * it), so a remote server's tool cannot be laundered through this app to another client.
    */
   remoteMcp?: { readonly serverId: string; readonly slug: string }
+  /**
+   * App edit (Echo): the connected service this tool calls, by the name people know it by. Set only by
+   * `kit:integrations`, on an integration's tools and a remote MCP server's.
+   */
+  service?: string
 }
 
 /** The surfaces a tool can be offered on. */

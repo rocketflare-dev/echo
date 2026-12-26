@@ -64,8 +64,11 @@ rules for the screens (`DESIGN.md`). Read it before building.
   side nav. Pinned in `apps/web/tests/ui/shell/panel.test.tsx`
 - **Echo, the assistant** (`docs/app/at-echo.md`) is an agent of `messaging` that replies in the thread. Ask Echo is a
   person's own direct message with it, where each question starts a thread and it reads what they may read. As @echo
-  elsewhere it reads public channels and the conversation it was asked in, by code and never by its prompt. The
+  elsewhere it searches public channels and the conversation it was asked in, by code and never by its prompt. The
   `ask-echo` domain is the one switch for both
+  - It uses connected services as the asker. An answer that did is theirs alone where others read (`private_to_user_id`), decided
+    by code from the tools called: anything new that reads `messaging_messages.body` must respect it (`docs/app/at-echo.md`).
+    Pinned in `apps/web/tests/messaging/api/echo-tools.test.ts`, with the kit edit `Tool.service`
 
 The kit's guidance is `KIT.md`, imported above; an agent that does not follow `@` imports reads
 it first. This file is the app's own: what the app is, its domains, its ports, and where it differs

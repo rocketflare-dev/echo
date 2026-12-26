@@ -31,6 +31,12 @@
  * - Only the asker may open the run behind an answer
  */
 import { z } from 'zod'
+import {
+  ECHO_SERVICES_MAX,
+  echoAskSchema,
+  privateToSchema,
+  timeZoneSchema,
+} from '../echo-tools/index'
 
 export const ECHO_MENTION = '<@echo>'
 export const ECHO_NAME = 'Echo'
@@ -53,6 +59,8 @@ export const askEchoPayloadSchema = z.object({
   channelId: z.uuid(),
   /** The question. */
   messageId: z.uuid(),
+  /** The asker's, so "tomorrow at 9" is theirs. Left out: UTC. */
+  timeZone: timeZoneSchema.optional(),
 })
 export type AskEchoPayload = z.infer<typeof askEchoPayloadSchema>
 
@@ -64,11 +72,18 @@ export const echoOutputSchema = z.object({
   text: z.string().min(1),
   /** The messages the answer came from; empty when `found` is false. */
   sourceIds: z.array(z.uuid()).max(ECHO_SOURCES_MAX),
+  /** The connected services it used (`../echo-tools`). */
+  services: z.array(z.string()).max(ECHO_SERVICES_MAX).default([]),
+  /** It used something not everyone in the conversation can read. */
+  private: z.boolean().default(false),
 })
 export type EchoOutput = z.infer<typeof echoOutputSchema>
 
-/** `limit`: the day's spending was reached. `failed` and `limit` say so in the message's text. */
-export const echoStateSchema = z.enum(['thinking', 'answered', 'failed', 'limit'])
+/**
+ * `asking`: it waits for the asker to approve something (`ask`). `limit`: the day's spending was reached. `failed` and `limit` say so in
+ * the message's text.
+ */
+export const echoStateSchema = z.enum(['thinking', 'asking', 'answered', 'failed', 'limit'])
 export type EchoState = z.infer<typeof echoStateSchema>
 
 /** On a message Echo wrote; its `author` is `null`. */
@@ -85,5 +100,11 @@ export const echoReplySchema = z.object({
       seq: z.number().int(),
     })
   ),
+  /** Set when only the asker may read it (`../echo-tools`). */
+  privateTo: privateToSchema.optional(),
+  /** The connected services the answer used. */
+  services: z.array(z.string()).optional(),
+  /** What waits for the caller's approval, while `asking`. */
+  ask: echoAskSchema.optional(),
 })
 export type EchoReply = z.infer<typeof echoReplySchema>

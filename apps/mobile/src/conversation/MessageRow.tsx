@@ -1,16 +1,23 @@
 /** One message. */
 import { useColors } from '@rocketflare/plugin-mobile/native'
 import type { About } from '@rocketflare/shared/ask-about/index'
+import { PRIVATE_NOTE } from '@rocketflare/shared/echo-tools/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import type { Message } from '@rocketflare/shared/messages/index'
-import { authorName, ECHO_WORKING, echoSays, saidIn } from '@rocketflare/shared/messages/words'
+import {
+  authorName,
+  ECHO_WORKING,
+  echoSays,
+  saidIn,
+  usedWords,
+} from '@rocketflare/shared/messages/words'
 import { memo, useCallback } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { MessageFiles } from '../files/MessageFiles'
 import { isPartly, isUnknown } from '../server/read'
-import { SymbolView } from '../symbol'
-import { LINK, THREAD } from '../theme'
+import { LINK } from '../theme'
 import { AboutLine } from './AboutLine'
+import { AskCard } from './AskCard'
 import { MENU, MessageText } from './MessageText'
 import { NewerNote } from './NewerNote'
 import { Picture } from './Picture'
@@ -56,9 +63,12 @@ export const MessageRow = memo(function MessageRow({
   canReact: boolean
 }) {
   const { author, echo, files, thread } = message
+  const c = useColors()
   const deleted = message.deletedAt !== null
   const unknown = isUnknown(message)
   const menu = deleted || unknown || echo?.state === 'thinking' ? undefined : () => onMenu(message)
+  const used = deleted ? '' : usedWords(echo?.services)
+  const small = { fontSize: 13, color: c.muted }
   const onOpen = useCallback((file: MessageFile) => onPicture(message, file), [onPicture, message])
   return (
     <RowFrame
@@ -70,10 +80,17 @@ export const MessageRow = memo(function MessageRow({
       onLongPress={menu}
     >
       {message.about && !deleted ? <AboutLine about={message.about} onPress={onAbout} /> : null}
+      {echo?.privateTo?.mine && echo.state !== 'thinking' && !deleted ? (
+        <Text style={small}>{PRIVATE_NOTE}</Text>
+      ) : null}
       {unknown ? <NewerNote said={saidOf(message)} /> : <Words message={message} onMenu={menu} />}
       {deleted || files.length === 0 ? null : (
         <MessageFiles files={files} onPicture={onOpen} onLongPress={menu} />
       )}
+      {echo?.ask && !deleted ? (
+        <AskCard key={echo.ask.id} message={message} ask={echo.ask} />
+      ) : null}
+      {used ? <Text style={small}>{used}</Text> : null}
       {echo?.state === 'answered' && !deleted ? <Sources sources={echo.sources} /> : null}
       {isPartly(message) ? <NewerNote /> : null}
       {deleted || unknown ? null : (
@@ -126,7 +143,6 @@ function Words({ message, onMenu }: { message: Message; onMenu?: () => void }) {
     <MessageText
       body={body}
       mentions={mentions}
-      plain={echo !== null}
       color={c.text}
       said={said}
       before={`${authorName(message)}, ${timeOf(createdAt)}: `}
@@ -158,25 +174,20 @@ function Replies({
       onPress={onOpen}
       android_ripple={{ color: '#00000014' }}
       style={{
+        // The faces stand under the words; the rest of the height is for the finger.
         minHeight: 44,
-        marginVertical: 6,
-        paddingHorizontal: 8,
+        alignSelf: 'flex-start',
+        paddingRight: 10,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        borderWidth: 1,
-        borderColor: c.line,
         borderRadius: 10,
         overflow: 'hidden',
-        backgroundColor: THREAD,
       }}
     >
-      {faces}
+      {faces.slice(0, 3)}
       <Text style={{ fontSize: 15, fontWeight: thread.unread ? '700' : '500', color: LINK }}>
         {count}
-      </Text>
-      <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, color: c.muted }}>
-        {last}
       </Text>
       {/* A dot and a word: never colour alone. */}
       {thread.unread ? (
@@ -185,11 +196,6 @@ function Replies({
           <Text style={{ fontSize: 14, color: c.text }}>New</Text>
         </>
       ) : null}
-      <SymbolView
-        name={{ android: 'chevron_right', ios: 'chevron.right' }}
-        size={18}
-        tintColor={c.muted}
-      />
     </Pressable>
   )
 }

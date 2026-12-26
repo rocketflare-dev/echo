@@ -116,8 +116,13 @@ describe('a message this app does not know', () => {
     const source = { id: idOf(2), channelId: CHANNEL, channelName: 'x', rootId: null, seq: 1 }
     const echo = read({ author: null, echo: { state: 'answered', sources: [source, {}] } })
     expect([echo.echo?.sources.length, isPartly(echo)]).toEqual([1, true])
-    const state = read({ author: null, echo: { state: 'asking', sources: [] }, body: '' })
+    const state = read({ author: null, echo: { state: 'dreaming', sources: [] }, body: '' })
     expect([isUnknown(state), state.echo !== null]).toEqual([true, true])
+    const privateTo = { mine: true, name: 'Ann' }
+    const ask = { id: 'call-1', question: 'Book it?', details: [] }
+    const asking = { state: 'asking', sources: [], privateTo, ask }
+    const asked = read({ author: null, body: '', reactions: 'none', echo: asking })
+    expect([asked.echo, isUnknown(asked)]).toMatchObject([asking, false])
     // Who did what beside it is not worth a word.
     const good = { emoji: '👍', count: 2, mine: false, names: ['Ann'] }
     const quiet = read({ reactions: [good, { emoji: 7 }], mentions: [{ id: 'all' }] })

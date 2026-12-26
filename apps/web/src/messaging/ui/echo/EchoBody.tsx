@@ -1,13 +1,16 @@
+import { LockClosedIcon } from '@heroicons/react/24/outline'
 import { ECHO_NAME, type EchoReply } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import { PRIVATE_NOTE } from '@rocketflare/shared/echo-tools/index'
 import type { Message } from '@rocketflare/shared/messages/index'
-import { ECHO_WORKING, echoSays } from '@rocketflare/shared/messages/words'
+import { ECHO_ASKS, ECHO_WORKING, echoSays, usedWords } from '@rocketflare/shared/messages/words'
 import { messageHref } from '@rocketflare/shared/search/index'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ChannelIcon } from '../channels/ChannelIcon'
 import { useChannelList } from '../channels/hooks/useChannels'
 import { MessageText } from '../mentions/MessageText'
+import { AskCard } from './AskCard'
 
 /** Links to the messages an answer came from. Two from one place are numbered apart. */
 function Sources({
@@ -63,6 +66,9 @@ export function EchoBody({
 }) {
   const state = message.echo?.state
   const thinking = state === 'thinking'
+  const privateTo = message.echo?.privateTo
+  const ask = message.echo?.ask
+  const used = usedWords(message.echo?.services)
   // Only an answer that arrived while this was on screen is said aloud again.
   const [waited] = useState(thinking)
   return (
@@ -79,16 +85,26 @@ export function EchoBody({
         ) : (
           waited && (
             <span className="sr-only">
-              {ECHO_NAME} has replied: {echoSays(message).slice(0, 200)}
+              {ask ? ECHO_ASKS : `${ECHO_NAME} has replied: ${echoSays(message).slice(0, 200)}`}
             </span>
           )
         )}
       </div>
-      {!thinking && (
-        <p className="whitespace-pre-wrap break-words pl-9 text-sm">
-          <MessageText links plain body={message.body} mentions={message.mentions} />
+      {privateTo?.mine && !thinking && (
+        <p className="flex items-center gap-1 pl-9 text-muted text-xs">
+          <LockClosedIcon aria-hidden="true" className="size-3.5" />
+          {PRIVATE_NOTE}
         </p>
       )}
+      {!thinking && message.body && (
+        <div
+          className={`message-text whitespace-pre-wrap break-words pl-9 text-sm ${privateTo && !privateTo.mine ? 'text-muted italic' : ''}`}
+        >
+          <MessageText links body={message.body} mentions={message.mentions} />
+        </div>
+      )}
+      {ask && <AskCard key={ask.id} message={message} ask={ask} />}
+      {used && <p className="pt-1 pl-9 text-muted text-xs">{used}</p>}
       {state === 'answered' && <Sources sources={message.echo?.sources ?? []} channel={channel} />}
     </>
   )

@@ -169,6 +169,8 @@ describe('what @echo can reach', () => {
       found: false,
       text: 'I found nothing about that.',
       sourceIds: [],
+      services: [],
+      private: false,
     })
   })
 

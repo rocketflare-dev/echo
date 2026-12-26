@@ -27,4 +27,5 @@ Echo and phones all work from the one text.
 - **Pasted text** keeps its lines, and any marks in it are shown as they are. Text pasted from a page keeps the formatting a message has
 - **Enter** sends, Shift+Enter starts a line or the next item, and an empty item ends the list
 - **Emoji names** come from the `gemoji` package (MIT), fetched when the box is first used
-- **Echo's answers** are shown as they are, marks and all
+- **Echo's answers** are formatted as any message is. Its prompt says which marks there are, and `messaging/server/echo/marks.ts`
+  turns the Markdown a model slips into (`**bold**`, `# heading`, `[words](address)`) into them

@@ -59,6 +59,28 @@ A direct message with one member, made on first use (`POST /api/messaging/direct
   `/changes` answers `reset` to a tab that last read before it (`clear.ts`). The agent runs, which
   only their requester can see, keep their input and output.
 
+## Connected services, and private replies
+
+The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.ts` and `echo/ask-person.ts`.
+
+- A run is offered the tools the kit hands every agent run (`ctx.tools`): AI tool connections, integrations, and any a plugin
+  brings, built for the asker, with their rights and their own connection where they have one. The kit's document and fact
+  search is left out: `search_messages` knows who reads the answer, and those do not
+- With no such tool nothing changes: one or two model calls. With some it may take 8 turns and two minutes, but searches messages
+  three times at most, so another question is not slower. It is also told who asks, their time (`timeZone`, sent with the
+  message) and may look up people by name (`find_people`)
+- **Who sees the answer is decided by code**, from the tools the model called: anything but `search_messages` makes it the
+  asker's alone (`private_to_user_id`), and so does being given an earlier private answer. Nothing the model writes changes it.
+  In Ask Echo nobody else reads, so nothing is marked
+- **`toMessages` is the one place that hides it** (`echoOf` in `server/extras.ts`). Whatever else reads a message's body must
+  leave such rows out or check the person: `echo/about.ts`, `echo/thread.ts` and the two notification queries do. Echo's
+  messages are in no search or index. `private_to_user_id` has no foreign key on purpose: one that cleared it would show the text
+- **Approval**: the loop stops before the tool runs, `showAsk` writes what it would do into the reply (`asking`), and the asker's
+  answer (`POST …/messages/:id/answer`) resumes the run. Anyone else gets a 404, owners included. Declining does not end the run:
+  Echo is told, and says so. An ask nobody answers ends the reply when the kit expires it
+- What a tool may do is the admin's choice for each tool. One set to Always allow runs without asking, changes included
+- The kit edit is `Tool.service`, the name a person knows a service by (`agent-loop.ts`, `client/tools.ts`, `client/mcp-tools.ts`)
+
 ### Owners reading it ("family mode")
 
 An owner may turn on reading Ask Echo, in Settings, Ask Echo. It is off until then. The contract is

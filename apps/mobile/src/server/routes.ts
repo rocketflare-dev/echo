@@ -3,6 +3,7 @@
  * so a change to the server that an installed app would not survive fails the gate. An address is made
  * nowhere else: a test looks for one. Pure.
  */
+
 import {
   type AnyRouteContract,
   defineRoute,
@@ -26,6 +27,7 @@ import {
   peopleQuerySchema,
   peopleResponseSchema,
 } from '@rocketflare/shared/channels/index'
+import { answerAskSchema } from '@rocketflare/shared/echo-tools/index'
 import {
   MESSAGE_FILE_TARGET,
   messageFileFieldsSchema,
@@ -130,6 +132,13 @@ export const routes = {
     path: MESSAGE,
     body: editMessageSchema,
     response: sentMessageSchema,
+  }),
+  answerAsk: defineRoute({
+    id: 'message.answer-ask',
+    method: 'POST',
+    path: `${MESSAGE}/answer`,
+    body: answerAskSchema,
+    response: messageSchema,
   }),
   remove: defineRoute({
     id: 'message.delete',

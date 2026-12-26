@@ -136,7 +136,7 @@ function queuePush(ctx: RequestCtx, channelId: string, messageId: string): void 
 /** `created: false`: a retry, answered with the message the first try saved. */
 export async function sendMessage(
   ctx: RequestCtx,
-  { clientId, body, rootId, aboutId, fileIds }: SendMessage
+  { clientId, body, rootId, aboutId, fileIds, timeZone }: SendMessage
 ): Promise<{ message: SentMessage; created: boolean }> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const channelId = ctx.uuid('id')
@@ -255,7 +255,7 @@ export async function sendMessage(
   nudgeMentioned(ctx, sent.mentions.reached)
   // Only an Echo conversation asks with no text: files alone, which it cannot read.
   if (sent.asked && !body.trim()) await endReply(ctx, channelId, sent.id, { kind: 'textOnly' })
-  else if (sent.asked) ctx.defer(() => startEcho(ctx, channelId, sent.id))
+  else if (sent.asked) ctx.defer(() => startEcho(ctx, channelId, sent.id, timeZone))
   // Built after the commit: nobody waits in line for this answer.
   const answer = sentMessage(ctx.db, ctx, channelId, sent.id, own)
   ctx.defer(() =>
@@ -357,7 +357,15 @@ export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
     const { rev } = await takeNext(tx, ctx, channelId)
     await tx
       .update(messagingMessages)
-      .set({ body: '', rev, deletedAt: new Date(), echoSourceIds: null, echoAboutId: null })
+      .set({
+        body: '',
+        rev,
+        deletedAt: new Date(),
+        echoSourceIds: null,
+        echoAboutId: null,
+        echoAsk: null,
+        echoServices: null,
+      })
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
     await touchQuestionsAbout(tx, ctx, channelId, message.id, rev)
     if (message.rootId) {

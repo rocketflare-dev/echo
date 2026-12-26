@@ -98,7 +98,7 @@ interface MessageRowProps {
 
 const TOOL = 'btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 
-/** "3 replies" under an original, marked when the reader has some to read. */
+/** "3 replies" under an original, marked when the reader has some to read. Its frame, the time and the arrow come with the mouse. */
 function Replies({
   thread,
   onOpen,
@@ -115,7 +115,7 @@ function Replies({
     <div className="py-1 pl-9">
       <button
         type="button"
-        className="thread-row flex w-full max-w-xl items-center gap-2 rounded-lg border p-1 pr-2 text-left text-sm pointer-coarse:min-h-11"
+        className="thread-row -ml-[5px] flex w-full max-w-xl items-center gap-2 rounded-lg border p-1 pr-2 text-left text-sm pointer-coarse:min-h-11"
         onClick={onOpen}
       >
         <span aria-hidden="true" className="flex shrink-0 items-center gap-1">
@@ -126,12 +126,6 @@ function Replies({
         >
           {thread.replyCount} {thread.replyCount === 1 ? 'reply' : 'replies'}
         </span>
-        <span
-          className="min-w-0 truncate text-muted tabular-nums"
-          title={formatDateTime(thread.lastReplyAt)}
-        >
-          Last reply {timeAgo(thread.lastReplyAt)}
-        </span>
         {/* A dot and a word: never colour alone. */}
         {thread.unread && (
           <span className="flex items-center gap-1">
@@ -139,7 +133,16 @@ function Replies({
             New
           </span>
         )}
-        <ChevronRightIcon aria-hidden="true" className="ml-auto size-4 shrink-0 text-muted" />
+        <span
+          className="thread-more min-w-0 truncate text-muted tabular-nums"
+          title={formatDateTime(thread.lastReplyAt)}
+        >
+          Last reply {timeAgo(thread.lastReplyAt)}
+        </span>
+        <ChevronRightIcon
+          aria-hidden="true"
+          className="thread-more ml-auto size-4 shrink-0 text-muted"
+        />
       </button>
     </div>
   )

@@ -58,6 +58,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
           body,
           ...(rootId && { rootId }),
           ...(about && { aboutId: about.id }),
+          timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
           ...(fileIds.length > 0 && { fileIds }),
         })
         const { message, notInChannel } = readSent(answer)

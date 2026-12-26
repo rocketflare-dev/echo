@@ -48,8 +48,8 @@ it('R1: an emoji is looked for by a name, never in a time or a smiley', () => {
 })
 
 describe('drawing a message', () => {
-  const says = (body: string, plain?: boolean) =>
-    piecesOf(body, plain).map(piece => [
+  const says = (body: string) =>
+    piecesOf(body).map(piece => [
       piece.kind,
       pieceSays(piece, nameOf([{ id: ANN, name: 'Ann Lee' }])),
     ])
@@ -64,10 +64,6 @@ describe('drawing a message', () => {
       ['code', 'x @Ann Lee'],
       ['words', 'bye'],
     ])
-  })
-
-  it('R1: Echo’s answers keep their marks, and still have their mentions', () => {
-    expect(says(`- *a* <@${ANN}>`, true)).toEqual([['words', '- *a* @Ann Lee']])
   })
 })
 

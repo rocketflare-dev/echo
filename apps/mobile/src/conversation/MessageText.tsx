@@ -14,7 +14,6 @@ export function MessageText({
   body,
   mentions,
   color,
-  plain,
   said,
   before = '',
   after,
@@ -23,8 +22,6 @@ export function MessageText({
   body: string
   mentions: readonly Named[]
   color: string
-  /** Any marks are shown as they are. */
-  plain?: boolean
   /** What a screen reader says of all of it, where it is in one part. */
   said: string
   /** What it says first where there are several: who wrote it, and when. */
@@ -37,7 +34,7 @@ export function MessageText({
   const { config } = useMobile()
   const { user } = useSession()
   const c = useColors()
-  const pieces = useMemo(() => piecesOf(body, plain), [body, plain])
+  const pieces = useMemo(() => piecesOf(body), [body])
   const label = labelOf(mentions)
   const words = { ...LINE, color }
   const note = { fontSize: 13, color: c.muted }
