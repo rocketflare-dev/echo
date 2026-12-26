@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "id": "desktop",
+  "label": "Desktop app",
+  "description": "A desktop app for this app, built from its own source in apps/desktop: the web app in a window of its own, with notifications, a tray icon, links and updates.",
+  "version": "0.1.0",
+  "package": "@rocketflare/plugin-desktop",
+  "repo": "https://github.com/rocketflare-dev/rocketflare-commercial-plugins.git",
+  "kit": ">=1.19.0 <2",
+  "uses": {
+    "@rocketflare/kit-sdk/assembly": ["withRoutes"],
+    "@rocketflare/kit-sdk/http": ["createRouter"],
+    "@rocketflare/kit-sdk/plugin-types": ["ServerPlugin"],
+    "@rocketflare/kit-sdk/public": ["publicCtx", "PublicCtx"],
+    "@rocketflare/kit-sdk/types": ["KitConfig", "KitSchema", "PluginConfig", "PluginLogger"],
+    "@rocketflare/kit-sdk/ui-kit": ["api"],
+    "@rocketflare/kit-sdk/ui-wiring": ["UiPlugin", "withPages"],
+    "@rocketflare/kit-contracts/plugins/api": ["SharedPlugin"],
+    "@rocketflare/kit-cli/plugins/api": ["CliError", "CliPlugin", "CommandContext", "neutralise"],
+    "@rocketflare/kit-testkit/integration": [
+      "createTestEnv",
+      "createTestSession",
+      "createTestTenant",
+      "createTestUser",
+      "json",
+      "linkUserToTenant",
+      "request",
+      "sessionCookieHeader",
+      "setupTestDatabase"
+    ],
+    "@rocketflare/kit-contracts/identity/auth": ["nativeConfirmResponseSchema"],
+    "@rocketflare/kit-contracts/routes/contract": ["defineRoute"],
+    "@rocketflare/kit-contracts/routes/notifications": ["listNotificationsRoute"]
+  },
+  "scaffold": {
+    "files": [
+      "apps/desktop/**",
+      "apps/web/src/plugins/desktop/api/**",
+      "apps/web/src/plugins/desktop/ui/**",
+      "apps/cli/src/plugins/desktop/**"
+    ],
+    "tests": ["apps/web/src/plugins/desktop/tests/**"],
+    "assembly": {
+      "server": "apps/web/src/plugins/desktop/server.ts",
+      "ui": "apps/web/src/plugins/desktop/ui.ts",
+      "cli": "apps/cli/src/plugins/desktop/index.ts"
+    }
+  },
+  "requires": {
+    "surfaces": [],
+    "plugins": []
+  },
+  "dependencies": {},
+  "bindings": [],
+  "crons": [],
+  "apiPrefixes": [],
+  "vars": [
+    {
+      "key": "DESKTOP_MIN_CLIENT_VERSION"
+    }
+  ],
+  "workerExports": [],
+  "skills": ["desktop-release"],
+  "schema": {
+    "tables": [],
+    "rlsExcluded": []
+  },
+  "migrations": []
+}

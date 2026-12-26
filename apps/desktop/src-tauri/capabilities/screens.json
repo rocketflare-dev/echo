@@ -1,0 +1,7 @@
+{
+  "identifier": "screens",
+  "description": "The screens the app brings itself. A page of the web app is not one of them.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-screen", "allow-act"]
+}

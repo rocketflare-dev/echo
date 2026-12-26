@@ -12,11 +12,13 @@
  */
 
 import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
+import { desktopShared } from '@rocketflare/plugin-desktop/contracts'
 import { exampleFeatureShared } from '@rocketflare/plugin-example-feature/contracts'
 import { globalSearchShared } from '@rocketflare/plugin-global-search/contracts'
 import { mobileShared } from '@rocketflare/plugin-mobile/contracts'
 
 export const SHARED_PLUGINS = [
+  desktopShared,
   exampleFeatureShared,
   globalSearchShared,
   mobileShared,

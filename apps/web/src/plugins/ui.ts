@@ -15,10 +15,12 @@
  */
 
 import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
+import { desktopUi } from './desktop/ui'
 import { exampleFeatureUi } from './example-feature/ui'
 import { globalSearchUi } from './global-search/ui'
 
 export const UI_PLUGINS = [
+  desktopUi,
   exampleFeatureUi,
   globalSearchUi,
 ] as const satisfies readonly AnyUiPlugin[]

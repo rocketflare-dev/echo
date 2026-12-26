@@ -1,0 +1,66 @@
+# The Windows installer of the desktop app (docs/app/desktop.md). Built, installed and opened here, because
+# nobody on the team builds on Windows. It holds no secret and publishes nothing: the owner signs the update
+# on their own machine and attaches the files to a release.
+name: Desktop for Windows
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/desktop-windows.yml
+      - apps/desktop/**
+      - packages/plugin-desktop/engine/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter "./apps/desktop..."
+      # The update's signature is made later, on the owner's machine.
+      - name: Build the installer
+        shell: bash
+        run: |
+          echo '{"bundle":{"createUpdaterArtifacts":false}}' > apps/desktop/src-tauri/unsigned.conf.json
+          pnpm --dir apps/desktop app --bundles nsis --config src-tauri/unsigned.conf.json
+      - name: Install it, open it and take a picture
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $app = Get-ChildItem "$env:LOCALAPPDATA/Echo" -Filter *.exe | Where-Object Name -ne 'uninstall.exe' | Select-Object -First 1
+          $running = Start-Process $app.FullName -PassThru
+          Start-Sleep 20
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$pwd/opened.png")
+          Get-ChildItem "$env:LOCALAPPDATA/dev.rocketflare.echo.desktop/logs" -ErrorAction SilentlyContinue | Get-Content
+          $running.Refresh()
+          if ($running.HasExited) { throw "Echo closed by itself, with $($running.ExitCode)" }
+          "Window: $($running.MainWindowTitle)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: echo-windows
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            opened.png
+          if-no-files-found: error
+          retention-days: 14

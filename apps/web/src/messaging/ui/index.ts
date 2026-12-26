@@ -9,6 +9,8 @@ import {
 } from '@rocketflare/shared/messaging/index'
 import { takeChannelHint } from './channels/live'
 import { takeMessage } from './messages/live'
+import { DesktopBadge } from './notifications/DesktopBadge'
+import { noteForDesktop } from './notifications/desktop'
 import { NotificationsKeeper } from './notifications/NotificationsKeeper'
 import { NotificationsLink } from './notifications/NotificationsLink'
 import { messagingPanel } from './panel'
@@ -84,9 +86,9 @@ export const messagingUi = defineDomainUi({
   queryKeys: messagingQueryKeys,
   extensions: {
     // Mounted by `App.tsx` on every page, signed in or not.
-    'app.root': [NotificationsKeeper],
+    'app.root': [NotificationsKeeper, DesktopBadge],
     // Asked first about every live update (`WebSocketProvider`).
-    'realtime.handlers': [takeMessage, takeChannelHint, takeTyping],
+    'realtime.handlers': [noteForDesktop, takeMessage, takeChannelHint, takeTyping],
     // Sections of the account page (`ui/pages/Profile.tsx`).
     'account.sections': [NotificationsLink],
     'global-search.commands': messagingCommands(MESSAGING_GUARD),

@@ -17,6 +17,10 @@ their browsers a push. The rules are the header of `packages/shared/src/notifica
 `apps/web/.provision.env`, set with `wrangler secret put WEB_PUSH_PRIVATE_KEY`. Keep the same key: a new one stops each
 browser's notifications until Echo is next opened there.
 
+## The desktop app
+
+It has no browser push, and asks for what to show: `desktop.md`. Its rules, in `recent.ts`, are the ones here.
+
 ## Phones
 
 Chrome on Android works as a computer does. On an iPhone, Echo must be on the home screen first. A phone app would

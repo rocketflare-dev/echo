@@ -186,15 +186,14 @@ it('draws only the new message when one arrives', async () => {
 
 /** As `WebSocketProvider` offers it: `true` once nothing is left to ask for. */
 const offer = (client: QueryClient, payload: object) => {
-  const [first] = (messagingUi.extensions?.['realtime.handlers'] ?? []) as RealtimeHandler[]
+  const handlers = (messagingUi.extensions?.['realtime.handlers'] ?? []) as RealtimeHandler[]
   let taken = false
   act(() => {
-    taken = (first as RealtimeHandler)(
-      { type: 'entity.changed', tenantId: IDS.tenant, at: '', payload } as never,
-      {
+    taken = handlers.some(handle =>
+      handle({ type: 'entity.changed', tenantId: IDS.tenant, at: '', payload } as never, {
         queryClient: client,
         userId: IDS.user,
-      }
+      })
     )
   })
   return taken

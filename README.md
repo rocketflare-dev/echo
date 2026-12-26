@@ -70,5 +70,6 @@ managed service.
 
 [Rocketflare](https://rocketflare.dev), which Echo is built on, is [MIT](LICENSES/kit-MIT.txt).
 
-The phone app's plugin, `packages/plugin-mobile`, is under the Elastic License 2.0 with one more limit: you may use it only as
-part of Echo, your own changed copies of Echo included. [Its licence](packages/plugin-mobile/LICENSE) says so in full.
+The phone app's plugin, `packages/plugin-mobile`, and the desktop app's, `packages/plugin-desktop`, are under the Elastic
+License 2.0 with one more limit: you may use them only as part of Echo, your own changed copies of Echo included. Their
+licences ([phone](packages/plugin-mobile/LICENSE), [desktop](packages/plugin-desktop/LICENSE)) say so in full.

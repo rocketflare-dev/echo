@@ -22,6 +22,8 @@ import {
 
 const SAYS: Record<Exclude<PushState, 'loading' | 'ios'>, string> = {
   on: 'On. This browser shows a notification when Echo is not on screen.',
+  desktop:
+    "On. The app shows a notification when its window isn't in front. Not seeing any? Allow Echo in your computer's notification settings.",
   off: 'Off in this browser.',
   blocked:
     "Blocked in your browser's settings. Allow notifications for this site there, then come back.",
@@ -65,7 +67,7 @@ function ThisBrowser() {
   const failed = on.isError || off.isError
 
   return (
-    <SectionPanel title="This browser">
+    <SectionPanel title={state === 'desktop' ? 'This app' : 'This browser'}>
       {state === 'ios' ? (
         <div className="space-y-2 text-sm">
           <p>On an iPhone or iPad, add Echo to your home screen first.</p>

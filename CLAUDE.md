@@ -26,6 +26,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
 - The Android app is `apps/mobile`, on the `mobile` plugin: `docs/app/mobile.md`. A changed route or live event it uses must keep
   installed phones working; the gate checks it against `apps/mobile/contract.shapes.json`
+- The desktop app is `apps/desktop`, on the `desktop` plugin: `docs/app/desktop.md`. It shows the live site and has no browser push,
+  so `messaging` tells it what notifies (`ui/notifications/desktop.ts`). Each GitHub Release carries its files
 - `apps/web/src/ui/App.tsx` and `pages/Profile.tsx` draw what a unit adds through the extensions `app.root` and
   `account.sections`
 - The checkout folder is `quack`; the dev server is on port 3140 (`DEV_PORT` in `apps/web/.dev.vars`)
