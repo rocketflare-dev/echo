@@ -100,12 +100,16 @@ must be open to outside accounts.
 |---|---|---|
 | Platform admin | global admin | approves requests. When they enter a workspace they are not a member of, they read no messages there, public channels included (default) |
 | Owner | owner | no access to private conversations they are not in |
-| Admin | admin | as Owner. Manages webhooks and import; can archive any public channel |
+| Admin | admin | as Owner. Manages webhooks and import; can archive any public channel, change its settings and make it a starting channel |
 | Member | member | creates channels, invites people to channels they are in |
 | Guest | new, Stage 7 | sees only the channels they were added to. An ordinary added role, not a "confined" one: those get no live updates |
 
 Default: any member may create public and private channels. Alternative: admins only, which slows people
 down in a small company.
+
+A channel's settings (its name, its picture, what Echo should know): in a public channel its creator, owners and admins
+change them; in a private one, whoever may remove people from it, and an owner who is in it may change its picture. Everyone new to a workspace joins its starting
+channels, once (owner, 2026-12-26).
 
 ## AI
 

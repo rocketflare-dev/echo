@@ -51,7 +51,7 @@ export function BrowseChannels() {
             <ul className="max-w-2xl divide-y divide-[color:var(--border-subtle)]">
               {channels.data.items.map(c => (
                 <li key={c.id} className="flex items-center gap-2 py-2 text-sm">
-                  <ChannelIcon kind="public" />
+                  <ChannelIcon kind="public" pictureUrl={c.pictureUrl} />
                   <Link
                     to={`/channels/${c.id}`}
                     className="link-hover link min-w-0 truncate font-medium"

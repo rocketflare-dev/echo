@@ -1,5 +1,6 @@
 /** `/api/messaging`, the channels half: the paths in `@rocketflare/shared/channels/index`. */
 import { createRouter, requestCtx, validate } from '@rocketflare/kit-sdk/http'
+import { type UpdateChannel, updateChannelSchema } from '@rocketflare/shared/channel-settings/index'
 import {
   type AddChannelMembers,
   addChannelMembersSchema,
@@ -13,6 +14,7 @@ import {
   startDirectMessageSchema,
 } from '@rocketflare/shared/channels/index'
 import { clearEchoConversation } from '../echo/clear'
+import { openPicture, removePicture } from './picture'
 import {
   addMembers,
   browseChannels,
@@ -27,6 +29,7 @@ import {
   removeMember,
   startDirectMessage,
 } from './service'
+import { getSettings, updateChannel } from './settings'
 
 export const channelsRouter = createRouter()
 
@@ -51,6 +54,38 @@ channelsRouter.post('/channels', validate('json', createChannelSchema), async c 
 channelsRouter.get('/channels/:id', async c => {
   const ctx = requestCtx(c)
   return c.json(await getChannel(ctx, ctx.uuid('id')))
+})
+
+channelsRouter.patch('/channels/:id', validate('json', updateChannelSchema), async c => {
+  const ctx = requestCtx(c)
+  return c.json(await updateChannel(ctx, ctx.uuid('id'), ctx.valid<UpdateChannel>('json')))
+})
+
+channelsRouter.get('/channels/:id/settings', async c => {
+  const ctx = requestCtx(c)
+  return c.json(await getSettings(ctx, ctx.uuid('id')))
+})
+
+channelsRouter.get('/channels/:id/picture', async c => {
+  const ctx = requestCtx(c)
+  const { body, etag, contentType } = await openPicture(ctx, ctx.uuid('id'))
+  // Each picture has its own address, so it is not asked for again on every page.
+  const headers = { 'Cache-Control': 'private, max-age=3600', ETag: etag }
+  if (c.req.header('If-None-Match') === etag) {
+    if (body instanceof ReadableStream) await body.cancel().catch(() => {})
+    return c.body(null, 304, headers)
+  }
+  return c.body(body, 200, {
+    ...headers,
+    'Content-Type': contentType,
+    'Content-Disposition': 'inline',
+  })
+})
+
+channelsRouter.delete('/channels/:id/picture', async c => {
+  const ctx = requestCtx(c)
+  await removePicture(ctx, ctx.uuid('id'))
+  return c.body(null, 204)
 })
 
 channelsRouter.get('/channels/:id/members', async c => {

@@ -28,6 +28,7 @@ const columns = {
   echoState: messagingMessages.echoState,
   author: users.name,
   dmKey: messagingChannels.dmKey,
+  echoContext: messagingChannels.echoContext,
 }
 
 /** Null when the asker did not write it, it is deleted, or they may no longer read it. */
@@ -83,6 +84,8 @@ export async function readQuestion(
     /** Asked in the person's own conversation with Echo. */
     own: isEchoConversation(question),
     text: asText(question.body),
+    /** What the channel's people want Echo to know here: empty when they wrote nothing. */
+    channelContext: question.echoContext,
     /** What a follow-up is about: the thread's first message. Null where the question is it. */
     first: question.rootId && root[0] ? asText(root[0].body) : null,
     /** The one message it was asked about, while that is still there. */

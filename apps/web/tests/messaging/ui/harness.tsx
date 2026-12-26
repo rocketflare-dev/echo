@@ -151,6 +151,7 @@ export function show({
         <Route path="/ask-echo" element={<OpenEcho />} />
         <Route path="/channels" element={<ChannelsPage />} />
         <Route path="/channels/:channelId" element={<ChannelsPage />} />
+        <Route path="/channels/:channelId/settings" element={<ChannelsPage />} />
         <Route path="/mentions" element={<MentionsPage />} />
       </Routes>
       <Location />

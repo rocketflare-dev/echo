@@ -54,7 +54,7 @@ function Row({
           unread ? 'font-semibold' : ''
         }`}
       >
-        <ChannelIcon kind={channel.kind} />
+        <ChannelIcon kind={channel.kind} pictureUrl={channel.pictureUrl} />
         <span className="min-w-0 flex-1 truncate">{channelTitle(channel)}</span>
         {muted && (
           <span role="img" aria-label="Muted" className="shrink-0">
@@ -181,7 +181,7 @@ export function ChannelList({
   /** Something was chosen, also where the path stays the same. */
   onChoose?: () => void
 }) {
-  const currentId = useMatch('/channels/:channelId')?.params.channelId
+  const currentId = useMatch('/channels/:channelId/*')?.params.channelId
   const list = useChannelList()
   const { over, ...pointer } = usePointerOver()
   const { channels, directs } = useUnreadFirst(list.data?.items ?? [], currentId, hold || over)

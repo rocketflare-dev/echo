@@ -27,6 +27,12 @@ or admin in a public channel. A cap reached while a run is going is told apart f
 by the run's error sentence (`SPENT` in `settled.ts`): the kit's settled event carries only a status.
 There is one cap, `ECHO_DAILY_COST_USD` a day for a workspace.
 
+## What a channel tells Echo
+
+A channel's settings hold up to 2,000 characters for Echo (`echo_context`, `packages/shared/src/channel-settings/`). A
+question asked in that channel carries them, as data; one asked anywhere else, Ask Echo included, does not. Everyone in the
+channel can read them. They widen nothing Echo may read.
+
 ## Asked about one message
 
 "Ask Echo about this" on a message sends an ordinary question in its thread, with `aboutId`

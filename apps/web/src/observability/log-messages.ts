@@ -165,6 +165,7 @@ export const LOG_MESSAGES = [
   'messaging: @echo could not be queued',
   'messaging: @echo could not be started',
   'messaging: @echo could not be started by the send',
+  'messaging: a channel picture could not be made small',
   'messaging: a gone browser could not be removed',
   'messaging: a notification could not be encrypted or signed',
   'messaging: a notification retry could not be queued',

@@ -300,7 +300,7 @@
   background: var(--head-surface);
   box-shadow: var(--head-shadow);
 }
-.column-head [role="img"] svg {
+.column-head [role="img"] > svg {
   color: var(--head-mark);
 }
 .column-head .btn-ghost:hover {

@@ -1,6 +1,7 @@
 /** Where channels are and who is in them, for answers that mix channels. */
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
+import { channelPictureUrl } from '@rocketflare/shared/channel-settings/index'
 import type { Person } from '@rocketflare/shared/channels/index'
 import type { MessagePlace } from '@rocketflare/shared/mentions/index'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
@@ -47,6 +48,15 @@ export async function placesOf(
     ...new Set(channels.filter(c => c.kind === 'dm').map(c => c.id)),
   ])
   return new Map(
-    channels.map(({ id, kind, name }) => [id, { id, kind, name, people: people.get(id) ?? [] }])
+    channels.map(({ id, kind, name, pictureFileId }) => [
+      id,
+      {
+        id,
+        kind,
+        name,
+        people: people.get(id) ?? [],
+        ...(pictureFileId && { pictureUrl: channelPictureUrl(id, pictureFileId) }),
+      },
+    ])
   )
 }

@@ -65,6 +65,11 @@ export const messagingChannels = pgTable(
     lastRev: bigint('last_rev', { mode: 'number' }).notNull().default(0),
     /** The kit group its threads are shared with in the index. It follows the member list. */
     accessGroupId: uuid('access_group_id').references(() => groups.id, { onDelete: 'set null' }),
+    /** What its people want Echo to know when it is asked here. */
+    echoContext: text('echo_context').notNull().default(''),
+    /** Everyone new to the workspace is put in it: `messagingPlacedMembers`. */
+    isStarting: boolean('is_starting').notNull().default(false),
+    pictureFileId: uuid('picture_file_id').references(() => files.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
   table => [
@@ -78,6 +83,7 @@ export const messagingChannels = pgTable(
       'messaging_channels_kind_fields',
       sql`(${table.kind} = 'dm') = (${table.name} is null) and (${table.kind} = 'dm') = (${table.dmKey} is not null)`
     ),
+    check('messaging_channels_starting', sql`not ${table.isStarting} or ${table.kind} = 'public'`),
     tenantIsolation('messaging_channels'),
   ]
 )
@@ -108,6 +114,28 @@ export const messagingChannelMembers = pgTable(
       foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
     }).onDelete('cascade'),
     tenantIsolation('messaging_channel_members'),
+  ]
+)
+
+/**
+ * Who has been put in the workspace's starting channels already, or was here before there were any. It is
+ * done once, so leaving one is final. Leaving the workspace forgets it.
+ */
+export const messagingPlacedMembers = pgTable(
+  'messaging_placed_members',
+  {
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.userId] }),
+    foreignKey({
+      name: 'messaging_placed_members_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_placed_members'),
   ]
 )
 

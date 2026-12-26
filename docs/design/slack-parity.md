@@ -15,6 +15,8 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 | Text a phone's browser shows at a readable size | the next one |
 | Settings without the prompts and agent models Echo never uses | the next one |
 | A better members list | the next one |
+| Channel settings: a name, a picture, and what Echo should know about the channel | the next one |
+| Starting channels, which everyone new to the workspace is in | the next one |
 
 ## Next
 
@@ -22,8 +24,6 @@ In this order. Each is releasable alone.
 
 | What | Notes |
 |---|---|
-| Channel settings: a name, a picture, and what Echo should know about the channel | changed on the web; the Android app shows the result |
-| Starting channels, which everyone new to the workspace is in | set by owners and admins. People already here are not added |
 | A rich message box: bold, italic, strikethrough, code, bullets, quotes, `:emoji:`, @mentions as chips | web and desktop first. Messages stay plain text with Slack's marks |
 | Owners can read Ask Echo chats, for a family's workspace | off until an owner turns it on. Members are told, and only what is said from then on is kept for owners |
 | The same message box, and all of the above, in the Android app | one new build |

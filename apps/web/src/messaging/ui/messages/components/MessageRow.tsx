@@ -194,7 +194,9 @@ function Replies({
         <span aria-hidden="true" className="flex shrink-0 items-center gap-1">
           {faces.slice(0, 3)}
         </span>
-        <span className={`text-link ${thread.unread ? 'font-bold' : 'font-medium'}`}>
+        <span
+          className={`text-link whitespace-nowrap ${thread.unread ? 'font-bold' : 'font-medium'}`}
+        >
           {thread.replyCount} {thread.replyCount === 1 ? 'reply' : 'replies'}
         </span>
         <span

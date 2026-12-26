@@ -21,6 +21,7 @@
  * - Anyone in a public or private channel may add people. Only a private channel's creator removes
  *   people or, once the creator has left it, whoever has been in it longest. Nobody removes
  *   themselves that way: they leave
+ * - A channel's name, picture and what Echo knows of it are changed in `../channel-settings`
  * - The conversation with Echo is served by its own two routes (`../at-echo`)
  * - A direct message has a fixed set of people: nobody is added, removed, or leaves
  */
@@ -83,6 +84,8 @@ export const channelSchema = z.object({
   withEcho: z.boolean(),
   /** The other people in a direct message; empty for a channel. */
   people: z.array(personSchema),
+  /** Its picture (`../channel-settings`); absent when it has none. */
+  pictureUrl: z.string().optional(),
 })
 export type Channel = z.infer<typeof channelSchema>
 
@@ -100,6 +103,8 @@ export const browseChannelSchema = z.object({
   name: z.string(),
   memberCount: z.number().int(),
   isMember: z.boolean(),
+  /** Its picture (`../channel-settings`); absent when it has none. */
+  pictureUrl: z.string().optional(),
 })
 export type BrowseChannel = z.infer<typeof browseChannelSchema>
 export const browseChannelsResponseSchema = paginatedResponse(browseChannelSchema)

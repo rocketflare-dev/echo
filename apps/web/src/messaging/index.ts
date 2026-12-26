@@ -11,6 +11,7 @@ import {
   PUSH_MESSAGE_JOB,
   PUSH_TEST_JOB,
 } from '@rocketflare/shared/messaging/index'
+import { channelPictureTarget } from './server/channels/picture'
 import { echoAgent } from './server/echo/agent'
 import { echoPrompt } from './server/echo/prompt'
 import { echoRunSettled } from './server/echo/settled'
@@ -28,7 +29,7 @@ export const messaging = defineDomain({
   dependsOn: ['ask-echo', 'desktop'],
   mounts: [['/api/messaging', messagingRouter]],
   // Ask Echo's search, for the chat alone (docs/app/chat.md).
-  uploadTargets: [messageFileTarget],
+  uploadTargets: [messageFileTarget, channelPictureTarget],
   agents: { [ECHO_AGENT]: echoAgent },
   prompts: { [ECHO_PROMPT]: echoPrompt },
   jobHandlers: {

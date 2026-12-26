@@ -62,6 +62,8 @@ export const messagePlaceSchema = z.object({
   name: z.string().nullable(),
   /** The other people in a direct message; empty for a channel. */
   people: z.array(personSchema),
+  /** A channel's picture (`../channel-settings`); absent when it has none. */
+  pictureUrl: z.string().optional(),
 })
 export type MessagePlace = z.infer<typeof messagePlaceSchema>
 

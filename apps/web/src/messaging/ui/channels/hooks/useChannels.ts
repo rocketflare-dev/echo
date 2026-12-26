@@ -18,7 +18,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { channelKeys, messageKeys } from '../../query-keys'
+import { channelKeys, channelSettingsKey, messageKeys } from '../../query-keys'
 
 const BASE = '/api/messaging'
 export const BROWSE_PAGE_SIZE = 20
@@ -36,6 +36,7 @@ function dropChannelContents(queryClient: QueryClient, id: string) {
   queryClient.removeQueries({ queryKey: messageKeys.pages(id) })
   queryClient.removeQueries({ queryKey: messageKeys.changes(id) })
   queryClient.removeQueries({ queryKey: channelKeys.members(id) })
+  queryClient.removeQueries({ queryKey: channelSettingsKey(id) })
   queryClient.setQueryData<ChannelListResponse>(channelKeys.list(), list =>
     list ? { items: list.items.filter(c => c.id !== id) } : list
   )

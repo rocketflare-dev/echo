@@ -5,10 +5,16 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Channels have a settings page: the name, a picture, and what Echo should know when it is asked there. A public channel's
+  creator, owners and admins change them; in a private one, whoever may remove people. An owner in a private channel can change its
+  picture too
+- Owners and admins can make a public channel a starting channel: everyone new to the workspace joins it. People already here
+  are not added
 - Ask Echo about one message: the robot on any message opens its thread with the question started, and Echo knows which
   message you mean
 - Echo's face shows among those who replied, on the row under a message
 - Text is a readable size in a phone's browser
+- A new profile photo is made small when it is uploaded, so pages with many people load faster
 - Settings no longer list prompts and agent models that Echo never uses
 - The members list has everyone's picture and more room, and fits a phone
 - There is a list of what is still missing next to Slack: `docs/design/slack-parity.md`

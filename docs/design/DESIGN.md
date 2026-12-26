@@ -33,6 +33,9 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 
 - Three columns: the navigation panel, the conversation, and the open thread or profile. On a phone, one at a time,
   and the panel opens from the menu button.
+- A channel's settings are a page in the conversation's column, opened from the cog in its head. In a narrow column
+  the head's buttons are icons alone, each still named. A channel's picture stands where its `#` or lock was: at the
+  same size in a list, 36px in the conversation's head. A private one keeps a small lock on its corner.
 - One panel holds everything a person uses: Home and Mentions, then Channels and Direct messages, which fold,
   then Settings. Unread conversations come first, and no row moves while the pointer is over the list. Its right edge
   drags, from 220 to 480px.

@@ -41,6 +41,12 @@ export const messagingUi = defineDomainUi({
     { path: '/channels', tier: 'workspace', load: loadChannels, guard: MESSAGING_GUARD },
     { path: '/channels/:channelId', tier: 'workspace', load: loadChannels, guard: MESSAGING_GUARD },
     {
+      path: '/channels/:channelId/settings',
+      tier: 'workspace',
+      load: loadChannels,
+      guard: MESSAGING_GUARD,
+    },
+    {
       path: '/mentions',
       tier: 'workspace',
       load: () => import('./mentions/MentionsPage'),

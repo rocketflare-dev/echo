@@ -1,4 +1,9 @@
-import { ArrowRightStartOnRectangleIcon, TrashIcon, UsersIcon } from '@heroicons/react/24/outline'
+import {
+  ArrowRightStartOnRectangleIcon,
+  Cog6ToothIcon,
+  TrashIcon,
+  UsersIcon,
+} from '@heroicons/react/24/outline'
 import { ConfirmModal, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
 import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
@@ -6,7 +11,7 @@ import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AssistantLabel, EchoAvatar } from '../echo/EchoIdentity'
 import { useClearEcho } from '../echo/useEcho'
 import { ConversationPane } from '../messages/ConversationPane'
@@ -25,7 +30,9 @@ import { MembersModal } from './MembersModal'
 import { NotThere } from './NotThere'
 import { channelTitle } from './names'
 
-const HEADER_BUTTON = 'btn btn-ghost btn-sm gap-1 pointer-coarse:min-h-11'
+const HEADER_BUTTON = 'btn btn-ghost btn-sm gap-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+/** In a narrow column the icon stands alone, and the word still names the button. */
+const HEADER_WORD = 'sr-only @xl:not-sr-only'
 
 function OpenChannel({ channel }: { channel: Channel }) {
   const navigate = useNavigate()
@@ -104,15 +111,31 @@ function OpenChannel({ channel }: { channel: Channel }) {
                 <button
                   type="button"
                   className={HEADER_BUTTON}
+                  title="Members"
                   onClick={() => setShowMembers(true)}
                 >
                   <UsersIcon aria-hidden="true" className="h-4 w-4" />
-                  Members
+                  <span className={HEADER_WORD}>Members</span>
                 </button>
+                {channel.kind !== 'dm' && (
+                  <Link
+                    to={`/channels/${channel.id}/settings`}
+                    className={HEADER_BUTTON}
+                    title="Settings"
+                  >
+                    <Cog6ToothIcon aria-hidden="true" className="h-4 w-4" />
+                    <span className={HEADER_WORD}>Settings</span>
+                  </Link>
+                )}
                 {channel.kind !== 'dm' && channel.isMember && (
-                  <button type="button" className={HEADER_BUTTON} onClick={() => setLeaving(true)}>
+                  <button
+                    type="button"
+                    className={HEADER_BUTTON}
+                    title="Leave"
+                    onClick={() => setLeaving(true)}
+                  >
                     <ArrowRightStartOnRectangleIcon aria-hidden="true" className="h-4 w-4" />
-                    Leave
+                    <span className={HEADER_WORD}>Leave</span>
                   </button>
                 )}
                 {/* Last, so its menu, which opens leftwards, stays on a phone's screen. */}
@@ -121,7 +144,11 @@ function OpenChannel({ channel }: { channel: Channel }) {
             )
           }
         >
-          {withEcho ? <EchoAvatar /> : <ChannelIcon kind={channel.kind} />}
+          {withEcho ? (
+            <EchoAvatar />
+          ) : (
+            <ChannelIcon kind={channel.kind} pictureUrl={channel.pictureUrl} large />
+          )}
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 text-base font-semibold" title={title}>
