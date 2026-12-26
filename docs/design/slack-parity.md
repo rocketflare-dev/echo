@@ -18,14 +18,12 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 | Channel settings: a name, a picture, and what Echo should know about the channel | the next one |
 | Starting channels, which everyone new to the workspace is in | the next one |
 | A rich message box on web and desktop: bold, italic, strikethrough, code, lists, quotes, `:emoji:`, @mentions as chips | the next one |
+| Owners can read Ask Echo, for a family's workspace: off by default, and members are told | the next one |
 
 ## Next
 
-In this order. Each is releasable alone.
-
 | What | Notes |
 |---|---|
-| Owners can read Ask Echo chats, for a family's workspace | off until an owner turns it on. Members are told, and only what is said from then on is kept for owners |
 | The same message box, and all of the above, in the Android app | one new build |
 
 ## Ideas

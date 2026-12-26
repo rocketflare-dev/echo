@@ -446,6 +446,59 @@ export const messagingFiles = pgTable(
   ]
 )
 
+/** Owners may read what is asked in Ask Echo from here on (`../server/echo/oversight.ts`): no row, they may not. */
+export const messagingEchoOversight = pgTable(
+  'messaging_echo_oversight',
+  {
+    tenantId: tenantRef(tenants).primaryKey(),
+    turnedOnByUserId: uuid('turned_on_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps(),
+  },
+  () => [tenantIsolation('messaging_echo_oversight')]
+)
+
+export const messagingEchoRecordKind = pgEnum('messaging_echo_record_kind', [
+  'question',
+  'edit',
+  'answer',
+])
+
+/**
+ * What was asked and answered in people's own conversations with Echo while that was on. Only ever added to:
+ * the ids name messages that may since be gone, so they refer to nothing. Turning it off deletes them all.
+ */
+export const messagingEchoRecords = pgTable(
+  'messaging_echo_records',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    threadId: uuid('thread_id').notNull(),
+    /** The question or, for an answer, Echo's reply. */
+    messageId: uuid('message_id').notNull(),
+    kind: messagingEchoRecordKind('kind').notNull(),
+    body: text('body').notNull(),
+    ...timestamps(),
+  },
+  table => [
+    index('messaging_echo_records_thread_idx').on(table.tenantId, table.userId, table.threadId),
+    index('messaging_echo_records_message_idx').on(table.tenantId, table.messageId),
+    foreignKey({
+      name: 'messaging_echo_records_oversight_fk',
+      columns: [table.tenantId],
+      foreignColumns: [messagingEchoOversight.tenantId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'messaging_echo_records_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_echo_records'),
+  ]
+)
+
 export type MessagingChannelRow = typeof messagingChannels.$inferSelect
 export type MessagingMemberRow = typeof messagingChannelMembers.$inferSelect
 export type MessagingMessageRow = typeof messagingMessages.$inferSelect

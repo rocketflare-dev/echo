@@ -467,6 +467,11 @@ export function ConversationPane({
       {channel.isMember && !closed && !channel.withEcho && (
         <TypingLine channelId={channel.id} rootId={rootId} messages={messages} />
       )}
+      {channel.ownersRead && (
+        <p className="px-4 pb-1 text-muted text-xs">
+          This workspace’s owners can read what you ask here and Echo’s answers.
+        </p>
+      )}
       {channel.isMember && !closed && editing && (
         <EditComposer
           key={editing.id}

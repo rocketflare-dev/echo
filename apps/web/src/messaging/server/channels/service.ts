@@ -41,6 +41,7 @@ import {
 } from '../access'
 import { joinAccessGroup, removeFromChannel } from '../access-group'
 import { echoDmKey, isEchoConversation, notEchoConversation } from '../echo/conversation'
+import { ownersRead } from '../echo/oversight'
 import { mentionableChannels } from '../mentions/permission'
 import { nudgeMembership, nudgeMentioned } from '../nudges'
 import { otherPeople } from '../places'
@@ -170,7 +171,7 @@ export async function channelView(
   membership: MessagingMemberRow | null
 ): Promise<Channel> {
   const mine = membership ? [channel] : []
-  const [people, removers, unread, mentionable] = await Promise.all([
+  const [people, removers, unread, mentionable, read] = await Promise.all([
     otherPeople(ctx, channel.kind === 'dm' ? [channel.id] : []),
     removersOf(ctx, mine),
     unreadMentionsIn(
@@ -178,13 +179,17 @@ export async function channelView(
       mine.map(c => c.id)
     ),
     mentionableChannels(ctx.db, ctx, mine),
+    isEchoConversation(channel) && ownersRead(ctx.db, ctx.tenantId),
   ])
-  return toChannel(ctx, channel, membership, {
-    people: people.get(channel.id) ?? [],
-    remover: removers.get(channel.id),
-    unreadMentions: unread.get(channel.id),
-    canMentionChannel: mentionable.has(channel.id),
-  })
+  return {
+    ...toChannel(ctx, channel, membership, {
+      people: people.get(channel.id) ?? [],
+      remover: removers.get(channel.id),
+      unreadMentions: unread.get(channel.id),
+      canMentionChannel: mentionable.has(channel.id),
+    }),
+    ...(read && { ownersRead: true }),
+  }
 }
 
 /** 400 unless every id is a member of this workspace: one query. */

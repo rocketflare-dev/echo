@@ -1,11 +1,12 @@
 /**
  * The `messaging` domain, shared half (docs/design/boundaries.md). Its contracts are in
  * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search`,
- * `../notifications`, `../profiles`, `../typing` and `../at-echo`.
+ * `../notifications`, `../profiles`, `../typing`, `../at-echo` and `../echo-oversight`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
 import { ASK_ECHO_JOB, askEchoPayloadSchema, ECHO_AGENT, ECHO_PROMPT } from '../at-echo/index'
+import { ECHO_OVERSIGHT_SUBJECT } from '../echo-oversight/index'
 import { messageSchema } from '../messages/index'
 
 export const MESSAGING_ID = 'messaging'
@@ -116,7 +117,7 @@ export type PushTestPayload = z.infer<typeof pushTestPayloadSchema>
 export const messagingShared = {
   id: MESSAGING_ID,
   label: 'Messaging',
-  subjects: [MESSAGING_CHANNEL_SUBJECT],
+  subjects: [MESSAGING_CHANNEL_SUBJECT, ECHO_OVERSIGHT_SUBJECT],
   config: messagingConfigShape,
   agentKeys: [ECHO_AGENT],
   promptKeys: [ECHO_PROMPT],

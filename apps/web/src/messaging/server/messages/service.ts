@@ -30,6 +30,7 @@ import { asksEcho, echoIsOn, mayAskEcho, postThinking } from '../echo/ask'
 import { clearedBetween } from '../echo/clear'
 import { isEchoConversation } from '../echo/conversation'
 import { startEcho } from '../echo/job'
+import { keepRecord } from '../echo/oversight'
 import { endReply } from '../echo/reply'
 import { toMessage, toMessages } from '../extras'
 import { attachFiles, deleteBytes, removeFiles } from '../files/service'
@@ -197,6 +198,14 @@ export async function sendMessage(
       })
       .returning({ id: messagingMessages.id })
     if (!row) throw new AlreadySent()
+    if (own)
+      await keepRecord(tx, ctx.tenantId, 'question', {
+        userId: ctx.userId,
+        threadId: root?.id ?? row.id,
+        messageId: row.id,
+        questionId: row.id,
+        body,
+      })
     if (fileIds?.length) await attachFiles(tx, ctx, channelId, row.id, fileIds)
     // Nobody else can be in an Echo conversation, so a name there reaches nobody.
     const mentions = own
@@ -278,6 +287,14 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
     await touchQuestionsAbout(tx, ctx, channelId, message.id, rev)
     const { rootId, seq } = message
+    if (isEchoConversation(channel) && body !== message.body)
+      await keepRecord(tx, ctx.tenantId, 'edit', {
+        userId: ctx.userId,
+        threadId: rootId ?? message.id,
+        messageId: message.id,
+        questionId: message.id,
+        body,
+      })
     await markThreadDue(tx, ctx, channelId, rootId ?? message.id, rev)
     const mentions = isEchoConversation(channel)
       ? { reached: [], lost: [], named: [] }

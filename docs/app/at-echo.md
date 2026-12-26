@@ -58,3 +58,20 @@ A direct message with one member, made on first use (`POST /api/messaging/direct
   the conversation. There is no column for it: `lastRev` jumps to the next multiple of 10⁹, and
   `/changes` answers `reset` to a tab that last read before it (`clear.ts`). The agent runs, which
   only their requester can see, keep their input and output.
+
+### Owners reading it ("family mode")
+
+An owner may turn on reading Ask Echo, in Settings, Ask Echo. It is off until then. The contract is
+`packages/shared/src/echo-oversight/`; the server is `echo/oversight.ts`.
+
+- **It is a record beside the conversation, and no way into it.** While it is on, each question, each edit of one and each
+  answer is also written to `messaging_echo_records`, in the transaction that saves it. Owners read only that table.
+  `access.ts`, search and the runs have no exception
+- Owners only. The service asks the database for the caller's role, so an admin, and a platform admin who is no owner here, get a 403
+- An edit or an answer is kept only when its question is, so nothing asked before it was turned on is ever in it
+- Deleting a message or Clear leaves the record. It goes when the person leaves the workspace
+- Every record refers to the setting's own row (`messaging_echo_oversight`), so turning it off deletes them all. A send at that
+  moment holds that row, so none is left behind
+- Members are told twice: an email to each when it is turned on, and a line over the message box for as long as it is on
+  (`channelSchema.ownersRead`)
+- It holds words only. An answer can quote a private channel or direct message the asker is in, which the page says

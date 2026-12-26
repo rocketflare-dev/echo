@@ -60,6 +60,12 @@ What it needs:
 - Files get their own upload target, which asks the channel's membership check: the kit gives files no
   visibility of their own.
 
+**Changed on 2026-12-26, for a family's workspace:** owners may read what members ask in **Ask Echo**, and its answers, once an
+owner turns that on. It is off by default, members are told, only what is asked from then on is kept, and turning it off deletes
+it. It is a separate record, so the rule above stands for every channel, every other direct message, search and AI answers. An answer
+may quote a private conversation the asker is in: accepted by the owner. Admins and platform admins get nothing
+(`docs/app/at-echo.md`).
+
 Whoever runs the database or the Cloudflare account can still read everything. Messages are not end-to-end
 encrypted.
 

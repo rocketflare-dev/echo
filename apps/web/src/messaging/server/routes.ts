@@ -1,5 +1,6 @@
 import { createRouter } from '@rocketflare/kit-sdk/http'
 import { channelsRouter } from './channels/routes'
+import { oversightRouter } from './echo/oversight-routes'
 import { filesRouter } from './files/routes'
 import { mentionsRouter } from './mentions/routes'
 import { messagesRouter } from './messages/routes'
@@ -17,3 +18,4 @@ messagingRouter.route('/', mentionsRouter)
 messagingRouter.route('/', profilesRouter)
 messagingRouter.route('/', notificationsRouter)
 messagingRouter.route('/', filesRouter)
+messagingRouter.route('/', oversightRouter)
