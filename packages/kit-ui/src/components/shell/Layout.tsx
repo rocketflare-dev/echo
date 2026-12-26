@@ -56,8 +56,10 @@ export interface LayoutProps {
    */
   workspace?: boolean
   /**
-   * App edit (Echo): draws this in place of `SideNav`, `sidebarFooter` included. It is told whether
-   * the narrow screen's drawer is open, and closes it for a choice that changes no path.
+   * The app's own navigation, drawn in place of `SideNav` (whose `sidebarFooter` it then draws
+   * itself, if it wants one). Below `lg` it is in the drawer: `open` says whether that shows, and
+   * `close` is for a choice that changes no route (a change of route closes it). Not drawn with
+   * `createKitUi({ shell: { sideNav: false } })`.
    */
   navPanel?: (drawer: { open: boolean; close: () => void }) => ReactNode
 }

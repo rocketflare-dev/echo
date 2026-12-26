@@ -16,6 +16,7 @@ export const LOG_MESSAGES = [
   'IdP-managed tenancy: the global-admin claim → GLOBAL ADMIN',
   'IdP-managed tenancy: the orgs claim is missing or malformed — ignored',
   'IdP-managed tenancy: unmapped role',
+  'MCP call limit unavailable: the call goes ahead',
   'MCP logo not refreshed',
   'MCP prompt failed',
   'MCP tool failed',

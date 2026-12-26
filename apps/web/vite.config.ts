@@ -188,11 +188,6 @@ export default defineConfig(({ command }) => ({
         find,
         replacement,
       })),
-      // pino's browser build in the Worker, which alone imports pino and which the kit's logger is
-      // written for (kit-core's `observability/logger.ts`). The Cloudflare plugin ignores pino's
-      // `browser` field, and the Node build it takes instead ignores `browser.transmit`, so no log
-      // line reached houston (`src/observability/houston.ts`). `pino/…` resolves as before.
-      { find: /^pino$/, replacement: 'pino/browser.js' },
     ],
     // The database drivers (kit-core's peers) are deduped by `uiBuildReport`, beside this list.
     dedupe: ['react', 'react-dom'],
