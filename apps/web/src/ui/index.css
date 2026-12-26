@@ -44,26 +44,35 @@
 /* ------------------------------------------------ The app's own rules
    Below this line, after the kit's: they win over a kit rule of equal specificity. */
 
-/* The sign-in panel's drawing (brand/LoginArt.tsx, the app's): lines in the rail's light tone,
-   the body a step up from the rail, the flame in the flare's gold, the one bright note. All from
-   tokens, so it follows the palette. Replace them along with the drawing. */
-.login-art {
-  color: var(--rail-text-muted);
+/* The sign-in panel's drawing (brand/LoginArt.tsx): ripples in the rail's own tones, the logo's colours on
+   them, and messages a step darker than the rail, but for the one that is lit. */
+.login-art-ripple-1 {
+  fill: color-mix(in oklab, var(--rail-hover) 50%, var(--rail-surface));
 }
-.login-art .login-art-fill {
-  fill: var(--rail-hover);
+.login-art-ripple-2 {
+  fill: var(--rail-border);
 }
-.login-art .login-art-faint {
+.login-art-card {
+  fill: var(--rail-surface);
+}
+.login-art-name,
+.login-art-text {
+  fill: var(--rail-text-muted);
+}
+.login-art-name {
+  opacity: 0.85;
+}
+.login-art-text {
   opacity: 0.45;
 }
-.login-art .login-art-flare {
-  fill: var(--flare);
-  stroke: var(--flare);
-}
-.login-art .login-art-core {
+.login-art-lit .login-art-card {
   fill: var(--rail-text);
-  stroke: var(--rail-text);
-  opacity: 0.85;
+}
+.login-art-lit :is(.login-art-name, .login-art-text) {
+  fill: var(--rail-surface);
+}
+.login-art-lit .login-art-name {
+  opacity: 1;
 }
 
 /* The navigation panel: an olive block. It points the shared tokens at the sidebar's, so what is drawn
