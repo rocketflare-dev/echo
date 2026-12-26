@@ -31,7 +31,15 @@ export function useSaveNotificationSettings() {
   })
 }
 
-export type PushState = 'loading' | 'ios' | 'unsupported' | 'no-server' | 'blocked' | 'on' | 'off'
+export type PushState =
+  | 'loading'
+  | 'desktop'
+  | 'ios'
+  | 'unsupported'
+  | 'no-server'
+  | 'blocked'
+  | 'on'
+  | 'off'
 
 /** This browser: what it can do and does, and the two clicks that change it. */
 export function useThisBrowser({ enabled = true } = {}) {

@@ -13,6 +13,9 @@ pushing a tag, or saving a release as a draft. A release marked as a pre-release
 The Deploy workflow (`.github/workflows/deploy.yml`) then confirms that this exact commit has passed the checks, and
 runs them if it has not. It applies the database migrations and deploys. If the checks fail, nothing is deployed.
 
+Copy the desktop app's files (the `.dmg`, the `.app.tar.gz` and `latest.json`) from the release before, unless this one brings
+new ones: installed apps look for updates in the newest release (`desktop.md`).
+
 To go back, run the workflow by hand on an older tag: `gh workflow run deploy.yml --ref 0.1.0 -f
 environment=production`. Migrations are not undone, so a migration must keep working with the release before it.
 

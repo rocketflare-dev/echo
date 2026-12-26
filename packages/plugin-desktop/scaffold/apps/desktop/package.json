@@ -1,0 +1,22 @@
+{
+  "name": "@rocketflare/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ../../packages/plugin-desktop/scripts/tauri.ts dev",
+    "app": "node ../../packages/plugin-desktop/scripts/tauri.ts build",
+    "notarize": "node ../../packages/plugin-desktop/scripts/notarize.ts",
+    "release": "node ../../packages/plugin-desktop/scripts/release.ts",
+    "icon": "tauri icon assets/icon.png",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rocketflare/plugin-desktop": "workspace:*"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}

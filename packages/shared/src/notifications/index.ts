@@ -7,6 +7,7 @@
  *   POST   /notifications/devices       `registerDeviceSchema` → 204, new or already there
  *   POST   /notifications/devices/remove  `removeDeviceSchema` → 204, there or not
  *   POST   /notifications/test          `testDeviceSchema` → 202; 404 for a browser that is not the caller's
+ *   GET    /notifications/recent        `recentNotificationsQuerySchema` → `recentNotificationsSchema`
  *
  * What notifies a person, their own messages never:
  * - every message of a direct message, replies in its threads included, unless they muted it
@@ -111,6 +112,20 @@ export const pushPayloadSchema = z.object({
   url: z.string(),
 })
 export type PushPayload = z.infer<typeof pushPayloadSchema>
+
+/** The desktop app asks this itself, for the channels that have just changed. */
+export const RECENT_CHANNELS_MAX = 20
+export const recentNotificationsQuerySchema = z.object({
+  /** Channel ids, joined by commas. One the caller is not in is passed over. */
+  channels: z
+    .string()
+    .transform(value => value.split(','))
+    .pipe(z.array(z.uuid()).min(1).max(RECENT_CHANNELS_MAX)),
+})
+export type RecentNotificationsQuery = z.infer<typeof recentNotificationsQuerySchema>
+/** What would notify the caller of the last minute's messages there, oldest first. */
+export const recentNotificationsSchema = z.object({ items: z.array(pushPayloadSchema) })
+export type RecentNotifications = z.infer<typeof recentNotificationsSchema>
 
 /** `/open/<workspace>?to=<path>`: switches to the workspace first, when another is selected. */
 export const openMessagePath = (tenantId: string, to: string) =>

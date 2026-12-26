@@ -72,6 +72,7 @@ HOUSTON_OTLP_ENDPOINT = "https://houston.rocketflare.dev"  # logs, spans and met
 HOUSTON_DB_QUERY_TEXT = "true"           # houston: "false" leaves the SQL text (placeholders, never values) off SQL spans
 MOBILE_MIN_CLIENT_VERSION = ""
 MOBILE_MIN_APP_API_VERSION = ""
+DESKTOP_MIN_CLIENT_VERSION = ""
 # Tracing backend — add these to BOTH files when you pick one (docs/DEPLOY.md § Tracing):
 #   OBSERVABILITY_PRESET = "langfuse"    # langfuse | phoenix | generic (unset + Langfuse keys = langfuse)
 #   OTEL_EXPORTER_OTLP_ENDPOINT = "https://…"   # unset + Langfuse keys = <LANGFUSE_BASE_URL>/api/public/otel

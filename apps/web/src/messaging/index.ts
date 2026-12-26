@@ -24,7 +24,8 @@ import { indexDueThreads } from './server/search/sweep'
 export const messaging = defineDomain({
   id: MESSAGING_ID,
   shared: messagingShared,
-  dependsOn: ['ask-echo'],
+  // `desktop`: its contract for speaking to the app around the page, in `ui/notifications/desktop.ts`.
+  dependsOn: ['ask-echo', 'desktop'],
   mounts: [['/api/messaging', messagingRouter]],
   // Ask Echo's search, for the chat alone (docs/app/chat.md).
   uploadTargets: [messageFileTarget],

@@ -26,6 +26,7 @@ import {
   openMessagePath,
   type PushPayload,
   pushPayloadSchema,
+  recentNotificationsSchema,
   testTag,
 } from '@rocketflare/shared/notifications/index'
 import { and, eq, inArray, sql } from 'drizzle-orm'
@@ -614,6 +615,101 @@ describe('an answer in Ask Echo', () => {
     await finishRuns(env, w.tenantId, [submit({ text: 'Saturday.' })])
     await api(w.ann, 'POST', `/channels/${mine}/messages/${question.id}/thread/read`, { seq: 1 })
     expect(await deliver(phone)).toEqual([0])
+  })
+})
+
+describe('the desktop app, which asks for what a push would say', () => {
+  const recent = async (who: Person, ...channelIds: string[]) => {
+    const res = await api(who, 'GET', `/notifications/recent?channels=${channelIds.join(',')}`)
+    expect(res.status).toBe(200)
+    return recentNotificationsSchema.parse(await json(res)).items
+  }
+  const tags = async (who: Person, id: string) => (await recent(who, id)).map(item => item.tag)
+
+  it('R1: is told exactly what a browser is: named, answered in a direct message, or asking for all', async () => {
+    for (const kind of ['public', 'private', 'dm'] as const) {
+      const r = await room(kind)
+      const root = await say(r.ann, r.id, `${at(r.ben)} look`)
+      await say(r.ann, r.id, 'plain')
+      await say(r.ann, r.id, `${at(r.ben)} in here`, root.id)
+      await say(r.ann, r.id, 'a plain reply', root.id)
+      await setLevel(r.cat, r.id, 'all')
+      await runPush()
+      const [ben = [], cat = []] = await received(r.devices.ben, r.devices.cat)
+      const byTag = (list: PushPayload[]) => list.sort((a, b) => a.tag.localeCompare(b.tag))
+      expect(ben).toHaveLength(kind === 'dm' ? 4 : 2)
+      expect(cat).toHaveLength(kind === 'dm' ? 4 : 2)
+      expect(byTag(await recent(r.ben, r.id))).toEqual(byTag(ben))
+      expect(byTag(await recent(r.cat, r.id))).toEqual(byTag(cat))
+      expect(await recent(r.ann, r.id)).toEqual([])
+    }
+  })
+
+  it('R2, R8: nothing muted, deleted, read, named by an edit, or older than a minute', async () => {
+    const r = await room('dm')
+    const said = await say(r.ann, r.id, 'one')
+    expect(await tags(r.ben, r.id)).toEqual([said.id])
+    await setLevel(r.ben, r.id, 'muted')
+    expect(await tags(r.ben, r.id)).toEqual([])
+    await setLevel(r.ben, r.id, 'mentions')
+    await api(r.ben, 'POST', `/channels/${r.id}/read`, { seq: said.seq })
+    expect(await tags(r.ben, r.id)).toEqual([])
+    expect(await tags(r.cat, r.id)).toEqual([said.id])
+    await db
+      .update(messagingMessages)
+      .set({ createdAt: new Date(Date.now() - 61_000) })
+      .where(eq(messagingMessages.id, said.id))
+    expect(await tags(r.cat, r.id)).toEqual([])
+    const gone = await say(r.ann, r.id, 'two')
+    await call(r.ann, 'DELETE', url(r.id, `messages/${gone.id}`), undefined, env)
+    expect(await tags(r.cat, r.id)).toEqual([])
+
+    const open = await room()
+    const plain = await say(open.ann, open.id, 'plain')
+    const edit = { body: at(open.ben) }
+    await call(open.ann, 'PATCH', url(open.id, `messages/${plain.id}`), edit, env)
+    expect(await tags(open.ben, open.id)).toEqual([])
+  })
+
+  it('R9: nothing in quiet hours', async () => {
+    const r = await room('dm')
+    await say(r.ann, r.id, 'late')
+    const clock = (offset: number) => new Date(Date.now() + offset).toISOString().slice(11, 16)
+    const quietHours = { start: clock(-HOUR), end: clock(HOUR), timeZone: 'UTC' }
+    await api(r.ben, 'PUT', '/notifications/settings', { quietHours })
+    expect(await tags(r.ben, r.id)).toEqual([])
+    expect(await tags(r.cat, r.id)).toHaveLength(1)
+  })
+
+  it('R4: nobody outside a conversation, whatever their role, nor another organisation', async () => {
+    const here = await workspace()
+    const id = await channel(here.tenantId, 'private', [here.ann, here.ben], here.ann)
+    const platform = await person(here.tenantId, 'owner', true)
+    const there = await workspace()
+    await say(here.ann, id, `<@channel> ${at(here.owner)} ${at(here.cat)} secret`)
+    expect(await tags(here.ben, id)).toHaveLength(1)
+    for (const who of [here.owner, here.admin, here.cat, platform, there.ben, there.owner])
+      expect(await recent(who, id)).toEqual([])
+    await leave(id, here.ben)
+    expect(await recent(here.ben, id)).toEqual([])
+    const visitor = await person(here.tenantId, null, true)
+    const visit = await api(visitor, 'GET', `/notifications/recent?channels=${id}`)
+    expect(visit.status).toBeGreaterThanOrEqual(400)
+    const path = `${BASE}/notifications/recent?channels=${id}`
+    expect((await request(path, {}, { env })).status).toBe(401)
+    expect((await api(here.ann, 'GET', '/notifications/recent?channels=x')).status).toBe(400)
+  })
+
+  it('an answer from Echo, once it has been given', async () => {
+    const w = await workspace()
+    const opened = await api(w.ann, 'POST', '/direct-messages/echo')
+    const mine = channelSchema.parse(await json(opened)).id
+    const { startJobs, finishRuns } = echoRuns(db)
+    await say(w.ann, mine, 'when does it fly?')
+    await startJobs(env)
+    expect(await recent(w.ann, mine)).toEqual([])
+    await finishRuns(env, w.tenantId, [submit({ text: 'On Friday.' })])
+    expect(await recent(w.ann, mine)).toMatchObject([{ title: 'Echo', body: 'On Friday.' }])
   })
 })
 
