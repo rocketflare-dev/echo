@@ -617,6 +617,13 @@
       "when": 1798317483081,
       "tag": "0087_kit-1-21-0",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798320897620,
+      "tag": "0088_kit-1-22-0",
+      "breakpoints": true
     }
   ]
 }
