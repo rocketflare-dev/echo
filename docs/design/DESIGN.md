@@ -43,9 +43,12 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
   named for the person. In a narrow panel each person is a stacked block, never a table scrolling sideways.
 - Several pictures in a message are one row at one height, which scrolls sideways. One alone keeps its shape.
 - A message with replies has a framed row below it: up to three faces, the count, when the last came, an arrow.
-- A message's buttons are hidden until it is hovered or, on a touch screen, tapped. They lie over it and take no room.
-- Formatting looks the same in the message box and in the message (`.message-text`). Its buttons are a row over the words, which
-  "Aa" puts away; on a touch screen it starts away
+- A message's buttons are hidden until it is hovered, reached by keyboard or, on a touch screen, tapped. A click shows and
+  keeps nothing. They lie over its top edge and take no room.
+- A message is changed in the message box, never where it stands, where it is highlighted. The draft that was there comes back.
+- Formatting looks the same in the message box and in the message (`.message-text`). Its buttons open to the right
+  of "Aa", last in the row under the words, and also appear over selected text. On a touch screen they start closed, and
+  the selection keeps the phone's own menu
 - The message box is one raised frame: the words above; files, emoji and mentions below them, and send on the right,
   solid once there is something to send. No button for what Echo cannot do.
 - The thread's left edge drags. The thread keeps 320px and the messages 380px; where both do not fit, the thread

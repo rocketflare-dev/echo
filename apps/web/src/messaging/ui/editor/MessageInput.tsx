@@ -4,11 +4,20 @@ import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import { type Node as DocNode, Fragment, Slice } from '@tiptap/pm/model'
 import { Selection } from '@tiptap/pm/state'
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
-import { type ReactNode, type Ref, useId, useImperativeHandle, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
+import { isTouch } from '../touch'
 import { type Draft, toDoc, toDraft } from './body'
 import { SuggestionList } from './SuggestionList'
 import { extensions, readyEmoji } from './schema'
-import { Toolbar } from './Toolbar'
+import { SelectionToolbar } from './Toolbar'
 import {
   type MentionChannel,
   type Option,
@@ -60,10 +69,9 @@ export function MessageInput({
   boxRef,
   label,
   className,
-  below = false,
   asksEcho = false,
-  toolbar = true,
   placeholder,
+  onEditor,
   onEnter,
   onKey,
   onPaste,
@@ -74,10 +82,10 @@ export function MessageInput({
   boxRef: Ref<MessageBox>
   label: string
   className: string
-  below?: boolean
   /** A new message can ask Echo; an edit asks nothing. */
   asksEcho?: boolean
-  toolbar?: boolean
+  /** Told the editor, for its formatting buttons (`Toolbar`) wherever they stand. */
+  onEditor?: (editor: Editor) => void
   /** Shown while the box is empty. */
   placeholder?: ReactNode
   onEnter: () => void
@@ -200,6 +208,8 @@ export function MessageInput({
     onBlur: () => setQuery(null),
   })
 
+  useEffect(() => onEditor?.(editor), [editor, onEditor])
+
   useImperativeHandle(boxRef, () => ({
     focus: () => focusAt(editor),
     blur: () => editor.view.dom.blur(),
@@ -240,11 +250,6 @@ export function MessageInput({
 
   return (
     <div className="relative min-w-0 flex-1">
-      {toolbar && (
-        <div className="pb-1.5">
-          <Toolbar editor={editor} />
-        </div>
-      )}
       <div className="relative">
         {placeholder && draft.body === '' && (
           <span
@@ -255,8 +260,9 @@ export function MessageInput({
           </span>
         )}
         <EditorContent editor={editor} />
+        {!isTouch() && <SelectionToolbar editor={editor} />}
       </div>
-      {open && <SuggestionList id={listId} options={options} at={at} below={below} onPick={pick} />}
+      {open && <SuggestionList id={listId} options={options} at={at} onPick={pick} />}
     </div>
   )
 }

@@ -8,15 +8,13 @@ import {
 } from '@heroicons/react/24/outline'
 import { formatDateTime, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
-import { MESSAGE_BODY_MAX, type Message } from '@rocketflare/shared/messages/index'
+import type { Message } from '@rocketflare/shared/messages/index'
 import { authorName } from '@rocketflare/shared/messages/words'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { AboutLink, aboutWords } from '../../echo/AboutLine'
 import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
-import type { Draft } from '../../editor/body'
-import { type MessageBox, MessageInput } from '../../editor/MessageInput'
 import type { MentionChannel } from '../../editor/useSuggestions'
 import { MessageFiles } from '../../files/MessageFiles'
 import { MessageText } from '../../mentions/MessageText'
@@ -85,11 +83,9 @@ interface MessageRowProps {
   isRoot?: boolean
   canEdit: boolean
   canDelete: boolean
+  /** It is in the message box, being changed. */
   editing: boolean
-  saving: boolean
-  onEdit: (id: string) => void
-  onCancelEdit: () => void
-  onSave: (id: string, body: string) => void
+  onEdit: (message: Message) => void
   onDelete: (message: Message) => void
   /** Absent inside a thread, where there is nothing further to open. */
   onReply?: (id: string) => void
@@ -100,83 +96,7 @@ interface MessageRowProps {
   onWho: (id: string) => void
 }
 
-function Editor({
-  channel,
-  message,
-  saving,
-  onCancel,
-  onSave,
-}: {
-  channel: RowChannel
-  message: Message
-  saving: boolean
-  onCancel: () => void
-  onSave: (id: string, body: string) => void
-}) {
-  const [draft, setDraft] = useState<Draft>({
-    body: message.body,
-    names: message.mentions,
-    blank: false,
-  })
-  const [changed, setChanged] = useState(false)
-  const box = useRef<MessageBox>(null)
-  useEffect(() => box.current?.focus(), [])
-  const tooLong = draft.body.length > MESSAGE_BODY_MAX
-  const save = () => {
-    if (draft.blank || saving || tooLong) return
-    if (!changed || draft.body === message.body) onCancel()
-    else onSave(message.id, draft.body)
-  }
-  return (
-    <div className="pl-9">
-      <MessageInput
-        channel={channel}
-        draft={draft}
-        onDraft={next => {
-          setDraft(next)
-          setChanged(true)
-        }}
-        boxRef={box}
-        below
-        label="Edit your message"
-        className="message-text textarea block h-auto min-h-8 w-full max-h-60 py-1.5 text-sm overflow-y-auto"
-        onKey={e => {
-          if (e.key !== 'Escape') return false
-          e.stopPropagation()
-          onCancel()
-          return true
-        }}
-        onEnter={save}
-      />
-      {tooLong && (
-        <p role="alert" className="pt-1 text-error text-xs">
-          This message is too long. Shorten it to save.
-        </p>
-      )}
-      <div className="mt-1 flex gap-2">
-        <button
-          type="button"
-          className="btn btn-primary btn-xs pointer-coarse:min-h-11"
-          title="Save (Enter)"
-          disabled={saving || draft.blank || tooLong}
-          onClick={save}
-        >
-          Save
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
-          title="Cancel (Esc)"
-          onClick={onCancel}
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
-  )
-}
-
-const TOOL = 'btn btn-ghost btn-xs btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+const TOOL = 'btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 
 /** "3 replies" under an original, marked when the reader has some to read. */
 function Replies({
@@ -234,10 +154,7 @@ export const MessageRow = memo(function MessageRow({
   canEdit,
   canDelete,
   editing,
-  saving,
   onEdit,
-  onCancelEdit,
-  onSave,
   onDelete,
   onReply,
   onReact,
@@ -253,10 +170,11 @@ export const MessageRow = memo(function MessageRow({
       data-row={message.id}
       data-seq={isRoot ? undefined : message.seq}
       data-target={target ? '' : undefined}
+      data-editing={editing ? '' : undefined}
       aria-current={target ? 'location' : undefined}
       // A finger has no hover: a tap focuses the message, which shows its buttons over it.
       tabIndex={-1}
-      className={`group relative px-3 py-0.5 outline-none pointer-coarse:focus-within:bg-[color:var(--message-active)] motion-safe:transition-colors motion-safe:duration-700 ${target ? 'bg-[color:var(--message-target)]' : ''}`}
+      className="message-row relative px-3 py-0.5 outline-none"
       title={grouped ? formatDateTime(message.createdAt) : undefined}
     >
       <Frame author={message.author} echo={message.echo} at={message.createdAt} grouped={grouped} />
@@ -267,14 +185,6 @@ export const MessageRow = memo(function MessageRow({
         <p className="text-muted pl-9 text-sm italic">Message deleted</p>
       ) : message.echo ? (
         <EchoBody message={message} channel={channel} />
-      ) : editing ? (
-        <Editor
-          channel={channel}
-          message={message}
-          saving={saving}
-          onCancel={onCancelEdit}
-          onSave={onSave}
-        />
       ) : (
         // A message of files alone has no line of text.
         (message.body || message.editedAt) && (
@@ -298,7 +208,9 @@ export const MessageRow = memo(function MessageRow({
       )}
       {/* Hidden, it takes no tap: a finger on the corner of a message must not delete it. */}
       {!deleted && !editing && (canReact || onAsk || canReply || canEdit || canDelete) && (
-        <div className="surface-panel pointer-events-none absolute top-0 right-2 z-10 flex rounded-lg! p-0.5! opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+        <div
+          className={`message-tools floating-tools surface-panel pointer-events-none absolute right-2 z-10 flex rounded-lg! p-0.5! opacity-0 pointer-coarse:top-0 ${isRoot ? 'top-0' : '-top-4'}`}
+        >
           {canReact && (
             <button
               type="button"
@@ -307,7 +219,7 @@ export const MessageRow = memo(function MessageRow({
               title="Add reaction"
               onClick={() => onAddReaction(message.id)}
             >
-              <FaceSmileIcon className="size-4" />
+              <FaceSmileIcon className="size-5" />
             </button>
           )}
           {onAsk && (
@@ -318,7 +230,7 @@ export const MessageRow = memo(function MessageRow({
               title="Ask Echo about this"
               onClick={() => onAsk(message)}
             >
-              <RobotOutlineIcon className="size-4" />
+              <RobotOutlineIcon className="size-5" />
             </button>
           )}
           {canReply && (
@@ -329,7 +241,7 @@ export const MessageRow = memo(function MessageRow({
               title="Reply in thread"
               onClick={() => onReply(message.id)}
             >
-              <ChatBubbleLeftRightIcon className="size-4" />
+              <ChatBubbleLeftRightIcon className="size-5" />
             </button>
           )}
           {canEdit && (
@@ -338,9 +250,9 @@ export const MessageRow = memo(function MessageRow({
               className={TOOL}
               aria-label="Edit message"
               title="Edit (↑ in an empty box edits your last)"
-              onClick={() => onEdit(message.id)}
+              onClick={() => onEdit(message)}
             >
-              <PencilIcon className="size-4" />
+              <PencilIcon className="size-5" />
             </button>
           )}
           {canDelete && (
@@ -351,7 +263,7 @@ export const MessageRow = memo(function MessageRow({
               title="Delete"
               onClick={() => onDelete(message)}
             >
-              <TrashIcon className="size-4" />
+              <TrashIcon className="size-5" />
             </button>
           )}
         </div>

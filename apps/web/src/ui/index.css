@@ -335,6 +335,45 @@
   box-shadow: none;
 }
 
+/* A message under the mouse, tapped, linked to, or in the message box being changed. Its buttons come with the
+   mouse or the keyboard; a click leaves nothing behind. Only a finger, which has no hover, taps for them. */
+.message-row {
+  transition: background-color 0.15s;
+}
+.message-row[data-target],
+.message-row[data-editing] {
+  background: var(--message-target);
+}
+/* Buttons that float over the words: a message's own, and those for selected text. */
+.floating-tools {
+  border: 1px solid var(--composer-border);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    0 6px 16px rgb(0 0 0 / 0.18);
+}
+.message-row:has(:focus-visible) > .message-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .message-row:hover:not([data-target], [data-editing]) {
+    background: var(--message-active);
+  }
+  .message-row:hover > .message-tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (pointer: coarse) {
+  .message-row:focus-within:not([data-target], [data-editing]) {
+    background: var(--message-active);
+  }
+  .message-row:focus-within > .message-tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 /* A message's words, in the list and in the box they are written in: the same look in both. */
 .message-text {
   white-space: pre-wrap;

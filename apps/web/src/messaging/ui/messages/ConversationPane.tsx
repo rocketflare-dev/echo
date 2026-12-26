@@ -33,6 +33,7 @@ import { useLinkedMessage } from '../search/useLinkedMessage'
 import { isTouch } from '../touch'
 import { TypingLine } from '../typing/TypingLine'
 import { Composer } from './components/Composer'
+import { EditComposer } from './components/EditComposer'
 import { MessageRow, UnsentRow } from './components/MessageRow'
 import { askAbout, useOutbox, useOutsiders } from './hooks/useLocalState'
 import { useMarkRead } from './hooks/useMarkRead'
@@ -235,7 +236,7 @@ export function ConversationPane({
   )
   const mayAsk = echoOn && channel.isMember && !channel.withEcho && Boolean(rootId || onReply)
 
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<Message | null>(null)
   const [deleting, setDeleting] = useState<Message | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
   const [who, setWho] = useState<string | null>(null)
@@ -243,10 +244,15 @@ export function ConversationPane({
   useEffect(() => {
     if (rootId && isLoaded && !isTouch()) box.current?.focus()
   }, [rootId, isLoaded])
-  const stopEditing = useCallback(() => {
-    setEditingId(null)
-    box.current?.focus()
-  }, [])
+  const stopEditing = useCallback(() => setEditing(null), [])
+  // Back to the box that was put aside, and its draft.
+  const wasEditing = useRef(false)
+  const { toEditing } = scroll
+  useEffect(() => {
+    if (wasEditing.current && !editing) box.current?.focus()
+    wasEditing.current = editing !== null
+    if (editing) toEditing()
+  }, [editing, toEditing])
   const { mutate: saveEdit } = edit
   const onSave = useCallback(
     (id: string, body: string) =>
@@ -264,7 +270,7 @@ export function ConversationPane({
   )
   const editLast = () => {
     const last = messages.filter(m => m.author?.id === me && !m.deletedAt).at(-1)
-    if (last) setEditingId(last.id)
+    if (last) setEditing(last)
   }
 
   const to = channel.withEcho
@@ -302,11 +308,8 @@ export function ConversationPane({
         target={!isRoot && message.seq === linked.mark}
         canEdit={may.edit}
         canDelete={may.delete}
-        editing={editingId === message.id}
-        saving={editingId === message.id && edit.isPending}
-        onEdit={setEditingId}
-        onCancelEdit={stopEditing}
-        onSave={onSave}
+        editing={editing?.id === message.id}
+        onEdit={setEditing}
         onDelete={setDeleting}
         onReply={rootId ? undefined : onReply}
         onReact={react}
@@ -464,7 +467,18 @@ export function ConversationPane({
       {channel.isMember && !closed && !channel.withEcho && (
         <TypingLine channelId={channel.id} rootId={rootId} messages={messages} />
       )}
-      {channel.isMember && !closed && (
+      {channel.isMember && !closed && editing && (
+        <EditComposer
+          key={editing.id}
+          channel={rowChannel}
+          message={editing}
+          saving={edit.isPending}
+          inputRef={box}
+          onCancel={stopEditing}
+          onSave={onSave}
+        />
+      )}
+      {channel.isMember && !closed && !editing && (
         <Composer
           channel={channel}
           rootId={rootId}

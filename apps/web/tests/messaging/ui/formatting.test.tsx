@@ -166,3 +166,20 @@ it('the box holds any message and gives it back', () => {
   ]
   for (const one of bodies) expect(toDraft(toDoc(one, [])).body).toBe(one)
 })
+
+it('a message is changed in the message box, marked in the list, and the draft comes back', async () => {
+  const { user } = show({ items: [mine(1, { body: 'first *words*' })] })
+  typeIn(await box(), 'half a thought')
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit message' }))
+  const edit = await screen.findByRole('combobox', { name: 'Edit your message' })
+  expect(said(edit)).toBe('first words')
+  expect(screen.queryByRole('combobox', { name: 'Message #general' })).not.toBeInTheDocument()
+  const row = within(await messages())
+    .getByText('words')
+    .closest('li')
+  expect(row).toHaveAttribute('data-editing')
+  await user.click(screen.getByRole('button', { name: 'Cancel editing' }))
+  expect(said(await box())).toBe('half a thought')
+  expect(await box()).toHaveFocus()
+  expect(row).not.toHaveAttribute('data-editing')
+})

@@ -6,14 +6,11 @@ export function SuggestionList({
   id,
   options,
   at,
-  below,
   onPick,
 }: {
   id: string
   options: readonly Option[]
   at: number
-  /** Open under the box instead of over it. */
-  below: boolean
   onPick: (option: Option) => void
 }) {
   return (
@@ -21,9 +18,7 @@ export function SuggestionList({
       id={id}
       role="listbox"
       aria-label={options[0]?.kind === 'emoji' ? 'Emoji' : 'People to mention'}
-      className={`surface-panel absolute left-0 z-20 max-h-60 w-full max-w-sm overflow-y-auto p-1 ${
-        below ? 'top-full' : 'bottom-full mb-1'
-      }`}
+      className="surface-panel absolute left-0 z-20 max-h-60 w-full max-w-sm overflow-y-auto p-1 bottom-full mb-1"
     >
       {options.map((option, i) => (
         <div

@@ -8,6 +8,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - The message box shows formatting as you type: `*bold*`, `_italic_`, `~strike~`, `` `code` ``, lists, quotes and blocks of code,
   by typing the marks, from the buttons or with keys. A mention is a chip. Messages are shown the same way, older ones too. The
   Android app shows the marks until its next build
+- A message is edited in the message box, marked in the list, and what you were writing comes back afterwards
+- A message's buttons are larger, show only for the message under the mouse, and no longer stay after a click
 - `:tada:` becomes its emoji, `:ta` offers some, and the emoji picker finds every emoji by name
 - Channels have a settings page: the name, a picture, and what Echo should know when it is asked there. A public channel's
   creator, owners and admins change them; in a private one, whoever may remove people. An owner in a private channel can change its
