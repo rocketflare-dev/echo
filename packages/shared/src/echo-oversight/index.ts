@@ -21,6 +21,9 @@ import { personSchema } from '../channels/index'
 import { messageSchema } from '../messages/index'
 
 /** The CASL subject. Owners `manage` it; the service asks the database for their role as well. */
+/** Said in the conversation with Echo while `channelSchema.ownersRead`. */
+export const OWNERS_READ = 'This workspace’s owners can read what you ask here and Echo’s answers.'
+
 export const ECHO_OVERSIGHT_SUBJECT = 'EchoOversight'
 
 export const echoOversightSchema = z.object({

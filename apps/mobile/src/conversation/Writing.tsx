@@ -1,11 +1,14 @@
 /** What is under the messages: the box, or why there is none. The same for a conversation and for a thread. */
+import type { About } from '@rocketflare/shared/ask-about/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import { OWNERS_READ } from '@rocketflare/shared/echo-oversight/index'
 import type { Named } from '@rocketflare/shared/mentions/draft'
 import type { Message } from '@rocketflare/shared/messages/index'
 import type { SendingFile } from '../files/sending'
 import { Composer } from './Composer'
 import { EditBox } from './EditBox'
 import { JoinBar } from './JoinBar'
+import { Quiet } from './Lines'
 import { OutsiderNotice } from './OutsiderNotice'
 import { TypingLine } from './TypingLine'
 
@@ -23,7 +26,12 @@ export function Writing({
   messages: readonly Message[]
   /** The message being changed. */
   editing: Message | null
-  onSend: (body: string, mentions: Named[], files: SendingFile[]) => Promise<void> | null
+  onSend: (
+    body: string,
+    mentions: Named[],
+    files: SendingFile[],
+    about?: About
+  ) => Promise<void> | null
   onSave: (id: string, body: string) => Promise<unknown>
   onEdited: () => void
 }) {
@@ -34,6 +42,7 @@ export function Writing({
       {channel.withEcho ? null : (
         <TypingLine place={{ channelId: channel.id, rootId }} messages={messages} />
       )}
+      {channel.ownersRead ? <Quiet text={OWNERS_READ} /> : null}
       {editing ? (
         <EditBox
           key={editing.id}

@@ -109,7 +109,7 @@ function unitsOf(line: string): Unit[] {
   return units
 }
 
-const sameMarks = (a: readonly Mark[], b: readonly Mark[]) =>
+export const sameMarks = (a: readonly Mark[], b: readonly Mark[]) =>
   a.length === b.length && a.every(mark => b.includes(mark))
 
 /** The same words with neighbours of one kind joined. */
@@ -208,7 +208,7 @@ interface Written extends Unit {
   marks: Mark[]
 }
 
-const token = (mention: Mention) =>
+export const tokenOf = (mention: Mention) =>
   mention.kind === 'person'
     ? personMention(mention.userId)
     : mention.kind === 'channel'
@@ -267,7 +267,7 @@ function written(units: readonly Written[], escapeAll: boolean): string {
     for (const mark of comes) line += SIGN[mark]
     open.push(...comes)
 
-    if (unit.mention) line += token(unit.mention)
+    if (unit.mention) line += tokenOf(unit.mention)
     else if (unit.marks.includes('code')) line += unit.char
     else
       line += (escapeAll ? /[*_~`\\]/.test(unit.char) : needsEscape(units, i))
@@ -290,7 +290,7 @@ function needsEscape(units: readonly Written[], i: number): boolean {
 }
 
 /** So that a line of words is not read as a list or a quote. */
-const guarded = (line: string) =>
+export const guarded = (line: string) =>
   line.replace(/^(?=(?:>(?: |$)|[-•*] ))/, '\\').replace(/^(\d{1,3})(?=\. )/, '$1\\')
 
 /** One line written with marks. The words always come back as they are; a mark that cannot be written is dropped. */
@@ -318,14 +318,14 @@ export function writeLine(content: readonly Inline[]): string {
       const line = written(units, escapeAll)
       if (wordsOf(parseLine(line)) === words && sameLook(parseLine(line), units)) return line
     }
-  return chars.map(unit => (unit.mention ? token(unit.mention) : unit.char)).join('')
+  return chars.map(unit => (unit.mention ? tokenOf(unit.mention) : unit.char)).join('')
 }
 
-const mentionOf = (part: Exclude<Inline, { kind: 'text' }>): Mention =>
+export const mentionOf = (part: Exclude<Inline, { kind: 'text' }>): Mention =>
   part.kind === 'person' ? { kind: 'person', userId: part.userId } : { kind: part.kind }
 
 const wordsOf = (content: readonly Inline[]) =>
-  content.map(part => (part.kind === 'text' ? part.text : token(mentionOf(part)))).join('')
+  content.map(part => (part.kind === 'text' ? part.text : tokenOf(mentionOf(part)))).join('')
 
 /** The line reads back with the marks it was written with. */
 function sameLook(content: readonly Inline[], units: readonly Written[]) {

@@ -83,3 +83,6 @@ export type MentionListResponse = z.infer<typeof mentionListResponseSchema>
 /** `GET /mentions/unread`: the navigation badge, without the list. */
 export const unreadMentionsResponseSchema = z.object({ unreadCount: z.number().int() })
 export type UnreadMentionsResponse = z.infer<typeof unreadMentionsResponseSchema>
+
+/** It mentions Echo. */
+export const asksEcho = (body: string) => splitMentions(body).some(part => part.kind === 'echo')

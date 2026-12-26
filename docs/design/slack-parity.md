@@ -18,13 +18,14 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 | Channel settings: a name, a picture, and what Echo should know about the channel | the next one |
 | Starting channels, which everyone new to the workspace is in | the next one |
 | A rich message box on web and desktop: bold, italic, strikethrough, code, lists, quotes, `:emoji:`, @mentions as chips | the next one |
+| The same message box, and all of the above, in the Android app. Channel settings stay on the web | its next build |
 | Owners can read Ask Echo, for a family's workspace: off by default, and members are told | the next one |
 
 ## Next
 
 | What | Notes |
 |---|---|
-| The same message box, and all of the above, in the Android app | one new build |
+| Undo in the Android app's box that keeps the formatting | waits for the editor it uses |
 
 ## Ideas
 

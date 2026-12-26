@@ -1,4 +1,5 @@
 /** What is said of a message where it is not drawn: to a screen reader, and in a line of a list. */
+import { ABOUT_TEXT_MAX, type About } from '../ask-about/index'
 import { ECHO_NAME } from '../at-echo/index'
 import { plainText } from './format'
 import type { Message } from './index'
@@ -45,3 +46,18 @@ export const saysLinked = (message: Message) =>
   message.deletedAt
     ? 'Linked message: deleted'
     : `Linked message from ${authorName(message)}: ${saidIn(message)}`
+
+/** What the server will say of this message, for the box and a message on its way. */
+export const aboutOf = (message: Message): About => ({
+  id: message.id,
+  rootId: message.rootId,
+  seq: message.seq,
+  author: authorName(message),
+  text: plainText(message.body, message.mentions).slice(0, ABOUT_TEXT_MAX),
+  deleted: false,
+})
+
+export function aboutWords({ author, text, deleted }: About) {
+  if (deleted) return 'Asking about a deleted message'
+  return text ? `Asking about ${author}: ${text}` : `Asking about ${author}’s files`
+}

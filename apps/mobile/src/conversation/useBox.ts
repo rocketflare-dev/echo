@@ -1,40 +1,77 @@
-import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react'
-import type { TextInput } from 'react-native'
-import { type Box, type Selection, selected, typed } from './box'
+/** The box that is written in. It holds its own text: the app asks for it, and puts things in it. */
+import { bodyOf, EMOJI_INDICATOR, htmlOf, namesIn } from '@rocketflare/shared/messages/html'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { EnrichedTextInputInstance, OnChangeStateEvent } from 'react-native-enriched-html'
+import { type Draft, EMPTY_DRAFT, type Query } from './box'
 
-/** A box to write in: what the phone says of it, in the order it says it, and what the app puts there. */
-export function useBox(first: Box | (() => Box), echo: boolean) {
-  const [box, setBox] = useState(first)
-  /** As it is now. What is drawn can be a letter behind, and a quick tap on Send must not leave it out. */
-  const latest = useRef(box)
-  const input = useRef<ComponentRef<typeof TextInput>>(null)
-  /** Counts the times the app itself moved the caret, which the phone must then be told. */
-  const [moved, setMoved] = useState(0)
-  useEffect(() => {
-    if (!moved) return
-    const { end } = latest.current.selection
-    input.current?.focus()
-    input.current?.setSelection(end, end)
-  }, [moved])
+/** After the last letter: reading the whole box at each one would slow the typing. */
+const READ_AFTER_MS = 250
+
+export function useBox(first: Draft, echo: boolean) {
+  const input = useRef<EnrichedTextInputInstance>(null)
+  const [html] = useState(() => (first.body ? htmlOf(first.body, first.mentions) : undefined))
+  /** What was in it a moment ago. */
+  const [draft, setDraft] = useState(first)
+  const [empty, setEmpty] = useState(!first.body.trim())
+  const [query, setQuery] = useState<Query | null>(null)
+  const [style, setStyle] = useState<OnChangeStateEvent | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  /** Counts what the app put in it: a reading from before that is of no use. */
+  const turn = useRef(0)
+  useEffect(
+    () => () => {
+      turn.current++
+      clearTimeout(timer.current)
+    },
+    []
+  )
 
   const acts = useMemo(() => {
-    /** With the caret left to the phone. */
-    const change = (next: (box: Box) => Box) => {
-      latest.current = next(latest.current)
-      setBox(latest.current)
+    /** As it is now, whatever was drawn. */
+    const read = async (): Promise<Draft> => {
+      const html = (await input.current?.getHTML()) ?? ''
+      return { body: bodyOf(html, echo), mentions: namesIn(html) }
+    }
+    const put = (next: Draft) => {
+      turn.current++
+      clearTimeout(timer.current)
+      input.current?.setValue(next.body ? htmlOf(next.body, next.mentions) : '')
+      setDraft(next)
+      setEmpty(!next.body.trim())
+      setQuery(null)
+    }
+    const changed = () => {
+      clearTimeout(timer.current)
+      const mine = turn.current
+      timer.current = setTimeout(() => {
+        void read()
+          .then(now => mine === turn.current && setDraft(now))
+          .catch(() => {})
+      }, READ_AFTER_MS)
     }
     return {
-      now: () => latest.current,
-      change,
-      /** The app's own change, with the caret where the box says. */
-      put(next: (box: Box) => Box) {
-        change(next)
-        setMoved(n => n + 1)
+      read,
+      put,
+      clear: () => put(EMPTY_DRAFT),
+      onText(text: string) {
+        // An empty item holds a character that nobody sees.
+        setEmpty(!text.replace(/\u200b/g, '').trim())
+        changed()
       },
-      onText: (text: string) => change(now => typed(now, text, echo)),
-      onSelection: (selection: Selection) => change(now => selected(now, selection)),
+      onStyle(next: OnChangeStateEvent) {
+        setStyle(next)
+        changed()
+      },
+      onQuery: (indicator: string, q: string) => setQuery({ indicator, q }),
+      onQueryEnd: () => setQuery(null),
+      mention: (target: string, label: string) =>
+        input.current?.setMention('@', `@${label}`, { id: target }),
+      emoji: (emoji: string) => input.current?.setMention(EMOJI_INDICATOR, emoji, { id: 'emoji' }),
     }
   }, [echo])
-  return { box, input, ...acts }
+  return useMemo(
+    () => ({ input, html, draft, empty, query, style, ...acts }),
+    [html, draft, empty, query, style, acts]
+  )
 }
 export type BoxState = ReturnType<typeof useBox>

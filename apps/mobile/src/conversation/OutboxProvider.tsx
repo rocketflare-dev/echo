@@ -1,5 +1,6 @@
 /** The one outbox of the person signed in, for every conversation. It goes with them. */
 import { useMobile, useQueryClient } from '@rocketflare/plugin-mobile/native'
+import type { About } from '@rocketflare/shared/ask-about/index'
 import type { Named } from '@rocketflare/shared/mentions/draft'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { foldMessages } from '@rocketflare/shared/messaging/cache'
@@ -51,11 +52,12 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       keepOnly: files => phone.keepOnly(files).catch(() => {}),
       upload: (file, { channelId }, how) =>
         uploadFile({ has: phone.has, post, put: phone.put }, file, channelId, how),
-      post: async ({ channelId, rootId, clientId, body }, fileIds) => {
+      post: async ({ channelId, rootId, clientId, body, about }, fileIds) => {
         const answer = await post(to(routes.send, { id: channelId }), {
           clientId,
           body,
           ...(rootId && { rootId }),
+          ...(about && { aboutId: about.id }),
           ...(fileIds.length > 0 && { fileIds }),
         })
         const { message, notInChannel } = readSent(answer)
@@ -116,8 +118,8 @@ export function useOutbox({ channelId, rootId }: Place, onSaved?: OnSaved) {
   return useMemo(
     () => ({
       unsent: unsentIn(all, { channelId, rootId }),
-      send: (body: string, mentions: Named[], files: SendingFile[]) =>
-        outbox.send({ channelId, rootId }, body, mentions, files),
+      send: (body: string, mentions: Named[], files: SendingFile[], about?: About) =>
+        outbox.send({ channelId, rootId }, body, mentions, files, about),
       retry: outbox.retry,
       stop: outbox.stop,
       forget: outbox.forget,

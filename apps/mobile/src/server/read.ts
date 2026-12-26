@@ -3,6 +3,8 @@
  * read by itself, so one that this app does not know takes nothing else down. The web app is always as new as
  * its server and reads the contracts as they are. Pure.
  */
+
+import { aboutSchema } from '@rocketflare/shared/ask-about/index'
 import {
   type Channel,
   channelKindSchema,
@@ -96,6 +98,7 @@ function threadOf(thread: unknown, createdAt: Date): Message['thread'] {
       lastReplyAt: z.coerce.date().catch(createdAt),
       unread: z.boolean().catch(false),
       lastReadSeq: z.number().int().nullable().optional().catch(undefined),
+      echoAt: z.number().int().optional().catch(undefined),
     })
     .safeParse(thread)
   return got.success ? { ...got.data, repliers: some(faceSchema, (thread as Raw).repliers) } : null
@@ -142,6 +145,7 @@ export function readMessage(raw: unknown): ReadMessage | null {
     reactions: deletedAt ? [] : some(reactionSchema, got.reactions),
     files,
     mentions: some(namedSchema, got.mentions),
+    about: aboutSchema.safeParse(got.about).data,
     raw,
     ...(newer && { newer }),
   }
@@ -170,6 +174,8 @@ export function readChannelOf(raw: unknown): Channel | 'newer' | null {
     notify: shape.notify.catch('mentions').parse(raw.notify),
     withEcho: raw.withEcho === true,
     people: some(lenientPerson, raw.people),
+    ownersRead: raw.ownersRead === true,
+    pictureUrl: shape.pictureUrl.catch(undefined).parse(raw.pictureUrl),
   }
 }
 const lenientPerson: z.ZodType<Person> = personSchema.extend({

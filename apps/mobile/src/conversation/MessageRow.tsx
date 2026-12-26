@@ -1,5 +1,6 @@
 /** One message. */
 import { useColors } from '@rocketflare/plugin-mobile/native'
+import type { About } from '@rocketflare/shared/ask-about/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { authorName, ECHO_WORKING, echoSays, saidIn } from '@rocketflare/shared/messages/words'
@@ -9,7 +10,8 @@ import { MessageFiles } from '../files/MessageFiles'
 import { isPartly, isUnknown } from '../server/read'
 import { SymbolView } from '../symbol'
 import { LINK, THREAD } from '../theme'
-import { MessageText } from './MessageText'
+import { AboutLine } from './AboutLine'
+import { MENU, MessageText } from './MessageText'
 import { NewerNote } from './NewerNote'
 import { Picture } from './Picture'
 import { Reactions } from './Reactions'
@@ -25,9 +27,9 @@ export interface RowActs {
   /** Held down: what can be done with it. */
   onMenu: (message: Message) => void
   onWho: (message: Message) => void
+  /** Shows the message a question was asked about. */
+  onAbout: (about: About) => void
 }
-
-const MENU = [{ name: 'longpress', label: 'Message actions' }]
 
 /** What a screen reader says of it, in one stop. */
 function saidOf(message: Message): string {
@@ -45,6 +47,7 @@ export const MessageRow = memo(function MessageRow({
   onPicture,
   onMenu,
   onWho,
+  onAbout,
 }: RowActs & {
   message: Message
   grouped: boolean
@@ -66,6 +69,7 @@ export const MessageRow = memo(function MessageRow({
       target={target}
       onLongPress={menu}
     >
+      {message.about && !deleted ? <AboutLine about={message.about} onPress={onAbout} /> : null}
       {unknown ? <NewerNote said={saidOf(message)} /> : <Words message={message} onMenu={menu} />}
       {deleted || files.length === 0 ? null : (
         <MessageFiles files={files} onPicture={onOpen} onLongPress={menu} />
@@ -85,7 +89,7 @@ export const MessageRow = memo(function MessageRow({
 /** Selecting part of it is in the menu: here, holding it down opens that. */
 function Words({ message, onMenu }: { message: Message; onMenu?: () => void }) {
   const c = useColors()
-  const { body, mentions, echo, editedAt, deletedAt } = message
+  const { body, mentions, echo, createdAt, editedAt, deletedAt } = message
   const style = { fontSize: 16, lineHeight: 23, color: c.text }
   const said = saidOf(message)
   if (deletedAt)
@@ -105,19 +109,34 @@ function Words({ message, onMenu }: { message: Message; onMenu?: () => void }) {
         <Text style={{ ...style, flex: 1, color: c.muted }}>{ECHO_WORKING}</Text>
       </View>
     )
+  const edited = editedAt ? '(edited)' : ''
+  // A message of files alone has no words, but is still from someone, at some time.
+  if (!body)
+    return (
+      <Text
+        accessibilityLabel={said}
+        accessibilityActions={onMenu ? MENU : undefined}
+        onAccessibilityAction={onMenu}
+        style={edited ? { fontSize: 13, color: c.muted } : { height: 1, opacity: 0 }}
+      >
+        {edited}
+      </Text>
+    )
   return (
-    // A message of files alone has no words, but is still from someone, at some time.
-    <Text
-      accessibilityLabel={said}
-      accessibilityActions={onMenu ? MENU : undefined}
-      onAccessibilityAction={onMenu}
-      style={body || editedAt ? style : { height: 1, opacity: 0 }}
-    >
-      <MessageText body={body} mentions={mentions} onLongPress={onMenu} />
-      {editedAt ? <Text style={{ fontSize: 13, color: c.muted }}> (edited)</Text> : null}
-    </Text>
+    <MessageText
+      body={body}
+      mentions={mentions}
+      plain={echo !== null}
+      color={c.text}
+      said={said}
+      before={`${authorName(message)}, ${timeOf(createdAt)}: `}
+      after={edited}
+      onMenu={onMenu}
+    />
   )
 }
+
+const ECHO_FACE: Message['echo'] = { state: 'answered', sources: [] }
 
 function Replies({
   thread,
@@ -127,6 +146,9 @@ function Replies({
   onOpen: () => void
 }) {
   const c = useColors()
+  const faces = thread.repliers.map(person => <Picture key={person.id} author={person} size={22} />)
+  if (thread.echoAt !== undefined)
+    faces.splice(thread.echoAt, 0, <Picture key="echo" author={null} echo={ECHO_FACE} size={22} />)
   const count = `${thread.replyCount} ${thread.replyCount === 1 ? 'reply' : 'replies'}`
   const last = `Last reply ${shortWhen(thread.lastReplyAt)}`
   return (
@@ -149,9 +171,7 @@ function Replies({
         backgroundColor: THREAD,
       }}
     >
-      {thread.repliers.map(person => (
-        <Picture key={person.id} author={person} size={22} />
-      ))}
+      {faces}
       <Text style={{ fontSize: 15, fontWeight: thread.unread ? '700' : '500', color: LINK }}>
         {count}
       </Text>

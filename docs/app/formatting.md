@@ -19,6 +19,11 @@ Echo and phones all work from the one text.
   thousands of awkward texts
 - **The box** is Tiptap (MIT), in `apps/web/src/messaging/ui/editor/`. `schema.ts` holds what it can contain, exactly what a message can
   say; `body.ts` turns its document into a body and back. A new kind of formatting goes in `format.ts` first
+- **The Android app's box** is `react-native-enriched-html` (MIT), which holds HTML. `packages/shared/src/messages/html.ts` turns that into a
+  body and back, and drops any tag a message has no words for. Marks typed there count when the message is sent; `- `, `1. ` and
+  `> ` at once. An emoji goes in as a mention of its own kind, because the box takes text at the caret in no other way
+- **Known limits of that box**: the first word the keyboard corrects after Bold is pressed loses it, undo can drop formatting,
+  and a list that does not start at 1 is shown as lines
 - **Pasted text** keeps its lines, and any marks in it are shown as they are. Text pasted from a page keeps the formatting a message has
 - **Enter** sends, Shift+Enter starts a line or the next item, and an empty item ends the list
 - **Emoji names** come from the `gemoji` package (MIT), fetched when the box is first used

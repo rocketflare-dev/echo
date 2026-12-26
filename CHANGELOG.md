@@ -6,8 +6,9 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 ## Unreleased
 
 - The message box shows formatting as you type: `*bold*`, `_italic_`, `~strike~`, `` `code` ``, lists, quotes and blocks of code,
-  by typing the marks, from the buttons or with keys. A mention is a chip. Messages are shown the same way, older ones too. The
-  Android app shows the marks until its next build
+  by typing the marks, from the buttons or with keys. A mention is a chip. Messages are shown the same way, older ones too. It is
+  the same in the Android app, from its next build
+- The Android app's next build also has Echo's face among those who replied, channel pictures and Ask Echo about one message
 - A message is edited in the message box, marked in the list, and what you were writing comes back afterwards
 - A message's buttons are larger, show only for the message under the mouse, and no longer stay after a click
 - `:tada:` becomes its emoji, `:ta` offers some, and the emoji picker finds every emoji by name

@@ -3,6 +3,7 @@
  * before it is sent, so one the app was closed on is still there, marked not sent. Nothing here is ever
  * sent by itself: only `send` and `retry`, each a tap, make a request.
  */
+import { type About, aboutSchema } from '@rocketflare/shared/ask-about/index'
 import { personSchema } from '@rocketflare/shared/channels/index'
 import type { Named } from '@rocketflare/shared/mentions/draft'
 import type { Message } from '@rocketflare/shared/messages/index'
@@ -25,6 +26,8 @@ export interface Place {
 export interface Unsent extends Omit<UnsentMessage, 'files'>, Place {
   /** Their copies are in the app's own storage for as long as this is here. */
   files: SendingFile[]
+  /** The message it asks Echo about. */
+  about?: About
   /** Trying again cannot help. */
   cannot?: Cannot
 }
@@ -43,6 +46,7 @@ const unsentSchema = z.object({
   files: z.array(sendingFileSchema).default([]),
   createdAt: z.coerce.date(),
   reason: z.string().optional(),
+  about: aboutSchema.optional().catch(undefined),
   cannot: z.enum(['left', 'never']).optional(),
 })
 /** One that another version of the app wrote differently does not take the rest with it. */
@@ -247,11 +251,16 @@ export function createOutbox(options: OutboxOptions) {
       place: Place,
       body: string,
       mentions: Named[],
-      files: SendingFile[] = []
+      files: SendingFile[] = [],
+      about?: About
     ): Promise<void> | null {
       const { channelId, rootId } = place
       const clientId = newId()
-      const one = { channelId, rootId, clientId, body, mentions, files, createdAt: new Date() }
+      const one = {
+        ...{ channelId, rootId, clientId, body, mentions, files },
+        ...(about && { about }),
+        createdAt: new Date(),
+      }
       if (JSON.stringify([...all, one]).length > MOST_CHARS) return null
       const unsent = { ...one, failed: false }
       change([...all, unsent])

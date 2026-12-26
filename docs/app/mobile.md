@@ -32,6 +32,9 @@ pnpm exec tsx packages/plugin-mobile/scripts/record-shapes.ts --app
   a conversation is gone. A new field is optional until every server has it
 - **A saved page** holds messages as they came. Another build of the app shows it, then asks for the page again
 
+- **The message box** has native code (`react-native-enriched-html`): after changing its version, run `prebuild` and build the app
+  again. Its text is only ever read by `useBox.ts`, and `docs/app/formatting.md` says what it cannot do
+
 ## Stop an old app
 
 For emergencies only. Release the new app first, then set `MOBILE_MIN_APP_API_VERSION` to its `api` in both `wrangler`

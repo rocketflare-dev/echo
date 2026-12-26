@@ -10,8 +10,8 @@ import {
   writeMessage,
 } from '@rocketflare/shared/messages/format'
 import { describe, expect, it } from 'vitest'
+import { ANA, awkward } from './awkward'
 
-const ANA = '00000000-0000-4000-8000-000000000001'
 const NAMES = [{ id: ANA, name: 'Ana Ito' }]
 /** `bold(hi) there`: a line as its marks read. */
 const look = (line: string) =>
@@ -104,47 +104,6 @@ describe('writing', () => {
     }
   })
 })
-
-/** Awkward input, the same each run. */
-function awkward(seed: number) {
-  let state = seed + 1
-  const next = (below: number) => {
-    state = (state * 48271) % 2147483647
-    return state % below
-  }
-  const bits = [
-    '*',
-    '_',
-    '~',
-    '`',
-    '\\',
-    ' ',
-    ' ',
-    'a',
-    'b1',
-    '.',
-    ',',
-    '(',
-    ')',
-    '-',
-    '- ',
-    '> ',
-    '1. ',
-    '•',
-    '```',
-    'https://a.test/x_y',
-    'www.b.test',
-    `<@${ANA}>`,
-    '<@echo>',
-    '\u{1f44d}',
-    '\u{1f468}\u{200d}\u{1f469}',
-    'é',
-    '@',
-  ]
-  const words = (most: number) =>
-    Array.from({ length: next(most) }, () => bits[next(bits.length)]).join('')
-  return { next, words }
-}
 
 it('gives back every word, and the same look, whatever was written', () => {
   const all: Mark[] = ['bold', 'italic', 'strike', 'code']

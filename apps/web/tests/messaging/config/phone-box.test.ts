@@ -1,139 +1,73 @@
-/** The phone app's message box: the mentions in it, whatever order Android tells of text and caret in. */
-import { toWire } from '@rocketflare/shared/mentions/draft'
+/** The phone app's message box: what it leaves on the phone, looks for and says, and how a message is cut to be drawn. */
+import { labelOf as nameOf } from '@rocketflare/shared/messages/format'
 import { describe, expect, it } from 'vitest'
 import {
-  type Box,
-  boxOf,
   draftToKeep,
-  EMPTY_BOX,
-  emptied,
+  EMPTY_DRAFT,
+  emojiIn,
+  isClosed,
   keptDraft,
   labelOf,
-  picked,
-  queryIn,
-  selected,
-  typed,
-  withAt,
 } from '../../../../mobile/src/conversation/box'
-import { ANN, channel, ME } from './phone'
+import { savedSchema } from '../../../../mobile/src/conversation/outbox'
+import { pieceSays, piecesOf } from '../../../../mobile/src/conversation/pieces'
+import { readChannelOf, readMessage } from '../../../../mobile/src/server/read'
+import { ANN, channel, idOf, message } from './phone'
 
-const NOW = 1_000_000
-const LATER = NOW + 10_000
-type Order = 'text first' | 'caret first'
-const ORDERS: Order[] = ['text first', 'caret first']
+describe('a draft', () => {
+  const mentions = [{ id: ANN, name: 'Ann Lee' }]
 
-/** One change by the keyboard: `text` is all there is now, with the caret at `caret`. */
-function change(box: Box, order: Order, text: string, caret: number, echo = false): Box {
-  const at = { start: caret, end: caret }
-  return order === 'text first'
-    ? selected(typed(box, text, echo, LATER), at, LATER)
-    : typed(selected(box, at, LATER), text, echo, LATER)
-}
-/** Letter by letter at the caret. */
-function type(box: Box, order: Order, letters: string, echo = false): Box {
-  let now = box
-  for (const letter of letters) {
-    const { text } = now.draft
-    const { end } = now.selection
-    now = change(now, order, text.slice(0, end) + letter + text.slice(end), end + 1, echo)
-  }
-  return now
-}
-const caretTo = (box: Box, at: number) => selected(box, { start: at, end: at }, LATER)
-const hiAnn = (order: Order) => picked(type(EMPTY_BOX, order, 'Hi @an'), ANN, 'Ann Lee')
-const wire = (box: Box) => toWire(box.draft)
-
-describe.each(ORDERS)('mentions, %s', order => {
-  it('R2: one chosen from the list is sent as that person', () => {
-    const box = type(hiAnn(order), order, 'how are you')
-    expect(box.draft.text).toBe('Hi @Ann Lee how are you')
-    expect(wire(box)).toBe(`Hi <@${ANN}> how are you`)
+  it('R1: is kept with its formatting, its mentions and what it is about', () => {
+    const about = { id: idOf(1), rootId: null, seq: 1, author: 'Ann', text: 'Hi', deleted: false }
+    const draft = { body: `*Hi* <@${ANN}>`, mentions, about }
+    expect(keptDraft(draftToKeep(draft))).toEqual(draft)
+    expect(draftToKeep({ ...EMPTY_DRAFT, about })).toBe('')
   })
 
-  it('R2: stays right when text goes in before it, and between two', () => {
-    let box = type(hiAnn(order), order, 'and @me')
-    box = picked(box, ME, 'Olivia')
-    box = type(caretTo(box, 0), order, 'Oh ')
-    box = type(caretTo(box, 'Oh Hi @Ann Lee '.length), order, 'x ')
-    expect(wire(box).trim()).toBe(`Oh Hi <@${ANN}> x and <@${ME}>`)
+  it('R1: kept by the app before this one, it opens with its mentions', () => {
+    const older = { text: 'Hi @Ann Lee ', mentions: [{ start: 3, end: 11, target: ANN }] }
+    expect(keptDraft(JSON.stringify(older))).toEqual({ body: `Hi <@${ANN}> `, mentions })
   })
 
-  it('R2: a letter typed inside a name makes it text again', () => {
-    const box = type(caretTo(hiAnn(order), 'Hi @An'.length), order, 'x')
-    expect(wire(box).trim()).toBe('Hi @Anxn Lee')
-  })
-
-  it('R2: a letter deleted at its end makes it text, not somebody half named', () => {
-    const start = caretTo(hiAnn(order), 'Hi @Ann Lee'.length)
-    const box = change(start, order, 'Hi @Ann Le ', 'Hi @Ann Le'.length)
-    expect(wire(box)).not.toContain('<@')
-  })
-
-  it('R2: a word the keyboard corrects before it leaves it alone', () => {
-    let box = type(caretTo(hiAnn(order), 0), order, 'teh ')
-    box = change(box, order, 'the Hi @Ann Lee ', 4)
-    expect(wire(box).trim()).toBe(`the Hi <@${ANN}>`)
-  })
-
-  it('R2: a word the keyboard corrects behind it leaves it alone', () => {
-    let box = type(hiAnn(order), order, 'thsi')
-    box = change(box, order, 'Hi @Ann Lee this ', 'Hi @Ann Lee this '.length)
-    expect(wire(box)).toBe(`Hi <@${ANN}> this `)
-  })
-
-  it('R2: a paste before it moves it, and one over it takes it out', () => {
-    const start = hiAnn(order)
-    const before = change(caretTo(start, 0), order, 'See the list. Hi @Ann Lee ', 14)
-    expect(wire(before)).toBe(`See the list. Hi <@${ANN}> `)
-    const all = selected(start, { start: 0, end: start.draft.text.length }, LATER)
-    expect(wire(change(all, order, 'gone', 4))).toBe('gone')
-  })
-
-  it('R2: @echo typed out asks Echo, and pasted it does not', () => {
-    expect(wire(type(EMPTY_BOX, order, '@echo hello', true))).toBe('<@echo> hello')
-    expect(wire(type(EMPTY_BOX, order, '@echo hello', false))).toBe('@echo hello')
-    expect(wire(change(EMPTY_BOX, order, '@echo hello', 11, true))).toBe('@echo hello')
-  })
-
-  it('R2: what follows the @ is looked for only with the caret behind it', () => {
-    const box = type(EMPTY_BOX, order, 'Hi @an')
-    expect(queryIn(box)?.q).toBe('an')
-    expect(queryIn(caretTo(box, 2))).toBeNull()
-  })
-
-  it('R2: a message typed while the box is being emptied loses none of the last one’s words to it', () => {
-    let box = emptied(type(EMPTY_BOX, order, 'One'), NOW)
-    // The phone has not heard yet: its text still starts with what was sent.
-    for (const text of ['OneT', 'OneTw', 'OneTwo']) {
-      const at = { start: text.length, end: text.length }
-      box =
-        order === 'text first'
-          ? selected(typed(box, text, false, NOW + 50), at, NOW + 50)
-          : typed(selected(box, at, NOW + 50), text, false, NOW + 50)
-    }
-    expect(box.draft.text).toBe('Two')
+  it('is nothing when it cannot be read', () => {
+    expect(keptDraft('not a draft')).toEqual(EMPTY_DRAFT)
+    expect(keptDraft('{"body":1}')).toEqual(EMPTY_DRAFT)
   })
 })
 
-describe('the box', () => {
-  it('R2: words that begin like the message just sent are kept once the box was emptied', () => {
-    const sent = emptied(type(EMPTY_BOX, 'text first', 'ok'), NOW)
-    const empty = selected(sent, { start: 0, end: 0 }, NOW + 20)
-    expect(typed(empty, 'ok then', false, NOW + 40).draft.text).toBe('ok then')
-    expect(typed(sent, 'ok then', false, LATER).draft.text).toBe('ok then')
+it('R1: an emoji is looked for by a name, never in a time or a smiley', () => {
+  const at = (q: string) => ({ indicator: ':', q })
+  expect(['ta', 'tada:', '+1'].map(q => emojiIn(at(q)))).toEqual(['ta', 'tada', '+1'])
+  for (const q of ['', 't', '30', ')', 'and then']) expect(emojiIn(at(q)), q).toBeNull()
+  expect(emojiIn({ indicator: '@', q: 'tada' })).toBeNull()
+  expect([isClosed(at('tada:')), isClosed(at('tada')), isClosed(null)]).toEqual([
+    true,
+    false,
+    false,
+  ])
+})
+
+describe('drawing a message', () => {
+  const says = (body: string, plain?: boolean) =>
+    piecesOf(body, plain).map(piece => [
+      piece.kind,
+      pieceSays(piece, nameOf([{ id: ANN, name: 'Ann Lee' }])),
+    ])
+
+  it('R1: lines beside each other are one text, and lists, quotes and code stand apart', () => {
+    expect(
+      says(`Hi *you*\n\n<@${ANN}>\n\n- a\n- _b_\n\n> said\n\`\`\`\nx <@${ANN}>\n\`\`\`\nbye`)
+    ).toEqual([
+      ['words', 'Hi you\n\n@Ann Lee'],
+      ['bullets', 'a\nb'],
+      ['quote', 'said'],
+      ['code', 'x @Ann Lee'],
+      ['words', 'bye'],
+    ])
   })
 
-  it('R2: the @ button makes a mention, also right after a word', () => {
-    expect(withAt(EMPTY_BOX).draft.text).toBe('@')
-    const box = withAt(type(EMPTY_BOX, 'text first', 'Hi'))
-    expect(box.draft.text).toBe('Hi @')
-    expect(queryIn(box)?.q).toBe('')
-  })
-
-  it('R4: a draft is kept with its mentions', () => {
-    const { draft } = hiAnn('text first')
-    expect(wire(boxOf(keptDraft(draftToKeep(draft))))).toBe(toWire(draft))
-    expect(keptDraft('not a draft').text).toBe('')
+  it('R1: Echo’s answers keep their marks, and still have their mentions', () => {
+    expect(says(`- *a* <@${ANN}>`, true)).toEqual([['words', '- *a* @Ann Lee']])
   })
 })
 
@@ -142,5 +76,28 @@ describe('what the empty box says', () => {
     expect(labelOf(channel(), null)).toBe('Message #general')
     expect(labelOf(channel({ kind: 'private' }), null)).toBe('Message general')
     expect(labelOf(channel({ kind: 'private' }), 'root')).toBe('Reply in thread')
+  })
+})
+
+describe('from a server that is newer in some other part', () => {
+  const about = { id: idOf(1), rootId: null, seq: 1, author: 'Ann', text: 'Hi', deleted: false }
+
+  it('R2, R4: a message keeps Echo’s place among the faces, and what it asks about', () => {
+    const thread = { replyCount: 1, lastSeq: 1, lastReplyAt: new Date(), repliers: [], echoAt: 0 }
+    const raw = { ...message(2), about, thread: { ...thread, unread: false }, reactions: 'new' }
+    const got = readMessage(JSON.parse(JSON.stringify(raw)))
+    expect(got).toMatchObject({ about, thread: { echoAt: 0 } })
+    expect(readMessage({ ...raw, about: { id: 1 } })?.about).toBeUndefined()
+  })
+
+  it('R3, R5: a channel keeps its picture, and says that owners read it', () => {
+    const raw = { ...channel({ pictureUrl: '/p.png', ownersRead: true }), notify: 'new' }
+    expect(readChannelOf(raw)).toMatchObject({ pictureUrl: '/p.png', ownersRead: true })
+  })
+
+  it('R4: a question that was not sent still knows what it is about', () => {
+    const one = { clientId: idOf(3), channelId: idOf(4), rootId: idOf(1), body: 'x', mentions: [] }
+    const [kept] = savedSchema.parse([{ ...one, about, createdAt: new Date() }])
+    expect(kept).toMatchObject({ about, failed: true })
   })
 })

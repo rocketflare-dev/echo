@@ -10,16 +10,16 @@ import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import type { About } from '@rocketflare/shared/ask-about/index'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import { OWNERS_READ } from '@rocketflare/shared/echo-oversight/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
 import { follows, sameDay } from '@rocketflare/shared/messages/grouping'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { stillUnsent } from '@rocketflare/shared/messages/outbox'
 import { deleteWarning, rightsOver } from '@rocketflare/shared/messages/rights'
-import { saysArrived } from '@rocketflare/shared/messages/words'
+import { aboutOf, saysArrived } from '@rocketflare/shared/messages/words'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { aboutOf } from '../echo/AboutLine'
 import { EchoStart } from '../echo/EchoStart'
 import type { MessageBox } from '../editor/MessageInput'
 import { addFiles } from '../files/attachments'
@@ -458,11 +458,7 @@ export function ConversationPane({
       {channel.isMember && !closed && !channel.withEcho && (
         <TypingLine channelId={channel.id} rootId={rootId} messages={messages} />
       )}
-      {channel.ownersRead && (
-        <p className="px-4 pb-1 text-muted text-xs">
-          This workspace’s owners can read what you ask here and Echo’s answers.
-        </p>
-      )}
+      {channel.ownersRead && <p className="px-4 pb-1 text-muted text-xs">{OWNERS_READ}</p>}
       {channel.isMember && !closed && editing && (
         <EditComposer
           key={editing.id}
