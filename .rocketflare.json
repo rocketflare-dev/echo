@@ -5,8 +5,8 @@
   "kit": {
     "name": "rocketflare",
     "repo": "https://github.com/rocketflare-dev/rocketflare.git",
-    "version": "1.19.0",
-    "commit": "a435122943b594d9eb2001a884f3bde6dd6102c5"
+    "version": "1.20.0",
+    "commit": "d3e438328b3ebe4d21d875f85245effef59b180f"
   },
   "app": {
     "slug": "echo",
@@ -59,6 +59,12 @@
       "to": "a435122943b594d9eb2001a884f3bde6dd6102c5",
       "at": "2026-12-26",
       "versions": "1.18.1 → 1.19.0"
+    },
+    {
+      "from": "a435122943b594d9eb2001a884f3bde6dd6102c5",
+      "to": "d3e438328b3ebe4d21d875f85245effef59b180f",
+      "at": "2026-12-26",
+      "versions": "1.19.0 → 1.20.0"
     }
   ],
   "$guard": "The Claude Code guard (`packages/kit-tools/bin/guard.mjs`, docs/CONCEPTS.md §13): a UI review after every edit to a UI file, and, in a copy, generated files refused with the command to use instead, and a note before the first edit in a session to a kit package file (`packages/kit-*`) or to kit scaffold, on the seam that usually fits. `enabled: false` turns it off for everyone; `ROCKETFLARE_GUARD=0` for one shell.",
@@ -88,7 +94,7 @@
       "source": {
         "repo": "https://github.com/rocketflare-dev/rocketflare.git",
         "subdir": "",
-        "version": "1.19.0",
+        "version": "1.20.0",
         "commit": null
       },
       "installedAt": "2026-09-16",

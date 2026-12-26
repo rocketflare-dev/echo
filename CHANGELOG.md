@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Built on Rocketflare 1.20.0
+
 ## 0.10.0 (2026-12-26)
 
 - Lost a phone or a laptop? "Sign out everywhere" on your account page ends every session you have, in every browser
