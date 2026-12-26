@@ -13,6 +13,7 @@ import {
   testTag,
 } from '@rocketflare/shared/notifications/index'
 import { recall, remember } from '../remember'
+import { inDesktopApp } from './desktop'
 
 export const NOTIFICATIONS_API = '/api/messaging/notifications'
 /** `on` or `off`; unset until a person chooses here. */
@@ -20,10 +21,12 @@ const SWITCH = 'echo.push'
 /** Whose subscription this browser holds. */
 const OWNER = 'echo.push.user'
 
-export type PushSupport = 'ready' | 'ios' | 'unsupported'
+export type PushSupport = 'ready' | 'desktop' | 'ios' | 'unsupported'
 
 /** An iPhone or iPad offers push only to a site added to the home screen. */
 export function pushSupport(): PushSupport {
+  // The desktop app shows its own (`./desktop.ts`).
+  if (inDesktopApp()) return 'desktop'
   const ios =
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     // An iPad says it is a Mac, but no Mac has a touch screen.

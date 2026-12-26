@@ -1,8 +1,10 @@
 /** `/api/messaging`, notifications: the paths in `@rocketflare/shared/notifications/index`. */
 import { createRouter, rateLimit, requestCtx, validate } from '@rocketflare/kit-sdk/http'
 import {
+  type RecentNotificationsQuery,
   type RegisterDevice,
   type RemoveDevice,
+  recentNotificationsQuerySchema,
   registerDeviceSchema,
   removeDeviceSchema,
   type SetChannelNotify,
@@ -12,6 +14,7 @@ import {
   type UpdateNotificationSettings,
   updateNotificationSettingsSchema,
 } from '@rocketflare/shared/notifications/index'
+import { recentNotifications } from './recent'
 import {
   readSettings,
   registerDevice,
@@ -33,6 +36,15 @@ notificationsRouter.put(
   async c => {
     const ctx = requestCtx(c)
     return c.json(await updateSettings(ctx, ctx.valid<UpdateNotificationSettings>('json')))
+  }
+)
+
+notificationsRouter.get(
+  '/notifications/recent',
+  validate('query', recentNotificationsQuerySchema),
+  async c => {
+    const ctx = requestCtx(c)
+    return c.json(await recentNotifications(ctx, ctx.valid<RecentNotificationsQuery>('query')))
   }
 )
 

@@ -5,6 +5,9 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Echo has a desktop app for Mac: a window of its own, with notifications for direct messages and mentions, the number
+  waiting for you on its icon, and automatic updates. Apple has not checked it yet, so the first time you allow it in
+  System Settings, Privacy & Security
 - Built on Rocketflare 1.20.0
 
 ## 0.10.0 (2026-12-26)
