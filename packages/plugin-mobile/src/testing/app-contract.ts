@@ -48,7 +48,8 @@ export function appShapes({ routes, events = {} }: AppContract): Record<string, 
   }
 }
 
-export const RECORD_APP_COMMAND = 'pnpm exec tsx packages/plugin-mobile/scripts/record-shapes.ts --app'
+export const RECORD_APP_COMMAND =
+  'pnpm exec tsx packages/plugin-mobile/scripts/record-shapes.ts --app'
 
 const NO_VERSION = "Give the app a version of its own: `api: '1.0.0'` in apps/mobile/identity.ts"
 const RECORD_IT = `Record it, from the root of the app: ${RECORD_APP_COMMAND}`

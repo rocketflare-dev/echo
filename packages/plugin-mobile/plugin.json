@@ -3,7 +3,7 @@
   "id": "mobile",
   "label": "Mobile app",
   "description": "A phone app for this app, built from its own source in apps/mobile: web screens by default, with a native inbox, approvals and chat.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "package": "@rocketflare/plugin-mobile",
   "repo": "https://github.com/rocketflare-dev/rocketflare-commercial-plugins.git",
   "kit": ">=1.18.0 <2",
@@ -52,6 +52,11 @@
     ],
     "@rocketflare/kit-contracts/notifications": ["Notification"],
     "@rocketflare/kit-contracts/registry/contracts": ["buildKitContracts"],
+    "@rocketflare/kit-contracts/registry/realtime": [
+      "buildRealtime",
+      "RealtimeEvent",
+      "realtimeEventSchema"
+    ],
     "@rocketflare/kit-contracts/routes/agents": ["getAgentRunRoute", "resolveInterruptRoute"],
     "@rocketflare/kit-contracts/routes/auth": ["nativeSignInRoute", "redeemNativeSignInRoute"],
     "@rocketflare/kit-contracts/routes/chat": [

@@ -297,7 +297,11 @@ describe('the version step', () => {
 })
 
 describe("the app's own routes and events", () => {
-  const poll = z.object({ id: z.uuid(), state: z.enum(['open', 'closed']), note: z.string().optional() })
+  const poll = z.object({
+    id: z.uuid(),
+    state: z.enum(['open', 'closed']),
+    note: z.string().optional(),
+  })
   const contract = (reads: z.ZodType = poll, sends?: z.ZodType, hears: z.ZodType = base) =>
     appShapes({
       routes: [
@@ -324,14 +328,22 @@ describe("the app's own routes and events", () => {
 
   it.each<[string, ReturnType<typeof contract>, string]>([
     ['a field is removed', contract(poll.omit({ state: true })), 'state is no longer sent'],
-    ['an enum gains a value', contract(poll.extend({ state: z.enum(['open', 'closed', 'late']) })), '"late"'],
+    [
+      'an enum gains a value',
+      contract(poll.extend({ state: z.enum(['open', 'closed', 'late']) })),
+      '"late"',
+    ],
     ['a type changes', contract(poll.extend({ id: z.number() })), 'id: number'],
     [
       'a request field is demanded',
       contract(poll, z.object({ choice: z.string(), why: z.string() })),
       'why is now required',
     ],
-    ['an event loses a field', contract(poll, undefined, base.omit({ a: true })), 'live.polls:votes'],
+    [
+      'an event loses a field',
+      contract(poll, undefined, base.omit({ a: true })),
+      'live.polls:votes',
+    ],
   ])('fails when %s, and says what to do', (_name, now, words) => {
     const { breaks, added } = check(now)
     expect(added).toBeNull()

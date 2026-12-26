@@ -145,9 +145,9 @@
       ],
       "source": {
         "repo": "https://github.com/rocketflare-dev/rocketflare-commercial-plugins.git",
-        "subdir": "",
-        "version": "0.2.0",
-        "commit": "45a5f4fe533bfef672b3fa36cec26d16a7547508"
+        "subdir": "plugins/mobile",
+        "version": "0.3.0",
+        "commit": "a072d8cd6dde74065de62858c6b89d1f2359c6df"
       },
       "installedAt": "2026-12-26",
       "kit": ">=1.18.0 <2",
@@ -155,7 +155,13 @@
         "surfaces": [],
         "plugins": []
       },
-      "history": []
+      "history": [
+        {
+          "from": "45a5f4fe533bfef672b3fa36cec26d16a7547508",
+          "to": "a072d8cd6dde74065de62858c6b89d1f2359c6df",
+          "at": "2026-12-26"
+        }
+      ]
     }
   ],
   "kitOnlyScripts": [
