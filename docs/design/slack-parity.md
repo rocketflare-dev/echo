@@ -10,16 +10,16 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 
 | What | Release |
 |---|---|
-| Ask Echo about one message, from a button on it | the next one |
-| Echo's face among those who replied | the next one |
-| Text a phone's browser shows at a readable size | the next one |
-| Settings without the prompts and agent models Echo never uses | the next one |
-| A better members list | the next one |
-| Channel settings: a name, a picture, and what Echo should know about the channel | the next one |
-| Starting channels, which everyone new to the workspace is in | the next one |
-| A rich message box on web and desktop: bold, italic, strikethrough, code, lists, quotes, `:emoji:`, @mentions as chips | the next one |
-| The same message box, and all of the above, in the Android app. Channel settings stay on the web | its next build |
-| Owners can read Ask Echo, for a family's workspace: off by default, and members are told | the next one |
+| Ask Echo about one message, from a button on it | 0.12.0 |
+| Echo's face among those who replied | 0.12.0 |
+| Text a phone's browser shows at a readable size | 0.12.0 |
+| Settings without the prompts and agent models Echo never uses | 0.12.0 |
+| A better members list | 0.12.0 |
+| Channel settings: a name, a picture, and what Echo should know about the channel | 0.12.0 |
+| Starting channels, which everyone new to the workspace is in | 0.12.0 |
+| A rich message box on web and desktop: bold, italic, strikethrough, code, lists, quotes, `:emoji:`, @mentions as chips | 0.12.0 |
+| The same message box, and all of the above, in the Android app. Channel settings stay on the web | 0.12.0, app 0.2.0 |
+| Owners can read Ask Echo, for a family's workspace: off by default, and members are told | 0.12.0 |
 
 ## Next
 
