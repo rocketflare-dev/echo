@@ -5,8 +5,8 @@
   "kit": {
     "name": "rocketflare",
     "repo": "https://github.com/rocketflare-dev/rocketflare.git",
-    "version": "1.16.1",
-    "commit": "c1d2e420b8b53831fe47ea07e300b5b260ba2cee"
+    "version": "1.17.0",
+    "commit": "5f330b87f7fb8759f4393b80042e1265668b724e"
   },
   "app": {
     "slug": "echo",
@@ -29,7 +29,14 @@
   ],
   "$allowedSecretNames": "Well-known credential names (`GITHUB_TOKEN`, `GH_TOKEN`, `NPM_TOKEN`, `AWS_*`, `CLOUDFLARE_*`…) this app lets a declared secret (its own, a domain's or a plugin's) use, one name per entry. Without an entry `plugin check`, `plugin add` and `provision secrets` refuse such a name: a secret's value is read by its name, so a declaration could otherwise sweep a shell credential onto the Worker. A kit key or a provisioning token can never be allowed. The app's key: `kit:upgrade` never changes it.",
   "allowedSecretNames": [],
-  "history": [],
+  "history": [
+    {
+      "from": "c1d2e420b8b53831fe47ea07e300b5b260ba2cee",
+      "to": "5f330b87f7fb8759f4393b80042e1265668b724e",
+      "at": "2026-12-26",
+      "versions": "1.16.1 → 1.17.0"
+    }
+  ],
   "$guard": "The Claude Code guard (`packages/kit-tools/bin/guard.mjs`, docs/CONCEPTS.md §13): a UI review after every edit to a UI file, and, in a copy, generated files refused with the command to use instead, and a note before the first edit in a session to a kit package file (`packages/kit-*`) or to kit scaffold, on the seam that usually fits. `enabled: false` turns it off for everyone; `ROCKETFLARE_GUARD=0` for one shell.",
   "guard": {
     "enabled": true
@@ -57,7 +64,7 @@
       "source": {
         "repo": "https://github.com/rocketflare-dev/rocketflare.git",
         "subdir": "",
-        "version": "1.16.1",
+        "version": "1.17.0",
         "commit": null
       },
       "installedAt": "2026-09-16",

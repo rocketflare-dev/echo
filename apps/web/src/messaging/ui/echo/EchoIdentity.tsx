@@ -1,4 +1,4 @@
-import { RobotSolidIcon } from '@/ask-echo/ui/robot'
+import { RobotSolidIcon } from '@/ask-echo/ui/public'
 
 /** Echo's own picture: a full circle with a robot, where a person's has one square side and initials. */
 export function EchoAvatar() {

@@ -1,6 +1,6 @@
 {
   "name": "@rocketflare/kit-testkit",
-  "version": "1.16.1",
+  "version": "1.17.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -75,6 +75,7 @@
     "./fixtures/ui": "./src/fixtures/ui.ts",
     "./fixtures/units": "./src/fixtures/units.ts",
     "./fixtures/upload-routes": "./src/fixtures/upload-routes.ts",
+    "./fixtures/visitors": "./src/fixtures/visitors.ts",
     "./integration": "./src/integration.ts",
     "./integrations": "./src/integrations.ts",
     "./internal/agent-directory": "./src/internal/agent-directory.ts",

@@ -33,6 +33,7 @@ import { ConflictError, ForbiddenError, isUniqueViolation, NotFoundError } from 
 import { asCount, pageWindow } from '../../http/pagination'
 import { tieNewTenantToAddress } from '../../identity/address-joining'
 import { emailDomainAllowed, nameFromEmail } from '../../identity/admission'
+import { markLetIn } from '../../identity/external-only'
 import {
   deleteUserSessions,
   updateSelectedTenant,
@@ -41,6 +42,7 @@ import {
 import type { ValidatedJobs } from '../../jobs/internal/producer'
 import { notify } from '../../notifications/notifications'
 import type { Logger } from '../../observability/logger'
+import { bumpPublicSiteSwitches } from '../../org/internal/public-site-switch'
 import {
   createTenantForUser,
   runTenantStatusChangedHooks,
@@ -183,6 +185,7 @@ export async function decideAccessRequest(
           invitedByUserId: input.admin.id,
         })
         .onConflictDoNothing()
+      await markLetIn(db, userId)
       tenantId = tenant.id
       tenantName = tenant.name
     } else {
@@ -454,6 +457,12 @@ export async function setTenantSuspended(db: KitDatabase, input: SetTenantSuspen
     .returning()
   forgetTenantStatus(db, tenantId)
   if (!row) throw new NotFoundError('Organisation not found')
+  // Before the hooks, which may throw: the status is written, so its cached public pages must go.
+  try {
+    await bumpPublicSiteSwitches(input.platform.publicSiteSwitches, input.units)
+  } catch (err) {
+    input.logger.warn({ err, tenantId }, 'tenant status: public-site cache invalidation failed')
+  }
   if (suspended) {
     closeTenantSockets(input.realtime, tenantId)
     await runTenantSuspendedHooks(db, tenantId, input.units, {
@@ -506,6 +515,7 @@ export async function enterSupport(
   })
   if (!existing) {
     await db.insert(tenantUsers).values({ tenantId, userId: admin.id, role: 'support' })
+    await markLetIn(db, admin.id)
     await recordActivityAs(
       db,
       {
@@ -726,6 +736,8 @@ export async function setGlobalAdmin(
       .set({
         isGlobalAdmin: input.isGlobalAdmin,
         globalAdminSource: input.isGlobalAdmin ? 'manual' : null,
+        // Taken away as much as given: whoever loses the role was one of the platform's people.
+        externalOnly: false,
       })
       .where(eq(users.id, input.userId))
       .returning()

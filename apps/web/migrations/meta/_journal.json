@@ -547,6 +547,13 @@
       "when": 1798230366454,
       "tag": "0077_aromatic_multiple_man",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798261775360,
+      "tag": "0078_kit-1-17-0",
+      "breakpoints": true
     }
   ]
 }
