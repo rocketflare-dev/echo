@@ -22,7 +22,6 @@
     "@rocketflare/kit-cli": "workspace:*",
     "@rocketflare/kit-contracts": "workspace:*",
     "@rocketflare/plugin-desktop": "workspace:*",
-    "@rocketflare/plugin-example-feature": "workspace:*",
     "@rocketflare/plugin-mobile": "workspace:*",
     "@rocketflare/shared": "workspace:*",
     "chalk": "^6.0.1",

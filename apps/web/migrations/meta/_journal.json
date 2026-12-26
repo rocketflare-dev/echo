@@ -568,6 +568,13 @@
       "when": 1798281185247,
       "tag": "0080_kit-1-19-0",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798304983644,
+      "tag": "0081_plugin-example-feature-remove",
+      "breakpoints": true
     }
   ]
 }

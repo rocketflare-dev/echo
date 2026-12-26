@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- The kit's example feature is gone, with its agent, its prompt and its empty table
+
 ## 0.11.0 (2026-12-26)
 
 - Echo has a desktop app for Mac and Windows: a window of its own, with notifications for direct messages and mentions, the number
