@@ -142,6 +142,8 @@ export const messagingMessages = pgTable(
     echoQuestionId: uuid('echo_question_id'),
     /** The messages the answer came from. Who may see each is asked when it is read. */
     echoSourceIds: uuid('echo_source_ids').array(),
+    /** On a person's question to Echo: the message of the same thread that it is about. */
+    echoAboutId: uuid('echo_about_id'),
     ...timestamps(),
   },
   table => [
@@ -175,6 +177,15 @@ export const messagingMessages = pgTable(
     foreignKey({
       name: 'messaging_messages_echo_question_fk',
       columns: [table.tenantId, table.channelId, table.echoQuestionId],
+      foreignColumns: [table.tenantId, table.channelId, table.id],
+    }).onDelete('cascade'),
+    // Deleting a conversation looks for what pointed at each of its messages.
+    index('messaging_messages_echo_about_idx')
+      .on(table.tenantId, table.channelId, table.echoAboutId)
+      .where(sql`${table.echoAboutId} is not null`),
+    foreignKey({
+      name: 'messaging_messages_echo_about_fk',
+      columns: [table.tenantId, table.channelId, table.echoAboutId],
       foreignColumns: [table.tenantId, table.channelId, table.id],
     }).onDelete('cascade'),
     check(

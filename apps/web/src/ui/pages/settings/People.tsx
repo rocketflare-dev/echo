@@ -10,15 +10,20 @@
  */
 
 import {
+  CheckIcon,
   ClipboardIcon,
   EnvelopeIcon,
+  PaperAirplaneIcon,
+  TrashIcon,
   UserGroupIcon,
   UserPlusIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline'
 import type { Member, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { TenantMemberField } from '@rocketflare/kit-contracts/registry/subjects'
 import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import {
+  Avatar,
   ConfirmModal,
   EmptyState,
   PaginationControls,
@@ -42,9 +47,16 @@ import {
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
+import { personColour } from '@rocketflare/shared/profiles/colour'
 import { useState } from 'react'
 import { InviteModal } from './InviteModal'
 import { MemberGroupsModal } from './MemberGroupsModal'
+
+/** A row action: an icon, named for the person it acts on. A full fingertip on a touch screen. */
+const ACTION =
+  'btn btn-ghost btn-sm btn-square text-muted pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+/** The same with room for a word beside the icon, for what just worked. */
+const ACTION_DONE = 'btn btn-ghost btn-sm gap-1 text-muted pointer-coarse:min-h-11'
 
 export default function People() {
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -87,7 +99,8 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
   const reads = (field: TenantMemberField) => ability.can('read', 'TenantMember', field)
   const show = {
     email: reads('email'),
-    groups: reads('groups'),
+    // Only when somebody on this page has one: a column of dashes says nothing.
+    groups: reads('groups') && members.some(m => m.groups?.length),
     joinedAt: reads('joinedAt'),
     lastLoginAt: reads('lastLoginAt'),
   }
@@ -117,14 +130,14 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
       ) : members.length === 0 ? (
         <EmptyState icon={UserGroupIcon} message="No members yet" />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="data-table">
+        <div className="@container overflow-x-auto">
+          <table className="data-table people-table">
             <thead>
               <tr>
                 <th>Person</th>
                 <th>Role</th>
                 {show.groups && <th>Groups</th>}
-                {show.joinedAt && <th>Joined</th>}
+                {show.joinedAt && <th className="people-joined">Joined</th>}
                 {show.lastLoginAt && <th>Last sign-in</th>}
                 {canManage && <th className="text-right">Actions</th>}
               </tr>
@@ -132,14 +145,25 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
             <tbody>
               {members.map(m => (
                 <tr key={m.userId}>
-                  <td>
-                    <div className="font-medium">
-                      {m.name}
-                      {m.userId === user?.id && (
-                        <span className="ml-2 text-xs text-muted">(you)</span>
-                      )}
+                  <td className="people-who">
+                    <div className="flex items-center gap-3">
+                      {/* The person's own colour, as in every conversation. */}
+                      <span
+                        className="person-avatar inline-flex shrink-0"
+                        data-colour={personColour(m.userId)}
+                      >
+                        <Avatar person={{ id: m.userId, name: m.name, avatarUrl: m.avatarUrl }} />
+                      </span>
+                      <div className="min-w-0 break-words">
+                        <div className="font-medium">
+                          {m.name}
+                          {m.userId === user?.id && (
+                            <span className="ml-2 text-xs text-muted">(you)</span>
+                          )}
+                        </div>
+                        {show.email && <div className="text-xs text-secondary">{m.email}</div>}
+                      </div>
                     </div>
-                    {show.email && <div className="text-xs text-secondary">{m.email}</div>}
                   </td>
                   <td>
                     {roleLocked(m) ? (
@@ -156,7 +180,7 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                       </span>
                     ) : (
                       <select
-                        className="select select-xs"
+                        className="select select-sm w-auto"
                         aria-label={`Role for ${m.name}`}
                         value={m.role}
                         disabled={updateRole.isPending}
@@ -183,9 +207,7 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                   </td>
                   {show.groups && (
                     <td>
-                      {!m.groups?.length ? (
-                        <span className="text-xs text-muted">—</span>
-                      ) : (
+                      {!!m.groups?.length && (
                         <span className="flex flex-wrap gap-1">
                           {m.groups.map(group => (
                             <span
@@ -201,29 +223,40 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                     </td>
                   )}
                   {show.joinedAt && (
-                    <td className="text-secondary whitespace-nowrap">{formatDate(m.joinedAt)}</td>
+                    <td
+                      className="people-joined text-secondary whitespace-nowrap"
+                      data-label="Joined"
+                    >
+                      {formatDate(m.joinedAt)}
+                    </td>
                   )}
                   {show.lastLoginAt && (
-                    <td className="text-secondary whitespace-nowrap">{timeAgo(m.lastLoginAt)}</td>
+                    <td className="text-secondary whitespace-nowrap" data-label="Last sign-in">
+                      {timeAgo(m.lastLoginAt)}
+                    </td>
                   )}
                   {canManage && (
-                    <td className="text-right whitespace-nowrap">
+                    <td className="people-actions text-right whitespace-nowrap">
                       {canManageGroups && !isExternal(m) && (
                         <button
                           type="button"
-                          className="btn btn-ghost btn-xs"
+                          className={ACTION}
+                          aria-label={`Edit groups for ${m.name}`}
+                          title="Edit groups"
                           onClick={() => setEditingGroups(m)}
                         >
-                          Edit groups
+                          <UserGroupIcon className="w-4 h-4" />
                         </button>
                       )}
                       {canRemove(m) && (
                         <button
                           type="button"
-                          className="btn btn-ghost btn-xs text-error"
+                          className={`${ACTION} hover:text-error`}
+                          aria-label={`Remove ${m.name}`}
+                          title="Remove"
                           onClick={() => setRemoving(m)}
                         >
-                          Remove
+                          <TrashIcon className="w-4 h-4" />
                         </button>
                       )}
                     </td>
@@ -287,8 +320,8 @@ function InvitationsPanel() {
       ) : items.length === 0 ? (
         <EmptyState icon={EnvelopeIcon} message="No pending invitations" size="sm" />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="data-table">
+        <div className="@container overflow-x-auto">
+          <table className="data-table people-table">
             <thead>
               <tr>
                 <th>Email</th>
@@ -302,33 +335,55 @@ function InvitationsPanel() {
               {items.map(invite => {
                 const token =
                   'token' in invite && typeof invite.token === 'string' ? invite.token : null
+                const copied = done?.id === invite.id && done.action === 'copied'
+                const resent = done?.id === invite.id && done.action === 'resent'
                 return (
                   <tr key={invite.id}>
-                    <td className="font-medium">{invite.email}</td>
+                    <td className="people-who">
+                      <div className="flex items-center gap-3">
+                        {/* Not a person yet: an envelope where their picture will be. */}
+                        <span className="grid h-9 w-9 shrink-0 place-items-center surface-inset rounded-full">
+                          <EnvelopeIcon className="w-4 h-4 text-muted" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 break-all font-medium">{invite.email}</span>
+                      </div>
+                    </td>
                     <td>
                       <RoleBadge role={invite.role} />
                     </td>
-                    <td className="text-secondary">{invite.invitedByName ?? '—'}</td>
-                    <td className="text-secondary whitespace-nowrap">
+                    <td className="text-secondary" data-label="Invited by">
+                      {invite.invitedByName ?? '—'}
+                    </td>
+                    <td className="text-secondary whitespace-nowrap" data-label="Expires">
                       {formatDate(invite.expiresAt)}
                     </td>
                     {canManage && (
-                      <td className="text-right whitespace-nowrap">
+                      <td className="people-actions text-right whitespace-nowrap">
                         {token && (
                           <button
                             type="button"
-                            className="btn btn-ghost btn-xs gap-1"
+                            className={copied ? ACTION_DONE : ACTION}
+                            aria-label={`${copied ? 'Copied' : 'Copy'} link for ${invite.email}`}
+                            title="Copy link"
                             onClick={() => copyLink(invite.id, token)}
                           >
-                            <ClipboardIcon className="w-3.5 h-3.5" />
-                            {done?.id === invite.id && done.action === 'copied'
-                              ? 'Copied'
-                              : 'Copy link'}
+                            {copied ? (
+                              <>
+                                <CheckIcon className="w-4 h-4" />
+                                Copied
+                              </>
+                            ) : (
+                              <ClipboardIcon className="w-4 h-4" />
+                            )}
                           </button>
                         )}
                         <button
                           type="button"
-                          className="btn btn-ghost btn-xs"
+                          className={resent ? ACTION_DONE : ACTION}
+                          aria-label={
+                            resent ? `Sent again to ${invite.email}` : `Resend to ${invite.email}`
+                          }
+                          title="Resend"
                           disabled={resend.isPending}
                           onClick={() =>
                             resend.mutate(invite.id, {
@@ -336,15 +391,24 @@ function InvitationsPanel() {
                             })
                           }
                         >
-                          {done?.id === invite.id && done.action === 'resent' ? 'Sent' : 'Resend'}
+                          {resent ? (
+                            <>
+                              <CheckIcon className="w-4 h-4" />
+                              Sent
+                            </>
+                          ) : (
+                            <PaperAirplaneIcon className="w-4 h-4" />
+                          )}
                         </button>
                         <button
                           type="button"
-                          className="btn btn-ghost btn-xs text-error"
+                          className={`${ACTION} hover:text-error`}
+                          aria-label={`Revoke the invitation for ${invite.email}`}
+                          title="Revoke"
                           disabled={revoke.isPending}
                           onClick={() => revoke.mutate(invite.id)}
                         >
-                          Revoke
+                          <XMarkIcon className="w-4 h-4" />
                         </button>
                       </td>
                     )}

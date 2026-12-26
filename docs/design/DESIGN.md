@@ -5,6 +5,7 @@ These sit on top of `.claude/rules/kit/ui.md`.
 ## The feel
 
 - Compact density: `data-density="compact"` on the root element. Quiet: messages carry the screen.
+- On a touch screen small text is larger: body and `text-sm` 16px, `text-xs` 13px, every field 16px. A mouse is unchanged.
 - Colour means something: unread, a mention, the current channel, a failed send. Never decoration.
 - The main colour is olive. Success and warning sit near it, so they always carry an icon or a word.
 
@@ -35,6 +36,8 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 - One panel holds everything a person uses: Home and Mentions, then Channels and Direct messages, which fold,
   then Settings. Unread conversations come first, and no row moves while the pointer is over the list. Its right edge
   drags, from 220 to 480px.
+- The members list has each person's picture, a Groups column only when someone has a group, and icon actions
+  named for the person. In a narrow panel each person is a stacked block, never a table scrolling sideways.
 - Several pictures in a message are one row at one height, which scrolls sideways. One alone keeps its shape.
 - A message with replies has a framed row below it: up to three faces, the count, when the last came, an arrow.
 - A message's buttons are hidden until it is hovered or, on a touch screen, tapped. They lie over it and take no room.

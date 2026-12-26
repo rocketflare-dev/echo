@@ -11,6 +11,8 @@ import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { authorName } from '@rocketflare/shared/messages/words'
 import { memo, useEffect, useRef, useState } from 'react'
+import { RobotOutlineIcon } from '@/ask-echo/ui/public'
+import { AboutLink, aboutWords } from '../../echo/AboutLine'
 import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
 import { MessageFiles } from '../../files/MessageFiles'
@@ -92,6 +94,8 @@ interface MessageRowProps {
   onReply?: (id: string) => void
   onReact: (id: string, emoji: string, on: boolean) => void
   onAddReaction: (id: string) => void
+  /** Absent where this message cannot be asked about. */
+  onAsk?: (message: Message) => void
   onWho: (id: string) => void
 }
 
@@ -175,6 +179,11 @@ function Replies({
   thread: NonNullable<Message['thread']>
   onOpen: () => void
 }) {
+  // Echo has no account, so it is not among the repliers: it takes its place in the order.
+  const faces = thread.repliers.map(({ id, name, avatarUrl }) => (
+    <PersonAvatar key={id} person={{ id, name: name ?? '?', avatarUrl }} size="sm" />
+  ))
+  if (thread.echoAt !== undefined) faces.splice(thread.echoAt, 0, <EchoAvatar key="echo" />)
   return (
     <div className="py-1 pl-9">
       <button
@@ -182,10 +191,8 @@ function Replies({
         className="thread-row flex w-full max-w-xl items-center gap-2 rounded-lg border p-1 pr-2 text-left text-sm pointer-coarse:min-h-11"
         onClick={onOpen}
       >
-        <span aria-hidden="true" className="flex shrink-0 gap-1">
-          {thread.repliers.map(({ id, name, avatarUrl }) => (
-            <PersonAvatar key={id} person={{ id, name: name ?? '?', avatarUrl }} size="sm" />
-          ))}
+        <span aria-hidden="true" className="flex shrink-0 items-center gap-1">
+          {faces.slice(0, 3)}
         </span>
         <span className={`text-link ${thread.unread ? 'font-bold' : 'font-medium'}`}>
           {thread.replyCount} {thread.replyCount === 1 ? 'reply' : 'replies'}
@@ -226,6 +233,7 @@ export const MessageRow = memo(function MessageRow({
   onReply,
   onReact,
   onAddReaction,
+  onAsk,
   onWho,
 }: MessageRowProps) {
   const deleted = message.deletedAt !== null
@@ -243,6 +251,9 @@ export const MessageRow = memo(function MessageRow({
       title={grouped ? formatDateTime(message.createdAt) : undefined}
     >
       <Frame author={message.author} echo={message.echo} at={message.createdAt} grouped={grouped} />
+      {!deleted && message.about && (
+        <AboutLink about={message.about} channelId={message.channelId} threadId={message.rootId} />
+      )}
       {deleted ? (
         <p className="text-muted pl-9 text-sm italic">Message deleted</p>
       ) : message.echo ? (
@@ -277,7 +288,7 @@ export const MessageRow = memo(function MessageRow({
         <Replies thread={message.thread} onOpen={() => onReply(message.id)} />
       )}
       {/* Hidden, it takes no tap: a finger on the corner of a message must not delete it. */}
-      {!deleted && !editing && (canReact || canReply || canEdit || canDelete) && (
+      {!deleted && !editing && (canReact || onAsk || canReply || canEdit || canDelete) && (
         <div className="surface-panel pointer-events-none absolute top-0 right-2 z-10 flex rounded-lg! p-0.5! opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
           {canReact && (
             <button
@@ -288,6 +299,17 @@ export const MessageRow = memo(function MessageRow({
               onClick={() => onAddReaction(message.id)}
             >
               <FaceSmileIcon className="size-4" />
+            </button>
+          )}
+          {onAsk && (
+            <button
+              type="button"
+              className={TOOL}
+              aria-label="Ask Echo about this"
+              title="Ask Echo about this"
+              onClick={() => onAsk(message)}
+            >
+              <RobotOutlineIcon className="size-4" />
             </button>
           )}
           {canReply && (
@@ -344,6 +366,9 @@ export const UnsentRow = memo(function UnsentRow({
   return (
     <li data-row={unsent.clientId} className="px-3 py-0.5">
       <Frame author={author} at={unsent.createdAt} grouped={grouped} />
+      {unsent.about && (
+        <p className="truncate pl-9 text-muted text-xs">{aboutWords(unsent.about)}</p>
+      )}
       <p className={`${BODY} ${unsent.failed ? '' : 'text-muted'}`}>
         <MessageText links body={unsent.body} mentions={unsent.mentions} />
         {!unsent.failed && <span className="sr-only"> (sending)</span>}

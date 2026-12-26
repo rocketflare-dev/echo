@@ -20,6 +20,7 @@
  * own; an owner or admin may also delete, never edit, anyone's in a public channel.
  */
 import { z } from 'zod'
+import { aboutSchema } from '../ask-about/index'
 import { echoReplySchema } from '../at-echo/index'
 import { MESSAGE_FILES_MAX, messageFileSchema } from '../files/index'
 import { reactionSchema } from '../reactions/index'
@@ -52,6 +53,8 @@ export const messageSchema = z.object({
   author: personSchema.nullable(),
   /** Set when Echo wrote it (`../at-echo`). */
   echo: echoReplySchema.nullable(),
+  /** On a question asked about one message (`../ask-about`): which. Left out of every other. */
+  about: aboutSchema.optional(),
   /** Plain text; empty once deleted. */
   body: z.string(),
   createdAt: z.coerce.date(),
@@ -66,6 +69,11 @@ export const messageSchema = z.object({
       lastReplyAt: z.coerce.date(),
       /** Who replied last, newest first: a few faces, from the thread's latest replies only. */
       repliers: z.array(personSchema),
+      /**
+       * Echo is among the last to reply: how many of `repliers` replied after it. Left out when it is
+       * not, and by an older server.
+       */
+      echoAt: z.number().int().optional(),
       /** The caller is in this thread and has not read all of it. */
       unread: z.boolean(),
       /** How far the caller has read it; `null` when they are not in it. An older server leaves it out. */
@@ -135,6 +143,8 @@ export const sendMessageSchema = z
     body: z.string().max(MESSAGE_BODY_MAX),
     /** Reply in this message's thread. */
     rootId: z.uuid().optional(),
+    /** The message in this thread that a question to Echo is about (`../ask-about`). */
+    aboutId: z.uuid().optional(),
     /** The caller's own confirmed uploads to this channel, not yet in a message. */
     fileIds: z
       .array(z.uuid())

@@ -1,21 +1,31 @@
-import { ArrowUpIcon, AtSymbolIcon, FaceSmileIcon } from '@heroicons/react/24/outline'
+import { ArrowUpIcon, AtSymbolIcon, FaceSmileIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import type { About } from '@rocketflare/shared/ask-about/index'
+import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { MESSAGE_BODY_MAX } from '@rocketflare/shared/messages/index'
-import { type RefObject, useRef, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { ChannelIcon } from '../../channels/ChannelIcon'
 import { useChannelMembers } from '../../channels/hooks/useChannels'
 import { channelTitle } from '../../channels/names'
+import { aboutWords } from '../../echo/AboutLine'
 import { addFiles, attachmentsOf, clearFiles, useAttachments } from '../../files/attachments'
 import { AttachButton, ComposerFiles } from '../../files/ComposerFiles'
 import { pastedFiles } from '../../files/paste'
-import { toWire } from '../../mentions/draft'
+import { type Draft, insertMention, toWire } from '../../mentions/draft'
 import { MentionInput } from '../../mentions/MentionInput'
 import { EmojiPicker } from '../../reactions/EmojiPicker'
 import { useSayTyping } from '../../typing/typing'
-import { useDraft } from '../hooks/useLocalState'
+import { useAsking, useDraft } from '../hooks/useLocalState'
 
 const TOOL = 'btn btn-ghost btn-sm btn-circle pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+
+/** The draft asking Echo, and where to go on writing: after its mention, put first if it has none. */
+function askingEcho(draft: Draft) {
+  const there = draft.mentions.find(span => span.target === 'echo')
+  if (there) return { draft, caret: Math.min(there.end + 1, draft.text.length) }
+  return insertMention(draft, 0, 0, 'echo', ECHO_NAME)
+}
 
 /** The message box: the words above, what can be added to them below. Its draft is the channel's or thread's own; typing redraws nothing else. */
 export function Composer({
@@ -33,7 +43,8 @@ export function Composer({
   onSend: (
     body: string,
     mentions: { id: string; name: string | null }[],
-    files: MessageFile[]
+    files: MessageFile[],
+    about?: About
   ) => void
   onEditLast: () => void
 }) {
@@ -41,6 +52,19 @@ export function Composer({
   const [tooLong, setTooLong] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const insert = useRef<(added: string) => void>(null)
+  const { asking, set: setAsking, current: aboutNow } = useAsking(channel.id, rootId)
+  // Asked of a message, from its button: here, or in the channel as this thread was opening.
+  useEffect(() => {
+    if (!asking?.asked) return
+    setAsking({ about: asking.about, asked: false })
+    const next = askingEcho(draft)
+    setDraft(next.draft)
+    // A frame later, once the box holds the text.
+    requestAnimationFrame(() => {
+      inputRef.current?.focus()
+      inputRef.current?.setSelectionRange(next.caret, next.caret)
+    })
+  }, [asking, setAsking, draft, setDraft, inputRef])
   // Only to name the mentioned while the message is on its way.
   const members = useChannelMembers(channel.id, draft.mentions.length > 0)
   const { box, items, refused } = useAttachments(channel.id, rootId)
@@ -62,7 +86,8 @@ export function Composer({
         draft.text.slice(span.start + 1, span.end),
     }))
     typing.stopped()
-    onSend(body, names, files)
+    onSend(body, names, files, aboutNow())
+    setAsking(null)
     clearFiles(box)
     setDraft({ text: '', mentions: [] })
     setTooLong(false)
@@ -76,6 +101,23 @@ export function Composer({
       }}
     >
       <div className="composer rounded-xl border">
+        {asking && (
+          <div className="flex items-center gap-1 pt-1.5 pr-1.5 pl-3">
+            <p className="min-w-0 flex-1 truncate text-muted text-xs">{aboutWords(asking.about)}</p>
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs btn-circle pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              aria-label="Stop asking about this message"
+              title="Stop asking about this message"
+              onClick={() => {
+                setAsking(null)
+                inputRef.current?.focus()
+              }}
+            >
+              <XMarkIcon aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        )}
         <div className="relative px-3 pt-2.5">
           {draft.text === '' && (
             <span

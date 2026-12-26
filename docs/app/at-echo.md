@@ -27,6 +27,16 @@ or admin in a public channel. A cap reached while a run is going is told apart f
 by the run's error sentence (`SPENT` in `settled.ts`): the kit's settled event carries only a status.
 There is one cap, `ECHO_DAILY_COST_USD` a day for a workspace.
 
+## Asked about one message
+
+"Ask Echo about this" on a message sends an ordinary question in its thread, with `aboutId`
+(`packages/shared/src/ask-about/`). It must be the thread's original or one of its replies, or the send is a 409.
+
+- The run always reads that message, which a long thread would otherwise leave out, searches with its words beside the
+  question's, and tells the model that "this" means it. What Echo may read does not change
+- A follow-up that does not mention Echo is about the same message; a new `@echo` is about none (`echo/about.ts`)
+- Editing or deleting the message gives the questions about it a new `rev`, so open tabs stop showing its old words
+
 ## Ask Echo, a person's own conversation
 
 A direct message with one member, made on first use (`POST /api/messaging/direct-messages/echo`,

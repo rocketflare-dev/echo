@@ -360,3 +360,101 @@ dialog [role="option"][aria-selected="true"] {
   background: var(--mention-surface);
   --color-accent: var(--color-primary);
 }
+
+/* Settings → People. Rows with room, the outer cells in line with the panel's title, and in a
+   narrow panel each person a stacked block in place of a table scrolling sideways. */
+.people-table tbody td {
+  padding-block: 0.75rem;
+}
+@container (width >= 40rem) {
+  .people-table :is(th, td):first-child {
+    padding-left: 1.25rem;
+  }
+  .people-table :is(th, td):last-child {
+    padding-right: 1.25rem;
+  }
+}
+/* The first to go where the panel has no room for every column. */
+@container (width < 48rem) {
+  .people-table :is(th, td).people-joined {
+    display: none;
+  }
+}
+@container (width < 40rem) {
+  .people-table,
+  .people-table tbody {
+    display: block;
+  }
+  .people-table thead {
+    display: none;
+  }
+  .people-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .people-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .people-table tbody tr td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .people-table tbody tr td:empty {
+    display: none;
+  }
+  .people-table tbody tr td.people-who {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .people-table tbody tr td.people-actions {
+    margin-left: auto;
+  }
+  .people-table td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--text-muted);
+  }
+}
+
+/* A touch screen reads at arm's length: the small sizes go up a step, and every field is 16px, under
+   which an iPhone zooms when it takes the focus. In rem, so the reader's own setting still counts.
+   A mouse sees none of this. */
+@media (pointer: coarse) {
+  :root {
+    --text-sm: 1rem;
+    --text-xs: 0.8125rem;
+  }
+  body {
+    font-size: 1rem;
+  }
+  :is(input, select, textarea, [contenteditable="true"], .input, .select, .textarea) {
+    font-size: 1rem;
+  }
+  .data-table,
+  .menu,
+  .tab,
+  .alert,
+  .nav-item {
+    font-size: 1rem;
+  }
+  .data-table thead th,
+  .nav-group-label,
+  .status-badge,
+  .badge-sm {
+    font-size: 0.8125rem;
+  }
+  .btn:not(.btn-xs, .btn-sm, .btn-lg, .btn-xl) {
+    --fontsize: 1rem;
+  }
+  .btn-sm {
+    --fontsize: 0.875rem;
+  }
+  .btn-xs {
+    --fontsize: 0.8125rem;
+  }
+}

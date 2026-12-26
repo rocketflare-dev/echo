@@ -8,6 +8,7 @@ import {
   useAuth,
 } from '@rocketflare/kit-sdk/ui-kit'
 import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
+import type { About } from '@rocketflare/shared/ask-about/index'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
@@ -19,6 +20,7 @@ import { deleteWarning, rightsOver } from '@rocketflare/shared/messages/rights'
 import { saysArrived } from '@rocketflare/shared/messages/words'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { aboutOf } from '../echo/AboutLine'
 import { EchoStart } from '../echo/EchoStart'
 import { addFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
@@ -30,7 +32,7 @@ import { useLinkedMessage } from '../search/useLinkedMessage'
 import { TypingLine } from '../typing/TypingLine'
 import { Composer } from './components/Composer'
 import { MessageRow, UnsentRow } from './components/MessageRow'
-import { useOutbox, useOutsiders } from './hooks/useLocalState'
+import { askAbout, useOutbox, useOutsiders } from './hooks/useLocalState'
 import { useMarkRead } from './hooks/useMarkRead'
 import { useMessageActions, useMessages } from './hooks/useMessages'
 import { useScrollPlace } from './hooks/useScrollPlace'
@@ -197,7 +199,12 @@ export function ConversationPane({
   // A question to Echo is answered in its thread, which opens beside it.
   const echoOn = useNavGuard()({ domain: ASK_ECHO_ID })
   const onSend = useCallback(
-    (body: string, mentions: { id: string; name: string | null }[], files: MessageFile[]) => {
+    (
+      body: string,
+      mentions: { id: string; name: string | null }[],
+      files: MessageFile[],
+      about?: About
+    ) => {
       void goToNewest()
       send(
         body,
@@ -209,11 +216,25 @@ export function ConversationPane({
               if (isTouch()) box.current?.blur()
               onReply(saved.id)
             }
-          : undefined
+          : undefined,
+        // Only a question to Echo is about anything.
+        asksEcho(body) ? about : undefined
       )
     },
     [goToNewest, send, onReply, channel.withEcho, echoOn]
   )
+
+  const client = useQueryClient()
+  // Asked in the message's thread, which opens when this is the channel.
+  const onAsk = useCallback(
+    (message: Message) => {
+      const threadId = message.rootId ?? message.id
+      askAbout(client, channel.id, threadId, aboutOf(message))
+      if (!rootId) onReply?.(threadId)
+    },
+    [client, channel.id, rootId, onReply]
+  )
+  const mayAsk = echoOn && channel.isMember && !channel.withEcho && Boolean(rootId || onReply)
 
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Message | null>(null)
@@ -291,6 +312,9 @@ export function ConversationPane({
         onReply={rootId ? undefined : onReply}
         onReact={react}
         onAddReaction={setAdding}
+        onAsk={
+          mayAsk && !message.deletedAt && message.echo?.state !== 'thinking' ? onAsk : undefined
+        }
         onWho={setWho}
       />
     )
@@ -298,7 +322,6 @@ export function ConversationPane({
   // A deleted message with no replies takes none.
   const closed = root?.deletedAt != null && !root.thread?.replyCount
 
-  const client = useQueryClient()
   const drop = useFileDrop(channel.isMember && !closed && !channel.withEcho, files =>
     addFiles({ client, channelId: channel.id, rootId }, files)
   )

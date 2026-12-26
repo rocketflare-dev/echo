@@ -1,0 +1,3 @@
+ALTER TABLE "messaging_messages" ADD COLUMN "echo_about_id" uuid;--> statement-breakpoint
+ALTER TABLE "messaging_messages" ADD CONSTRAINT "messaging_messages_echo_about_fk" FOREIGN KEY ("tenant_id","channel_id","echo_about_id") REFERENCES "public"."messaging_messages"("tenant_id","channel_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "messaging_messages_echo_about_idx" ON "messaging_messages" USING btree ("tenant_id","channel_id","echo_about_id") WHERE "messaging_messages"."echo_about_id" is not null;

@@ -1,5 +1,7 @@
 # Stages
 
+Smaller improvements, and ideas for later: [slack-parity.md](slack-parity.md).
+
 ## Stage 1: Talk in channels and direct messages
 
 **Goal**: two people can hold a live conversation, in the open or in private. Runs locally.
