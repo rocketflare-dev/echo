@@ -427,7 +427,10 @@ describe('joining by a proved address', () => {
     const domain = company()
     const { tenantId, owner } = await tiedWorkspace(domain)
     // The address of a deleted account is remembered by a hash, which needs the key.
-    const e = { ...env(), OAUTH_ENCRYPTION_KEY: 'joining-tests-key-0123456789-abcdefghijklmnop' }
+    const e = {
+      ...env(),
+      OAUTH_ENCRYPTION_KEY: 'notasecret-joining-test-key-notasecret-0123456789',
+    }
     const email = at(domain)
     const first = await session(await byLink(email, e), e)
     expect(await membership(tenantId, first.user.id)).toBe('member')
