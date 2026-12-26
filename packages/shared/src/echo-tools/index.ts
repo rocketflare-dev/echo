@@ -13,6 +13,9 @@
  *   never searched, indexed or given to Echo for anyone else
  * - A tool that needs approval stops the run (`asking`). The ask is the asker's alone to see and answer:
  *   anyone else gets the 404 an absent one gives. One already answered or expired is 409 `ask_over`
+ * - A connected service may ask a question of its own before it acts (Google: "Send invitations?"). It
+ *   is an ask with `choices`, and yes is one of them. A phone app from before them sends none: where
+ *   there is one choice that is it, and where there are more nothing is done (409 `choose_one`)
  */
 import { z } from 'zod'
 
@@ -22,10 +25,19 @@ export const echoAskSchema = z.object({
   /** What is asked, in a sentence. */
   question: z.string(),
   details: z.array(z.object({ name: z.string(), value: z.string() })),
+  /** A service's own question: the ways to say yes, in its words. Absent: Approve. */
+  choices: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
+  /** Its words for no. Absent: Cancel. */
+  decline: z.string().optional(),
 })
 export type EchoAsk = z.infer<typeof echoAskSchema>
 
-export const answerAskSchema = z.object({ askId: z.string().max(200), approve: z.boolean() })
+export const answerAskSchema = z.object({
+  askId: z.string().max(200),
+  approve: z.boolean(),
+  /** The `value` of one of the ask's `choices`. */
+  choice: z.string().max(500).optional(),
+})
 export type AnswerAsk = z.infer<typeof answerAskSchema>
 
 /** Whose a private message is. `mine`: the caller's, so `body` is its text. */

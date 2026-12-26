@@ -5,24 +5,25 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { foldMessages } from '../messages/cache'
 import { channelUrl } from '../messages/hooks/useMessages'
 
-/** What Echo wants to do, and the asker's yes or no to it. */
+/** What Echo wants to do, or what a service asks before it does it, and the asker's answer. */
 export function AskCard({ message, ask }: { message: Message; ask: EchoAsk }) {
   const client = useQueryClient()
   const answer = useMutation({
-    mutationFn: (approve: boolean) =>
+    mutationFn: (said: Pick<AnswerAsk, 'approve' | 'choice'>) =>
       api.post(
         `${channelUrl(message.channelId)}/messages/${message.id}/answer`,
-        { askId: ask.id, approve } satisfies AnswerAsk,
+        { askId: ask.id, ...said } satisfies AnswerAsk,
         { schema: messageSchema }
       ),
     onSuccess: saved => foldMessages(client, message.channelId, [saved], () => true),
   })
+  const yes = ask.choices ?? [{ value: undefined, label: 'Approve' }]
   return (
     <section
       aria-label="Echo needs your approval"
       className="mt-1 ml-9 max-w-xl rounded-lg border border-base-300 bg-base-100 p-3 text-sm"
     >
-      <p className="break-words font-medium">{ask.question}</p>
+      <p className="whitespace-pre-line break-words font-medium">{ask.question}</p>
       {ask.details.length > 0 && (
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
           {ask.details.map(({ name, value }) => (
@@ -33,22 +34,27 @@ export function AskCard({ message, ask }: { message: Message; ask: EchoAsk }) {
           ))}
         </dl>
       )}
-      <div className="mt-3 flex gap-2">
-        <button
-          type="button"
-          className="btn btn-primary btn-sm pointer-coarse:min-h-11"
-          disabled={answer.isPending}
-          onClick={() => answer.mutate(true)}
-        >
-          Approve
-        </button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {yes.map(({ value, label }, i) => (
+          <button
+            key={label}
+            type="button"
+            className={`btn btn-sm h-auto min-h-8 whitespace-normal pointer-coarse:min-h-11 ${i ? 'btn-outline' : 'btn-primary'}`}
+            disabled={answer.isPending}
+            onClick={() =>
+              answer.mutate({ approve: true, ...(value !== undefined && { choice: value }) })
+            }
+          >
+            {label}
+          </button>
+        ))}
         <button
           type="button"
           className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
           disabled={answer.isPending}
-          onClick={() => answer.mutate(false)}
+          onClick={() => answer.mutate({ approve: false })}
         >
-          Cancel
+          {ask.decline ?? 'Cancel'}
         </button>
       </div>
     </section>

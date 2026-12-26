@@ -26,10 +26,17 @@ const shown = (value: unknown) =>
 export function askOf({ key, spec }: InterruptRequest): EchoAsk {
   const input = 'tool' in spec && spec.tool ? spec.tool.input : null
   const entries = input && typeof input === 'object' ? Object.entries(input) : []
+  const service = spec.kind === 'choice' ? spec : null
   return {
     id: key,
-    question: spec.message ?? 'May Echo do this?',
+    question:
+      [...new Set([service?.title, spec.message])].filter(Boolean).join('\n') ||
+      'May Echo do this?',
     details: entries.slice(0, DETAILS_MAX).map(([name, value]) => ({ name, value: shown(value) })),
+    ...(service && {
+      choices: service.options.map(({ value, label }) => ({ value, label })),
+      ...(service.rejectLabel && { decline: service.rejectLabel }),
+    }),
   }
 }
 
@@ -88,7 +95,10 @@ async function interruptId(db: Db, tenantId: string, runId: string, key: string)
   return row
 }
 
-export async function answerAsk(ctx: RequestCtx, { askId, approve }: AnswerAsk): Promise<Message> {
+export async function answerAsk(
+  ctx: RequestCtx,
+  { askId, approve, choice }: AnswerAsk
+): Promise<Message> {
   const channelId = ctx.uuid('id')
   await readableChannel(ctx, channelId)
   const messageId = ctx.uuid('messageId')
@@ -97,14 +107,25 @@ export async function answerAsk(ctx: RequestCtx, { askId, approve }: AnswerAsk):
   if (message.privateToUserId !== ctx.userId) ctx.notFound('Message not found')
   const over = () => ctx.conflict('This is no longer waiting for an answer', 'ask_over')
   const { echoAsk } = message
-  if (message.echoState !== 'asking' || !echoAsk?.asks.some(ask => ask.id === askId)) over()
+  const ask = echoAsk?.asks.find(one => one.id === askId)
+  if (message.echoState !== 'asking' || !ask) over()
   const { runId } = echoAsk as NonNullable<typeof echoAsk>
   const asked = await interruptId(ctx.db, ctx.tenantId, runId, askId)
   if (asked?.status !== 'pending') over()
+  const choices = ask?.choices
+  // An installed phone app that knows no choices sends none. Never guess between several.
+  const picked = choices?.length === 1 && !choice ? choices[0]?.value : choice
+  if (approve && choices && !choices.some(({ value }) => value === picked)) {
+    ctx.conflict(
+      'Choose one of the answers. If you see none, update Echo or answer in a browser.',
+      'choose_one'
+    )
+  }
 
   await ctx.answerAgentRun(runId, {
     interruptId: (asked as NonNullable<typeof asked>).id,
     status: approve ? 'resolved' : 'cancelled',
+    ...(approve && choices && picked && { payload: { value: picked } }),
   })
   const channel = await transaction(ctx.db, async tx => {
     const locked = await lockChannel(tx, ctx, channelId)

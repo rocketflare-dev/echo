@@ -312,13 +312,24 @@ describe('an answer from a connected service', () => {
     expect(within(aside).queryByText('Only you can see this')).toBeNull()
   })
 
+  const QUESTION = {
+    ...ASK,
+    choices: [
+      { value: 'all', label: 'Send invitations' },
+      { value: 'none', label: 'Do not send' },
+    ],
+    decline: 'Go back',
+  }
   it.each([
-    ['Approve', true],
-    ['Cancel', false],
-  ])('shows what it would do, and %s answers it', async (name, approve) => {
+    ['Approve', ASK, { approve: true }],
+    ['Cancel', ASK, { approve: false }],
+    ['Send invitations', QUESTION, { approve: true, choice: 'all' }],
+    ['Do not send', QUESTION, { approve: true, choice: 'none' }],
+    ['Go back', QUESTION, { approve: false }],
+  ])('shows what it would do or is asked, and %s answers it', async (name, ask, said) => {
     const asking = echoed(1, 'asking', {
       body: '',
-      echo: { state: 'asking', sources: [], privateTo: { mine: true, name: 'Ann' }, ask: ASK },
+      echo: { state: 'asking', sources: [], privateTo: { mine: true, name: 'Ann' }, ask },
     })
     const { sent } = show({
       route: `/channels/${CHANNEL}?thread=${uuid(1)}`,
@@ -333,7 +344,7 @@ describe('an answer from a connected service', () => {
     expect(card).toHaveTextContent('Catch up')
     fireEvent.click(within(card).getByRole('button', { name }))
     await waitFor(() => expect(sent('POST', answerPath)).toHaveLength(1))
-    expect(body(sent('POST', answerPath)[0]?.[1])).toEqual({ askId: 'call-1', approve })
+    expect(body(sent('POST', answerPath)[0]?.[1])).toEqual({ askId: 'call-1', ...said })
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Echo needs your approval' })).toBeNull()
     )

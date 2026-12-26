@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "routes": {
     "channels": {
       "method": "GET",
@@ -766,6 +766,24 @@
                       "properties": {
                         "ask": {
                           "properties": {
+                            "choices": {
+                              "items": {
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["value", "label"],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "decline": {
+                              "type": "string"
+                            },
                             "details": {
                               "items": {
                                 "properties": {
@@ -1222,6 +1240,24 @@
                       "properties": {
                         "ask": {
                           "properties": {
+                            "choices": {
+                              "items": {
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["value", "label"],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "decline": {
+                              "type": "string"
+                            },
                             "details": {
                               "items": {
                                 "properties": {
@@ -1630,6 +1666,24 @@
                     "properties": {
                       "ask": {
                         "properties": {
+                          "choices": {
+                            "items": {
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["value", "label"],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "decline": {
+                            "type": "string"
+                          },
                           "details": {
                             "items": {
                               "properties": {
@@ -2058,6 +2112,24 @@
                       "properties": {
                         "ask": {
                           "properties": {
+                            "choices": {
+                              "items": {
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["value", "label"],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "decline": {
+                              "type": "string"
+                            },
                             "details": {
                               "items": {
                                 "properties": {
@@ -2516,6 +2588,24 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "choices": {
+                        "items": {
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["value", "label"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "decline": {
+                        "type": "string"
+                      },
                       "details": {
                         "items": {
                           "properties": {
@@ -2953,6 +3043,24 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "choices": {
+                        "items": {
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["value", "label"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "decline": {
+                        "type": "string"
+                      },
                       "details": {
                         "items": {
                           "properties": {
@@ -3296,6 +3404,10 @@
           "askId": {
             "maxLength": 200,
             "type": "string"
+          },
+          "choice": {
+            "maxLength": 500,
+            "type": "string"
           }
         },
         "required": ["askId", "approve"],
@@ -3393,6 +3505,24 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "choices": {
+                        "items": {
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["value", "label"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "decline": {
+                        "type": "string"
+                      },
                       "details": {
                         "items": {
                           "properties": {
@@ -3804,6 +3934,24 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "choices": {
+                        "items": {
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["value", "label"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "decline": {
+                        "type": "string"
+                      },
                       "details": {
                         "items": {
                           "properties": {
@@ -4215,6 +4363,24 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "choices": {
+                        "items": {
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["value", "label"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "decline": {
+                        "type": "string"
+                      },
                       "details": {
                         "items": {
                           "properties": {
@@ -4638,6 +4804,24 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "choices": {
+                        "items": {
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["value", "label"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "decline": {
+                        "type": "string"
+                      },
                       "details": {
                         "items": {
                           "properties": {
@@ -5551,6 +5735,24 @@
                         "properties": {
                           "ask": {
                             "properties": {
+                              "choices": {
+                                "items": {
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["value", "label"],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "decline": {
+                                "type": "string"
+                              },
                               "details": {
                                 "items": {
                                   "properties": {
