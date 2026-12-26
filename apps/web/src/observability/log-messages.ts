@@ -70,6 +70,7 @@ export const LOG_MESSAGES = [
   'chat: run row not removed',
   'chat: stream failed',
   'chat: the approved card could not be made again',
+  'chat: the service of an approved call asks the person first',
   'chat: usage lost',
   'declared MCP tool left out: the tool loop cannot take it',
   'declared MCP tools could not be listed; the cached list stands',
