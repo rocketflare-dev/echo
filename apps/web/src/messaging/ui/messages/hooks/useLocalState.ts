@@ -6,6 +6,7 @@
 import { ApiError, api } from '@rocketflare/kit-sdk/ui-kit'
 import type { About } from '@rocketflare/shared/ask-about/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
+import type { Named } from '@rocketflare/shared/mentions/draft'
 import { type Message, sentMessageSchema } from '@rocketflare/shared/messages/index'
 import {
   createLines,
@@ -16,7 +17,7 @@ import {
 import { MESSAGING_MESSAGES_ENTITY } from '@rocketflare/shared/messaging/index'
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
-import { type Draft, EMPTY_DRAFT, type Named } from '../../mentions/draft'
+import { type Draft, EMPTY_DRAFT } from '../../editor/body'
 import { channelKeys, messageKeys } from '../../query-keys'
 import { foldMessages } from '../cache'
 import { channelUrl } from './useMessages'

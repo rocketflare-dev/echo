@@ -44,6 +44,8 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 - Several pictures in a message are one row at one height, which scrolls sideways. One alone keeps its shape.
 - A message with replies has a framed row below it: up to three faces, the count, when the last came, an arrow.
 - A message's buttons are hidden until it is hovered or, on a touch screen, tapped. They lie over it and take no room.
+- Formatting looks the same in the message box and in the message (`.message-text`). Its buttons are a row over the words, which
+  "Aa" puts away; on a touch screen it starts away
 - The message box is one raised frame: the words above; files, emoji and mentions below them, and send on the right,
   solid once there is something to send. No button for what Echo cannot do.
 - The thread's left edge drags. The thread keeps 320px and the messages 380px; where both do not fit, the thread

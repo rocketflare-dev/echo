@@ -28,11 +28,6 @@ export interface Named {
 export const mentionLabel = (names: readonly Named[], userId: string) =>
   `@${names.find(one => one.id === userId)?.name?.trim() || 'someone'}`
 
-/** A message's text as it reads: names in place of tokens. */
-export function plainText(body: string, names: readonly Named[]) {
-  return fromWire(body, names).text
-}
-
 export function fromWire(body: string, names: readonly Named[]): Draft {
   let text = ''
   const mentions: Span[] = []

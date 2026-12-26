@@ -24,6 +24,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`: `docs/app/notifications.md`
 - A conversation shows a small copy of each picture, made by Cloudflare Images (`IMAGES`) and kept in R2: `docs/app/images.md`
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
+- A message's body is plain text with Slack-like marks, read and written only by `packages/shared/src/messages/format.ts`:
+  `docs/app/formatting.md`
 - The Android app is `apps/mobile`, on the `mobile` plugin: `docs/app/mobile.md`. A changed route or live event it uses must keep
   installed phones working; the gate checks it against `apps/mobile/contract.shapes.json`
 - The desktop app is `apps/desktop`, on the `desktop` plugin: `docs/app/desktop.md`. It shows the live site and has no browser push,

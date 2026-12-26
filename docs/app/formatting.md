@@ -1,0 +1,25 @@
+# Formatting in messages
+
+A message is plain text with marks in it, close to Slack's. Nothing about formatting is stored beside it, so search, notifications,
+Echo and phones all work from the one text.
+
+| Typed | Shown |
+|---|---|
+| `*words*` `_words_` `~words~` `` `words` `` | bold, italic, struck through, code |
+| `- ` or `1. ` at the start of a line | a list, one level deep |
+| `> ` at the start of a line | a quote |
+| ```` ``` ```` around lines | a block of code |
+| `\` before a mark | the mark itself |
+
+- **The one place that knows the marks** is `packages/shared/src/messages/format.ts`: `parseMessage` reads a body, `writeMessage` writes
+  one, `plainText` and `plainWords` say it without marks. The web, the server and the phone all use it. Anything that shows
+  a body outside the message list must go through the last two
+- **Marks count at the edges of words**, so `snake_case` and `2*3*4` stay as typed. Half a word cannot be bold: the box shows it, and
+  the mark is dropped when the message is sent. No word is ever lost: `apps/web/tests/messaging/config/format.test.ts` tries
+  thousands of awkward texts
+- **The box** is Tiptap (MIT), in `apps/web/src/messaging/ui/editor/`. `schema.ts` holds what it can contain, exactly what a message can
+  say; `body.ts` turns its document into a body and back. A new kind of formatting goes in `format.ts` first
+- **Pasted text** keeps its lines, and any marks in it are shown as they are. Text pasted from a page keeps the formatting a message has
+- **Enter** sends, Shift+Enter starts a line or the next item, and an empty item ends the list
+- **Emoji names** come from the `gemoji` package (MIT), fetched when the box is first used
+- **Echo's answers** are shown as they are, marks and all

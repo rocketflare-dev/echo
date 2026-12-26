@@ -1,11 +1,11 @@
 /** The message a question to Echo is about: what is kept of it, and the line that says so. */
 import { ABOUT_TEXT_MAX, type About } from '@rocketflare/shared/ask-about/index'
+import { plainText } from '@rocketflare/shared/messages/format'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { authorName } from '@rocketflare/shared/messages/words'
 import { messageHref } from '@rocketflare/shared/search/index'
 import type { MouseEvent } from 'react'
 import { Link } from 'react-router'
-import { plainText } from '../mentions/draft'
 
 /** What the server will say of this message, for the box and a message on its way. */
 export const aboutOf = (message: Message): About => ({

@@ -165,6 +165,17 @@ describe.each([
     expect(hit).toMatchObject({ href: messageHref(sent), snippet: `@${q} can you look` })
   })
 
+  it('finds a formatted message by its words, and shows it without its marks', async () => {
+    const env = newEnv()
+    const { tenantId, ann, cat } = await workspace()
+    const q = word()
+    const channelId = await channel(tenantId, 'public', [ann])
+    const sent = await send(ann, channelId, `*${q}* is _due_ on a_b \\*soon\\*`, undefined, env)
+    await index(env)
+    const [hit] = await ask(cat, q, env, 'message')
+    expect(hit).toMatchObject({ href: messageHref(sent), snippet: `${q} is due on a_b *soon*` })
+  })
+
   it.each([
     'R3: a member, or another workspace, finds nothing of a private channel they are not in',
     'R5: an owner, admin or platform admin finds nothing of a private channel they are not in',

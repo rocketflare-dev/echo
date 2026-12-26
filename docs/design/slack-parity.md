@@ -17,6 +17,7 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 | A better members list | the next one |
 | Channel settings: a name, a picture, and what Echo should know about the channel | the next one |
 | Starting channels, which everyone new to the workspace is in | the next one |
+| A rich message box on web and desktop: bold, italic, strikethrough, code, lists, quotes, `:emoji:`, @mentions as chips | the next one |
 
 ## Next
 
@@ -24,7 +25,6 @@ In this order. Each is releasable alone.
 
 | What | Notes |
 |---|---|
-| A rich message box: bold, italic, strikethrough, code, bullets, quotes, `:emoji:`, @mentions as chips | web and desktop first. Messages stay plain text with Slack's marks |
 | Owners can read Ask Echo chats, for a family's workspace | off until an owner turns it on. Members are told, and only what is said from then on is kept for owners |
 | The same message box, and all of the above, in the Android app | one new build |
 
@@ -32,7 +32,8 @@ In this order. Each is releasable alone.
 
 | What | Notes |
 |---|---|
-| Echo's answers with formatting | after the rich message box |
+| Echo's answers with formatting | shown as plain words today |
+| Lists inside lists | a message has one level |
 | Links with words of their own | `[words](address)` or Slack's paste-over-a-selection |
 | Previews of links | the server would fetch the page, so it needs care |
 | Pin a message to its channel | |

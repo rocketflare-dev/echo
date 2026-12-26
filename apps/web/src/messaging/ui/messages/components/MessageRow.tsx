@@ -8,16 +8,17 @@ import {
 } from '@heroicons/react/24/outline'
 import { formatDateTime, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
-import type { Message } from '@rocketflare/shared/messages/index'
+import { MESSAGE_BODY_MAX, type Message } from '@rocketflare/shared/messages/index'
 import { authorName } from '@rocketflare/shared/messages/words'
 import { memo, useEffect, useRef, useState } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { AboutLink, aboutWords } from '../../echo/AboutLine'
 import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
+import type { Draft } from '../../editor/body'
+import { type MessageBox, MessageInput } from '../../editor/MessageInput'
+import type { MentionChannel } from '../../editor/useSuggestions'
 import { MessageFiles } from '../../files/MessageFiles'
-import { fromWire, toWire } from '../../mentions/draft'
-import { type MentionChannel, MentionInput } from '../../mentions/MentionInput'
 import { MessageText } from '../../mentions/MessageText'
 import { PersonAvatar } from '../../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../../people/PersonButton'
@@ -69,7 +70,7 @@ function Frame({
   )
 }
 
-const BODY = 'whitespace-pre-wrap break-words pl-9 text-sm'
+const BODY = 'message-text whitespace-pre-wrap break-words pl-9 text-sm'
 
 /** What a row uses of its channel. None of it moves when a message arrives, so the other rows stay as they are. */
 export type RowChannel = Pick<Channel, 'isMember'> & MentionChannel
@@ -112,46 +113,52 @@ function Editor({
   onCancel: () => void
   onSave: (id: string, body: string) => void
 }) {
-  const [draft, setDraft] = useState(() => fromWire(message.body, message.mentions))
-  const field = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    const el = field.current
-    el?.focus()
-    el?.setSelectionRange(el.value.length, el.value.length)
-  }, [])
+  const [draft, setDraft] = useState<Draft>({
+    body: message.body,
+    names: message.mentions,
+    blank: false,
+  })
+  const [changed, setChanged] = useState(false)
+  const box = useRef<MessageBox>(null)
+  useEffect(() => box.current?.focus(), [])
+  const tooLong = draft.body.length > MESSAGE_BODY_MAX
   const save = () => {
-    if (!draft.text.trim() || saving) return
-    const body = toWire(draft)
-    if (body === message.body) onCancel()
-    else onSave(message.id, body)
+    if (draft.blank || saving || tooLong) return
+    if (!changed || draft.body === message.body) onCancel()
+    else onSave(message.id, draft.body)
   }
   return (
     <div className="pl-9">
-      <MentionInput
+      <MessageInput
         channel={channel}
         draft={draft}
-        onDraft={setDraft}
-        inputRef={field}
-        below
-        aria-label="Edit your message"
-        className="textarea textarea-sm w-full field-sizing-content max-h-40"
-        onKeyDown={e => {
-          if (e.key === 'Escape') {
-            e.preventDefault()
-            e.stopPropagation()
-            onCancel()
-          } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault()
-            save()
-          }
+        onDraft={next => {
+          setDraft(next)
+          setChanged(true)
         }}
+        boxRef={box}
+        below
+        label="Edit your message"
+        className="message-text textarea block h-auto min-h-8 w-full max-h-60 py-1.5 text-sm overflow-y-auto"
+        onKey={e => {
+          if (e.key !== 'Escape') return false
+          e.stopPropagation()
+          onCancel()
+          return true
+        }}
+        onEnter={save}
       />
+      {tooLong && (
+        <p role="alert" className="pt-1 text-error text-xs">
+          This message is too long. Shorten it to save.
+        </p>
+      )}
       <div className="mt-1 flex gap-2">
         <button
           type="button"
           className="btn btn-primary btn-xs pointer-coarse:min-h-11"
           title="Save (Enter)"
-          disabled={saving || !draft.text.trim()}
+          disabled={saving || draft.blank || tooLong}
           onClick={save}
         >
           Save
@@ -271,10 +278,10 @@ export const MessageRow = memo(function MessageRow({
       ) : (
         // A message of files alone has no line of text.
         (message.body || message.editedAt) && (
-          <p className={BODY}>
+          <div className={BODY}>
             <MessageText links body={message.body} mentions={message.mentions} />
             {message.editedAt && <span className="text-muted text-xs"> (edited)</span>}
-          </p>
+          </div>
         )
       )}
       {!deleted && <MessageFiles files={message.files} />}
@@ -371,10 +378,10 @@ export const UnsentRow = memo(function UnsentRow({
       {unsent.about && (
         <p className="truncate pl-9 text-muted text-xs">{aboutWords(unsent.about)}</p>
       )}
-      <p className={`${BODY} ${unsent.failed ? '' : 'text-muted'}`}>
+      <div className={`${BODY} ${unsent.failed ? '' : 'text-muted'}`}>
         <MessageText links body={unsent.body} mentions={unsent.mentions} />
         {!unsent.failed && <span className="sr-only"> (sending)</span>}
-      </p>
+      </div>
       <MessageFiles files={unsent.files ?? []} />
       {unsent.failed && (
         <div className="flex items-center gap-2 pl-9 text-error text-xs">

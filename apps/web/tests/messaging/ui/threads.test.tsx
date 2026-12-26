@@ -11,9 +11,11 @@ import {
   page,
   reply,
   rootWith,
+  said,
   show,
   thread,
   uuid,
+  write,
 } from './harness'
 
 const ROOT = uuid(1)
@@ -28,8 +30,8 @@ afterEach(() => {
 
 const replyBox = async () =>
   within(await thread()).findByRole('combobox', { name: 'Reply in thread' })
-const write = async (field: HTMLElement, text: string) => {
-  fireEvent.change(field, { target: { value: text } })
+const send = async (field: HTMLElement, text: string) => {
+  write(field, text)
   fireEvent.keyDown(field, { key: 'Enter' })
 }
 
@@ -74,7 +76,7 @@ describe('threads', () => {
         },
       },
     })
-    await write(await replyBox(), 'an answer')
+    await send(await replyBox(), 'an answer')
     const replies = within(await thread()).getByRole('list', { name: 'Replies' })
     expect(await within(replies).findByText('an answer')).toBeVisible()
     await waitFor(() => expect(within(replies).queryByText('(sending)')).not.toBeInTheDocument())
@@ -144,12 +146,12 @@ describe('threads', () => {
         },
       },
     })
-    await write(await replyBox(), 'please arrive')
+    await send(await replyBox(), 'please arrive')
     expect(await within(await thread()).findByText('Not sent')).toBeVisible()
-    fireEvent.change(await replyBox(), { target: { value: 'half a thought' } })
+    write(await replyBox(), 'half a thought')
     fireEvent.keyDown(document.body, { key: 'Escape' })
     await user.click(await screen.findByRole('button', { name: 'Reply in thread' }))
-    expect(await replyBox()).toHaveValue('half a thought')
+    expect(said(await replyBox())).toBe('half a thought')
     expect(within(await thread()).getByText('please arrive')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.queryByText('Not sent')).not.toBeInTheDocument())

@@ -13,9 +13,12 @@ import {
   reply,
   rootWith,
   SAM,
+  said,
   show,
   thread,
+  typeIn,
   uuid,
+  write,
 } from './harness'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -38,8 +41,7 @@ const replyBox = async () =>
   within(await thread()).findByRole('combobox', { name: 'Reply in thread' })
 const rowOf = async (text: string, within_ = document.body) =>
   (await within(within_).findByText(text)).closest('li') as HTMLElement
-const type = (field: HTMLElement, value: string) =>
-  fireEvent.change(field, { target: { value, selectionStart: value.length } })
+const type = (field: HTMLElement, value: string) => write(field, value)
 const enter = (field: HTMLElement) => fireEvent.keyDown(field, { key: 'Enter' })
 
 const about = (patch: Partial<About> = {}): About => ({
@@ -65,9 +67,10 @@ describe('asking Echo about a message', () => {
     )
     await user.click(button)
     const field = (await replyBox()) as HTMLTextAreaElement
-    await waitFor(() => expect(field).toHaveValue('@Echo '))
+    await waitFor(() => expect(said(field)).toBe('@Echo '))
     await waitFor(() => expect(field).toHaveFocus())
-    expect(field.selectionStart).toBe(6)
+    typeIn(field, 'x')
+    expect(said(field)).toBe('@Echo x')
     expect(within(await thread()).getByText('Asking about Sam Other: ship on Friday')).toBeVisible()
     type(field, '@Echo why?')
     enter(field)
@@ -90,12 +93,12 @@ describe('asking Echo about a message', () => {
     type(field, 'and why')
     const panel = await thread()
     await user.click(within(await rowOf('a reply', panel)).getByRole('button', ASK))
-    await waitFor(() => expect(field).toHaveValue('@Echo and why'))
+    await waitFor(() => expect(said(field)).toBe('@Echo and why'))
     expect(within(panel).getByText('Asking about Sam Other: a reply')).toBeVisible()
     await user.click(within(await rowOf('the original', panel)).getByRole('button', ASK))
     expect(await within(panel).findByText('Asking about Sam Other: the original')).toBeVisible()
     expect(within(panel).queryByText('Asking about Sam Other: a reply')).not.toBeInTheDocument()
-    expect(field).toHaveValue('@Echo and why')
+    expect(said(field)).toBe('@Echo and why')
     expect(screen.getByTestId('location')).toHaveTextContent(`thread=${uuid(1)}`)
   })
 
@@ -106,7 +109,7 @@ describe('asking Echo about a message', () => {
     await user.click(screen.getByRole('button', { name: 'Back to the conversation' }))
     await user.click(within(await messages()).getByRole('button', { name: 'Reply in thread' }))
     const panel = await thread()
-    expect(await replyBox()).toHaveValue('@Echo ')
+    expect(said(await replyBox())).toBe('@Echo ')
     await user.click(within(panel).getByRole('button', STOP))
     await waitFor(() => expect(within(panel).queryByRole('button', STOP)).not.toBeInTheDocument())
     enter(await replyBox())
@@ -118,7 +121,7 @@ describe('asking Echo about a message', () => {
     const { user, sent } = show({ items: [rootWith(0)], routes: sendRoute })
     await user.click(within(await messages()).getByRole('button', ASK))
     const field = await replyBox()
-    await waitFor(() => expect(field).toHaveValue('@Echo '))
+    await waitFor(() => expect(said(field)).toBe('@Echo '))
     type(field, 'never mind')
     enter(field)
     await waitFor(() => expect(sent('POST', `${BASE}/messages`)).toHaveLength(1))
@@ -136,7 +139,7 @@ describe('asking Echo about a message', () => {
     })
     await user.click(within(await messages()).getByRole('button', ASK))
     const field = await replyBox()
-    await waitFor(() => expect(field).toHaveValue('@Echo '))
+    await waitFor(() => expect(said(field)).toBe('@Echo '))
     enter(field)
     const panel = await thread()
     expect(await within(panel).findByText(reason)).toBeVisible()

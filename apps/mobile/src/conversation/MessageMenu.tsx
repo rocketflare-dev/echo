@@ -1,6 +1,6 @@
 /** What can be done with a message that was held down. Its words can be selected here. */
 import { useColors, useMobile } from '@rocketflare/plugin-mobile/native'
-import { plainText } from '@rocketflare/shared/mentions/draft'
+import { plainText } from '@rocketflare/shared/messages/format'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { authorName } from '@rocketflare/shared/messages/words'
 import { messageHref } from '@rocketflare/shared/search/index'

@@ -1,6 +1,6 @@
 /** What is said of a message where it is not drawn: to a screen reader, and in a line of a list. */
 import { ECHO_NAME } from '../at-echo/index'
-import { plainText } from '../mentions/draft'
+import { plainText } from './format'
 import type { Message } from './index'
 
 /** Echo's messages have no author and say so with `echo`: it has not left. */

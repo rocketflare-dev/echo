@@ -10,8 +10,9 @@ import {
 } from '@rocketflare/kit-testkit/integration'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Message, MessagePage } from '@rocketflare/shared/messages/index'
-import { act, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { Editor } from '@tiptap/core'
 import { Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ChannelList } from '@/messaging/ui/channels/ChannelList'
 import ChannelsPage from '@/messaging/ui/channels/ChannelsPage'
@@ -173,3 +174,44 @@ export function show({
 export const messages = () => screen.findByRole('list', { name: 'Messages' })
 export const thread = () => screen.findByRole('complementary', { name: 'Thread' })
 export const paginated = <T,>(items: T[], extra: object = {}) => ({ ...paged(items), ...extra })
+
+// jsdom lays nothing out; the message box asks where its caret is to keep it in view.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+Range.prototype.getBoundingClientRect = () => new DOMRect()
+document.elementFromPoint = () => null
+
+const editorOf = (field: HTMLElement) => (field as HTMLElement & { editor: Editor }).editor
+
+/** What the message box says, a line each. */
+export const said = (field: HTMLElement) => editorOf(field).getText({ blockSeparator: '\n' })
+
+/** Types in the message box at the caret, letter by letter, as the browser tells it. */
+export function typeIn(field: HTMLElement, text: string) {
+  act(() => {
+    const { view } = editorOf(field)
+    view.focus()
+    for (const letter of text) {
+      const { from, to } = view.state.selection
+      const plain = () => view.state.tr.insertText(letter, from, to)
+      if (!view.someProp('handleTextInput', handle => handle(view, from, to, letter, plain)))
+        view.dispatch(plain())
+    }
+  })
+}
+
+/** Leaves `text` in the message box: typed on where it starts with what is there, else in its place. */
+export function write(field: HTMLElement, text: string) {
+  const editor = editorOf(field)
+  const now = said(field)
+  act(() => {
+    if (text.startsWith(now)) editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+    else editor.commands.clearContent(true)
+  })
+  typeIn(field, text.startsWith(now) ? text.slice(now.length) : text)
+}
+
+/** Puts the caret `at` letters into the first line. */
+export const caretAt = (field: HTMLElement, at: number) =>
+  act(() => void editorOf(field).commands.setTextSelection(at + 1))
+
+export const pressEnter = (field: HTMLElement) => fireEvent.keyDown(field, { key: 'Enter' })

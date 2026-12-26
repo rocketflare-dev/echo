@@ -22,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { aboutOf } from '../echo/AboutLine'
 import { EchoStart } from '../echo/EchoStart'
+import type { MessageBox } from '../editor/MessageInput'
 import { addFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
 import { OutsiderNotice } from '../mentions/OutsiderNotice'
@@ -29,6 +30,7 @@ import { EmojiPicker } from '../reactions/EmojiPicker'
 import { ReactionPeople } from '../reactions/ReactionPeople'
 import { useSetReaction } from '../reactions/useReactions'
 import { useLinkedMessage } from '../search/useLinkedMessage'
+import { isTouch } from '../touch'
 import { TypingLine } from '../typing/TypingLine'
 import { Composer } from './components/Composer'
 import { MessageRow, UnsentRow } from './components/MessageRow'
@@ -58,9 +60,6 @@ export interface ConversationPaneProps {
 }
 
 const asksEcho = (body: string) => splitMentions(body).some(part => part.kind === 'echo')
-
-/** Writing brings up a keyboard over the messages, so there only a tap puts the cursor in the box. */
-const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches === true
 
 const EDGE = 200
 
@@ -188,7 +187,7 @@ export function ConversationPane({
     toBottom()
   }, [newestLoaded, loadNewest, toBottom])
 
-  const box = useRef<HTMLTextAreaElement>(null)
+  const box = useRef<MessageBox>(null)
   const shown = useRef(true)
   useEffect(() => {
     shown.current = true

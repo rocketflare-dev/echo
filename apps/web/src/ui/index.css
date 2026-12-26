@@ -323,16 +323,61 @@
   background: var(--composer-surface);
   box-shadow: var(--composer-shadow);
 }
-.composer:has(textarea:focus) {
+.composer:has([contenteditable]:focus) {
   border-color: var(--focus-ring);
   box-shadow: 0 0 0 1px var(--focus-ring), var(--composer-shadow);
 }
-.composer textarea:focus-visible {
+.composer [contenteditable]:focus-visible {
   outline: none;
 }
 .composer-send:disabled {
   background: transparent;
   box-shadow: none;
+}
+
+/* A message's words, in the list and in the box they are written in: the same look in both. */
+.message-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.message-text :is(ul, ol) {
+  padding-left: 1.5rem;
+  white-space: normal;
+}
+.message-text li {
+  white-space: pre-wrap;
+}
+.message-text ul {
+  list-style: disc;
+}
+.message-text ol {
+  list-style: decimal;
+}
+.message-text blockquote {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--composer-border);
+}
+.message-text code {
+  padding: 0.1em 0.3em;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.25rem;
+  background: var(--thread-surface);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.message-text pre {
+  margin-block: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.375rem;
+  background: var(--thread-surface);
+  white-space: pre;
+}
+.message-text pre code {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 /* The open thread. It lies beside the messages only where both fit: 320px for it and 380px for them,

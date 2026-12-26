@@ -1,6 +1,8 @@
 import { Modal, SearchInput } from '@rocketflare/kit-sdk/ui-kit'
 import { emojiSchema } from '@rocketflare/shared/reactions/index'
-import { useState } from 'react'
+import { type EmojiList, findEmoji } from '@rocketflare/shared/reactions/names'
+import { useEffect, useState } from 'react'
+import { readyEmoji } from '../editor/schema'
 import { COMMON_EMOJI } from './emoji'
 
 export function EmojiPicker({
@@ -16,7 +18,18 @@ export function EmojiPicker({
   const [typed, setTyped] = useState('')
   const [error, setError] = useState<string | null>(null)
   const wanted = q.trim().toLowerCase()
-  const shown = COMMON_EMOJI.filter(([, words]) => words.includes(wanted))
+  // Every emoji once its list is here; the common ones until then, and before anything is typed.
+  const [every, setEvery] = useState<EmojiList>()
+  useEffect(() => void readyEmoji().then(setEvery), [])
+  const common = COMMON_EMOJI.filter(([, words]) => words.includes(wanted))
+  const known = new Set(common.map(([emoji]) => emoji))
+  const others =
+    wanted && every
+      ? findEmoji(every, wanted, 40)
+          .filter(one => !known.has(one.emoji))
+          .map(one => [one.emoji, (one.names[0] ?? '').replaceAll('_', ' ')] as const)
+      : []
+  const shown = [...common, ...others]
 
   return (
     <Modal open onClose={onClose} title={title} className="max-w-sm">

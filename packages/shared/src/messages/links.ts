@@ -17,7 +17,7 @@ function trimEnd(address: string): string {
 export function splitLinks(text: string): TextPart[] {
   const parts: TextPart[] = []
   let from = 0
-  for (const match of text.matchAll(/(?<![\w@/.])(?:https?:\/\/|www\.)[^\s<>"]+/gi)) {
+  for (const match of text.matchAll(/(?<![\p{L}\p{N}@/.])(?:https?:\/\/|www\.)[^\s<>"]+/giu)) {
     const address = trimEnd(match[0])
     const href = /^www\./i.test(address) ? `https://${address}` : address
     const host = URL.canParse(href) ? new URL(href).hostname : ''

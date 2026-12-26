@@ -86,7 +86,7 @@ export function EchoBody({
       </div>
       {!thinking && (
         <p className="whitespace-pre-wrap break-words pl-9 text-sm">
-          <MessageText links body={message.body} mentions={message.mentions} />
+          <MessageText links plain body={message.body} mentions={message.mentions} />
         </p>
       )}
       {state === 'answered' && <Sources sources={message.echo?.sources ?? []} channel={channel} />}

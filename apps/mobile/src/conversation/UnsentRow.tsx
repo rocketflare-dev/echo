@@ -1,6 +1,6 @@
 /** A message still on its way, or one that did not get there and waits for a tap. */
 import { useColors } from '@rocketflare/plugin-mobile/native'
-import { plainText } from '@rocketflare/shared/mentions/draft'
+import { plainText } from '@rocketflare/shared/messages/format'
 import { memo } from 'react'
 import { Text, View } from 'react-native'
 import { Progress, UnsentFiles } from '../files/UnsentFiles'
