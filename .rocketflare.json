@@ -145,7 +145,7 @@
       ],
       "source": {
         "repo": "https://github.com/rocketflare-dev/rocketflare-commercial-plugins.git",
-        "subdir": "",
+        "subdir": "plugins/mobile",
         "version": "0.2.0",
         "commit": "45a5f4fe533bfef672b3fa36cec26d16a7547508"
       },
