@@ -3,7 +3,8 @@
  * upload (the `avatars` target of `/api/uploads` — type/size checked client-side first) and the
  * sign-in methods linked to it. Connecting a provider is a full-page OAuth round trip in LINK
  * mode (`?link=1&returnUrl=/profile`, so the identity attaches to THIS user instead of signing
- * in as whoever it matches); disconnecting is refused when it would leave no way to sign in.
+ * in as whoever it matches); disconnecting is refused when it would leave no way to sign in. Then
+ * signing out everywhere, for a lost device.
  */
 
 import { LinkIcon } from '@heroicons/react/24/outline'
@@ -15,6 +16,7 @@ import {
 import { McpConnectionsTable } from '@rocketflare/kit-ui/components/mcp/McpConnectionsTable'
 import { useUiExtensions } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 import {
+  ConfirmModal,
   FieldError,
   fieldErrorFor,
   PageHeader,
@@ -31,6 +33,7 @@ import {
   AVATAR_ACCEPT,
   useLinkedProviders,
   useMe,
+  useSignOutEverywhere,
   useUnlinkProvider,
   useUpdateProfile,
   useUploadAvatar,
@@ -52,6 +55,7 @@ export default function Profile() {
       <UnitAccountSections />
       <SignInMethods />
       <ConnectedApps />
+      <SignOutEverywhere />
     </div>
   )
 }
@@ -150,7 +154,7 @@ function ProfileForm() {
         </div>
         <AvatarUpload hasAvatar={Boolean(user.avatarUrl)} />
         <div>
-          <label htmlFor="profile-name" className="label text-sm">
+          <label htmlFor="profile-name" className="label flex text-sm">
             Name
           </label>
           <input
@@ -162,7 +166,7 @@ function ProfileForm() {
           <FieldError message={fieldErrorFor(issues, 'name')} />
         </div>
         <div>
-          <label htmlFor="profile-avatar" className="label text-sm">
+          <label htmlFor="profile-avatar" className="label flex text-sm">
             Avatar URL <span className="text-muted">(optional)</span>
           </label>
           <input
@@ -375,6 +379,33 @@ function ConnectedApps() {
         show="organisation"
         revoking={revoke.isPending}
         onRevoke={(c, done) => revoke.mutate(c.id, { onSuccess: done })}
+      />
+    </SectionPanel>
+  )
+}
+
+/** Stays open, still signed in, when it fails (the request shows why): nothing has been ended. */
+function SignOutEverywhere() {
+  const signOut = useSignOutEverywhere()
+  const [asking, setAsking] = useState(false)
+
+  return (
+    <SectionPanel
+      title="Sign out everywhere"
+      description="Lost a device, or left yourself signed in on one? End every session you have."
+    >
+      <button type="button" className="btn btn-outline btn-sm" onClick={() => setAsking(true)}>
+        Sign out everywhere
+      </button>
+      <ConfirmModal
+        isOpen={asking}
+        title="Sign out everywhere?"
+        message="This signs you out of every browser and mobile app, including this one. API keys, the command line and connected AI apps keep working until their access is revoked: ask an administrator to revoke a key. On a lost device, also sign out of any account you sign in with, such as Google."
+        confirmText="Sign out everywhere"
+        confirmButtonClass="btn-error"
+        isLoading={signOut.isPending}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => signOut.mutate()}
       />
     </SectionPanel>
   )

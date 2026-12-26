@@ -6,10 +6,12 @@ import {
   unauthorizedResponse,
 } from '@rocketflare/kit-testkit/integration'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { lazy, Suspense } from 'react'
 import { useLocation } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { api } from '../../src/api/api-client'
 import { queryKeys } from '../../src/api/query-keys'
+import { ProtectedRoute } from '../../src/components/guards/ProtectedRoute'
 import { noTenantRoute, useAuth } from '../../src/hooks/useAuth'
 import { overrideHardNavigateForTests } from '../../src/navigation/navigation'
 
@@ -29,6 +31,32 @@ function LogoutProbe({ returnUrl }: { returnUrl?: string }) {
       <span data-testid="path">{location.pathname + location.search}</span>
     </div>
   )
+}
+
+/** As in the app, the login page's code loads when it is first shown: until then the guard still is. */
+function guardedApp() {
+  const Login = lazy(async () => {
+    await new Promise(done => setTimeout(done, 30))
+    return { default: At }
+  })
+  return function GuardedApp({ returnUrl }: { returnUrl?: string }) {
+    return (
+      <Suspense>
+        {useLocation().pathname === '/login' ? (
+          <Login />
+        ) : (
+          <ProtectedRoute>
+            <LogoutProbe returnUrl={returnUrl} />
+          </ProtectedRoute>
+        )}
+      </Suspense>
+    )
+  }
+}
+
+function At() {
+  const location = useLocation()
+  return <span data-testid="at">{location.pathname + location.search}</span>
 }
 
 function Probe() {
@@ -60,6 +88,43 @@ describe('useAuth', () => {
     expect(hardNavigate).not.toHaveBeenCalled()
   })
 
+  // The guard's own redirect, made for a session that ran out, must not replace where sign-out goes.
+  it.each([
+    ['no issuer', undefined, '/login?signedOut=1'],
+    ['a return address', '/invite/abc', '/login?returnUrl=%2Finvite%2Fabc&signedOut=1'],
+  ])('logout from a guarded page lands the same way: %s', async (_case, returnUrl, landing) => {
+    stubFetch({ 'POST /auth/logout': () => new Response(null, { status: 204 }) })
+    const GuardedApp = guardedApp()
+    renderWithProviders(<GuardedApp returnUrl={returnUrl} />, {
+      session: makeSession(),
+      route: '/settings?tab=a',
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(screen.getByTestId('at').textContent).toBe(landing))
+  })
+
+  it('logout by way of the issuer leaves a guarded page on a login that does not bounce', async () => {
+    stubFetch({ 'POST /auth/logout': { endSessionUrl: 'https://idp.test/logout' } })
+    const GuardedApp = guardedApp()
+    renderWithProviders(<GuardedApp />, { session: makeSession(), route: '/settings?tab=a' })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith('https://idp.test/logout'))
+    await waitFor(() => expect(screen.getByTestId('at').textContent).toBe('/login?signedOut=1'))
+  })
+
+  it('a session that ran out still comes back to the guarded page', async () => {
+    stubFetch({
+      'POST /auth/logout': () => new Response(null, { status: 204 }),
+      'GET /api/probe': () => unauthorizedResponse(),
+    })
+    const GuardedApp = guardedApp()
+    renderWithProviders(<GuardedApp />, { session: makeSession(), route: '/settings?tab=a' })
+    await api.get('/api/probe').catch(() => undefined)
+    await waitFor(() =>
+      expect(screen.getByTestId('at').textContent).toBe('/login?returnUrl=%2Fsettings%3Ftab%3Da')
+    )
+  })
+
   it('logout keeps a returnUrl beside signedOut', async () => {
     stubFetch({ 'POST /auth/logout': () => new Response(null, { status: 204 }) })
     renderWithProviders(<LogoutProbe returnUrl="/invite/abc" />, { session: makeSession() })
@@ -79,6 +144,28 @@ describe('useAuth', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith(endSessionUrl))
     expect(screen.getByTestId('path')).toHaveTextContent('/settings')
+  })
+
+  it('comes back from the issuer to the page logout was asked to return to, once', async () => {
+    stubFetch({ 'POST /auth/logout': { endSessionUrl: 'https://idp.test/logout' } })
+    const first = renderWithProviders(<LogoutProbe returnUrl="/invite/abc" />, {
+      session: makeSession(),
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith('https://idp.test/logout'))
+    first.unmount()
+
+    const back = renderWithProviders(<Probe />, { session: null, route: '/login?signedOut=1' })
+    await waitFor(() =>
+      expect(screen.getByTestId('path')).toHaveTextContent(
+        '/login?returnUrl=%2Finvite%2Fabc&signedOut=1'
+      )
+    )
+    back.unmount()
+    renderWithProviders(<Probe />, { session: null, route: '/login?signedOut=1' })
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'))
+    expect(screen.getByTestId('path')).toHaveTextContent(/signedOut=1$/)
+    expect(screen.getByTestId('path')).not.toHaveTextContent('returnUrl')
   })
 
   it('is loading, then unauthenticated on 401', async () => {

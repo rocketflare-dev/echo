@@ -1,9 +1,9 @@
 Echo
 Copyright (c) 2026 Clifton Cunningham
 
-Echo is built on Rocketflare 1.17.1
+Echo is built on Rocketflare 1.18.0
 (https://github.com/rocketflare-dev/rocketflare, commit
-017de1ae656315fc99626a0e3435358f2817ea61). Echo itself is licensed under the
+a2f64828d4e6bf974308a59ea6784353c58db64a). Echo itself is licensed under the
 Elastic License 2.0 (see LICENSE). Portions derived from Rocketflare, the
 packages/kit-* folders among them, remain subject to Rocketflare's MIT licence,
 reproduced in LICENSES/kit-MIT.txt.

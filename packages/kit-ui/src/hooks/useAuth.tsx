@@ -20,11 +20,20 @@ import type {
 } from '@rocketflare/kit-contracts/identity/auth'
 import {
   getSessionRoute,
+  logoutEverywhereRoute,
   logoutRoute,
   selectTenantRoute,
 } from '@rocketflare/kit-contracts/routes/session'
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react'
 import { ApiError, setUnauthorizedHandler } from '../api/api-client'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
@@ -63,6 +72,16 @@ export interface AuthContextValue {
   selectTenant: (tenantId: string) => Promise<SessionResponse>
   /** `POST /auth/logout`; drops the cache and lands on /login (optionally with a returnUrl) */
   logout: (returnUrl?: string) => Promise<void>
+  /**
+   * `POST /auth/logout/everywhere`: ends every session of theirs, then leaves as `logout` does.
+   * Rejects, still signed in, when the server did not do it: a lost phone may still be signed in.
+   */
+  logoutEverywhere: () => Promise<void>
+  /**
+   * The login page for a guarded page nobody is signed in to: it comes back to `path`, unless that is
+   * the page they have just signed out from, which goes where `logout` was already going.
+   */
+  loginFor: (path: string) => string
   /** Refetch the session (after accepting an invite, changing profile…) */
   refresh: () => Promise<void>
   /** Replace the cached session with one a mutation returned (invite accept, select-tenant) */
@@ -77,6 +96,29 @@ const AuthContext = createContext<AuthContextValue | null>(null)
  */
 function signedOutUrl(login: string): string {
   return `${login}${login.includes('?') ? '&' : '?'}signedOut=1`
+}
+
+const RETURN_AFTER_ISSUER = 'kit:return-after-sign-out'
+
+/**
+ * The issuer returns a signed-out browser to the one address registered with it, `/login`, so the
+ * page to come back to waits in this tab. Storage may be refused; the person then lands on `/login`.
+ */
+function keepReturn(returnUrl: string | undefined): void {
+  try {
+    if (returnUrl) sessionStorage.setItem(RETURN_AFTER_ISSUER, returnUrl)
+    else sessionStorage.removeItem(RETURN_AFTER_ISSUER)
+  } catch {}
+}
+
+function takeReturn(): string | null {
+  try {
+    const kept = sessionStorage.getItem(RETURN_AFTER_ISSUER)
+    sessionStorage.removeItem(RETURN_AFTER_ISSUER)
+    return kept
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -139,8 +181,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const sessionQuery = useQuery(sessionQueryOptions())
 
+  // The guard under the page sees the session go before the login page has loaded, and redirects too.
+  const left = useRef<{ from: string; to: string } | null>(null)
+  const loginFor = useCallback(
+    (path: string) => (left.current?.from === path ? left.current.to : loginUrl(path)),
+    []
+  )
+
   const applySession = useCallback(
-    (session: SessionResponse) => replaceSession(queryClient, session),
+    (session: SessionResponse) => {
+      left.current = null
+      replaceSession(queryClient, session)
+    },
     [queryClient]
   )
 
@@ -156,6 +208,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null)
   }, [queryClient])
 
+  // Back from the issuer's sign-out: `/login`, without the page `logout` was asked to return to.
+  useEffect(() => {
+    if (currentPath() !== signedOutUrl('/login')) return
+    const kept = takeReturn()
+    if (kept) navigateTo(signedOutUrl(loginUrl(kept)), { replace: true })
+  }, [])
+
   const selectTenant = useCallback(
     async (tenantId: string) => {
       const session = await callRoute(selectTenantRoute, { body: { tenantId } })
@@ -163,6 +222,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return session
     },
     [applySession]
+  )
+
+  /** Signed out: forget everything, then the login page, by way of the issuer when it has one. */
+  const leave = useCallback(
+    (endSessionUrl: string | null, returnUrl?: string) => {
+      const to = signedOutUrl(returnUrl ? loginUrl(returnUrl) : '/login')
+      left.current = { from: currentPath(), to }
+      replaceSession(queryClient, null)
+      if (endSessionUrl) {
+        keepReturn(returnUrl)
+        hardNavigate(endSessionUrl)
+      } else navigateTo(to, { replace: true })
+    },
+    [queryClient]
   )
 
   const logout = useCallback(
@@ -177,13 +250,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         )
         endSessionUrl = res?.endSessionUrl ?? null
       } finally {
-        replaceSession(queryClient, null)
-        if (endSessionUrl) hardNavigate(endSessionUrl)
-        else navigateTo(signedOutUrl(returnUrl ? loginUrl(returnUrl) : '/login'), { replace: true })
+        leave(endSessionUrl, returnUrl)
       }
     },
-    [queryClient]
+    [leave]
   )
+
+  const logoutEverywhere = useCallback(async () => {
+    const res = await callRoute<typeof logoutEverywhereRoute, LogoutResponse | undefined>(
+      logoutEverywhereRoute,
+      {}
+    )
+    leave(res?.endSessionUrl ?? null)
+  }, [leave])
 
   const refresh = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.auth.session })
@@ -206,10 +285,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error: queryError ?? null,
       selectTenant,
       logout,
+      logoutEverywhere,
+      loginFor,
       refresh,
       applySession,
     }
-  }, [data, queryError, isPending, selectTenant, logout, refresh, applySession])
+  }, [
+    data,
+    queryError,
+    isPending,
+    selectTenant,
+    logout,
+    logoutEverywhere,
+    loginFor,
+    refresh,
+    applySession,
+  ])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
