@@ -18,6 +18,9 @@
  *   (`INLINE_MIME_TYPES`) are `inline`, everything else an `attachment`, so a stored `text/html` or
  *   SVG can never execute; only a proven framable type (`isEmbeddableMimeType`, a PDF) asks for the
  *   relaxed framing headers (`embeddable`).
+ * - **The browser asks every time** (`private, no-cache`, with an `ETag` a 304 answers): access to a
+ *   file can end (its record, its unit, the membership), and a copy kept without asking would still
+ *   open. An avatar is kept for an hour: the whole organisation sees it, on every page.
  * - Delete: a file with an owner is 409 with the owner's code (`owned_by_document`: delete the
  *   document instead); else its uploader or `delete File` (403).
  *
@@ -117,27 +120,29 @@ function ownerOf(
   return found.owner ?? null
 }
 
-/** `attachment`, naming the file; a name outside printable ASCII also goes as `filename*`. */
-function attachmentOf(filename: string): string {
-  if (/^[ -~]*$/.test(filename)) return `attachment; filename="${filename.replace(/"/g, '')}"`
-  const ascii = filename.replace(/[^ -~]/g, '_').replace(/["\\]/g, '')
-  const utf8 = new TextDecoder().decode(new TextEncoder().encode(filename))
-  const encoded = encodeURIComponent(utf8).replace(
+/**
+ * `attachment`, naming the file. A header holds ASCII only, so another name also goes as `filename*`
+ * (RFC 5987), which a browser prefers.
+ */
+function attachmentNamed(filename: string): string {
+  const ascii = filename.replace(/[^ -~]/g, '_')
+  const named = `attachment; filename="${ascii.replace(/["\\]/g, '')}"`
+  if (ascii === filename) return named
+  // A lone surrogate, which `encodeURIComponent` throws on, becomes U+FFFD.
+  const wellFormed = new TextDecoder().decode(new TextEncoder().encode(filename))
+  const encoded = encodeURIComponent(wellFormed).replace(
     /['()*]/g,
     c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
   )
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`
+  return `${named}; filename*=UTF-8''${encoded}`
 }
 
 /** The headers a stored object is served with — the inline/attachment rule lives here. */
 function fileResponseHeaders(
-  row: Pick<FileRow, 'contentType' | 'filename'>,
-  object: { etag: string; size: number },
-  revalidate: boolean
+  row: Pick<FileRow, 'contentType' | 'filename' | 'scope'>,
+  object: { etag: string; size: number }
 ): Pick<FileDownload, 'cacheHeaders' | 'headers'> {
-  // A file of a unit's record stops being readable the moment the record says so, so the browser
-  // asks every time: the check runs before the 304.
-  const cacheControl = revalidate ? 'private, no-cache' : 'private, max-age=3600'
+  const cacheControl = row.scope === 'avatars' ? 'private, max-age=3600' : 'private, no-cache'
   const cacheHeaders = { 'Cache-Control': cacheControl, ETag: object.etag }
   return {
     cacheHeaders,
@@ -150,7 +155,7 @@ function fileResponseHeaders(
       // own viewer, which does not run the file's script in this document's context.
       'Content-Disposition': isInlineMimeType(row.contentType)
         ? 'inline'
-        : attachmentOf(row.filename),
+        : attachmentNamed(row.filename),
     },
   }
 }
@@ -188,8 +193,7 @@ export async function openFile(
     body: object.body,
     etag: object.etag,
     embeddable: isEmbeddableMimeType(row.contentType),
-    // A unit target's scope is `<unitId>.<name>`; the kit's own have no dot.
-    ...fileResponseHeaders(row, object, Boolean(owner) && row.scope.includes('.')),
+    ...fileResponseHeaders(row, object),
   }
 }
 

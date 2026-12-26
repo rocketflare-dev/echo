@@ -12,17 +12,22 @@
  * organisation, and every error is a plain sentence.
  */
 import { McpServer, type ScopeChallengeHandler } from '@modelcontextprotocol/server'
+import { recordMcpToolCall } from '@rocketflare/kit-agents/governance/audit'
+import { unitOfTool } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { mcpToolProfile } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import { mcpToolProfile, mcpWithoutApproval } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import { ReadOnlyConnectionError } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
 import {
   capUntrusted,
   untrustedNotice as sourceNotice,
 } from '@rocketflare/kit-ai/tool-loop/internal/untrusted'
 import type { McpCallOutcome, McpPromptDef } from '@rocketflare/kit-contracts/mcp'
+import { pgErrorCode } from '@rocketflare/kit-core/db/client'
+import { READ_ONLY_VIOLATION } from '@rocketflare/kit-core/db/internal/read-only'
 import { isApiError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
-import type { RateLimiter } from '@rocketflare/kit-core/platform/types'
+import type { RateLimitDecision, RateLimiter } from '@rocketflare/kit-core/platform/types'
 import type { PinoLogger } from 'hono-pino'
 import { z } from 'zod'
 import type { McpConfig } from './config'
@@ -35,7 +40,8 @@ export { MCP_GET_DOCUMENT_MAX_CHARS, MCP_RESULT_MAX_CHARS, MCP_TOOL_LIST_TTL_MS 
 
 export interface McpServerContext {
   caller: McpCaller
-  cfg: McpConfig
+  /** With kit-agents' own key, for the audit record of a call. */
+  cfg: McpConfig & { AGENT_AUDIT_FULL_ARGS?: boolean }
   db: McpDatabase
   /** `platform.rateLimiter`; `null` (no limiter bound) = no caps. */
   rateLimiter: RateLimiter | null
@@ -129,18 +135,38 @@ function logCall(
  * The per-connection, then per-person, then per-organisation cap; `null` when the call may go
  * ahead. The person's bucket sits between the two, so one member holding several connections
  * cannot spend the whole organisation's minute.
+ *
+ * **Open on a store that fails**, unlike the sign-in limits, whose failure refuses: Cloudflare KV
+ * takes about one write a second per key, so parallel calls on one connection make the write throw,
+ * and every one would fail unrun. The caller is already signed in, and the cost caps hold without
+ * this. The bucket that threw is skipped, with one warning a call that never holds its key.
  */
 async function rateLimited(ctx: McpServerContext): Promise<CallResult | null> {
   const limiter = ctx.rateLimiter
   if (!limiter) return null
   const { caller, cfg } = ctx
   const { tenantId, user } = caller.auth
-  for (const [key, max] of [
-    [`rl:mcp:grant:${caller.grant.id}`, cfg.MCP_CALLS_PER_GRANT_PER_MINUTE],
-    [`rl:mcp:user:${tenantId}:${user.id}`, cfg.MCP_CALLS_PER_USER_PER_MINUTE],
-    [`rl:mcp:tenant:${tenantId}`, cfg.MCP_CALLS_PER_TENANT_PER_MINUTE],
+  let warned = false
+  for (const [kind, key, max] of [
+    ['connection', `rl:mcp:grant:${caller.grant.id}`, cfg.MCP_CALLS_PER_GRANT_PER_MINUTE],
+    ['person', `rl:mcp:user:${tenantId}:${user.id}`, cfg.MCP_CALLS_PER_USER_PER_MINUTE],
+    ['organisation', `rl:mcp:tenant:${tenantId}`, cfg.MCP_CALLS_PER_TENANT_PER_MINUTE],
   ] as const) {
-    const decision = await limiter.check(key, { max, windowSeconds: 60 })
+    let decision: RateLimitDecision
+    try {
+      decision = await limiter.check(key, { max, windowSeconds: 60 })
+    } catch (err) {
+      if (!warned) {
+        warned = true
+        // The store's own message may name the key, whole or encoded.
+        const reason = [caller.grant.id, user.id, tenantId].reduce(
+          (text, id) => text.replaceAll(id, '…'),
+          err instanceof Error ? err.message : 'unknown'
+        )
+        ctx.logger.warn({ limit: kind, reason }, 'MCP call limit unavailable: the call goes ahead')
+      }
+      continue
+    }
     if (!decision.allowed) {
       return errorResult('rate_limited', 'Too many calls in the last minute.', {
         retryAfterSeconds: decision.retryAfterSeconds,
@@ -149,6 +175,35 @@ async function rateLimited(ctx: McpServerContext): Promise<CallResult | null> {
     }
   }
   return null
+}
+
+/**
+ * The handler, told the call is a connected app's. One offered without the approval it asks for
+ * elsewhere is written to the audit record first, and does not run if that fails.
+ */
+async function runTool(ctx: McpServerContext, tool: Tool, input: unknown): Promise<string> {
+  const { auth, grant } = ctx.caller
+  const call = { surface: 'mcp', thread: `mcp:${grant.id}` } as const
+  const run = async () => (await tool.handler?.(input, call)) ?? ''
+  const withoutApproval = mcpWithoutApproval(tool)
+  if (!withoutApproval) return run()
+  return recordMcpToolCall(
+    ctx.db as never,
+    {
+      tenantId: auth.tenantId,
+      tool,
+      input,
+      actorUserId: auth.user.id,
+      actor: auth.actor,
+      domain: unitOfTool(tool),
+      fullArgs: ctx.cfg.AGENT_AUDIT_FULL_ARGS === true,
+      grantId: grant.id,
+      clientId: grant.clientId,
+      withoutApproval,
+      failed: text => typeof parseObject(text)?.error === 'string',
+    },
+    run
+  )
 }
 
 /** Run one call: limits → handler → notice + cap (+ structured content) → log + span. */
@@ -183,14 +238,14 @@ export async function runMcpToolCall(
 
   let raw: string
   try {
-    // Inside the try: a limiter that cannot be read fails the call closed — the tool does not
-    // run — as every other limiter in the app does, but as a tool error, logged, never a throw.
     const limited = await rateLimited(ctx)
     if (limited) return finish(limited, 'rate_limited', 'rate_limited')
     if (!tool.handler)
       return finish(errorResult('unknown_tool', 'No such tool.'), 'error', 'unknown_tool')
-    raw = await tool.handler(input)
-  } catch (err) {
+    raw = await runTool(ctx, tool, input)
+  } catch (thrown) {
+    // Postgres refused a write a read-only connection's tool made as the person.
+    const err = pgErrorCode(thrown) === READ_ONLY_VIOLATION ? new ReadOnlyConnectionError() : thrown
     if (isApiError(err)) {
       const code = err.code ?? 'tool_failed'
       return finish(

@@ -11,8 +11,9 @@ This document is the kit's, and `kit:upgrade` replaces it. An app records its ow
 Every row of domain data belongs to a tenant, and the schema is the same for one tenant or many. `TENANCY_MODE` is
 `multi` (a person joins many organisations) or `single` (moving to `multi` needs no migration); `SIGNUP_MODE` is
 `invite_only`, `approval` or `open`. Under `single` and `open`, an account with no membership joins at sign-in unless
-it left or was removed (`tenant_departures`). Roles are `owner | admin | member`,
-`support` for a visiting global admin, and any the app declares; a role may be confined to named API prefixes. Groups
+it left or was removed (`tenant_departures`, which outlives the kit's own deletion of an external person's account). Roles are `owner | admin | member`,
+`support` for a visiting global admin, and any the app declares; a role may be confined to named API prefixes, or
+`external`, for an outside person who reaches nothing on the app's own host and whom only owners and admins see. A role the app no longer declares is treated the same way. Groups
 restrict reads of documents and other restrictable rows, and grant `member` or `admin` inside one unit. An admin opens
 a unit to chosen groups or turns it off for the organisation (Settings → Domains). `/admin` is the only cross-tenant
 surface. A suspended organisation is closed and runs nothing; a deleted one cascades, then its files are purged.
@@ -33,8 +34,12 @@ surface. A suspended organisation is closed and runs nothing; a deleted one casc
 - **Invocation cache**: a long invocation (a Workflow step, a chat stream) sees another's suspension, switch or flag
   change only at its next step or turn. A unit's key is not checked against the kit's
 - **Roles**: conditions exist on runs, documents and files only, and "only their own documents" cannot be expressed
-  for reads; a plugin cannot offer a role; built-in labels are fixed; there are no per-tenant roles; a published
-  plugin that compares built-in names ignores an added role
+  for reads; built-in labels are fixed; there are no per-tenant roles; a published plugin that compares built-in names
+  ignores an added role; a role without `read Document` still reads documents through the knowledge tools
+- **External roles**: a person is registered or invited into one by the plugin that offers it (`identityFor(c, id)`,
+  "Identity and SSO" in `.claude/skills/rf-plugin/reference.md`) and signs in only on a public site that declares
+  `visitors`; inviting an address as staff tells a role that may not see them that it is a member; the screen they
+  get after signing in on the app's host does not say why it is empty
 - **Units**: login methods, `ssoPolicy` and tenant hooks are not gated by the switch, because they run before an
   organisation is known; a public site may serve a cached page for about a minute after it is turned off; an
   organisation that never chose an access mode follows the unit's declared default when the code changes it
@@ -54,7 +59,9 @@ surface. A suspended organisation is closed and runs nothing; a deleted one casc
 Sessions are rows in a `__Host-` cookie, 30 days sliding. Sign-in is by magic link (needs no credentials), Google,
 Microsoft, any one OIDC issuer (which may also manage organisations and roles), or a plugin's own method (SAML, a
 per-tenant connection); a plugin may require SSO per email domain. API keys are Bearer tokens that act as their
-creator in one organisation, scoped `read` or `write`. The CLI signs in through a loopback handoff. Every security
+creator in one organisation, scoped `read` or `write`. The CLI signs in through a loopback handoff. A
+phone or desktop app a unit declares (`nativeSignIn`) signs in through the system browser, `/auth/native`, and gets an
+ordinary session no better than the browser's. Every security
 decision is in kit-core's `identity/`, so an app may rewrite a login route and keep the checks.
 
 **Read**
@@ -65,10 +72,15 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 - The flows themselves: kit-core's `identity/`, each in its file's header
 
 **Known gaps**
-- **Sessions and limits**: no session management beyond "log out everywhere". Past five sign-in mails to one mailbox
+- **Sessions and limits**: nobody can list a person's sessions or end one of them elsewhere: they sign out of this one, or
+  of all (Your account, "Sign out everywhere"). Past five sign-in mails to one mailbox
   in 15 minutes the route still answers 202 and sends nothing. The login rate limit and the operation locks sit on KV,
   so two simultaneous callers can both pass: a guard against a double click, not a mutex. A global admin who enters a
   suspended organisation is refused `/api/admin/*` until they switch
+- **Native apps**: an app's session ends from the app, at its bound, or with all the person's others; signing the
+  browser out leaves the app signed in; somebody under an SSO rule whose browser session is older than the upgrade signs
+  in once more; `AUTH_OIDC_ONLY` turned on later does not end a browser session from another method, nor stop it being
+  handed to an app, which gets no more than the browser had
 - **Providers**: no token refresh; a personal Microsoft account signs in only once linked from account settings; one
   OIDC issuer per deployment; the `groups` claim is read and not mapped; no back-channel logout; no `private_key_jwt`
 - **IdP-managed**: without `IDENTITY_WEBHOOK_SECRET` a removal waits for the next sign-in or the session's end; the
@@ -76,6 +88,12 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
   joined by hand
 - **Plugin sign-in**: the kit trusts the plugin for the subject, the email and the organisation, and nothing checks
   that the id given to `identityFor` is the caller's own. `deprovision` blocks the person only in `single` mode
+- **External people**: a public site signs in by emailed link only; the last link asked for does not end the earlier
+  ones; somebody mailed another person's link who presses Continue is signed in as that person; an external person who invites is not told that the invitation cannot work, and nor are staff when the reason is an
+  account elsewhere; what a form asked for reaches the plugin only when the link is opened in the same browser;
+  `kit.member.joined` and `kit.member.left` are sent for external people only; an account that owns a stored file is
+  never deleted, and with `OAUTH_ENCRYPTION_KEY` replaced outright an organisation that deleted one admits nobody by
+  registration
 - **SSO required**: sessions that already exist are not ended, API keys are untouched, and linking a provider to a
   signed-in account is not checked
 
@@ -84,7 +102,7 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 One Hono app (`apps/web/src/api/index.ts`) in one Worker (`src/worker.ts`). Auth is per mount; an unanswered path
 under an API prefix is a JSON 404, never `index.html`. The content security policy is strict, with no inline script; the
 SPA shell, answered before the Worker, carries the same headers from `apps/web/src/ui/public/_headers`. A body is
-capped at 1 MB.
+capped at 1 MB. An answer under an API prefix is `Cache-Control: no-store` unless its handler sets one.
 
 **Read**
 - Mounts, routes, streaming, services: `.claude/rules/kit/api.md`; the middleware order,
@@ -114,7 +132,7 @@ many organisations. Each checkout has its own development and test database.
 - Local databases: `SETUP.md` 1.4 and 1.8
 
 **Known gaps**
-- RLS does not stop SQL injection, and it adds a few milliseconds to a query: about 2 on Neon and 7 through Hyperdrive (`docs/RLS.md`)
+- RLS does not stop SQL injection, and it adds a few milliseconds to a query: about 2 on Neon and 3 through Hyperdrive (`docs/RLS.md`)
 - No read replicas and no read cache: every query reaches Postgres
 - The driver guard catches only the divergences it knows: a new kind shows in production, or in a run of the whole
   suite under `neon`
@@ -128,18 +146,22 @@ many organisations. Each checkout has its own development and test database.
 A route never runs long work: under 30 seconds is a job on the one queue, several steps an agent run on the Workflow,
 and cron only dispatches, hourly at most by default. Every job runs as an actor: the person who enqueued it, checked
 again when it runs, or a unit's system actor. Realtime is one `NotificationsHub` Durable Object per tenant: the
-database is the truth and the WebSocket a nudge. Kit code reaches the runtime through `Platform`, never a binding.
+database is the truth and the WebSocket a nudge. An in-app notification is a row, a nudge and, for the units that
+subscribe, the event `kit.notification.created`. Kit code reaches the runtime through `Platform`, never a binding.
 
 **Read**
 - Choosing job, run or cron, enqueueing, the actor: `.claude/rules/kit/api.md`, "Background work"
 - A unit's jobs, events, cron tasks and the handler contract: `.claude/rules/kit/plugin-server.md`, "Agents, events
   and jobs"
+- The kit's own events, and notifying from a unit: `.claude/skills/rf-plugin/reference.md`, "Events and agent
+  triggers"
 - The consumer, the actor stamp, the dead-letter queue: `packages/kit-core/src/jobs/README.md`
 - Queues, Workflows, the relay, and what each `Platform` member does without its binding:
   `.claude/rules/kit/cloudflare.md`
 - Nudges in the UI: `.claude/rules/kit/ui.md`, "Realtime and streams"
 
-**Known gaps:** nothing reads, replays or alerts on the dead-letter queue; an `/api/admin` change nudges nobody, but
+**Known gaps:** nothing reads, replays or alerts on the dead-letter queue; `kit.notification.created` is best effort,
+so one lost to a failed queue is logged and not sent again; an `/api/admin` change nudges nobody, but
 for a flag override and a withdrawn invitation; a job refused for lost access is only logged when it names no tenant;
 an inbound email runs where Cloudflare starts it, and a relayed cron tick has a request's CPU limit; residency pins
 storage, never processing, and a plugin's own Durable Object is not placed by it; an inbound email handler is typed
@@ -149,8 +171,8 @@ against Cloudflare's message.
 
 Email goes through the sender `EMAIL_SENDER` names, by an outbox row and a job; unconfigured, it is logged. Files live
 in R2 under `tenants/<tenantId>/…`, named to a browser only by their `files` row, and downloads stream through the
-Worker under the tenant and visibility checks; a file of a unit's upload target also behind that unit's access mode
-and kill switch. An upload is three steps (prepare, a signed `PUT`, confirm) through an
+Worker under the tenant and visibility checks, which run on every open (only an avatar is cached); a file of a unit's
+upload target also behind that unit's access mode and kill switch. An upload is three steps (prepare, a signed `PUT`, confirm) through an
 upload target, never a route body. Only allowlisted types render inline.
 
 **Read**
@@ -198,9 +220,14 @@ tables rebuilt by cron. The kit owns `activity_events` only.
 `kit-ai` holds models, chat, knowledge and prompts; `kit-agents` holds agent runs, budgets and the audit record.
 `kit:ai`, `kit:chat` and `kit:knowledge` are separate units an app may leave out. One resolver picks every model: the
 prompt's, the organisation's, the platform key's, Workers AI, else 503. Chat streams AG-UI and calls tools, for at
-most six turns; a tool that asks first shows the person a card with every field the call runs with (its input as the
-tool's schema parsed it) and Approve and Cancel, and runs only on Approve, re-checked then (`chat_tool_approvals`); once answered, the card says what happened and the assistant goes on by itself,
-once, with no message of the person's. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
+most six turns (then it offers to continue); a tool that asks first shows the person a card with every field the call runs with (its input as the
+tool's schema parsed it), or the tool's own `approvalCard`, worked out on the server and again on Approve, and Approve and Cancel, and runs only on Approve, re-checked then (`chat_tool_approvals`); once answered, the card says what happened and the assistant goes on by itself,
+once, with no message of the person's. A page can carry a chat about what it shows: a unit registers a "Chat context"
+(`chatContexts`: what the record is, read as the person before every message; which tools; how many turns, up to 20)
+and the page renders `ChatPanel`. Its threads are the person's own, one per record until they start another, listed in
+the Chat page under the record's kind with the same tools there. A person who may no longer open the record can send
+nothing more, and still reads there what they were told while they could: a decision, since it is their own
+conversation, as an email would be. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
 "Autonomy tier" of a set is computed (the unit inventory, Settings → Domains, lists it), and "The trifecta" (a tool
 that reads content beside one that can send it out) is refused everywhere. An agent run is a row, then a durable
 Workflow instance that can ask a person, decide, spawn children and be replayed; a run whose requester was removed or
@@ -214,6 +241,7 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
 - Writing an agent, "Per-call model options", "Budgets", asking a person, decisions, children, versions:
   `.claude/rules/kit/agents.md`; the app's agent list, `apps/web/src/api/services/agents/KIT.md`
 - Writing a tool, "The trifecta", "Autonomy tier", "An organisation may tighten a tier": `.claude/rules/kit/tools.md`
+- A chat on a page: `.claude/rules/kit/tools.md`, "A chat on a page"
 - Planning a slice with AI in it: `.claude/skills/rf-how-do-i/ai-traps.md`
 - Changing the engines: `packages/kit-ai/README.md` and `packages/kit-agents/README.md`, which name their area guides.
   "Knowledge facts": `packages/kit-ai/src/knowledge/facts/README.md`
@@ -225,11 +253,12 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
 **Known gaps**
 - **Models**: what each model accepts is parsed from its id and kept by hand; Haiku 5.5's price above 100k tokens is
   not modelled; a decision on TypeSafe is unpriced
-- **Chat**: no images and no frontend tools; the history
+- **Chat**: no images and no frontend tools; a chat on a page has no model of its own and external people have none; Stop
+  is seen between model calls and text, so a tool already running ends first; the history
   budget counts characters; a reloaded thread's past tool calls are not relabelled; no prompt versioning
 - **Governance**: an agent's own tools are invisible to the gate and the inventory, so only the run refuses them; an
-  agent limit does not reach chat or MCP; chat's tool calls are not in the audit record (an approved one and an
-  integration's are), nor a handler an agent calls
+  agent limit does not reach chat or MCP; chat's and MCP's tool calls are not in the audit record (an approved one, an
+  integration's, and one MCP runs without its approval are), nor a handler an agent calls
   directly; the record is append-only by convention, not tamper-evident
 - **Budgets** are counted, not locked: a burst can overshoot the run cap, and a run overshoots by the calls in flight.
   An override reaches only runs that start after it, and a day is a UTC day
@@ -391,7 +420,9 @@ MCP prompts, upload targets, events, agents, sign-in, inbound email, hooks, cron
 - **Events**: code outside a unit can neither declare nor subscribe; an emit is not in the caller's transaction; no
   order between events; no log page, and no replay after `EVENTS_RETENTION_DAYS`
 - **Public surfaces**: the rate limit is approximate and keyed on the IP; under `TENANCY_MODE=multi` a public site
-  finds its owner by slug, which can be renamed and reused
+  whose hosts var names no tenant id finds its owner by slug, which can be renamed and reused (deprecated), and has
+  no visitors; a page that sends an anonymous visitor away is rendered twice for a signed-in one; a tenant
+  cannot add a host of its own; a suspended or deleted tenant's cached page may be served for about a minute more
 - **`streamChat`** stores no turn, takes no feedback, and has no daily cap but the unit's; `openChat` (a unit's own
   model loop) stops at a cap only before its next call
 - **UI**: `sections` and `chatCards` have no `load` form, so one slow chunk holds its neighbours; header items get no
@@ -469,7 +500,10 @@ open to the person adds its prompts (slash commands, `mcpPrompts`) and a line to
 - A call refused before the handler (bad arguments, an unknown tool) is not logged
 - ChatGPT cannot connect to a local dev server
 - A public host name pointing at a private address is stopped by the platform, not the document fetch
-- No resources, approval tools or agents
+- No resources or agents. The kit cannot ask for an approval here: a tool that needs one is offered only if its
+  author says why it may run without (`mcp.withoutApproval`), and then asking is up to the connected app
+- A read-only connection holds what a tool does through `ctx.asPerson()`. A tool that writes through its own `ctx.db`
+  or `ctx.env`, calls out with `fetch`, or ends the transaction in raw SQL is held only by what it declares
 
 An integration's tools (§17) are in that list too.
 

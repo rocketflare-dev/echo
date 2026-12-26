@@ -1,37 +1,10 @@
 import { ArrowDownTrayIcon, DocumentIcon, PaperClipIcon } from '@heroicons/react/24/outline'
 import { formatBytes, Modal } from '@rocketflare/kit-sdk/ui-kit'
 import { fileUrl, isShownImage, type MessageFile, shownUrl } from '@rocketflare/shared/files/index'
+import { arranged, imageBox, stripBox, typeName } from '@rocketflare/shared/files/show'
 import { useRef, useState } from 'react'
 
-const MAX_WIDTH = 360
-const MAX_HEIGHT = 256
-
-/** The room an image takes, known before it loads. */
-export function imageBox({ width, height }: Pick<MessageFile, 'width' | 'height'>) {
-  if (!width || !height) return { width: 256, height: 192 }
-  const scale = Math.min(1, MAX_WIDTH / width, MAX_HEIGHT / height)
-  return {
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
-  }
-}
-
-/** Pictures side by side share a height; a very wide or tall one is cut to fit the row. */
-const STRIP_HEIGHT = 176
-export function stripBox({ width, height }: Pick<MessageFile, 'width' | 'height'>) {
-  const ratio = width && height ? width / height : 4 / 3
-  return {
-    width: Math.round(STRIP_HEIGHT * Math.min(2, Math.max(0.6, ratio))),
-    height: STRIP_HEIGHT,
-  }
-}
-
-const typeName = ({ name, contentType }: MessageFile) => {
-  const extension = /\.([a-z0-9]{1,8})$/i.exec(name)?.[1]
-  if (extension) return extension.toUpperCase()
-  // What the server records for anything it will only hand over as a download says nothing.
-  return contentType === 'application/octet-stream' ? 'File' : contentType || 'File'
-}
+export { imageBox, stripBox }
 
 function Image({ file, strip = false }: { file: MessageFile; strip?: boolean }) {
   const [gone, setGone] = useState(false)
@@ -133,14 +106,12 @@ function Row({ file }: { file: MessageFile }) {
 /** A message's files, in the order they were attached: several pictures in one row, then the rest. */
 export function MessageFiles({ files }: { files: MessageFile[] }) {
   if (files.length === 0) return null
-  const pictures = files.filter(isShownImage)
-  const strip = pictures.length > 1
-  const listed = strip ? files.filter(file => !pictures.includes(file)) : files
+  const { strip, listed } = arranged(files)
   return (
     <div className="flex flex-col items-start gap-1 py-1 pl-9">
-      {strip && (
+      {strip.length > 0 && (
         <ul aria-label="Pictures" className="flex max-w-full gap-2 overflow-x-auto pb-1">
-          {pictures.map(file => (
+          {strip.map(file => (
             <li key={file.id} className="flex shrink-0">
               <Image file={file} strip />
             </li>

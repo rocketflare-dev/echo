@@ -1,0 +1,50 @@
+/** What is under the messages: the box, or why there is none. The same for a conversation and for a thread. */
+import type { Channel } from '@rocketflare/shared/channels/index'
+import type { Named } from '@rocketflare/shared/mentions/draft'
+import type { Message } from '@rocketflare/shared/messages/index'
+import type { SendingFile } from '../files/sending'
+import { Composer } from './Composer'
+import { EditBox } from './EditBox'
+import { JoinBar } from './JoinBar'
+import { OutsiderNotice } from './OutsiderNotice'
+import { TypingLine } from './TypingLine'
+
+export function Writing({
+  channel,
+  rootId,
+  messages,
+  editing,
+  onSend,
+  onSave,
+  onEdited,
+}: {
+  channel: Channel
+  rootId: string | null
+  messages: readonly Message[]
+  /** The message being changed. */
+  editing: Message | null
+  onSend: (body: string, mentions: Named[], files: SendingFile[]) => Promise<void> | null
+  onSave: (id: string, body: string) => Promise<unknown>
+  onEdited: () => void
+}) {
+  if (!channel.isMember) return <JoinBar channel={channel} />
+  return (
+    <>
+      <OutsiderNotice channel={channel} rootId={rootId} />
+      {channel.withEcho ? null : (
+        <TypingLine place={{ channelId: channel.id, rootId }} messages={messages} />
+      )}
+      {editing ? (
+        <EditBox
+          key={editing.id}
+          channel={channel}
+          message={editing}
+          onSave={onSave}
+          onDone={onEdited}
+        />
+      ) : (
+        <Composer channel={channel} rootId={rootId} onSend={onSend} />
+      )}
+    </>
+  )
+}

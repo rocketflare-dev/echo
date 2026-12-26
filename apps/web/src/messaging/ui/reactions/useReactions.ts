@@ -1,29 +1,12 @@
 import { api } from '@rocketflare/kit-sdk/ui-kit'
 import { messageSchema } from '@rocketflare/shared/messages/index'
-import { type Reaction, reactionPeopleResponseSchema } from '@rocketflare/shared/reactions/index'
+import { reactionPeopleResponseSchema } from '@rocketflare/shared/reactions/index'
+import { withReaction } from '@rocketflare/shared/reactions/show'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { patchMessage } from '../messages/cache'
 import { channelUrl } from '../messages/hooks/useMessages'
 import { messageKeys } from '../query-keys'
-
-/** The reactions with the caller's `emoji` on or off. Already so: the same list. */
-export function withReaction(
-  reactions: Reaction[],
-  emoji: string,
-  on: boolean,
-  myName: string
-): Reaction[] {
-  const held = reactions.find(one => one.emoji === emoji)
-  if ((held?.mine ?? false) === on) return reactions
-  if (!held) return [...reactions, { emoji, count: 1, mine: true, names: [myName] }]
-  const count = held.count + (on ? 1 : -1)
-  if (count <= 0) return reactions.filter(one => one !== held)
-  const names = on
-    ? [...held.names, myName].slice(0, 10)
-    : held.names.filter(name => name !== myName)
-  return reactions.map(one => (one === held ? { emoji, count, mine: on, names } : one))
-}
 
 /** Shown at once, and put back if the server refuses (which the API client says out loud). */
 export function useSetReaction(channelId: string, myName: string) {

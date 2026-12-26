@@ -1,12 +1,55 @@
 /**
- * The sign-in panel's drawing (`brand.LoginArt`, `./index.ts`): the rocket from `./BrandMark`
- * redrawn as tonal linework, large, climbing out of the panel's top edge with its launch cloud
- * cropped off the bottom. Every colour comes from the panel's tokens (the `.login-art*` rules at the
- * end of `ui/index.css`: the rail tones for the lines and the body, `--flare` for the flame), so a
- * new palette recolours it. The app's own file: replace it with your own imagery (and those rules
- * with it), or set `LOGIN_PANEL_ART` in `[vars]`: `"type"` for a type-only panel, `"none"` for no
- * panel at all (the form alone, centred).
+ * The sign-in panel's drawing (`brand.LoginArt`, `./index.ts`): the mark from `./BrandMark` drawn large
+ * enough for its waves to run off both sides, with a conversation rising from the dot. Each message has
+ * a person's picture as the app draws it, square on the left and rounded on the right.
+ *
+ * Every colour is a token (the `.login-art*` rules in `ui/index.css`), so it follows the theme. The panel
+ * crops it to fit: what matters is within the middle 560 by 860. `LOGIN_PANEL_ART` in `[vars]` shows it
+ * (`"rocket"`, the kit's name for the app's drawing), or the name in large type, or no panel.
  */
+interface MessageProps {
+  x: number
+  y: number
+  scale: number
+  /** Which of the eight person colours. */
+  person: number
+  /** How long the name and each line of text are. */
+  lines: number[]
+  /** The one being said now. */
+  lit?: boolean
+}
+
+function Message({ x, y, scale, person, lines, lit }: MessageProps) {
+  return (
+    <g
+      transform={`translate(${x} ${y}) scale(${scale})`}
+      className={lit ? 'login-art-lit' : undefined}
+    >
+      <rect
+        className="login-art-card"
+        width={Math.max(...lines) + 112}
+        height={Math.max(76, 58 + (lines.length - 1) * 24)}
+        rx="18"
+      />
+      <path
+        fill={`var(--person-${person})`}
+        d="M18 18H44A14 14 0 0 1 58 32V44A14 14 0 0 1 44 58H18Z"
+      />
+      {lines.map((width, line) => (
+        <rect
+          key={width}
+          className={line ? 'login-art-text' : 'login-art-name'}
+          x="76"
+          y={22 + line * 24}
+          width={width}
+          height="11"
+          rx="5.5"
+        />
+      ))}
+    </g>
+  )
+}
+
 export function LoginArt({ className = '' }: { className?: string }) {
   return (
     <svg
@@ -16,97 +59,29 @@ export function LoginArt({ className = '' }: { className?: string }) {
       aria-hidden="true"
       focusable="false"
     >
-      <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-        {/* Two speed lines along the climb */}
+      <circle className="login-art-ripple-1" cx="400" cy="590" r="680" />
+      <circle className="login-art-ripple-2" cx="400" cy="590" r="530" />
+
+      <circle fill="var(--logo-dot)" cx="400" cy="590" r="88" />
+      <g fill="none" strokeWidth="74" strokeLinecap="round">
         <path
-          className="login-art-faint"
-          vectorEffect="non-scaling-stroke"
-          strokeWidth="1.25"
-          d="M70 690 C 140 580 210 470 290 345"
+          stroke="var(--logo-wave-1)"
+          d="M549 465A194 194 0 0 1 549 715M251 465A194 194 0 0 0 251 715"
         />
         <path
-          className="login-art-faint"
-          vectorEffect="non-scaling-stroke"
-          strokeWidth="1.25"
-          d="M150 760 C 205 672 250 600 300 520"
+          stroke="var(--logo-wave-2)"
+          d="M642 387A316 316 0 0 1 642 793M158 387A316 316 0 0 0 158 793"
         />
-
-        {/* Launch cloud, cropped off the bottom edge */}
-        <g transform="translate(-170 160) scale(1.9)">
-          <path
-            className="login-art-fill"
-            vectorEffect="non-scaling-stroke"
-            strokeWidth="1.5"
-            d="M91 409C91 377 117 351 149 351C154 351 159 352 164 353C174 320 205 296 241 296C279 296 311 322 319 358C328 351 339 347 351 347C382 347 407 372 409 403C431 405 449 423 449 446L449 452L63 452L63 438C63 422 75 410 91 409Z"
-          />
-          <path
-            className="login-art-faint"
-            vectorEffect="non-scaling-stroke"
-            strokeWidth="1.25"
-            d="M164 353C170 368 172 380 171 394M319 358C314 370 312 382 313 395"
-          />
-        </g>
-
-        {/* The rocket, tilted into its climb and cropped off the top edge */}
-        <g transform="translate(520 250) rotate(32) scale(2.3) translate(-256 -230)">
-          {/* Flame: the flare's gold, the one bright note */}
-          <path
-            className="login-art-flare"
-            vectorEffect="non-scaling-stroke"
-            strokeWidth="1.5"
-            d="M236 333C241 380 248 430 256 492C264 430 271 380 276 333Z"
-          />
-          <path
-            className="login-art-core"
-            vectorEffect="non-scaling-stroke"
-            strokeWidth="1.25"
-            d="M247 335C250 368 253 398 256 436C259 398 262 368 265 335Z"
-          />
-          {/* Fins */}
-          <path
-            className="login-art-fill"
-            vectorEffect="non-scaling-stroke"
-            strokeWidth="1.5"
-            d="M205 231C180 245 165 270 160 307L205 289ZM307 231C332 245 347 270 352 307L307 289Z"
-          />
-          {/* Engine bell */}
-          <path
-            className="login-art-fill"
-            vectorEffect="non-scaling-stroke"
-            strokeWidth="1.5"
-            d="M232 307H280L274 333H238Z"
-          />
-          {/* Body */}
-          <path
-            className="login-art-fill"
-            vectorEffect="non-scaling-stroke"
-            strokeWidth="1.75"
-            d="M256 72C222 100 205 144 205 200L205 286C205 302 216 313 232 313L280 313C296 313 307 302 307 286L307 200C307 144 290 100 256 72Z"
-          />
-          {/* Nose-cone seam, body bands, centre line */}
-          <path
-            vectorEffect="non-scaling-stroke"
-            strokeWidth="1.25"
-            d="M216 132C240 138 272 138 296 132"
-          />
-          <path
-            className="login-art-faint"
-            vectorEffect="non-scaling-stroke"
-            strokeWidth="1.25"
-            d="M205 252C236 258 276 258 307 252M256 214V306"
-          />
-          {/* Window */}
-          <circle vectorEffect="non-scaling-stroke" strokeWidth="1.5" cx="256" cy="184" r="23" />
-          <circle
-            className="login-art-faint"
-            vectorEffect="non-scaling-stroke"
-            strokeWidth="1.25"
-            cx="256"
-            cy="184"
-            r="15"
-          />
-        </g>
+        <path
+          stroke="var(--logo-wave-3)"
+          d="M736 308A438 438 0 0 1 736 872M64 308A438 438 0 0 0 64 872"
+        />
       </g>
+
+      <Message x={212} y={78} scale={0.75} person={4} lines={[80, 150]} />
+      <Message x={312} y={150} scale={0.95} person={6} lines={[70, 196]} />
+      <Message x={197} y={240} scale={1.2} person={1} lines={[92, 226, 150]} lit />
+      <Message x={242} y={846} scale={1.05} person={8} lines={[84, 196]} />
     </svg>
   )
 }

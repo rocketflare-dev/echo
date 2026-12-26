@@ -1,0 +1,4329 @@
+{
+  "version": "1.0.0",
+  "routes": {
+    "channels": {
+      "method": "GET",
+      "path": "/api/messaging/channels",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "canMentionChannel": {
+                  "type": "boolean"
+                },
+                "canRemoveMembers": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "createdByUserId": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "isMember": {
+                  "type": "boolean"
+                },
+                "kind": {
+                  "enum": ["public", "private", "dm"],
+                  "type": "string"
+                },
+                "lastReadSeq": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "lastSeq": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                },
+                "notify": {
+                  "enum": ["all", "mentions", "muted"],
+                  "type": "string"
+                },
+                "people": {
+                  "items": {
+                    "properties": {
+                      "avatarUrl": {
+                        "type": ["string", "null"]
+                      },
+                      "email": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "name", "email", "avatarUrl"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "unread": {
+                  "type": "boolean"
+                },
+                "unreadMentions": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "withEcho": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "name",
+                "createdByUserId",
+                "createdAt",
+                "isMember",
+                "canRemoveMembers",
+                "lastSeq",
+                "lastReadSeq",
+                "unread",
+                "unreadMentions",
+                "canMentionChannel",
+                "notify",
+                "withEcho",
+                "people"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["items"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "channel": {
+      "method": "GET",
+      "path": "/api/messaging/channels/:id",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "canMentionChannel": {
+            "type": "boolean"
+          },
+          "canRemoveMembers": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByUserId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isMember": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": ["public", "private", "dm"],
+            "type": "string"
+          },
+          "lastReadSeq": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "lastSeq": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "notify": {
+            "enum": ["all", "mentions", "muted"],
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "properties": {
+                "avatarUrl": {
+                  "type": ["string", "null"]
+                },
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name", "email", "avatarUrl"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "unread": {
+            "type": "boolean"
+          },
+          "unreadMentions": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "withEcho": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "createdByUserId",
+          "createdAt",
+          "isMember",
+          "canRemoveMembers",
+          "lastSeq",
+          "lastReadSeq",
+          "unread",
+          "unreadMentions",
+          "canMentionChannel",
+          "notify",
+          "withEcho",
+          "people"
+        ],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "channel.join": {
+      "method": "POST",
+      "path": "/api/messaging/channels/:id/join",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "canMentionChannel": {
+            "type": "boolean"
+          },
+          "canRemoveMembers": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByUserId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isMember": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": ["public", "private", "dm"],
+            "type": "string"
+          },
+          "lastReadSeq": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "lastSeq": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "notify": {
+            "enum": ["all", "mentions", "muted"],
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "properties": {
+                "avatarUrl": {
+                  "type": ["string", "null"]
+                },
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name", "email", "avatarUrl"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "unread": {
+            "type": "boolean"
+          },
+          "unreadMentions": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "withEcho": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "createdByUserId",
+          "createdAt",
+          "isMember",
+          "canRemoveMembers",
+          "lastSeq",
+          "lastReadSeq",
+          "unread",
+          "unreadMentions",
+          "canMentionChannel",
+          "notify",
+          "withEcho",
+          "people"
+        ],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "echo": {
+      "method": "POST",
+      "path": "/api/messaging/direct-messages/echo",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "canMentionChannel": {
+            "type": "boolean"
+          },
+          "canRemoveMembers": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByUserId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isMember": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": ["public", "private", "dm"],
+            "type": "string"
+          },
+          "lastReadSeq": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "lastSeq": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "notify": {
+            "enum": ["all", "mentions", "muted"],
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "properties": {
+                "avatarUrl": {
+                  "type": ["string", "null"]
+                },
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name", "email", "avatarUrl"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "unread": {
+            "type": "boolean"
+          },
+          "unreadMentions": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "withEcho": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "createdByUserId",
+          "createdAt",
+          "isMember",
+          "canRemoveMembers",
+          "lastSeq",
+          "lastReadSeq",
+          "unread",
+          "unreadMentions",
+          "canMentionChannel",
+          "notify",
+          "withEcho",
+          "people"
+        ],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "channel.members": {
+      "method": "GET",
+      "path": "/api/messaging/channels/:id/members",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "avatarUrl": {
+                  "type": ["string", "null"]
+                },
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "isCreator": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name", "email", "avatarUrl", "isCreator"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["items"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "channel.members.add": {
+      "method": "POST",
+      "path": "/api/messaging/channels/:id/members",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "userIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": ["userIds"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "avatarUrl": {
+                  "type": ["string", "null"]
+                },
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "isCreator": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name", "email", "avatarUrl", "isCreator"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["items"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "people": {
+      "method": "GET",
+      "path": "/api/messaging/people",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": {
+        "properties": {
+          "q": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "body": null,
+      "response": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "avatarUrl": {
+                  "type": ["string", "null"]
+                },
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name", "email", "avatarUrl"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["items"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "messages": {
+      "method": "GET",
+      "path": "/api/messaging/channels/:id/messages",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": {
+        "properties": {
+          "after": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "around": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "before": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "body": null,
+      "response": {
+        "properties": {
+          "hasNewer": {
+            "type": "boolean"
+          },
+          "hasOlder": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "properties": {
+                "author": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "avatarUrl": {
+                          "type": ["string", "null"]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "avatarUrl"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "body": {
+                  "type": "string"
+                },
+                "channelId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "clientId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "deletedAt": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "echo": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "sources": {
+                          "items": {
+                            "properties": {
+                              "channelId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "channelName": {
+                                "type": ["string", "null"]
+                              },
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "rootId": {
+                                "anyOf": [
+                                  {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "seq": {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              }
+                            },
+                            "required": ["id", "channelId", "channelName", "rootId", "seq"],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "state": {
+                          "enum": ["thinking", "answered", "failed", "limit"],
+                          "type": "string"
+                        }
+                      },
+                      "required": ["state", "sources"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "editedAt": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "files": {
+                  "items": {
+                    "properties": {
+                      "contentType": {
+                        "type": "string"
+                      },
+                      "height": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "sizeBytes": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "width": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["id", "name", "contentType", "sizeBytes", "width", "height"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "mentions": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "name"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "reactions": {
+                  "items": {
+                    "properties": {
+                      "count": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "emoji": {
+                        "type": "string"
+                      },
+                      "mine": {
+                        "type": "boolean"
+                      },
+                      "names": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 10,
+                        "type": "array"
+                      }
+                    },
+                    "required": ["emoji", "count", "mine", "names"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "rev": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "rootId": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "seq": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "thread": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "lastReadSeq": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "lastReplyAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "lastSeq": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "repliers": {
+                          "items": {
+                            "properties": {
+                              "avatarUrl": {
+                                "type": ["string", "null"]
+                              },
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": ["string", "null"]
+                              }
+                            },
+                            "required": ["id", "name", "avatarUrl"],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "replyCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "unread": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["replyCount", "lastSeq", "lastReplyAt", "repliers", "unread"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "channelId",
+                "clientId",
+                "rootId",
+                "seq",
+                "rev",
+                "author",
+                "echo",
+                "body",
+                "createdAt",
+                "editedAt",
+                "deletedAt",
+                "thread",
+                "reactions",
+                "files",
+                "mentions"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": ["items", "hasOlder", "hasNewer", "rev"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "thread": {
+      "method": "GET",
+      "path": "/api/messaging/channels/:id/messages/:messageId/thread",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": {
+        "properties": {
+          "after": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "around": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "before": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "body": null,
+      "response": {
+        "properties": {
+          "hasNewer": {
+            "type": "boolean"
+          },
+          "hasOlder": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "properties": {
+                "author": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "avatarUrl": {
+                          "type": ["string", "null"]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "avatarUrl"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "body": {
+                  "type": "string"
+                },
+                "channelId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "clientId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "deletedAt": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "echo": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "sources": {
+                          "items": {
+                            "properties": {
+                              "channelId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "channelName": {
+                                "type": ["string", "null"]
+                              },
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "rootId": {
+                                "anyOf": [
+                                  {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "seq": {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              }
+                            },
+                            "required": ["id", "channelId", "channelName", "rootId", "seq"],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "state": {
+                          "enum": ["thinking", "answered", "failed", "limit"],
+                          "type": "string"
+                        }
+                      },
+                      "required": ["state", "sources"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "editedAt": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "files": {
+                  "items": {
+                    "properties": {
+                      "contentType": {
+                        "type": "string"
+                      },
+                      "height": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "sizeBytes": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "width": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["id", "name", "contentType", "sizeBytes", "width", "height"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "mentions": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "name"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "reactions": {
+                  "items": {
+                    "properties": {
+                      "count": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "emoji": {
+                        "type": "string"
+                      },
+                      "mine": {
+                        "type": "boolean"
+                      },
+                      "names": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 10,
+                        "type": "array"
+                      }
+                    },
+                    "required": ["emoji", "count", "mine", "names"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "rev": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "rootId": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "seq": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "thread": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "lastReadSeq": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "lastReplyAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "lastSeq": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "repliers": {
+                          "items": {
+                            "properties": {
+                              "avatarUrl": {
+                                "type": ["string", "null"]
+                              },
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": ["string", "null"]
+                              }
+                            },
+                            "required": ["id", "name", "avatarUrl"],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "replyCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "unread": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["replyCount", "lastSeq", "lastReplyAt", "repliers", "unread"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "channelId",
+                "clientId",
+                "rootId",
+                "seq",
+                "rev",
+                "author",
+                "echo",
+                "body",
+                "createdAt",
+                "editedAt",
+                "deletedAt",
+                "thread",
+                "reactions",
+                "files",
+                "mentions"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "root": {
+            "properties": {
+              "author": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "avatarUrl": {
+                        "type": ["string", "null"]
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "name", "avatarUrl"],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "body": {
+                "type": "string"
+              },
+              "channelId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "clientId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "createdAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "deletedAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "echo": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "sources": {
+                        "items": {
+                          "properties": {
+                            "channelId": {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "channelName": {
+                              "type": ["string", "null"]
+                            },
+                            "id": {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "rootId": {
+                              "anyOf": [
+                                {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "seq": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": ["id", "channelId", "channelName", "rootId", "seq"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "state": {
+                        "enum": ["thinking", "answered", "failed", "limit"],
+                        "type": "string"
+                      }
+                    },
+                    "required": ["state", "sources"],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "editedAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "files": {
+                "items": {
+                  "properties": {
+                    "contentType": {
+                      "type": "string"
+                    },
+                    "height": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "sizeBytes": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "width": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["id", "name", "contentType", "sizeBytes", "width", "height"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "mentions": {
+                "items": {
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["id", "name"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "reactions": {
+                "items": {
+                  "properties": {
+                    "count": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "emoji": {
+                      "type": "string"
+                    },
+                    "mine": {
+                      "type": "boolean"
+                    },
+                    "names": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 10,
+                      "type": "array"
+                    }
+                  },
+                  "required": ["emoji", "count", "mine", "names"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "rev": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "rootId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "seq": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "thread": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "lastReadSeq": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "lastReplyAt": {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "lastSeq": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "repliers": {
+                        "items": {
+                          "properties": {
+                            "avatarUrl": {
+                              "type": ["string", "null"]
+                            },
+                            "id": {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": ["string", "null"]
+                            }
+                          },
+                          "required": ["id", "name", "avatarUrl"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "replyCount": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "unread": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": ["replyCount", "lastSeq", "lastReplyAt", "repliers", "unread"],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "channelId",
+              "clientId",
+              "rootId",
+              "seq",
+              "rev",
+              "author",
+              "echo",
+              "body",
+              "createdAt",
+              "editedAt",
+              "deletedAt",
+              "thread",
+              "reactions",
+              "files",
+              "mentions"
+            ],
+            "type": "object"
+          }
+        },
+        "required": ["items", "hasOlder", "hasNewer", "rev", "root"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "changes": {
+      "method": "GET",
+      "path": "/api/messaging/channels/:id/changes",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": {
+        "properties": {
+          "since": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": ["since"],
+        "type": "object"
+      },
+      "body": null,
+      "response": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "author": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "avatarUrl": {
+                          "type": ["string", "null"]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "avatarUrl"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "body": {
+                  "type": "string"
+                },
+                "channelId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "clientId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "deletedAt": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "echo": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "sources": {
+                          "items": {
+                            "properties": {
+                              "channelId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "channelName": {
+                                "type": ["string", "null"]
+                              },
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "rootId": {
+                                "anyOf": [
+                                  {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "seq": {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              }
+                            },
+                            "required": ["id", "channelId", "channelName", "rootId", "seq"],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "state": {
+                          "enum": ["thinking", "answered", "failed", "limit"],
+                          "type": "string"
+                        }
+                      },
+                      "required": ["state", "sources"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "editedAt": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "files": {
+                  "items": {
+                    "properties": {
+                      "contentType": {
+                        "type": "string"
+                      },
+                      "height": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "sizeBytes": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "width": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["id", "name", "contentType", "sizeBytes", "width", "height"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "mentions": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "name"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "reactions": {
+                  "items": {
+                    "properties": {
+                      "count": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "emoji": {
+                        "type": "string"
+                      },
+                      "mine": {
+                        "type": "boolean"
+                      },
+                      "names": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 10,
+                        "type": "array"
+                      }
+                    },
+                    "required": ["emoji", "count", "mine", "names"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "rev": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "rootId": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "seq": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "thread": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "lastReadSeq": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "lastReplyAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "lastSeq": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "repliers": {
+                          "items": {
+                            "properties": {
+                              "avatarUrl": {
+                                "type": ["string", "null"]
+                              },
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": ["string", "null"]
+                              }
+                            },
+                            "required": ["id", "name", "avatarUrl"],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "replyCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "unread": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["replyCount", "lastSeq", "lastReplyAt", "repliers", "unread"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "channelId",
+                "clientId",
+                "rootId",
+                "seq",
+                "rev",
+                "author",
+                "echo",
+                "body",
+                "createdAt",
+                "editedAt",
+                "deletedAt",
+                "thread",
+                "reactions",
+                "files",
+                "mentions"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "reset": {
+            "type": "boolean"
+          },
+          "rev": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": ["items", "rev", "reset"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "message.send": {
+      "method": "POST",
+      "path": "/api/messaging/channels/:id/messages",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "body": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "clientId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "fileIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "rootId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": ["clientId", "body"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "properties": {
+                  "avatarUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["id", "name", "avatarUrl"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "channelId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "clientId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "echo": {
+            "anyOf": [
+              {
+                "properties": {
+                  "sources": {
+                    "items": {
+                      "properties": {
+                        "channelId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "channelName": {
+                          "type": ["string", "null"]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "rootId": {
+                          "anyOf": [
+                            {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "seq": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["id", "channelId", "channelName", "rootId", "seq"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "state": {
+                    "enum": ["thinking", "answered", "failed", "limit"],
+                    "type": "string"
+                  }
+                },
+                "required": ["state", "sources"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "editedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "items": {
+              "properties": {
+                "contentType": {
+                  "type": "string"
+                },
+                "height": {
+                  "anyOf": [
+                    {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["id", "name", "contentType", "sizeBytes", "width", "height"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mentions": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "notInChannel": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "reactions": {
+            "items": {
+              "properties": {
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "emoji": {
+                  "type": "string"
+                },
+                "mine": {
+                  "type": "boolean"
+                },
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                }
+              },
+              "required": ["emoji", "count", "mine", "names"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "rootId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seq": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "properties": {
+                  "lastReadSeq": {
+                    "anyOf": [
+                      {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lastReplyAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "lastSeq": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "repliers": {
+                    "items": {
+                      "properties": {
+                        "avatarUrl": {
+                          "type": ["string", "null"]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "avatarUrl"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "replyCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "unread": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["replyCount", "lastSeq", "lastReplyAt", "repliers", "unread"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "channelId",
+          "clientId",
+          "rootId",
+          "seq",
+          "rev",
+          "author",
+          "echo",
+          "body",
+          "createdAt",
+          "editedAt",
+          "deletedAt",
+          "thread",
+          "reactions",
+          "files",
+          "mentions",
+          "notInChannel"
+        ],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "message.edit": {
+      "method": "PATCH",
+      "path": "/api/messaging/channels/:id/messages/:messageId",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "body": {
+            "maxLength": 8000,
+            "type": "string"
+          }
+        },
+        "required": ["body"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "properties": {
+                  "avatarUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["id", "name", "avatarUrl"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "channelId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "clientId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "echo": {
+            "anyOf": [
+              {
+                "properties": {
+                  "sources": {
+                    "items": {
+                      "properties": {
+                        "channelId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "channelName": {
+                          "type": ["string", "null"]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "rootId": {
+                          "anyOf": [
+                            {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "seq": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["id", "channelId", "channelName", "rootId", "seq"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "state": {
+                    "enum": ["thinking", "answered", "failed", "limit"],
+                    "type": "string"
+                  }
+                },
+                "required": ["state", "sources"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "editedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "items": {
+              "properties": {
+                "contentType": {
+                  "type": "string"
+                },
+                "height": {
+                  "anyOf": [
+                    {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["id", "name", "contentType", "sizeBytes", "width", "height"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mentions": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "notInChannel": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "reactions": {
+            "items": {
+              "properties": {
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "emoji": {
+                  "type": "string"
+                },
+                "mine": {
+                  "type": "boolean"
+                },
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                }
+              },
+              "required": ["emoji", "count", "mine", "names"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "rootId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seq": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "properties": {
+                  "lastReadSeq": {
+                    "anyOf": [
+                      {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lastReplyAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "lastSeq": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "repliers": {
+                    "items": {
+                      "properties": {
+                        "avatarUrl": {
+                          "type": ["string", "null"]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "avatarUrl"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "replyCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "unread": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["replyCount", "lastSeq", "lastReplyAt", "repliers", "unread"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "channelId",
+          "clientId",
+          "rootId",
+          "seq",
+          "rev",
+          "author",
+          "echo",
+          "body",
+          "createdAt",
+          "editedAt",
+          "deletedAt",
+          "thread",
+          "reactions",
+          "files",
+          "mentions",
+          "notInChannel"
+        ],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "message.delete": {
+      "method": "DELETE",
+      "path": "/api/messaging/channels/:id/messages/:messageId",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "properties": {
+                  "avatarUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["id", "name", "avatarUrl"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "channelId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "clientId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "echo": {
+            "anyOf": [
+              {
+                "properties": {
+                  "sources": {
+                    "items": {
+                      "properties": {
+                        "channelId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "channelName": {
+                          "type": ["string", "null"]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "rootId": {
+                          "anyOf": [
+                            {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "seq": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["id", "channelId", "channelName", "rootId", "seq"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "state": {
+                    "enum": ["thinking", "answered", "failed", "limit"],
+                    "type": "string"
+                  }
+                },
+                "required": ["state", "sources"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "editedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "items": {
+              "properties": {
+                "contentType": {
+                  "type": "string"
+                },
+                "height": {
+                  "anyOf": [
+                    {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["id", "name", "contentType", "sizeBytes", "width", "height"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mentions": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "reactions": {
+            "items": {
+              "properties": {
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "emoji": {
+                  "type": "string"
+                },
+                "mine": {
+                  "type": "boolean"
+                },
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                }
+              },
+              "required": ["emoji", "count", "mine", "names"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "rootId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seq": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "properties": {
+                  "lastReadSeq": {
+                    "anyOf": [
+                      {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lastReplyAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "lastSeq": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "repliers": {
+                    "items": {
+                      "properties": {
+                        "avatarUrl": {
+                          "type": ["string", "null"]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "avatarUrl"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "replyCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "unread": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["replyCount", "lastSeq", "lastReplyAt", "repliers", "unread"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "channelId",
+          "clientId",
+          "rootId",
+          "seq",
+          "rev",
+          "author",
+          "echo",
+          "body",
+          "createdAt",
+          "editedAt",
+          "deletedAt",
+          "thread",
+          "reactions",
+          "files",
+          "mentions"
+        ],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "reaction.set": {
+      "method": "PUT",
+      "path": "/api/messaging/channels/:id/messages/:messageId/reactions",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "emoji": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": ["emoji", "on"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "properties": {
+                  "avatarUrl": {
+                    "type": ["string", "null"]
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["id", "name", "avatarUrl"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "channelId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "clientId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "echo": {
+            "anyOf": [
+              {
+                "properties": {
+                  "sources": {
+                    "items": {
+                      "properties": {
+                        "channelId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "channelName": {
+                          "type": ["string", "null"]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "rootId": {
+                          "anyOf": [
+                            {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "seq": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["id", "channelId", "channelName", "rootId", "seq"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "state": {
+                    "enum": ["thinking", "answered", "failed", "limit"],
+                    "type": "string"
+                  }
+                },
+                "required": ["state", "sources"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "editedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "items": {
+              "properties": {
+                "contentType": {
+                  "type": "string"
+                },
+                "height": {
+                  "anyOf": [
+                    {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["id", "name", "contentType", "sizeBytes", "width", "height"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mentions": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "reactions": {
+            "items": {
+              "properties": {
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "emoji": {
+                  "type": "string"
+                },
+                "mine": {
+                  "type": "boolean"
+                },
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                }
+              },
+              "required": ["emoji", "count", "mine", "names"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "rootId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seq": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "properties": {
+                  "lastReadSeq": {
+                    "anyOf": [
+                      {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lastReplyAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "lastSeq": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "repliers": {
+                    "items": {
+                      "properties": {
+                        "avatarUrl": {
+                          "type": ["string", "null"]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "avatarUrl"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "replyCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "unread": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["replyCount", "lastSeq", "lastReplyAt", "repliers", "unread"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "channelId",
+          "clientId",
+          "rootId",
+          "seq",
+          "rev",
+          "author",
+          "echo",
+          "body",
+          "createdAt",
+          "editedAt",
+          "deletedAt",
+          "thread",
+          "reactions",
+          "files",
+          "mentions"
+        ],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "reaction.people": {
+      "method": "GET",
+      "path": "/api/messaging/channels/:id/messages/:messageId/reactions",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "emoji": {
+                  "type": "string"
+                },
+                "people": {
+                  "items": {
+                    "properties": {
+                      "avatarUrl": {
+                        "type": ["string", "null"]
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "name", "avatarUrl"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": ["emoji", "people"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["items"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "channel.read": {
+      "method": "POST",
+      "path": "/api/messaging/channels/:id/read",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "seq": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": ["seq"],
+        "type": "object"
+      },
+      "response": null,
+      "events": {}
+    },
+    "thread.read": {
+      "method": "POST",
+      "path": "/api/messaging/channels/:id/messages/:messageId/thread/read",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "seq": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": ["seq"],
+        "type": "object"
+      },
+      "response": null,
+      "events": {}
+    },
+    "typing": {
+      "method": "POST",
+      "path": "/api/messaging/channels/:id/typing",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "rootId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "type": "object"
+      },
+      "response": null,
+      "events": {}
+    },
+    "search": {
+      "method": "GET",
+      "path": "/api/global-search",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": {
+        "properties": {
+          "kinds": {
+            "maxLength": 400,
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "q": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["q"],
+        "type": "object"
+      },
+      "body": null,
+      "response": {
+        "properties": {
+          "degraded": {
+            "items": {
+              "properties": {
+                "provider": {
+                  "type": "string"
+                },
+                "reason": {
+                  "enum": ["timeout", "error", "invalid_response"],
+                  "type": "string"
+                }
+              },
+              "required": ["provider", "reason"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "properties": {
+                "href": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "ref": {
+                  "type": "string"
+                },
+                "score": {
+                  "type": "number"
+                },
+                "scoring": {
+                  "properties": {
+                    "fused": {
+                      "type": "number"
+                    },
+                    "rerank": {
+                      "properties": {
+                        "after": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "before": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "score": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["score", "before", "after"],
+                      "type": "object"
+                    },
+                    "sources": {
+                      "items": {
+                        "properties": {
+                          "contribution": {
+                            "type": "number"
+                          },
+                          "dense": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lexical": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "list": {
+                            "type": "string"
+                          },
+                          "rank": {
+                            "maximum": 9007199254740991,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "weight": {
+                            "type": "number"
+                          }
+                        },
+                        "required": ["list", "rank", "weight", "contribution"],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["sources", "fused"],
+                  "type": "object"
+                },
+                "snippet": {
+                  "type": ["string", "null"]
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "title", "snippet", "ref", "href", "provider", "score"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ranking": {
+            "properties": {
+              "k": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "lists": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "method": {
+                "const": "rrf",
+                "type": "string"
+              },
+              "rerank": {
+                "properties": {
+                  "applied": {
+                    "type": "boolean"
+                  },
+                  "candidates": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "latencyMs": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "enum": ["not_configured", "timeout", "error", "too_few"],
+                    "type": "string"
+                  }
+                },
+                "required": ["applied"],
+                "type": "object"
+              }
+            },
+            "required": ["method", "k", "lists", "rerank"],
+            "type": "object"
+          },
+          "semantic": {
+            "enum": ["used", "unavailable", "skipped"],
+            "type": "string"
+          }
+        },
+        "required": ["items", "semantic", "degraded", "ranking"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "uploads.create": {
+      "method": "POST",
+      "path": "/api/uploads",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "contentType": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "fields": {
+            "properties": {
+              "channelId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "height": {
+                "maximum": 50000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "name": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              "width": {
+                "maximum": 50000,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": ["channelId", "name"],
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "size": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "target": {
+            "const": "messaging.file",
+            "type": "string"
+          }
+        },
+        "required": ["target", "name", "size", "fields"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "method": {
+            "const": "PUT",
+            "type": "string"
+          },
+          "uploadId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": ["uploadId", "method", "url", "headers", "expiresAt"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "uploads.confirm": {
+      "method": "POST",
+      "path": "/api/uploads/:id/confirm",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "contentType": {
+            "type": "string"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["id", "name", "contentType", "sizeBytes", "width", "height"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "file": {
+      "method": "GET",
+      "path": "/api/files/:id",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": null,
+      "events": {}
+    },
+    "file.thumbnail": {
+      "method": "GET",
+      "path": "/api/messaging/files/:id/thumbnail",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": null,
+      "events": {}
+    },
+    "live.messaging:channels": {
+      "method": "LIVE",
+      "path": "messaging:channels",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "arrived": {
+            "properties": {
+              "authorId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "channelId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "message": {
+                "properties": {
+                  "author": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "avatarUrl": {
+                            "type": ["string", "null"]
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": ["string", "null"]
+                          }
+                        },
+                        "required": ["id", "name", "avatarUrl"],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "body": {
+                    "type": "string"
+                  },
+                  "channelId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "clientId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "deletedAt": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "echo": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "sources": {
+                            "items": {
+                              "properties": {
+                                "channelId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "channelName": {
+                                  "type": ["string", "null"]
+                                },
+                                "id": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "rootId": {
+                                  "anyOf": [
+                                    {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "seq": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": -9007199254740991,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": ["id", "channelId", "channelName", "rootId", "seq"],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "state": {
+                            "enum": ["thinking", "answered", "failed", "limit"],
+                            "type": "string"
+                          }
+                        },
+                        "required": ["state", "sources"],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "editedAt": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "files": {
+                    "items": {
+                      "properties": {
+                        "contentType": {
+                          "type": "string"
+                        },
+                        "height": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "sizeBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "width": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["id", "name", "contentType", "sizeBytes", "width", "height"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "mentions": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "reactions": {
+                    "items": {
+                      "properties": {
+                        "count": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "emoji": {
+                          "type": "string"
+                        },
+                        "mine": {
+                          "type": "boolean"
+                        },
+                        "names": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "maxItems": 10,
+                          "type": "array"
+                        }
+                      },
+                      "required": ["emoji", "count", "mine", "names"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "rev": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "rootId": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "seq": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "thread": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "lastReadSeq": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastReplyAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "lastSeq": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "repliers": {
+                            "items": {
+                              "properties": {
+                                "avatarUrl": {
+                                  "type": ["string", "null"]
+                                },
+                                "id": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": ["string", "null"]
+                                }
+                              },
+                              "required": ["id", "name", "avatarUrl"],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "replyCount": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "unread": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["replyCount", "lastSeq", "lastReplyAt", "repliers", "unread"],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "channelId",
+                  "clientId",
+                  "rootId",
+                  "seq",
+                  "rev",
+                  "author",
+                  "echo",
+                  "body",
+                  "createdAt",
+                  "editedAt",
+                  "deletedAt",
+                  "thread",
+                  "reactions",
+                  "files",
+                  "mentions"
+                ],
+                "type": "object"
+              },
+              "seq": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": ["channelId", "seq", "authorId"],
+            "type": "object"
+          },
+          "read": {
+            "properties": {
+              "channelId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "seq": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": ["channelId", "seq"],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "events": {}
+    },
+    "live.messaging:changes.:id": {
+      "method": "LIVE",
+      "path": "messaging:changes.:id",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "rev": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": ["rev"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "live.messaging:threads": {
+      "method": "LIVE",
+      "path": "messaging:threads",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "channelId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rootId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "seq": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": ["channelId", "rootId", "seq"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "live.messaging:typing": {
+      "method": "LIVE",
+      "path": "messaging:typing",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "channelId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "person": {
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "name": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["id", "name"],
+            "type": "object"
+          },
+          "rootId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["channelId", "rootId", "person"],
+        "type": "object"
+      },
+      "events": {}
+    }
+  }
+}

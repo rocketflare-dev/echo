@@ -46,35 +46,37 @@ The names units import and the guides name, by package and subpath (generated). 
 
 ```
 |root: docs/kit-sdk (@rocketflare/kit-sdk)
-|access:{AccessScope,sharedWithMyGroups}
+|access:{AccessScope,rolesThatCan,sharedWithMyGroups}
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
-|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatMessage,defineTool,listAgents,PluginAgent,Tool,toolCtx,ToolCtx}
+|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatContextInput,ChatMessage,defineChatContext,defineTool,isolateName,listAgents,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
 |assembly:{withPages,withRoutes}
-|auth:{AbilityCheck,Actions,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isOwnerLevel,requireFeature,seesAllRows,Subjects,User}
+|auth:{AbilityCheck,Actions,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,staffOnly,Subjects,User}
 |chat:{streamChat}
-|db:{affected,allTables,asDatabaseOwner,containsPattern,escapeLike,forgetForRequest,HookCtx,isUniqueViolation,pgErrorCode,prefixPattern,rememberForRequest,rows,SeedCtx,Tenant,tenantDatabase,transaction}
+|db:{affected,allTables,asDatabaseOwner,containsPattern,escapeLike,forgetForRequest,HookCtx,isUniqueViolation,newestFirst,pgErrorCode,prefixPattern,rememberForRequest,rows,SeedCtx,Tenant,tenantDatabase,transaction}
 |domain:{defineDomain,defineDomainUi}
 |email:{emailButton,emailShell,enqueueEmail,escapeHtml,queueEmail,writeEmail}
 |emit:{DeliveredEvent,eventCtx,EventCtx,EventHandler,EventName}
 |errors:{ApiError,ForbiddenError}
-|events:{nudgeUsers,realtimeEvent,recordActivityAs}
-|http:{AppRouter,cookieJar,createRouter,pageWindow,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
+|events:{nudge,nudgeEntity,nudgeUsers,realtimeEvent,recordActivityAs}
+|http:{AppRouter,cookieJar,createRouter,pageWindow,PersonCtx,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{identityFor,IdpAppRole,provisionFor,resolveOwnerTenant,SsoRequirement}
 |integrations:{defineIntegration,integrationWebhookRouter,oauth2Auth,standardWebhooks}
-|jobs:{jobCtx,JobCtx,JobHandler,perTenantTask}
-|knowledge:{EntityTypeRegistration,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge}
+|jobs:{jobCtx,JobCtx,JobHandler,perTenantTask,TenantCronCtx}
+|knowledge:{deleteIngestedDocument,EntityTypeRegistration,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge,SearchKnowledgeHit}
 |observability:{traceStep}
 |plugin-types:{AnyServerDomain,AnyServerPlugin,AnyUiDomain,AnyUiPlugin,PluginRouteTier,ServerPlugin,ServerUnit,UiPlugin,UiUnit}
-|public:{memberCan,PUBLIC_MOUNT_ROOT,publicCtx,PublicCtx}
-|schema-symbols:{activityEvents,agentRuns,documents,files,groups,integrationConnections,tenantIsolation,tenantRef,tenants,tenantUsers,timestamps,users}
+|public:{memberCan,PUBLIC_MOUNT_ROOT,PUBLIC_SITE_BY_VISITOR_HEADER,publicCtx,PublicCtx,publicSiteHosts,resolvePublicSiteTenant}
+|realtime-step:{stepRealtime}
+|schema-symbols:{activityEvents,agentRuns,documents,files,groupMembers,groups,groupTypes,integrationConnections,tenantIsolation,tenantRef,tenants,tenantUsers,timestamps,users}
 |secrets:{openSecret,sealSecret,signState,verifyState}
-|types:{Database,KitConfig,KitSchema,PluginBindings,PluginConfig,PluginContext,PluginLogger}
-|ui-kit:{AccessBadge,AccessPicker,api,ApiError,Avatar,ChatCardProps,ConfirmModal,EmptyState,FieldError,fieldErrorFor,formatDate,formatDateTime,Markdown,Modal,notifyUnauthorized,PageHeader,PaginationControls,Provenance,SearchInput,SectionPanel,SectionPanelSkeleton,SettingRow,SettingToggle,showToast,SideNav,SkeletonRows,timeAgo,UnitSectionProps,UnitSections,UpdateBanner,useAuth,useCitationSources,useFeature,useNavigationEntries,usePermissions,useRoleLabel,useTenancyMode,useUiExtensions,useUiExtensionSources,VisibilityModal}
+|types:{Database,KitConfig,KitSchema,PluginBindings,PluginConfig,PluginContext,PluginLogger,StorageService}
+|ui-chat:{ChatPanel,ChatPanelProps,useChatPanel}
+|ui-kit:{AccessBadge,AccessPicker,api,ApiError,Avatar,ChatCardProps,ConfirmModal,EmptyState,FieldError,fieldErrorFor,formatBytes,formatDate,formatDateTime,Markdown,Modal,notifyUnauthorized,PageHeader,PaginationControls,Provenance,SearchInput,SectionPanel,SectionPanelSkeleton,SettingRow,SettingToggle,showToast,SideNav,SkeletonRows,timeAgo,UnitSectionProps,UnitSections,UpdateBanner,useAuth,useCitationSources,useFeature,useNavigationEntries,usePermissions,useRoleLabel,useTenancyMode,useUiExtensions,useUiExtensionSources,VisibilityModal}
 |ui-runs:{runOwesAnswer,RunStatusBadge,RunTimeline,useAgentRun,useLiveRun}
 |ui-wiring:{AgentForm,AgentFormProps,AgentOutput,AgentOutputProps,defineDomainUi,NavGuard,UiPlugin,useNavGuard,withPages}
 |units:{extensions,extensionSources,lazyHandler}
 |upload-targets:{adaptPluginUploadTarget}
-|uploads:{PluginUploadTarget,recordStoredFile,storeUploadedFile}
+|uploads:{PluginConfirmedUpload,PluginFileOwner,PluginUploadTarget,recordStoredFile,storeUploadedFile}
 ```
 <!-- END:kit-sdk-index -->
 

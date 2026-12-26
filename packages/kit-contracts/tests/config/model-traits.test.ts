@@ -11,6 +11,7 @@ import {
   openAiLowestEffort,
   openAiModelTraits,
   parseClaudeModel,
+  reasoningControl,
 } from '../../src/ai/internal/models'
 
 describe('parseClaudeModel', () => {
@@ -85,8 +86,31 @@ describe('OpenAI traits', () => {
   it('anthropic_compatible keeps the budget contract; providers without a control have none', () => {
     expect(modelTraits('anthropic_compatible', 'claude-opus-5-5').thinking).toBe('extended')
     expect(modelTraits('openai_compatible', 'gpt-6-luna').thinking).toBe('none')
-    // App edit (Echo): GLM 5.3 takes an effort; other Workers AI models take none.
-    expect(modelTraits('workers_ai', '@cf/zai-org/glm-5.3').thinking).toBe('effort')
-    expect(modelTraits('workers_ai', '@cf/zai-org/glm-4.7-flash').thinking).toBe('none')
+    expect(modelTraits('workers_ai', '@cf/moonshotai/kimi-k2.6').thinking).toBe('none')
+  })
+})
+
+describe('Workers AI traits', () => {
+  it('GLM 5.3 and its Flash take an effort of their own words and cannot stop reasoning', () => {
+    for (const model of ['@cf/zai-org/glm-5.3', '@cf/zai-org/glm-5.3-flash']) {
+      expect(modelTraits('workers_ai', model)).toMatchObject({
+        thinking: 'effort',
+        thinksAnyway: true,
+      })
+      const control = reasoningControl('workers_ai', model)
+      expect(control.canTurnOff).toBe(false)
+      expect(control.levels.map(l => [l.level, l.value])).toEqual([
+        ['light', 'low'],
+        ['standard', 'high'],
+        ['deep', 'high'],
+        ['max', 'max'],
+      ])
+    }
+  })
+
+  it('no other model has a control', () => {
+    for (const model of ['@cf/zai-org/glm-4.7-flash', '@cf/zai-org/glm-5.2', '@cf/x/y']) {
+      expect(reasoningControl('workers_ai', model).kind).toBe('none')
+    }
   })
 })

@@ -37,6 +37,14 @@ export const ERROR_CODES = {
    */
   ssoRequired: 'sso_required',
   tenancyModeSingle: 'tenancy_mode_single',
+  /** 400: a native app's one-time sign-in code that is unknown, used, expired or not this app's. */
+  invalidCode: 'invalid_code',
+  /** 403: a session visiting an organisation as support, or acting for somebody else, is not handed on. */
+  actingSession: 'acting_session',
+  /** 403: the session is older than the deployment now lets one be, so it signs in again first. */
+  signInAgain: 'sign_in_again',
+  /** 409: the browser's account or organisation is no longer the one the page showed. */
+  sessionChanged: 'session_changed',
   csrf: 'csrf_failed',
   /** 403: the API key is valid but its scopes do not allow this method. */
   insufficientScope: 'insufficient_scope',
@@ -223,6 +231,13 @@ export const ERROR_CODES = {
    * WebSocket, or with an API key or an MCP token. Never 401: signing in again changes nothing.
    */
   roleConfined: 'role_confined',
+  /**
+   * 403: a tool asked to act as the person behind it (`ToolCtx.asPerson`) where there is none to act
+   * as: an agent run, whoever started it.
+   */
+  toolNeedsPerson: 'tool_needs_person',
+  /** 403: a tool called over an AI client that may only read tried to change something. */
+  readOnlyConnection: 'read_only_connection',
   /** 400 on `POST /api/uploads`: no core target and no installed plugin's has that id. */
   unknownUploadTarget: 'unknown_upload_target',
   /** 410 on confirm (or the local `PUT`): the upload's URL expired; the object, if any, is gone. */

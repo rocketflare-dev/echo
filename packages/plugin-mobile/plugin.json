@@ -1,0 +1,126 @@
+{
+  "format": 1,
+  "id": "mobile",
+  "label": "Mobile app",
+  "description": "A phone app for this app, built from its own source in apps/mobile: web screens by default, with a native inbox, approvals and chat.",
+  "version": "0.2.0",
+  "package": "@rocketflare/plugin-mobile",
+  "repo": "https://github.com/rocketflare-dev/rocketflare-commercial-plugins.git",
+  "kit": ">=1.18.0 <2",
+  "uses": {
+    "@rocketflare/kit-sdk/assembly": ["withRoutes"],
+    "@rocketflare/kit-sdk/http": ["createRouter", "validate"],
+    "@rocketflare/kit-sdk/plugin-types": ["ServerPlugin"],
+    "@rocketflare/kit-sdk/public": ["publicCtx", "PublicCtx"],
+    "@rocketflare/kit-sdk/secrets": ["signState", "verifyState"],
+    "@rocketflare/kit-sdk/types": [
+      "KitConfig",
+      "KitSchema",
+      "PluginConfig",
+      "PluginLogger",
+      "StorageService"
+    ],
+    "@rocketflare/kit-contracts/plugins/api": ["SharedPlugin"],
+    "@rocketflare/kit-cli/plugins/api": ["CliError", "CliPlugin", "CommandContext", "neutralise"],
+    "@rocketflare/kit-testkit/integration": ["createTestEnv", "json", "request"],
+    "@rocketflare/kit-contracts/ai/agui": [
+      "AguiEventType",
+      "KIT_CUSTOM_EVENTS",
+      "kitAguiEventSchema",
+      "kitCustomPayloadSchema",
+      "parseKitCustom"
+    ],
+    "@rocketflare/kit-contracts/ai/chat": [
+      "CHAT_APPROVAL_CARD",
+      "Conversation",
+      "ConversationWithMessages",
+      "MAX_MESSAGE_LENGTH"
+    ],
+    "@rocketflare/kit-contracts/ai/interrupts": [
+      "AgentInterruptSpec",
+      "AgentRunInterrupt",
+      "agentRunInterruptSchema",
+      "FormField",
+      "interruptPayloadSchema",
+      "ResolveInterruptRequest"
+    ],
+    "@rocketflare/kit-contracts/errors": ["apiErrorSchema"],
+    "@rocketflare/kit-contracts/identity/auth": [
+      "isSameOriginPath",
+      "SessionResponse",
+      "sessionResponseSchema"
+    ],
+    "@rocketflare/kit-contracts/notifications": ["Notification"],
+    "@rocketflare/kit-contracts/registry/contracts": ["buildKitContracts"],
+    "@rocketflare/kit-contracts/routes/agents": ["getAgentRunRoute", "resolveInterruptRoute"],
+    "@rocketflare/kit-contracts/routes/auth": ["nativeSignInRoute", "redeemNativeSignInRoute"],
+    "@rocketflare/kit-contracts/routes/chat": [
+      "createConversationRoute",
+      "deleteConversationRoute",
+      "getConversationRoute",
+      "listConversationsRoute",
+      "sendMessageRoute"
+    ],
+    "@rocketflare/kit-contracts/routes/contract": [
+      "AnyRouteContract",
+      "defineRoute",
+      "pathOf",
+      "PathParams",
+      "QueryValue",
+      "resolveSchema",
+      "RouteBody",
+      "RouteQuery",
+      "RouteResponse",
+      "SchemaSource"
+    ],
+    "@rocketflare/kit-contracts/routes/notifications": [
+      "listNotificationsRoute",
+      "markNotificationsReadRoute",
+      "unreadCountRoute"
+    ],
+    "@rocketflare/kit-contracts/routes/session": [
+      "getSessionRoute",
+      "logoutRoute",
+      "selectTenantRoute"
+    ]
+  },
+  "scaffold": {
+    "files": [
+      "apps/mobile/**",
+      "apps/web/src/plugins/mobile/api/**",
+      "apps/cli/src/plugins/mobile/**"
+    ],
+    "tests": ["apps/web/src/plugins/mobile/tests/**"],
+    "assembly": {
+      "server": "apps/web/src/plugins/mobile/server.ts",
+      "cli": "apps/cli/src/plugins/mobile/index.ts"
+    }
+  },
+  "requires": {
+    "surfaces": [],
+    "plugins": []
+  },
+  "dependencies": {
+    "apps/web": {
+      "vitest": "^5.0.5"
+    }
+  },
+  "bindings": [],
+  "crons": [],
+  "apiPrefixes": [],
+  "vars": [
+    {
+      "key": "MOBILE_MIN_CLIENT_VERSION"
+    },
+    {
+      "key": "MOBILE_MIN_APP_API_VERSION"
+    }
+  ],
+  "workerExports": [],
+  "skills": [],
+  "schema": {
+    "tables": [],
+    "rlsExcluded": []
+  },
+  "migrations": []
+}

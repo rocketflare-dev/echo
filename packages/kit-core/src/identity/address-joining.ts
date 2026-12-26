@@ -20,6 +20,7 @@ import type { HostSlice } from '../platform/host'
 import { accessRequests, tenants, tenantUsers, type User, users } from '../schema'
 import type { CoreUnit } from '../units/units'
 import { hasPendingInvitation, membershipCount } from './admission'
+import { markLetIn } from './external-only'
 
 /** The address a sign-in proved, and how. */
 export interface ProvedAddress {
@@ -47,6 +48,7 @@ async function closePendingRequest(db: KitDatabase, user: User): Promise<void> {
 /** Join `tenantId` as a member, unless any rule below says no. */
 async function joinTenant(
   db: KitDatabase,
+  cfg: CoreConfig,
   host: HostSlice<'features'>,
   unitId: string,
   tenantId: string,
@@ -62,7 +64,7 @@ async function joinTenant(
       if (tenant?.status !== 'active') return false
       if (await isUnitOff(tx, tenantId, unitId)) return false
       // Removed, or left: only an invitation or an approval brings them back.
-      if (await barredFromRejoining(tx, tenantId, user.id)) return false
+      if (await barredFromRejoining(tx, cfg, tenantId, user)) return false
       // An open invitation may carry another role: it is theirs to accept.
       const roles = roleMatrixOf(host.units)
       if (await hasPendingInvitation(tx, roles, user.email, tenantId)) return false
@@ -72,6 +74,7 @@ async function joinTenant(
         .onConflictDoNothing()
         .returning({ userId: tenantUsers.userId })
       if (joined.length === 0) return false
+      await markLetIn(tx, user.id)
       await recordActivityAs(
         tx,
         {
@@ -117,7 +120,7 @@ export async function joinByProvedAddress(
         })
         if (!placement) break
         if ('join' in placement) {
-          return await joinTenant(db, host, unit.id, placement.join, user, proved.by)
+          return await joinTenant(db, cfg, host, unit.id, placement.join, user, proved.by)
         }
         // A new organisation is only for someone who has none at all.
         if ((await asDatabaseOwner(db, owner => membershipCount(owner, user.id))) > 0) return false

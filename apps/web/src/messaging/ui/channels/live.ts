@@ -5,17 +5,11 @@
  */
 
 import type { Channel, ChannelListResponse } from '@rocketflare/shared/channels/index'
+import { withArrived } from '@rocketflare/shared/channels/unread'
 import { channelHintSchema, MESSAGING_CHANNELS_ENTITY } from '@rocketflare/shared/messaging/index'
 import type { QueryClient } from '@tanstack/react-query'
 import { channelKeys } from '../query-keys'
 import { noteRead } from './read'
-
-const withLastSeq = (channel: Channel, seq: number, own: boolean): Channel => {
-  const lastSeq = Math.max(channel.lastSeq, seq)
-  // Sending reads the channel up to one's own message.
-  const lastReadSeq = own ? Math.max(channel.lastReadSeq, seq) : channel.lastReadSeq
-  return { ...channel, lastSeq, lastReadSeq, unread: channel.isMember && lastSeq > lastReadSeq }
-}
 
 /** `false`: it could not be taken in, so the lists must be read again. */
 export function takeChannelHint(
@@ -41,7 +35,7 @@ export function takeChannelHint(
   if (arrived) {
     const own = arrived.authorId === userId
     const move = (channel: Channel) =>
-      channel.id === id ? withLastSeq(channel, arrived.seq, own) : channel
+      channel.id === id ? withArrived(channel, arrived.seq, own) : channel
     queryClient.setQueryData<Channel | null>(channelKeys.detail(id), held => held && move(held))
     queryClient.setQueryData<ChannelListResponse>(
       channelKeys.list(),

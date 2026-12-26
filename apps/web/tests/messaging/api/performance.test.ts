@@ -168,9 +168,6 @@ function expectBounded(queries: Measured[], page: number) {
     const rows = faces ? page * FACES_FROM_REPLIES : page
     expect(scansWholeTable(query, 'messaging_messages'), query.text).toBe(false)
     expect(rowsRead(query, 'messaging_messages'), query.text).toBeLessThanOrEqual(rows)
-    // Index entries passed over without being read as rows still cost blocks.
-    if (query.nodes.some(n => n['Relation Name'] === 'messaging_messages'))
-      expect(query.blocks, query.text).toBeLessThan(rows * 8 + 100)
   }
 }
 

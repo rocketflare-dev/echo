@@ -7,7 +7,9 @@
  */
 import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { offeredRoleProblem } from '@rocketflare/kit-contracts/plugins/types'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { pluginIdProblem } from '../../src/plugins/internal/plugin-lib.mjs'
 import {
   applyPackagePlan,
   exitOf,
@@ -25,6 +27,7 @@ import {
   renderPackagePlan,
   surfaceVersionEdits,
   undeclaredUsesLine,
+  unsupportedManifestProblems,
 } from '../../src/plugins/package/plugin-package.mjs'
 import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
 import { identityFormatter } from '../../src/upgrade/upgrade-plan.mjs'
@@ -227,6 +230,120 @@ describe('plugin add (a package)', () => {
     commit(t, 'add orders')
   })
 
+  it('fails the check on a browser plugin its "./build" does not export', () => {
+    const release = pluginRepo()
+    made.push(release.root)
+    const json = (text: unknown, more: object) =>
+      `${JSON.stringify({ ...JSON.parse(text as string), ...more }, null, 2)}\n`
+    const { exports } = JSON.parse(V100['package.json'] as string)
+    release.publish('1.0.0', {
+      ...V100,
+      'plugin.json': json(V100['plugin.json'], { dev: { browserPlugins: ['noServer', 'gone'] } }),
+      'package.json': json(V100['package.json'], {
+        exports: { ...exports, './build': './src/build.ts' },
+      }),
+      'src/build.ts': "export const noServer = () => ({ name: 'x' })\n",
+    })
+    const t = app()
+    const plan = planPackageAdd({
+      root: t.root,
+      release: fetch(t, '1.0.0', release),
+      names,
+      format: identityFormatter,
+      source: { repo: release.root, subdir: SUBDIR, version: '1.0.0', commit: null },
+      today: TODAY,
+    })
+    apply(t, plan)
+    const found = packageFindings(t.root, ID)
+    expect(found.map(f => f.key)).toEqual([`${ID}:package-browser-plugins`])
+    expect(found[0]?.problem).toContain('exports no gone')
+  })
+
+  it('prints the lines that register the roles it offers, and writes none of them', () => {
+    const UNITS = 'packages/shared/src/units.ts'
+    const offering = pluginRepo()
+    made.push(offering.root)
+    const manifest = JSON.parse(V100['plugin.json'] as string)
+    manifest.roles = ['orders_buyer', 'orders_agent']
+    const files = {
+      ...V100,
+      'plugin.json': `${JSON.stringify(manifest, null, 2)}\n`,
+      'src/contracts.ts':
+        "export const ordersShared = { id: 'orders', roles: { orders_buyer: {}, orders_agent: {} } }\n",
+    }
+    offering.publish('1.0.0', files)
+    const plan = (t: SealedTree) =>
+      planPackageAdd({
+        root: t.root,
+        release: fetch(t, '1.0.0', offering),
+        names,
+        format: identityFormatter,
+        source: { repo: offering.root, subdir: SUBDIR, version: '1.0.0', commit: null },
+        today: TODAY,
+      })
+    const t = app()
+    const units = 'export const APP_ROLES = defineRoles({}) // not ordersShared.roles yet\n'
+    writeFileSync(path.join(t.root, UNITS), units)
+    commit(t, 'units')
+    const first = unchanged(t, () => plan(t))
+    expect(first.roles).toEqual({
+      offered: ['orders_buyer', 'orders_agent'],
+      file: UNITS,
+      lines: [
+        "import { ordersShared } from '@rocketflare/plugin-orders/contracts'",
+        'export const APP_ROLES = defineRoles({ ...ordersShared.roles })',
+      ],
+    })
+    const text = renderPackagePlan(first).join('\n')
+    for (const line of first.roles?.lines ?? []) expect(text).toContain(line)
+
+    expect(apply(t, first).exitCode).toBe(0)
+    expect(read(t, UNITS)).toBe(units)
+    const roleFindings = () =>
+      packageFindings(t.root, ID).filter(f => f.key.includes(':package-role'))
+    expect(roleFindings()).toMatchObject([
+      { severity: 'warn', key: `${ID}:package-role-unregistered` },
+    ])
+
+    // One of the two by hand, then both by the printed line.
+    writeFileSync(path.join(t.root, UNITS), 'defineRoles({ orders_buyer: {} })\n')
+    expect(roleFindings()[0]?.problem).toContain('the roles orders_agent,')
+    writeFileSync(path.join(t.root, UNITS), 'defineRoles({ ...ordersShared.roles })\n')
+    expect(roleFindings()).toEqual([])
+
+    // Removing the plugin while they are registered says whose memberships to end first.
+    commit(t, 'register')
+    expect(planRemove(t, true).warnings.join('\n')).toContain('orders_buyer, orders_agent')
+
+    // A manifest that has drifted from its contracts fails.
+    writeFileSync(path.join(t.root, PKG, 'src/contracts.ts'), '// orders_buyer\nexport {}\n')
+    expect(roleFindings()).toMatchObject([
+      { severity: 'fail', key: `${ID}:package-role-undeclared` },
+    ])
+  })
+
+  it('refuses a plugin offering a role outside its own name, by the rule the contracts hold', () => {
+    const problems = (roles: unknown) => unsupportedManifestProblems({ id: ID, roles })
+    const long = `orders_${'x'.repeat(40)}`
+    for (const good of ['orders_buyer', 'orders_orgAdmin']) {
+      expect(problems([good]), good).toEqual([])
+      expect(offeredRoleProblem(ID, good), good).toBeNull()
+    }
+    for (const bad of [
+      'admin',
+      'administrator',
+      'invoices_buyer',
+      'orders_',
+      'orders buyer',
+      long,
+    ]) {
+      expect(problems([bad]), bad).toHaveLength(1)
+      expect(offeredRoleProblem(ID, bad), bad).toEqual(expect.any(String))
+    }
+    expect(problems([7])).toHaveLength(1)
+    expect(problems({ orders_buyer: {} })).toHaveLength(1)
+  })
+
   it("adds the libraries its scaffold imports to the app's package, leaving one held in range", () => {
     // `plugin.json` `dependencies`: the scaffold compiles in the app, so resolves from its packages.
     const withDeps = pluginRepo()
@@ -414,6 +531,90 @@ describe('plugin add (a package)', () => {
     t.git('checkout', '--', '.')
     t.git('clean', '-fdq')
     expect(snapshot(t.root)).toEqual(before)
+  })
+})
+
+describe('a plugin that brings an app of its own (`apps/<id>/`)', () => {
+  const APP = 'apps/orders'
+  const appJson = `${JSON.stringify({ name: '@rocketflare/orders-app', private: true }, null, 2)}\n`
+  const lines = (last: string) =>
+    ['one', 'two', 'three', 'four', 'five', 'six', last]
+      .map(n => `export const ${n} = '${n}'\n`)
+      .join('')
+  const withApp = (last: string) => ({
+    [`scaffold/${APP}/package.json`]: appJson,
+    [`scaffold/${APP}/.gitignore`]: 'android/\n',
+    [`scaffold/${APP}/src/tabs.ts`]: lines(last),
+  })
+  let native: PluginRepo
+  beforeAll(() => {
+    native = pluginRepo()
+    made.push(native.root)
+    native.publish('1.0.0', release('1.0.0', withApp('seven')))
+    native.publish('1.1.0', release('1.1.0', withApp('eight')))
+  })
+  const surfacePaths = (t: SealedTree) =>
+    JSON.parse(read(t, '.rocketflare.json')).surfaces.find((x: { id: string }) => x.id === ID).paths
+
+  it('installs it, merges an upgrade into the app’s edits, and removes it, naming what git ignores', () => {
+    const t = app()
+    expect(apply(t, planAdd(t, '1.0.0', {}, native)).exitCode).toBe(0)
+    expect(JSON.parse(read(t, `${APP}/package.json`)).name).toBe('@my-app/orders-app')
+    expect(surfacePaths(t)).toContain(`${APP}/**`)
+    commit(t, 'add orders')
+
+    t.write(`${APP}/src/tabs.ts`, read(t, `${APP}/src/tabs.ts`).replace("'one'", "'mine'"))
+    commit(t, 'edit the app')
+    const up = planUp(t, '1.1.0', native)
+    expect(up.scaffold.merged.map((f: any) => f.path)).toEqual([`${APP}/src/tabs.ts`])
+    expect(apply(t, up).exitCode).toBe(0)
+    expect(read(t, `${APP}/src/tabs.ts`)).toContain("one = 'mine'")
+    expect(read(t, `${APP}/src/tabs.ts`)).toContain('eight')
+    commit(t, 'upgrade orders')
+
+    t.write(`${APP}/android/release.keystore`, 'a key')
+    expect(unchanged(t, () => planRemove(t)).refusals[0].code).toBe('app-files')
+    const remove = planRemove(t, true)
+    expect(remove.notes.join()).toContain(`${APP}/ keeps 1 file git ignores`)
+    expect(apply(t, remove).exitCode).toBe(0)
+    expect(() => read(t, `${APP}/package.json`)).toThrow()
+    expect(read(t, `${APP}/android/release.keystore`)).toBe('a key')
+  })
+
+  it('refuses to install or upgrade into a folder the app already has', () => {
+    const t = app()
+    t.write(`${APP}/mine.ts`, 'export const mine = 1\n')
+    commit(t, 'an app of our own')
+    const add = unchanged(t, () => planAdd(t, '1.0.0', {}, native))
+    expect(add.refusals[0].code).toBe('path-taken')
+    expect(add.refusals[0].details).toEqual([`${APP}/mine.ts: the app has its own ${APP}/ folder`])
+
+    const later = pluginRepo()
+    made.push(later.root)
+    later.publish('1.0.0', V100)
+    later.publish('1.1.0', release('1.1.0', withApp('seven')))
+    expect(apply(t, planAdd(t, '1.0.0', {}, later)).exitCode).toBe(0)
+    commit(t, 'add orders')
+    const up = unchanged(t, () => planUp(t, '1.1.0', later))
+    expect(up.refusals[0].code).toBe('path-taken')
+  })
+
+  it('never removes a folder of the same name the plugin did not bring', () => {
+    const t = app()
+    t.write(`${APP}/mine.ts`, 'export const mine = 1\n')
+    commit(t, 'an app of our own')
+    expect(apply(t, planAdd(t)).exitCode).toBe(0)
+    commit(t, 'add orders beside an app of our own')
+    for (const force of [false, true]) {
+      const plan = planRemove(t, force)
+      expect(plan.status).not.toBe('refused')
+      expect(plan.writes.filter((w: any) => w.path.startsWith(`${APP}/`))).toEqual([])
+    }
+  })
+
+  it('keeps the kit’s own app folders out of reach', () => {
+    for (const id of ['web', 'cli', 'evals']) expect(pluginIdProblem(id)).toContain(`apps/${id}`)
+    expect(pluginIdProblem('mobile')).toBeNull()
   })
 })
 

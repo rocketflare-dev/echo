@@ -13,6 +13,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 /** The kit's one socket client stays connected between tests; another tenant opens a new socket. */
 const OTHER_TENANT = '00000000-0000-4000-8000-0000000000b2'
 
+/** The first connection waits for the page to load, which takes over a second on a busy machine. */
+const CONNECTING = { timeout: 5000 }
+
 interface FakeSocket {
   onopen?: () => void
   onmessage?: (event: { data: string }) => void
@@ -55,7 +58,7 @@ it('refetches only the marked queries each time the live connection opens', asyn
     </WebSocketProvider>,
     { session: { ...makeSession(), tenant: makeTenant() } }
   )
-  await waitFor(() => expect(sockets).toHaveLength(1))
+  await waitFor(() => expect(sockets).toHaveLength(1), CONNECTING)
   await waitFor(() => expect(plain).toHaveBeenCalledTimes(1))
   act(() => sockets[0]?.onopen?.())
   await waitFor(() => expect(marked).toHaveBeenCalledTimes(2))
@@ -82,7 +85,7 @@ it('finishes a refetch while events keep coming, then runs one more', async () =
     </WebSocketProvider>,
     { session: { ...makeSession(), tenant: makeTenant({ id: OTHER_TENANT }) } }
   )
-  await waitFor(() => expect(sockets).toHaveLength(1))
+  await waitFor(() => expect(sockets).toHaveLength(1), CONNECTING)
   act(() => sockets[0]?.onopen?.())
   await waitFor(() => expect(fetchRows).toHaveBeenCalledTimes(1))
   await act(async () => answers[0]?.('first'))

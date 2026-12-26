@@ -14,6 +14,10 @@ screens. The original loads only when someone opens or downloads it. The code is
   refuses. The log line is "a thumbnail could not be made"
 - **Over 20 MB** Images takes nothing, so the picture is a file to download
 
+**The Android app** (`apps/mobile/src/files/`) shows the same copies. It loads them itself, with the session, into its cache folder,
+because React Native's own loader keeps pictures on the disk past sign-out. They are used only while the app runs, and go when a
+conversation closes to someone and on sign-out. With no connection a picture is only its name.
+
 **Cost:** 5,000 different resizes a month are included in the paid Workers plan, then $0.50 for each 1,000. A picture needs one.
 
 **Where it happens:** the picture passes through Cloudflare Images to be resized, wherever that runs. `DATA_JURISDICTION` covers

@@ -42,7 +42,9 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
   unit's `unscopedAllowlist`
 - A null tenant means a platform row every organisation reads: `documents` and `chunks` only, written
   only by kit-ai's `platform-documents.ts`. Never make another table's tenant nullable
-- `users` is global; a person is visible through `tenant_users`
+- `users` is global; a person is visible through `tenant_users`, which holds outside people too: a query that
+  means colleagues adds `staffOnly(ctx)` (`@rocketflare/kit-sdk/auth`), or `staffOnly(contracts)`
+  (`@rocketflare/shared/contracts`) in a service without a context
 
 ## Where a table goes
 
@@ -67,6 +69,9 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
 
 - `id: uuid('id').primaryKey().defaultRandom()`, `...timestamps()` (`timestamptz`), the array form of
   `extraConfig`, `export type X = typeof x.$inferSelect`
+- **An index on a sorted column has no `.desc()`**: a plain one serves `desc()` and `asc()`. Drizzle's `.desc()`
+  sorts nulls the other way from a query's `desc(column)`, so the list reads every row. A list over a kit
+  table that has one orders by `newestFirst(column)` (`@rocketflare/kit-sdk/db`)
 - `pgEnum` for a closed set; append values last, because a migration cannot use a value it adds
 - `jsonb` is typed with `$type<>()` from a zod schema in the contracts
 - **Restrictable rows**: a `visibility` column plus a junction table to `groups`. The column is the
@@ -101,6 +106,8 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
 - **Session state only inside a transaction** (`SET LOCAL`, `set_config(…, true)`,
   `pg_advisory_xact_lock`): outside one it works locally and is gone by the next query deployed. No
   `LISTEN/NOTIFY`, session advisory locks or `PREPARE`
+- **Await everything a transaction runs inside its callback**: afterwards a statement on `tx` is refused
+  (`EndedTransactionError`). Work in `defer` uses the handle, never `tx`
 - `db.transaction` for multi-table writes, kept short: each costs a WebSocket handshake under `neon`
 - **Escape a pattern from input**: `containsPattern(q)`, `prefixPattern(q)`, `escapeLike(q)`, never
   `%${q}%`. A vector is `vectorLiteral(v)` through the `sql` tag, cast `::vector`

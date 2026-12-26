@@ -598,12 +598,12 @@ describe('a copy the browser holds', () => {
     expect(await again(a.ben, file.id, etag)).toBe(404)
   })
 
-  it('R10 leaves a file the kit itself owns cached as before', async () => {
+  it('R10 a file the kit itself owns is asked about every time too', async () => {
     const res = await directUpload(env, a.ann.headers, 'uploads', note)
     const { id } = (await json(res)) as { id: string }
     const got = await open(a.ann, id)
     await got.arrayBuffer()
-    expect(got.headers.get('Cache-Control')).toBe('private, max-age=3600')
+    expect(got.headers.get('Cache-Control')).toBe('private, no-cache')
     expect(got.headers.get('Content-Disposition')).toBe('attachment; filename="notes.txt"')
   })
 })

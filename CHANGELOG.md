@@ -5,6 +5,20 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.10.0 (2026-12-26)
+
+- Lost a phone or a laptop? "Sign out everywhere" on your account page ends every session you have, in every browser
+- Someone removed from a workspace cannot come back by their company address, even after their account was deleted
+- Pages and answers from Echo are no longer kept on disk by the browser after you sign out. Pictures and files are checked
+  again each time they are opened
+- Echo has an Android app, to install by hand for now. Channels, direct messages, threads, reactions, mentions, pictures,
+  files and Ask Echo, live. Recent conversations open with no signal, and a message that could not be sent waits for you.
+  It does not send notifications yet
+- A thread you read on one device is no longer marked new on your phone
+- A new picture on the sign-in page
+- Sending and opening conversations is faster
+- Built on Rocketflare 1.19.0
+
 ## 0.9.0 (2026-12-25)
 
 - Echo has its own logo: a dot with three waves spreading from each side. It is also the tab, phone and notification icon

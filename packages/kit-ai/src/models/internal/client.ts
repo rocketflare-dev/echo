@@ -168,6 +168,20 @@ function anthropicEffort(
     : undefined
 }
 
+/**
+ * `reasoning_effort` for a model that takes one (Gemini, GLM 5.3), or undefined to send none: with no
+ * level, and for "off" on a model that cannot stop, the provider's own default applies.
+ */
+function reasoningEffort(
+  provider: AiProvider,
+  params: ChatParams,
+  defaults: RequestDefaults | undefined
+): number | string | undefined {
+  if (modelTraits(provider, params.model).thinking !== 'effort') return undefined
+  const { on, level } = reasoningFor(params, defaults)
+  return on && level ? reasoningValue(reasoningControl(provider, params.model), level) : undefined
+}
+
 /** The body params a config's defaults imply. Thinking is sent EXPLICITLY when the model takes it. */
 function anthropicDefaults(
   provider: AiProvider,
@@ -542,7 +556,10 @@ function createAnthropicChatClient(opts: ChatClientOptions): ChatClient {
     const stream = sdk.messages.stream(bodyFor(params), { signal: params.signal })
     const pendingTools = new Map<number, { id: string; name: string; json: string }>()
     for await (const event of stream) {
-      if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
+      if (event.type === 'message_start') {
+        // What the call was sent is known, and billed, before a word of the answer.
+        yield { type: 'usage', usage: fromAnthropicUsage(event.message.usage) }
+      } else if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
         pendingTools.set(event.index, {
           id: event.content_block.id,
           name: event.content_block.name,
@@ -838,16 +855,8 @@ function openAiBody(
   }
   if (stream) body.stream_options = { include_usage: true }
   if (params.temperature !== undefined) body.temperature = params.temperature
-  // Gemini on Google's endpoint: the level's `reasoning_effort`. Gemini 3+ cannot stop, so "off"
-  // (its Default) sends none and Google's recommended depth applies.
-  if (modelTraits(provider, params.model).thinking === 'effort') {
-    const reasoning = reasoningFor(params, defaults)
-    const effort =
-      reasoning.on && reasoning.level
-        ? reasoningValue(reasoningControl(provider, params.model), reasoning.level)
-        : undefined
-    if (effort) body.reasoning_effort = effort
-  }
+  const effort = reasoningEffort(provider, params, defaults)
+  if (effort) body.reasoning_effort = effort
   if (params.tools?.length) {
     body.tools = params.tools.map(t => ({
       type: 'function',
@@ -1583,11 +1592,7 @@ export function workersAiChatInputs(
     stream,
   }
   if (params.temperature !== undefined) inputs.temperature = params.temperature
-  // App edit (Echo): the level's `reasoning_effort`, for a model that takes one. With no level none
-  // is sent, and the model's own default applies.
-  const control = reasoningControl('workers_ai', params.model)
-  const { on, level } = reasoningFor(params, defaults)
-  const effort = on && level ? reasoningValue(control, level) : undefined
+  const effort = reasoningEffort('workers_ai', params, defaults)
   if (effort) inputs.reasoning_effort = effort
   if (params.tools?.length && params.toolChoice?.type !== 'none') {
     inputs.tools = params.tools.map(t => ({

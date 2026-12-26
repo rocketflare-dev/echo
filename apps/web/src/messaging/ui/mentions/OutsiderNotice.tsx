@@ -1,8 +1,7 @@
 import type { Channel } from '@rocketflare/shared/channels/index'
+import { saysOutside } from '@rocketflare/shared/mentions/options'
 import { useAddMembers } from '../channels/hooks/useChannels'
 import type { Named } from './draft'
-
-const names = new Intl.ListFormat('en', { type: 'conjunction' })
 
 /** Told to the author only: whom they mentioned who has not been reached. */
 export function OutsiderNotice({
@@ -16,13 +15,9 @@ export function OutsiderNotice({
 }) {
   const add = useAddMembers(channel.id)
   if (people.length === 0) return null
-  const who = names.format(people.map(p => p.name?.trim() || 'Someone'))
   return (
     <div role="status" className="flex flex-wrap items-center gap-2 px-3 py-1 text-sm">
-      <p>
-        {who} {people.length === 1 ? 'is' : 'are'} not in this channel, so this has not reached
-        them.
-      </p>
+      <p>{saysOutside(people)}</p>
       {channel.kind !== 'dm' && channel.isMember && (
         <button
           type="button"

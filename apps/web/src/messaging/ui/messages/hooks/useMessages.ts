@@ -4,7 +4,6 @@
  * folds what moved into them and into every loaded thread.
  */
 import { ApiError, api, showToast } from '@rocketflare/kit-sdk/ui-kit'
-import type { Channel } from '@rocketflare/shared/channels/index'
 import {
   type Message,
   type MessagePage,
@@ -15,7 +14,6 @@ import {
 } from '@rocketflare/shared/messages/index'
 import { threadPageSchema } from '@rocketflare/shared/threads/index'
 import {
-  type InfiniteData,
   type QueryClient,
   useInfiniteQuery,
   useMutation,
@@ -24,15 +22,25 @@ import {
 } from '@tanstack/react-query'
 import { type RefObject, useCallback, useEffect, useState } from 'react'
 import { messageKeys } from '../../query-keys'
-import { foldMessages, heldThreads, type ThreadWindow } from '../cache'
+import {
+  foldMessages,
+  heldRev,
+  heldThreads,
+  pagesKey,
+  raiseHeld,
+  rootOf,
+  type ThreadWindow,
+} from '../cache'
 import { type Arrived, arrivedKey, NOTHING, noteArrived, openLists } from '../live'
 import {
   holdsNewest,
   MAX_PAGES,
   type MessageWindow,
+  newerThan,
+  olderThan,
   opensAt,
   type PageParam,
-  raiseRev,
+  pagesDisagree,
   revOf,
 } from '../window'
 import { keepOutsiders } from './useLocalState'
@@ -53,17 +61,6 @@ function fetchPage(
     ? api.get(url, { schema: threadPageSchema })
     : api.get(url, { schema: messagePageSchema })
 }
-
-/** Where to open a conversation: a linked message, the first unread one, or the newest. */
-export const openingAt = (
-  channel: Pick<Channel, 'unread' | 'lastReadSeq'>,
-  target?: number
-): PageParam =>
-  target !== undefined
-    ? { around: target }
-    : channel.unread
-      ? { around: channel.lastReadSeq + 1 }
-      : {}
 
 /** The first page, asked for while the server is still saying whether the channel may be shown. */
 export const loadAhead = (client: QueryClient, channelId: string, param: PageParam) =>
@@ -86,9 +83,6 @@ export function dropUnlessOpensAt(
   if (held && !opensAt(held, param)) client.removeQueries({ queryKey, type: 'inactive' })
 }
 
-const pagesKey = (channelId: string, rootId: string | null) =>
-  rootId ? messageKeys.thread(channelId, rootId) : messageKeys.pages(channelId)
-
 export function useMessages(
   channelId: string,
   rootId: string | null,
@@ -106,12 +100,8 @@ export function useMessages(
     queryKey: pagesKey(channelId, rootId),
     queryFn: ({ pageParam }) => fetchPage(channelId, rootId, pageParam),
     initialPageParam: firstParam,
-    getPreviousPageParam: (first): PageParam | undefined =>
-      first.hasOlder && first.items[0] ? { before: first.items[0].seq } : undefined,
-    getNextPageParam: (last): PageParam | undefined => {
-      const newest = last.items.at(-1)
-      return last.hasNewer && newest ? { after: newest.seq } : undefined
-    },
+    getPreviousPageParam: olderThan,
+    getNextPageParam: newerThan,
     maxPages: MAX_PAGES,
     // Loaded pages are only ever changed by `changes` below.
     staleTime: Number.POSITIVE_INFINITY,
@@ -170,7 +160,7 @@ export function useMessages(
       const held = client.getQueryData<MessageWindow>(messageKeys.pages(channelId))
       if (!held) return 0
       const threads = heldThreads(client, channelId)
-      const since = Math.min(revOf(held), ...threads.map(t => revOf(t.data)))
+      const since = heldRev(client, channelId) ?? 0
       // No abort signal: an answer overtaken by the next nudge is still folded in.
       const result = await api.get(`${channelUrl(channelId)}/changes?since=${since}`, {
         schema: messageChangesSchema,
@@ -197,12 +187,7 @@ export function useMessages(
         foldMessages(client, channelId, result.items, root =>
           root ? (openLists.get(root)?.current ?? true) : atBottom.current
         )
-        client.setQueryData<MessageWindow>(
-          messageKeys.pages(channelId),
-          data => data && raiseRev(data, since, result.rev)
-        )
-        for (const { key } of threads)
-          client.setQueryData<ThreadWindow>(key, data => data && raiseRev(data, since, result.rev))
+        raiseHeld(client, channelId, threads, since, result.rev)
       }
       noteArrived(client, channelId, null, held, fresh)
       for (const t of threads) noteArrived(client, channelId, t.rootId, t.data, fresh)
@@ -222,10 +207,9 @@ export function useMessages(
 
   const { fetchPreviousPage, fetchNextPage } = pages
 
-  /** A page fetch writes over merges made while it was out: ask again when the pages differ. */
   const catchUp = useCallback(() => {
     const data = client.getQueryData<MessageWindow>(pagesKey(channelId, rootId))
-    if (data && new Set(data.pages.map(page => page.rev)).size > 1)
+    if (data && pagesDisagree(data))
       void client.invalidateQueries({ queryKey: messageKeys.changes(channelId) })
   }, [client, channelId, rootId])
 
@@ -239,12 +223,7 @@ export function useMessages(
     catchUp()
   }, [fetchNextPage, catchUp])
 
-  /** A thread's original, the newest copy any loaded page has of it. */
-  const root = rootId
-    ? (pages.data as InfiniteData<{ root: Message }> | undefined)?.pages
-        .map(page => page.root)
-        .sort((a, b) => b.rev - a.rev)[0]
-    : undefined
+  const root = rootId ? rootOf(pages.data as ThreadWindow | undefined) : undefined
 
   return {
     pages,

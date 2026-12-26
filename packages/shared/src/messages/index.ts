@@ -68,6 +68,8 @@ export const messageSchema = z.object({
       repliers: z.array(personSchema),
       /** The caller is in this thread and has not read all of it. */
       unread: z.boolean(),
+      /** How far the caller has read it; `null` when they are not in it. An older server leaves it out. */
+      lastReadSeq: z.number().int().nullable().optional(),
     })
     .nullable(),
   reactions: z.array(reactionSchema),

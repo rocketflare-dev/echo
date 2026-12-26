@@ -25,6 +25,8 @@ const CORE_QUERY_KEYS = {
     session: ['auth', 'session'] as const,
     methods: ['auth', 'methods'] as const,
     providers: ['auth', 'providers'] as const,
+    /** `/auth/native/request` — what the page that signs a person in to a native app shows */
+    nativeRequest: (redirectUri: string) => ['auth', 'native-request', redirectUri] as const,
   },
   /** `/oauth/consent/:request` — an AI client's pending consent, read once by the consent page */
   oauthConsent: {
@@ -235,6 +237,8 @@ const CORE_QUERY_KEYS = {
   /** `/api/chat/*` — MY conversations (the route filters by user) and their messages */
   chat: {
     all: ['chat'] as const,
+    /** What a chat on a page is about, and the caller's thread on it. */
+    context: (context: object) => ['chat', 'context', context] as const,
     conversations: {
       all: ['chat', 'conversations'] as const,
       list: (filters: object = {}) => ['chat', 'conversations', 'list', filters] as const,

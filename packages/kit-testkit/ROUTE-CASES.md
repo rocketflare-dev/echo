@@ -90,6 +90,8 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:auth U10` | authentication | never | auth.oauth-start: to the provider, the state cookie set |
 | `route:auth U10b` | behaviour | with a reason | auth.oauth-start: a provider not configured is 404 |
 | `route:auth U11` | behaviour | with a reason | auth.providers: the linked providers parse; unlinking one not linked is 404 |
+| `route:auth U13` | authentication | never | auth.native*: what nobody declared or minted is refused as the contract says |
+| `route:auth U14` | authentication | never | auth.logout-everywhere: the session ends and its cookie is cleared |
 
 ## route:budgets
 
@@ -111,6 +113,8 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:chat C6` | behaviour | with a reason | chat.conversations.delete: 204 |
 | `route:chat C8` | permission | with a reason and the app’s replacement test | chat.approvals: an ask that is not the caller’s is 404, to read, to answer and to continue |
 | `route:chat C9` | behaviour | with a reason | chat.approvals: the caller reads, declines and continues their own ask |
+| `route:chat C10` | permission | with a reason and the app’s replacement test | chat.contexts.open: a kind nobody registers is 404, and never an ordinary chat |
+| `route:chat C11` | permission | with a reason and the app’s replacement test | chat.conversations.stop: a finished reply has ended; another member’s thread is 404 |
 
 ## route:documents
 

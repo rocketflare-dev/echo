@@ -12,11 +12,13 @@
  */
 import type { HomeSummary, HomeTeam } from '@rocketflare/kit-contracts/home'
 import type { MembershipRole, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import type { AppConfig } from '../config/registry'
 import type { Database } from '../db/client'
+import { newestFirst } from '../db/internal/order'
 import { holdsIn, rolesOf } from '../http/middleware/internal/permissions'
 import type { AuthContext } from '../http/types'
+import { namedTo, personIn, withoutExternal } from '../org/external-members'
 import { listInvitations } from '../org/invitations'
 import { roleProperties, rolesWith } from '../permissions/roles'
 import type { Platform } from '../platform/types'
@@ -159,14 +161,20 @@ async function homeActivity({ db, auth }: HomeContext): Promise<HomeSummary['act
       and(eq(tenantUsers.tenantId, activityEvents.tenantId), eq(tenantUsers.userId, users.id))
     )
     .where(eq(activityEvents.tenantId, auth.tenantId))
-    .orderBy(desc(activityEvents.createdAt))
+    .orderBy(newestFirst(activityEvents.createdAt))
     .limit(HOME_ACTIVITY_ITEMS)
   // Named only when the actor is one of the team: a global admin or support acting from outside
   // (or someone since removed) reads as the thing that happened, not as an unfamiliar name.
   // `actorKind` / `actorUnit` / `actorVia`: who the row was written as (a person by a credential,
   // or a unit's system work), whether or not the person is named.
+  const named = await namedTo(
+    db,
+    auth.tenantId,
+    auth,
+    rows.map(r => personIn(r.event))
+  )
   return rows.map(({ event, ...r }) => ({
-    ...event,
+    ...withoutExternal(auth, event, named({ userId: personIn(event), isGlobalAdmin: false })),
     actor:
       r.actorName && r.actorEmail && roleProperties(matrix, r.memberRole).countsAsMember
         ? { name: r.actorName, email: r.actorEmail }

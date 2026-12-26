@@ -9,7 +9,7 @@ from kit-core's root.
 | 1 | `error-handler.ts` | first, so a config failure gets the envelope too |
 | 2 | `request-logger.ts` | a request id for everything after it |
 | 3 | `config.ts`, `platform.ts`, `units.ts`, `contracts.ts` | everything below reads them; no middleware reads `c.env` |
-| 4 | `security-headers.ts`, `response-headers.ts` | covers the errors later middleware answers |
+| 4 | `security-headers.ts`, `response-headers.ts` | covers the errors later middleware answers, and gives an API answer with no `Cache-Control` its `no-store` |
 | 5 | `body-limit.ts` | before any parsing or database work |
 | 6 | `cors.ts` | answers a preflight before `csrf` can refuse it |
 | 7 | `csrf.ts` | a cheap refusal before a database client opens |
@@ -23,6 +23,9 @@ from kit-core's root.
 - **`/mcp` and the OAuth documents answer their own CORS**: any origin, no credentials
 - **Set `embeddable` only in a route that has proved the content type**, before any 304. Never by path,
   never for SVG
+- **A site's visitor is resolved inside the nested dispatch, never on the outer context** (`public-sites.ts`): the outer
+  variables are copied into the render the cache keeps. It has a database client of its own, since that render may still
+  be running and what one remembers (`rememberForRequest`) the other must not read
 - Defer through `deferOrAwait(c, fn)`, never `c.executionCtx.waitUntil`: the database client closes only
   after what it tracked has settled
 - `resolveCookieAuthAllowingSuspended` is for `GET /auth/session` and `POST /auth/select-tenant` only,

@@ -12,14 +12,16 @@ import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
+import { follows, sameDay } from '@rocketflare/shared/messages/grouping'
 import type { Message } from '@rocketflare/shared/messages/index'
+import { stillUnsent } from '@rocketflare/shared/messages/outbox'
+import { deleteWarning, rightsOver } from '@rocketflare/shared/messages/rights'
+import { saysArrived } from '@rocketflare/shared/messages/words'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { echoSays } from '../echo/EchoBody'
 import { EchoStart } from '../echo/EchoStart'
 import { addFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
-import { plainText } from '../mentions/draft'
 import { OutsiderNotice } from '../mentions/OutsiderNotice'
 import { EmojiPicker } from '../reactions/EmojiPicker'
 import { ReactionPeople } from '../reactions/ReactionPeople'
@@ -27,12 +29,12 @@ import { useSetReaction } from '../reactions/useReactions'
 import { useLinkedMessage } from '../search/useLinkedMessage'
 import { TypingLine } from '../typing/TypingLine'
 import { Composer } from './components/Composer'
-import { authorName, MessageRow, UnsentRow } from './components/MessageRow'
+import { MessageRow, UnsentRow } from './components/MessageRow'
 import { useOutbox, useOutsiders } from './hooks/useLocalState'
 import { useMarkRead } from './hooks/useMarkRead'
-import { openingAt, useMessageActions, useMessages } from './hooks/useMessages'
+import { useMessageActions, useMessages } from './hooks/useMessages'
 import { useScrollPlace } from './hooks/useScrollPlace'
-import { messagesOf } from './window'
+import { messagesOf, openingAt, savedClientIds } from './window'
 
 /**
  * The conversation: the messages of one channel, or of one thread in it, and the box to write in.
@@ -58,10 +60,7 @@ const asksEcho = (body: string) => splitMentions(body).some(part => part.kind ==
 /** Writing brings up a keyboard over the messages, so there only a tap puts the cursor in the box. */
 const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches === true
 
-const GROUP_MS = 5 * 60 * 1000
 const EDGE = 200
-
-const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
 
 /** Names the day the messages under it were written. */
 function DayLine({ at }: { at: Date }) {
@@ -71,17 +70,6 @@ function DayLine({ at }: { at: Date }) {
     </li>
   )
 }
-
-/** One person's messages within five minutes share a name and time. */
-const follows = (
-  previous: { authorId: string | undefined; at: Date } | undefined,
-  authorId: string | undefined,
-  at: Date
-) =>
-  authorId !== undefined &&
-  previous?.authorId === authorId &&
-  sameDay(previous.at, at) &&
-  at.getTime() - previous.at.getTime() < GROUP_MS
 
 function useOnline() {
   const [online, setOnline] = useState(() => navigator.onLine)
@@ -108,7 +96,6 @@ export function ConversationPane({
   const rootId = openRoot ?? null
   const { user, tenant } = useAuth()
   const me = user?.id
-  const moderates = channel.kind === 'public' && ['owner', 'admin'].includes(tenant?.role ?? '')
 
   /** Where the reader had got to when they opened the channel: the "New" line stays there. */
   const [readOnOpen] = useState(() => (!rootId && channel.unread ? channel.lastReadSeq : null))
@@ -137,12 +124,8 @@ export function ConversationPane({
 
   const messages = useMemo(() => messagesOf(pages.data), [pages.data])
 
-  // A message can arrive by the nudge before, or instead of, the answer to sending it.
-  const saved = useMemo(
-    () => new Set(messages.filter(m => m.author?.id === me).map(m => m.clientId)),
-    [messages, me]
-  )
-  const waiting = useMemo(() => unsent.filter(one => !saved.has(one.clientId)), [unsent, saved])
+  const saved = useMemo(() => savedClientIds(messages, me), [messages, me])
+  const waiting = useMemo(() => stillUnsent(unsent, saved), [unsent, saved])
   useEffect(() => {
     if (waiting.length < unsent.length) forget(saved)
   }, [waiting, unsent, saved, forget])
@@ -275,20 +258,7 @@ export function ConversationPane({
       : messages.find(m => m.seq > readOnOpen && m.author?.id !== me)?.id
 
   const others = arrived.messages.filter(m => m.author?.id !== me)
-  const announcement =
-    others.length > 1
-      ? `${others.length} new messages`
-      : others[0]?.echo
-        ? // At work, its line already starts with its name.
-          others[0].echo.state === 'thinking'
-          ? echoSays(others[0])
-          : `${authorName(others[0])}: ${echoSays(others[0]).slice(0, 200)}`
-        : others[0]
-          ? `${authorName(others[0])}: ${
-              plainText(others[0].body, others[0].mentions).slice(0, 200) ||
-              `shared ${others[0].files.map(file => file.name).join(', ')}`
-            }`
-          : ''
+  const announcement = saysArrived(others)
 
   // The same object until one of these moves: a new message changes the channel's numbers, and must not
   // draw every row again.
@@ -302,7 +272,7 @@ export function ConversationPane({
   let previous: { authorId: string | undefined; at: Date } | undefined
 
   const row = (message: Message, grouped: boolean, isRoot = false) => {
-    const mine = message.author?.id === me && channel.isMember
+    const may = rightsOver(message, channel, { id: me, role: tenant?.role })
     return (
       <MessageRow
         channel={rowChannel}
@@ -310,8 +280,8 @@ export function ConversationPane({
         grouped={grouped}
         isRoot={isRoot}
         target={!isRoot && message.seq === linked.mark}
-        canEdit={mine}
-        canDelete={mine || moderates}
+        canEdit={may.edit}
+        canDelete={may.delete}
         editing={editingId === message.id}
         saving={editingId === message.id && edit.isPending}
         onEdit={setEditingId}
@@ -505,11 +475,7 @@ export function ConversationPane({
       <ConfirmModal
         isOpen={deleting !== null}
         title="Delete this message?"
-        message={
-          deleting?.files.length
-            ? 'Its text and files are removed for everyone, and links to the files stop working. This cannot be undone.'
-            : 'Its text is removed for everyone. This cannot be undone.'
-        }
+        message={deleteWarning(deleting ?? { files: [] })}
         confirmText="Delete"
         confirmButtonClass="btn-error"
         isLoading={remove.isPending}

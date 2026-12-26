@@ -28,6 +28,18 @@ export interface CreateSessionInput {
   userAgent?: string | null
   /** How long after sign-in the session ends however active it is (stored as `max_expires_at`). */
   maxAgeMs?: number
+  /** A time it may not outlive either: the bound of the session it was handed on from. */
+  endsBy?: Date | null
+  /** When the person signed in, for a session handed on from another (`created_at`); else now. */
+  signedInAt?: Date
+  /** The plugin sign-in it came from (`user_sessions.sso_plugin_id`). */
+  sso?: SessionSso | null
+}
+
+/** The plugin, and its connection when it named one, whose single sign-on made a session. */
+export interface SessionSso {
+  pluginId: string
+  connectionId?: string
 }
 
 export interface CreatedSession {
@@ -43,7 +55,11 @@ export async function createSession(
 ): Promise<CreatedSession> {
   const token = randomToken(32)
   const now = Date.now()
-  const maxExpiresAt = input.maxAgeMs === undefined ? null : new Date(now + input.maxAgeMs)
+  const bounds = [
+    ...(input.maxAgeMs === undefined ? [] : [now + input.maxAgeMs]),
+    ...(input.endsBy ? [input.endsBy.getTime()] : []),
+  ]
+  const maxExpiresAt = bounds.length > 0 ? new Date(Math.min(...bounds)) : null
   const expiresAt = new Date(Math.min(now + SESSION_TTL_MS, maxExpiresAt?.getTime() ?? Infinity))
   const [row] = await db
     .insert(userSessions)
@@ -53,6 +69,9 @@ export async function createSession(
       selectedTenantId: input.selectedTenantId ?? null,
       expiresAt,
       maxExpiresAt,
+      createdAt: input.signedInAt,
+      ssoPluginId: input.sso?.pluginId ?? null,
+      ssoConnectionId: input.sso?.connectionId ?? null,
       ip: input.ip ?? null,
       userAgent: input.userAgent?.slice(0, 512) ?? null,
     })
@@ -109,6 +128,7 @@ interface SessionRow {
   last_login_at: Date | string | null
   blocked_at: Date | string | null
   blocked_source: User['blockedSource']
+  external_only: boolean
   user_created_at: Date | string
   user_updated_at: Date | string
   membership_tenant_id: string | null
@@ -153,7 +173,7 @@ export async function resolveSession(
       us.selected_tenant_id,
       u.id                     AS user_id,
       u.email, u.name, u.avatar_url, u.is_global_admin, u.global_admin_source,
-      u.email_verified_at, u.last_login_at, u.blocked_at, u.blocked_source,
+      u.email_verified_at, u.last_login_at, u.blocked_at, u.blocked_source, u.external_only,
       u.created_at             AS user_created_at,
       u.updated_at             AS user_updated_at,
       m.tenant_id              AS membership_tenant_id,
@@ -234,7 +254,9 @@ export async function resolveSession(
     LEFT JOIN LATERAL (
       SELECT a.status
       FROM access_requests a
-      WHERE lower(a.email) = lower(u.email)
+      -- Lower-cased when written, so the plain column: lower(a.email) reads the whole table, on
+      -- every request with a cookie.
+      WHERE a.email = lower(u.email)
       ORDER BY a.created_at DESC
       LIMIT 1
     ) ar ON true
@@ -255,6 +277,7 @@ export async function resolveSession(
     lastLoginAt: asDateOrNull(row.last_login_at),
     blockedAt: asDateOrNull(row.blocked_at),
     blockedSource: row.blocked_source,
+    externalOnly: row.external_only,
     createdAt: asDate(row.user_created_at),
     updatedAt: asDate(row.user_updated_at),
   }
@@ -377,7 +400,7 @@ export async function deleteSessionByToken(
   return row ?? null
 }
 
-/** Logout everywhere / block: every session of one user. */
+/** Signing out everywhere, or a block: every session of one user. */
 export async function deleteUserSessions(db: KitDatabase, userId: string): Promise<number> {
   const rows = await db
     .delete(userSessions)
@@ -388,8 +411,9 @@ export async function deleteUserSessions(db: KitDatabase, userId: string): Promi
 
 /**
  * Deprovisioning from ONE tenant: every session of one user that is pinned to (selects) that
- * tenant. Sessions selected to another tenant, or to none, are left alone — `resolveSession`
- * re-resolves membership on every request, so they never act in a tenant the person has left.
+ * tenant, those on its public site hosts included. Sessions selected to another tenant, or to none,
+ * are left alone — `resolveSession` re-resolves membership on every request, so they never act in a
+ * tenant the person has left.
  */
 export async function deleteUserSessionsInTenant(
   db: KitDatabase,

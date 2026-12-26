@@ -1,14 +1,13 @@
 import { formatDateTime } from '@rocketflare/kit-sdk/ui-kit'
 import type { MessagePlace } from '@rocketflare/shared/mentions/index'
 import type { Message } from '@rocketflare/shared/messages/index'
+import { authorName, echoSays } from '@rocketflare/shared/messages/words'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChannelIcon } from '../channels/ChannelIcon'
 import { personName } from '../channels/names'
-import { echoSays } from '../echo/EchoBody'
 import { AssistantLabel } from '../echo/EchoIdentity'
 import { FileNames } from '../files/MessageFiles'
-import { authorName } from '../messages/components/MessageRow'
 import { MessageText } from './MessageText'
 
 /** A message in a list that mixes channels: where, who, when, the text, and a link to it. */

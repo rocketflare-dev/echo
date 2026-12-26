@@ -150,3 +150,21 @@ last channel is assumed); whether the kit's Chat is hidden until Ask Echo arrive
 
 **Later, not in this stage**: job title, phone, time zone and local time, a status, and whether they are online. Echo
 stores no title, phone or status today.
+
+## Stage 10: The Android app
+
+**Goal**: Echo on a phone, beside the web app, for a team that replaced Slack. Asked for by the owner in December 2026.
+How it is kept working with the server: `docs/app/mobile.md`.
+
+**Built in 0.10.0**: Home, DMs, Mentions and Search; conversations, threads, reactions, pictures, files and Ask Echo on
+native screens, live; recent conversations saved, and unsent messages kept. It is an APK installed by hand.
+
+**Done when**, still to come:
+
+- With the app closed, a direct message or mention notifies, and opens at the message. Mute, quiet hours, what is already
+  read and an active computer are respected.
+- After sign-out nothing arrives.
+- The person can point the app at another Echo server, and it holds nothing from the first.
+- The team installs it from Google Play.
+
+**Not in this stage**: several servers at once, notifications on an iPhone, dark mode, an online indicator.

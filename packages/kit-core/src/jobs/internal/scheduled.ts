@@ -23,7 +23,9 @@ import { emailOutbox } from '../../email/tables/email-outbox'
 import { pluginEvents } from '../../events/internal/tables/plugin-events'
 import { featureOffTenants } from '../../features/internal/features'
 import { prunePendingUploads } from '../../files/uploads'
+import { resealDepartureKeys } from '../../identity/erased-departures'
 import { pruneMagicLinkTokens } from '../../identity/sign-in/magic-link'
+import { pruneNativeSignInCodes } from '../../identity/sign-in/native-sign-in'
 import { userSessions } from '../../identity/tables/user-sessions'
 import { type Logger, loggerFor } from '../../observability/logger'
 import { aiSpans } from '../../observability/tables/ai-spans'
@@ -160,7 +162,7 @@ export interface TaskReport {
 }
 
 /**
- * Expired sessions, expired/consumed magic links, expired invitations older than 30 days, and the
+ * Expired sessions, expired/consumed magic links, expired native sign-in codes, expired invitations older than 30 days, and the
  * daily invitation-mail and organisation-creation counters from before yesterday.
  */
 export async function runPruneExpired(db: KitDatabase) {
@@ -171,10 +173,18 @@ export async function runPruneExpired(db: KitDatabase) {
       .returning({ id: userSessions.id })
   ).length
   const magicLinks = await pruneMagicLinkTokens(db)
+  const nativeSignInCodes = await pruneNativeSignInCodes(db)
   const invitations = await pruneInvitations(db)
   const invitationSendCounters = await pruneInvitationSendCounters(db)
   const tenantCreationCounters = await pruneTenantCreationCounters(db)
-  return { sessions, magicLinks, invitations, invitationSendCounters, tenantCreationCounters }
+  return {
+    sessions,
+    magicLinks,
+    nativeSignInCodes,
+    invitations,
+    invitationSendCounters,
+    tenantCreationCounters,
+  }
 }
 
 /** Nightly prune of expired rows: counts are logged so the run is auditable. */
@@ -287,6 +297,22 @@ export const prunePendingUploadsTask: ScheduledTask = {
   async run({ db, platform, logger }) {
     const result = await prunePendingUploads(db, platform)
     logger.info(result, 'prunePendingUploads: removed expired direct uploads')
+  },
+}
+
+/** After `OAUTH_ENCRYPTION_KEY` was replaced: seal what deleted accounts' departures need under the new one. */
+export const resealDepartureKeysTask: ScheduledTask = {
+  name: 'resealDepartureKeys',
+  allTenants: true,
+  async run({ db, config, logger }) {
+    const report = await resealDepartureKeys(db, config)
+    if (report.resealed > 0) logger.info(report, 'resealDepartureKeys: re-sealed departure keys')
+    if (report.failed > 0) {
+      logger.warn(
+        report,
+        'resealDepartureKeys: keys that neither encryption key opens; put the old key back in OAUTH_ENCRYPTION_KEY_PREVIOUS, or nobody new registers or joins by themselves there'
+      )
+    }
   },
 }
 

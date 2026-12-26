@@ -75,6 +75,7 @@ export {
   magicLinkTokens,
   type NewMagicLinkToken,
 } from './identity/tables/magic-link-tokens'
+export { nativeSignInCodes } from './identity/tables/native-sign-in-codes'
 export {
   type NewOauthProvider,
   type OauthProvider,
@@ -131,6 +132,7 @@ export {
 } from './org/internal/tables/tenant-users'
 export { type DomainGrantRow, domainGrants } from './org/tables/domain-grants'
 export { type DomainSettingsRow, domainSettings } from './org/tables/domain-settings'
+export { tenantDepartureKeys, tenantErasedDepartures } from './org/tables/erased-departures'
 export { invitationSendCounters } from './org/tables/invitation-send-counters'
 export {
   type InvitationRole,

@@ -24,30 +24,25 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`: `docs/app/notifications.md`
 - A conversation shows a small copy of each picture, made by Cloudflare Images (`IMAGES`) and kept in R2: `docs/app/images.md`
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
+- The Android app is `apps/mobile`, on the `mobile` plugin: `docs/app/mobile.md`. A changed route or live event it uses must keep
+  installed phones working; the gate checks it against `apps/mobile/contract.shapes.json`
 - `apps/web/src/ui/App.tsx` and `pages/Profile.tsx` draw what a unit adds through the extensions `app.root` and
   `account.sections`
 - The checkout folder is `quack`; the dev server is on port 3140 (`DEV_PORT` in `apps/web/.dev.vars`)
-- `packages/kit-ui/src/components/shell/WebSocketProvider.tsx` is edited: when the live connection opens, it
-  refetches the queries marked `meta: { refetchOnSocketOpen: true }`, and a burst of events runs one refetch
-  at a time instead of cancelling each other's. Pinned in `apps/web/tests/ui/socket-catch-up.test.tsx`. A unit may also
+- `packages/kit-ui/src/components/shell/WebSocketProvider.tsx` is edited: the queries marked
+  `meta: { refetchOnSocketOpen: true }` are refetched at the live connection's first opening too, where the kit does it
+  only after a loss. Pinned in `apps/web/tests/ui/socket-catch-up.test.tsx`. A unit may also
   take an event itself (extension `realtime.handlers`): `messaging` moves its unread marks from the numbers a nudge
   carries (`channelHintSchema`), with no request, and takes in a public channel's new message sent with it
-  (`ui/messages/live.ts`). Text goes to the channel's members only, and never for a private channel or direct message. Pinned in `apps/web/tests/ui/arrivals.test.tsx`
-- `packages/kit-ui/src/streams/internal/websocketClient.ts` is edited: after a release each tab reconnects at its own
-  moment within five seconds. Pinned in the package's `tests/ui/websocket-client.test.ts`
+  (`packages/shared/src/messaging/live.ts`). Text goes to the channel's members only, and never for a private channel or direct message. Pinned in `apps/web/tests/ui/arrivals.test.tsx`
 - **Performance**: `docs/app/performance/index.html` is the review and every saved run. `pnpm load` compares a working copy
   with the last one. Run it after changing how a message is sent, nudged or read; `--save "<name>"` keeps the run. Never
   edit the page: its words are in `review.mjs` beside it
-- `packages/kit-ui/src/hooks/useNavBadges.ts` is edited: a badge declared by a unit is refetched when the live
-  connection opens. Pinned in `apps/web/tests/messaging/ui/mentions.test.tsx`
 - kit-core's sign-in is edited: a unit may say which workspace a proved email address belongs to
   (`addressJoining`, in `units/units.ts` and kit-sdk's `plugin-types.ts`). `identity/address-joining.ts` (new)
   writes the membership and holds every refusal; `sign-in/{magic-link,oauth}-sign-in.ts`, `identity/admission.ts`,
   `admin/internal/admin.ts` and `org/internal/tenant-creation.ts` call it. Pinned in
   `apps/web/tests/joining/api/joining.test.ts`
-- `packages/kit-core/src/files/files.ts` is edited: a file that belongs to a unit's record is served `private, no-cache`,
-  so a deleted one stops opening at once, and a name that is not ASCII goes in `filename*`. Pinned in
-  `apps/web/tests/messaging/api/files.test.ts`
 - **Private conversations in the knowledge index** (`docs/design/02-shape.md`) are kit edits, marked `App edit (Echo)`
   and pinned in `apps/web/tests/messaging/api/private-index.test.ts`. `messaging` is a members-only unit: admin rights and
   ownership open nothing in it, and a reader's current membership is asked of the database on every read
@@ -55,16 +50,13 @@ rules for the screens (`DESIGN.md`). Read it before building.
     `identity/sessions/internal/sessions.ts` hide group types named `system:…` from every list, session and write
   - kit-ai `knowledge/documents/{document-visibility,documents,reindex}.ts` and `knowledge/home-knowledge.ts` apply it, and
     leave conversations out of the Documents and Search pages, their counts and Home. `knowledge/facts/internal/extract.ts`
-    reads no facts from them. kit-ai's own `retrieval-reads.test.ts` counts one more round trip for an admin's search
+    reads no facts from them.
   - kit-agents `runs/internal/visibility.ts` and `evals/evals.ts`: a run in `messaging` is its requester's alone, and only
     the asker may export an assistant answer
-- GLM 5.3's thinking level is a kit edit, marked `App edit (Echo)`: kit-contracts `ai/internal/models.ts`, kit-ai
-  `models/internal/client.ts` and `models/providers.ts` send Workers AI's `reasoning_effort`, so Settings, AI offers it and an
-  agent's `modelCall.reasoning` works. Pinned in `apps/web/tests/messaging/api/echo-agent.test.ts`
 - `packages/plugin-global-search` is edited: a claimed source ending in `:` matches as a prefix, so threads are found as
   messages and never as documents. Pinned in `apps/web/tests/messaging/api/search.test.ts`
-- `packages/kit-ui/src/components/shell/Layout.tsx` is edited: a `navPanel` prop draws Echo's one navigation panel
-  (`apps/web/src/ui/shell/EchoPanel.tsx`) in place of the kit's side nav. Pinned in `apps/web/tests/ui/shell/panel.test.tsx`
+- `Layout`'s `navPanel` draws Echo's one navigation panel (`apps/web/src/ui/shell/EchoPanel.tsx`) in place of the kit's
+  side nav. Pinned in `apps/web/tests/ui/shell/panel.test.tsx`
 - **Echo, the assistant** (`docs/app/at-echo.md`) is an agent of `messaging` that replies in the thread. Ask Echo is a
   person's own direct message with it, where each question starts a thread and it reads what they may read. As @echo
   elsewhere it reads public channels and the conversation it was asked in, by code and never by its prompt. The

@@ -27,6 +27,7 @@
     "@rocketflare/kit-contracts": "workspace:*",
     "@rocketflare/plugin-example-feature": "workspace:*",
     "@rocketflare/plugin-global-search": "workspace:*",
+    "@rocketflare/plugin-mobile": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

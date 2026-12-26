@@ -16,6 +16,7 @@ CLI commands and their tests) is copied here under `<id>/` and is the app's.
 
 - **The engine imports no scaffold file.** The scaffold's `server.ts` (`withRoutes`) and `ui.ts`
   (`withPages`) attach it to the engine
+- A phone or desktop app signs people in through `nativeSignIn`, never a WebView or a token route of the plugin's own
 - A route lives under `/api/<id>`, public ones under `/api/hooks/<id>`; a path another party fixes is an
   `outsideMounts` entry
 
@@ -24,11 +25,15 @@ CLI commands and their tests) is copied here under `<id>/` and is the app's.
 - Never import into a plugin past its package's `exports`, and never import another plugin's files
 - **A plugin imports the kit only from a declared entry** (`docs/plugin-api.md`), never an app path
   (`@/…`). Everything else arrives as context
+- **`<id>/app/` is the app's own code**: there the app hands the plugin its sites, sources and words, and may
+  import a domain's `public.ts`, contracts and `blocks/index.ts`, nothing deeper. So may a `support/` folder of
+  the scaffold's tests, which also reads `apps/web/tests/<domain>/support/`. Nothing else of a plugin imports a domain
+- What a plugin's pages load reaches a domain's server code only through `import type` or `await import(…)`
 - Annotate a request context: `const ctx: RequestCtx = requestCtx(c)`. Without the type,
   `ctx.notFound()` does not narrow
 - Use `ctx.platform` for the queue, storage, hub and models; `ctx.env` only for the plugin's own bindings
 - **On an API-key request `ctx.userId` is the key's creator.** Key a per-client limit or an audit line on
-  `ctx.apiKeyId`
+  `ctx.apiKeyId`. It is `null` for an AI client over MCP too: `ctx.actor.via` says which way in it was
 - Pass `ctx.actor` on; never build one
 - **Never read a barrel's value while a module loads**: in the import cycle it is `undefined`, a crash the
   compiler cannot see. Use `import type`, or import the file that defines the value
@@ -54,8 +59,10 @@ name. Everything carries it:
 | routes | `/api/<id>`, `/api/hooks/<id>` |
 | CLI command, skills | `<id>`, `<id>-<what>` |
 | subjects, prompts, agents, feature keys | prefixed with the id |
+| roles it offers | `<id>_<name>` |
 
-Never `kit.`, the core's namespace.
+Never `kit.`, the core's namespace. A plugin may subscribe to the kit's events, `kit.notification.created` among
+them: `.claude/skills/rf-plugin/reference.md`, "Events and agent triggers".
 
 ## What a plugin owns
 

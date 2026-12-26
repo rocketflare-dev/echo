@@ -1,6 +1,6 @@
 {
   "name": "@rocketflare/kit-contracts",
-  "version": "1.16.1",
+  "version": "1.19.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -17,6 +17,7 @@
     "./ai/embeddings": "./src/ai/embeddings.ts",
     "./ai/evals": "./src/ai/evals.ts",
     "./ai/governance": "./src/ai/governance.ts",
+    "./ai/internal/approval-card": "./src/ai/internal/approval-card.ts",
     "./ai/internal/decisions": "./src/ai/internal/decisions.ts",
     "./ai/internal/models": "./src/ai/internal/models.ts",
     "./ai/internal/traces": "./src/ai/internal/traces.ts",

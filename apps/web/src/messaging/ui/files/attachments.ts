@@ -3,13 +3,11 @@
  * draft, so they and their uploads outlast a move to another channel.
  */
 import { api } from '@rocketflare/kit-sdk/ui-kit'
+import { chooseFiles, nameOf } from '@rocketflare/shared/files/choose'
 import {
   isInlineImage,
-  MESSAGE_FILE_MAX_BYTES,
   MESSAGE_FILE_TARGET,
-  MESSAGE_FILES_MAX,
   type MessageFile,
-  messageFileFieldsSchema,
   messageFileSchema,
 } from '@rocketflare/shared/files/index'
 import { MESSAGING_MESSAGES_ENTITY } from '@rocketflare/shared/messaging/index'
@@ -33,11 +31,6 @@ export interface Attachments {
 }
 
 const NONE: Attachments = { items: [], refused: [] }
-const LIMIT = `${MESSAGE_FILE_MAX_BYTES / (1024 * 1024)} MB`
-
-/** The name sent with the upload: some sources give a file none. */
-const nameOf = (file: File) => file.name.trim() || 'file'
-const namedWell = (file: File) => messageFileFieldsSchema.shape.name.safeParse(nameOf(file)).success
 
 const keyOf = (channelId: string, rootId: string | null) =>
   [MESSAGING_MESSAGES_ENTITY, 'attachments', channelId, rootId ?? 'channel'] as const
@@ -116,24 +109,10 @@ async function upload(box: Box, { key, source }: Attachment) {
 
 /** Take what fits and refuse the rest by name; each one taken starts uploading at once. */
 export function addFiles(box: Box, files: Iterable<File>) {
-  const refused: string[] = []
-  const taken: Attachment[] = []
-  let count = attachmentsOf(box).items.length
-  for (const source of files) {
-    if (source.size > MESSAGE_FILE_MAX_BYTES)
-      refused.push(`${source.name} is too large. A file can be up to ${LIMIT}.`)
-    else if (source.size === 0) refused.push(`${source.name} is empty.`)
-    else if (!namedWell(source))
-      refused.push(
-        `${source.name} was not added. Rename it: a file name can be up to 255 characters, with no slashes.`
-      )
-    else if (count >= MESSAGE_FILES_MAX)
-      refused.push(`${source.name} was not added. A message holds ${MESSAGE_FILES_MAX} files.`)
-    else {
-      count += 1
-      taken.push({ key: crypto.randomUUID(), source, status: 'uploading' })
-    }
-  }
+  const { taken: sources, refused } = chooseFiles(files, attachmentsOf(box).items.length)
+  const taken = sources.map(
+    (source): Attachment => ({ key: crypto.randomUUID(), source, status: 'uploading' })
+  )
   change(box, held => ({ items: [...held.items, ...taken], refused }))
   for (const one of taken) void upload(box, one)
 }

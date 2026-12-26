@@ -1,0 +1,234 @@
+/**
+ * Every route of the server's that this app's own screens call. They are recorded (`../../contract.ts`),
+ * so a change to the server that an installed app would not survive fails the gate. An address is made
+ * nowhere else: a test looks for one. Pure.
+ */
+import {
+  type AnyRouteContract,
+  defineRoute,
+  type PathParams,
+  pathOf,
+  type QueryValue,
+  type RouteMethod,
+  type RouteQuery,
+} from '@rocketflare/kit-contracts/routes/contract'
+import { confirmUploadRoute, createUploadRoute } from '@rocketflare/kit-contracts/routes/uploads'
+import { createUploadRequestSchema } from '@rocketflare/kit-contracts/uploads'
+import {
+  globalSearchQuerySchema,
+  globalSearchResultSchema,
+} from '@rocketflare/plugin-global-search/contracts'
+import {
+  addChannelMembersSchema,
+  channelListResponseSchema,
+  channelMembersResponseSchema,
+  channelSchema,
+  peopleQuerySchema,
+  peopleResponseSchema,
+} from '@rocketflare/shared/channels/index'
+import {
+  MESSAGE_FILE_TARGET,
+  messageFileFieldsSchema,
+  messageFileSchema,
+} from '@rocketflare/shared/files/index'
+import {
+  editMessageSchema,
+  markReadSchema,
+  messageChangesQuerySchema,
+  messageChangesSchema,
+  messagePageQuerySchema,
+  messagePageSchema,
+  messageSchema,
+  sendMessageSchema,
+  sentMessageSchema,
+} from '@rocketflare/shared/messages/index'
+import {
+  reactionPeopleResponseSchema,
+  setReactionSchema,
+} from '@rocketflare/shared/reactions/index'
+import { threadPageSchema } from '@rocketflare/shared/threads/index'
+import { typingSchema } from '@rocketflare/shared/typing/index'
+import { z } from 'zod'
+
+const MESSAGING = '/api/messaging'
+const CHANNEL = `${MESSAGING}/channels/:id` as const
+const MESSAGE = `${CHANNEL}/messages/:messageId` as const
+
+export const routes = {
+  channels: defineRoute({
+    id: 'channels',
+    method: 'GET',
+    path: `${MESSAGING}/channels`,
+    response: channelListResponseSchema,
+  }),
+  channel: defineRoute({ id: 'channel', method: 'GET', path: CHANNEL, response: channelSchema }),
+  join: defineRoute({
+    id: 'channel.join',
+    method: 'POST',
+    path: `${CHANNEL}/join`,
+    response: channelSchema,
+  }),
+  echo: defineRoute({
+    id: 'echo',
+    method: 'POST',
+    path: `${MESSAGING}/direct-messages/echo`,
+    response: channelSchema,
+    status: [200, 201],
+  }),
+  members: defineRoute({
+    id: 'channel.members',
+    method: 'GET',
+    path: `${CHANNEL}/members`,
+    response: channelMembersResponseSchema,
+  }),
+  addMembers: defineRoute({
+    id: 'channel.members.add',
+    method: 'POST',
+    path: `${CHANNEL}/members`,
+    body: addChannelMembersSchema,
+    response: channelMembersResponseSchema,
+  }),
+  people: defineRoute({
+    id: 'people',
+    method: 'GET',
+    path: `${MESSAGING}/people`,
+    query: peopleQuerySchema,
+    response: peopleResponseSchema,
+  }),
+  messages: defineRoute({
+    id: 'messages',
+    method: 'GET',
+    path: `${CHANNEL}/messages`,
+    query: messagePageQuerySchema,
+    response: messagePageSchema,
+  }),
+  thread: defineRoute({
+    id: 'thread',
+    method: 'GET',
+    path: `${MESSAGE}/thread`,
+    query: messagePageQuerySchema,
+    response: threadPageSchema,
+  }),
+  changes: defineRoute({
+    id: 'changes',
+    method: 'GET',
+    path: `${CHANNEL}/changes`,
+    query: messageChangesQuerySchema,
+    response: messageChangesSchema,
+  }),
+  send: defineRoute({
+    id: 'message.send',
+    method: 'POST',
+    path: `${CHANNEL}/messages`,
+    body: sendMessageSchema,
+    response: sentMessageSchema,
+    status: [200, 201],
+  }),
+  edit: defineRoute({
+    id: 'message.edit',
+    method: 'PATCH',
+    path: MESSAGE,
+    body: editMessageSchema,
+    response: sentMessageSchema,
+  }),
+  remove: defineRoute({
+    id: 'message.delete',
+    method: 'DELETE',
+    path: MESSAGE,
+    response: messageSchema,
+  }),
+  react: defineRoute({
+    id: 'reaction.set',
+    method: 'PUT',
+    path: `${MESSAGE}/reactions`,
+    body: setReactionSchema,
+    response: messageSchema,
+  }),
+  whoReacted: defineRoute({
+    id: 'reaction.people',
+    method: 'GET',
+    path: `${MESSAGE}/reactions`,
+    response: reactionPeopleResponseSchema,
+  }),
+  readChannel: defineRoute({
+    id: 'channel.read',
+    method: 'POST',
+    path: `${CHANNEL}/read`,
+    body: markReadSchema,
+    response: null,
+    status: [204],
+  }),
+  readThread: defineRoute({
+    id: 'thread.read',
+    method: 'POST',
+    path: `${MESSAGE}/thread/read`,
+    body: markReadSchema,
+    response: null,
+    status: [204],
+  }),
+  typing: defineRoute({
+    id: 'typing',
+    method: 'POST',
+    path: `${CHANNEL}/typing`,
+    body: typingSchema,
+    response: null,
+    status: [204],
+  }),
+  search: defineRoute({
+    id: 'search',
+    method: 'GET',
+    path: '/api/global-search',
+    query: globalSearchQuerySchema,
+    response: globalSearchResultSchema,
+  }),
+  /** The kit's, with what it takes and answers for a message's file. The ticket says where the bytes go. */
+  upload: defineRoute({
+    ...createUploadRoute,
+    body: createUploadRequestSchema.extend({
+      target: z.literal(MESSAGE_FILE_TARGET),
+      fields: messageFileFieldsSchema,
+    }),
+    stream: undefined,
+    redirect: undefined,
+  }),
+  confirmUpload: defineRoute({
+    ...confirmUploadRoute,
+    response: messageFileSchema,
+    stream: undefined,
+    redirect: undefined,
+  }),
+  /** Bytes. `fileUrl` and `shownUrl` of the shared contracts make these two. */
+  file: defineRoute({ id: 'file', method: 'GET', path: '/api/files/:id', response: null }),
+  thumbnail: defineRoute({
+    id: 'file.thumbnail',
+    method: 'GET',
+    path: `${MESSAGING}/files/:id/thumbnail`,
+    response: null,
+  }),
+}
+
+declare const made: unique symbol
+/** A path of the server's, with its method. Only `to` makes one. */
+export type Address<M extends RouteMethod = RouteMethod> = string & { readonly [made]: M }
+
+/** Where a request goes. What is `undefined` in the query is left out. */
+export function to<C extends AnyRouteContract>(
+  route: C,
+  params?: PathParams<C['path']>,
+  query?: RouteQuery<C>
+): Address<C['method']> {
+  const search = Object.entries((query ?? {}) as Record<string, QueryValue>)
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([name, value]) => `${name}=${encodeURIComponent(String(value))}`)
+    .join('&')
+  const path = (pathOf as (route: AnyRouteContract, params: object) => string)(route, params ?? {})
+  return `${path}${search && `?${search}`}` as Address<C['method']>
+}
+
+const THUMBNAIL = new RegExp(`^${routes.thumbnail.path.replace(':id', '([^/?]+)')}$`)
+
+/** For a server from before small copies of pictures: the picture itself. `null`: it is not a small copy. */
+export function originalOf(path: string): string | null {
+  const id = THUMBNAIL.exec(path)?.[1]
+  return id ? to(routes.file, { id }) : null
+}

@@ -6,6 +6,7 @@
 
 /** The sample arguments for every key function, by its path. A new function needs a line. */
 export const SAMPLE_ARGS: Readonly<Record<string, readonly unknown[]>> = {
+  'auth.nativeRequest': ['acme://auth'],
   'oauthConsent.detail': ['req-1'],
   'integrations.mcpTools': ['srv-1'],
   'integrations.mcpMyTools': ['conn-1'],
@@ -39,6 +40,7 @@ export const SAMPLE_ARGS: Readonly<Record<string, readonly unknown[]>> = {
   'knowledge.documentFacts': ['doc-1'],
   'knowledge.promoteCandidates': ['ent-1', 'acm'],
   'knowledge.entities': [{ type: 'x' }],
+  'chat.context': [{ kind: 'sales.lead', ref: {} }],
   'chat.conversations.list': [{ page: 1 }],
   'chat.conversations.detail': ['conv-1'],
   'chat.conversations.stats': ['conv-1'],

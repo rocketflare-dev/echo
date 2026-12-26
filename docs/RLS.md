@@ -34,7 +34,8 @@ borrower. `db.transaction` sets them once, at its start. There is no second pass
 | the end of connecting an integration | `/oauth/*`, the membership check of `/ws`, writing traces, `onTenantCreated` and `onTenantDeleted` |
 
 `asDatabaseOwner(db, fn)` steps past RLS for a statement that crosses organisations by design; `ownerDatabase(db)` gives
-the owner's handle outside a transaction. Each use says why in a comment. Scope a handle before you begin a
+the owner's handle outside a transaction. `asTenant(tx, tenantId, fn)` goes the other way: it limits the owner's own transaction to
+one organisation while `fn` runs, for a unit's hook in work that crosses organisations. Each use says why in a comment. Scope a handle before you begin a
 transaction on it: `tenantDatabase` refuses one the owner has already begun.
 
 The role's own `statement_timeout` and `lock_timeout` apply when something logs in as it, so not to the Worker's
@@ -76,12 +77,13 @@ An app made before 1.16 has `TENANT_SCOPE_MODE = "off"` in both tomls, and an up
 - **On Cloudflare through Hyperdrive**: the same app on `postgres`, against the same database. The same checks pass, and
   10,869 requests at 50 at a time had no failure and no other organisation's rows
 - **Latency there**, 200 of each: one statement 10 / 14 without and 17 / 23 with; five together 12 / 15 and 22 / 26; a
-  transaction of two statements 31 / 40 and 34 / 44
+  transaction of two statements 31 / 40 and 34 / 44. Since then a statement in a transaction is sent whole: against a
+  database beside the Worker, one scoped statement went from 18 to 9-13 ms, a transaction of three from 46 to 20-30
 - **postgres.js 3.4**, which an app may still pin: the same checks pass, but a scoped statement takes one more round trip.
   Move to 4: the Hyperdrive hang that was the reason for the pin is fixed in the kit
 - **Hyperdrive's cache**: it never answered a statement inside a transaction, so never a scoped one, even for identical
-  text from two organisations with its cache on. The kit's other statements are unnamed, which it does not cache either.
-  Naming them (postgres.js `prepare: true`) turns the cache on: a read after a write then came back old
+  text from two organisations with its cache on. Outside one it answers a statement that is named (postgres.js
+  `prepare: true`) or sent whole, and a read after a write then came back old. The kit's are neither
 
 ## Rollback
 

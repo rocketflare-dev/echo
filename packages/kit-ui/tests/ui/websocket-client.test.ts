@@ -7,11 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   computeBackoffDelay,
   computeUpgradeDelay,
-  FAST_RECONNECT_MS,
-  FAST_RECONNECT_SPREAD_MS,
   HEARTBEAT_MS,
   isUpgradeClose,
   MAX_BACKOFF_MS,
+  UPGRADE_RECONNECT_MAX_MS,
+  UPGRADE_RECONNECT_MIN_MS,
   websocketClient,
   websocketUrl,
 } from '../../src/streams/internal/websocketClient'
@@ -80,8 +80,9 @@ describe('isUpgradeClose', () => {
 
 describe('computeUpgradeDelay', () => {
   it('spreads the tabs of one deploy over five seconds', () => {
-    expect(computeUpgradeDelay(() => 0)).toBe(FAST_RECONNECT_MS)
-    expect(computeUpgradeDelay(() => 1)).toBe(FAST_RECONNECT_MS + FAST_RECONNECT_SPREAD_MS)
+    expect(computeUpgradeDelay(() => 0)).toBe(UPGRADE_RECONNECT_MIN_MS)
+    expect(computeUpgradeDelay(() => 0.5)).toBe(2550)
+    expect(computeUpgradeDelay(() => 1)).toBe(UPGRADE_RECONNECT_MAX_MS)
   })
 })
 
@@ -103,6 +104,7 @@ describe('websocketClient', () => {
     websocketClient.setFactory(null)
     useWebSocketStore.getState().reset()
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('connects, reports open, and heartbeats with {"type":"ping"}', () => {
@@ -168,7 +170,7 @@ describe('websocketClient', () => {
     latest().open()
     latest().serverClose(1012, 'Worker upgraded')
     expect(useWebSocketStore.getState().attempt).toBe(0)
-    vi.advanceTimersByTime(FAST_RECONNECT_MS - 1)
+    vi.advanceTimersByTime(UPGRADE_RECONNECT_MIN_MS - 1)
     expect(FakeSocket.instances).toHaveLength(1)
     vi.advanceTimersByTime(1)
     expect(FakeSocket.instances).toHaveLength(2)
