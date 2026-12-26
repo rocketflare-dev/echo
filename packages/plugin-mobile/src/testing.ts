@@ -3,7 +3,7 @@ import shapes from './contracts/client-api.shapes.json' with { type: 'json' }
 import type { ShapeRecord } from './testing/shapes'
 
 export { signPreview } from './preview-proof'
-export { clientShapes } from './testing/client-shapes'
 export * from './testing/app-contract'
+export { clientShapes } from './testing/client-shapes'
 export * from './testing/shapes'
 export const recordedShapes = shapes as unknown as ShapeRecord

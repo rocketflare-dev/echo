@@ -27,7 +27,12 @@ export default function More() {
   return (
     <ScrollView
       style={{ backgroundColor: c.background }}
-      contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 32 }}
+      contentContainerStyle={{
+        paddingTop: insets.top,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+        paddingBottom: 32,
+      }}
     >
       <ScreenHeader title="More" />
       {pages.map(page => (

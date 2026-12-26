@@ -48,7 +48,12 @@ export function compatVerdict(client: string, { server, minimum }: Versions): Co
   return compareVersions(client, server) < 0 ? 'recommended' : 'current'
 }
 
-const BY_SEVERITY: readonly CompatVerdict[] = ['current', 'recommended', 'server-behind', 'required']
+const BY_SEVERITY: readonly CompatVerdict[] = [
+  'current',
+  'recommended',
+  'server-behind',
+  'required',
+]
 
 /** The stricter verdict of the two an app has: the plugin's client API, and its own where it has one. */
 export function appVerdict(answer: CompatResponse, ownApi?: string): CompatVerdict {
