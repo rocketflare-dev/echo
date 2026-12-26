@@ -10,3 +10,4 @@ src-tauri/generated.conf.json
 *.p12
 *.cer
 *.pfx
+src-tauri/unsigned.conf.json

@@ -2,7 +2,7 @@
 
 `apps/desktop` is Echo in a window of its own, on the plugin `packages/plugin-desktop`. It shows the live site, so a new page
 is in it as soon as the site is deployed. Only what is built into the app needs a new version of it: its name, icon,
-address, colours and the plugin's engine. So far it is released for macOS alone.
+address, colours and the plugin's engine. It is released for macOS and Windows.
 
 These can never change, or installed apps stop working: the id `dev.rocketflare.echo.desktop`, the scheme
 `rocketflare-echo-desktop`, and the update key.
@@ -38,6 +38,14 @@ attached to a release of Echo:
 
 **Every later release of Echo carries these files too**, copied from the one before when the desktop app did not change.
 Without them installed apps find no update until a release has them again.
+
+### The Windows installer
+
+`.github/workflows/desktop-windows.yml` builds it on a GitHub machine, installs and opens it there, and keeps the installer
+and a picture of the open app as the run's `echo-windows` file. It holds no secret, so the update is signed on the
+owner's machine: `pnpm --dir apps/desktop exec tauri signer sign <file>`, whose `.sig` text goes in `latest.json` under
+`windows-x86_64-nsis`. No certificate signs it yet: Windows says "Windows protected your PC", and people choose
+"More info", then "Run anyway".
 
 ### It is not signed by Apple yet
 
