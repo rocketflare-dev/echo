@@ -71,7 +71,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
     Pinned in `apps/web/tests/messaging/api/echo-tools.test.ts`, with the kit edit `Tool.service`
 
 - **Google** is the plugin `packages/plugin-google`: each person connects their own account. Its secrets are `GOOGLE_APPS_CLIENT_ID` and
-  `GOOGLE_APPS_CLIENT_SECRET`, not sign-in's `GOOGLE_CLIENT_ID`; `/google-setup` sets them up. A service's own question is shown on Echo's
+  `GOOGLE_APPS_CLIENT_SECRET`, not sign-in's `GOOGLE_CLIENT_ID`; `/google-setup` sets them up. An admin may save the workspace's own client
+  in Settings instead: kit edit in kit-integrations (`registry.ts`, `installations.ts`, `outbound-job.ts`), pinned in
+  `apps/web/tests/messaging/api/google-own-app.test.ts` until a kit release has it. A service's own question is shown on Echo's
   Approve card (`docs/app/at-echo.md`), pinned in `apps/web/tests/messaging/api/echo-google.test.ts`
 
 The kit's guidance is `KIT.md`, imported above; an agent that does not follow `@` imports reads
