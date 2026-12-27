@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.15.2 (2026-12-27)
+
 - The Android app is 0.5.0. Echo's card shows a connected service's own question with its choices, as Google asks before it changes
   something, says why it asks where that is not plain, and offers Always allow
 - In the Android app, tapping the workspace's name on Home switches to another, for someone in more than one
