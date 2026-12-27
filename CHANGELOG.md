@@ -7,9 +7,11 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 - People can connect their own Google account, so Echo can read their calendar and change it for them. An admin turns Google on, and
   chooses its products (Calendar, Tasks, Contacts, Drive, Docs, Sheets, Slides, Gmail); only Calendar starts on
-- Where Google has a question before a change, such as whether to send invitations, Echo shows it to the person who asked, with
-  Google's choices. A change Google does not question, such as a task or an event with no guests, happens at once. An admin can make
-  Echo ask first for any tool, in Settings
+- Echo asks the person who asked before it changes anything in Google. Where Google has a question of its own, such as whether to send
+  invitations, it comes next on the same card, with Google's choices. An admin can choose Always allow for a tool, to leave only Google's
+- In Settings, Agents is under AI. AI tool connections and MCP server are first under Integrations, and Search there is called
+  Re-ranking
+- An integration's page in Settings says plainly whether it is on, off or not set up yet, and what it still needs
 - The next version of the Android app shows those choices. 0.4.0 keeps working: where there are several, it says to answer in a browser
 
 ## 0.14.0 (2026-12-26)

@@ -108,6 +108,14 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     keywords: ['providers', 'models', 'keys'],
   },
   {
+    id: 'agents',
+    group: 'AI',
+    label: 'Agents',
+    icon: CpuChipIcon,
+    guard: AGENTS_PAGE_GUARD,
+    keywords: ['runs'],
+  },
+  {
     id: 'prompts',
     group: 'AI',
     label: 'Prompts',
@@ -131,21 +139,14 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
   },
   {
     id: 'mcp',
-    // With the other AI settings: AI clients (Claude, ChatGPT) connecting to this app.
-    group: 'AI',
+    // AI clients (Claude, ChatGPT) connecting to this app: it opens the Integrations group, after
+    // AI tool connections, which is the other way round (`SettingsLayout`).
+    group: 'Integrations',
     label: 'MCP server',
     icon: LinkIcon,
     // The deployment ships it (the flag), and the reader may change it (owners and admins).
     guard: [{ feature: 'mcp' }, { action: 'manage', subject: 'McpSettings' }],
     keywords: ['claude', 'chatgpt', 'connectors', 'model context protocol', 'clients'],
-  },
-  {
-    id: 'agents',
-    group: 'Knowledge',
-    label: 'Agents',
-    icon: CpuChipIcon,
-    guard: AGENTS_PAGE_GUARD,
-    keywords: ['runs'],
   },
   {
     id: 'knowledge',
