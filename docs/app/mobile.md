@@ -41,7 +41,8 @@ For emergencies only. Release the new app first, then set `MOBILE_MIN_APP_API_VE
 files. Older apps show only "Update Echo". An app two majors behind the server is stopped without it. A value that cannot be
 right is ignored and logged. `MOBILE_MIN_CLIENT_VERSION` does the same for the plugin's own routes.
 
-The Update button needs `updateUrl` in `apps/mobile/mobile.config.ts`. Without it the words show alone.
+The Update button opens the GitHub releases page (`updateUrl` in `apps/mobile/mobile.config.ts`), so every release must carry the
+Android app. The app offers an update when the server's `api` is above its own.
 
 ## Build an APK to install
 
@@ -56,6 +57,9 @@ export EXPO_PUBLIC_ORIGIN=https://echo.rocketflare.dev   # apps/mobile/.env may 
 pnpm --dir apps/mobile exec expo prebuild --platform android
 cd apps/mobile/android && ./gradlew :app:assembleRelease  # app/build/outputs/apk/release/app-release.apk
 ```
+
+Attach it to the GitHub Release as `echo-android-<version>.apk`, by the app's own version, not the release's. A release that carries
+the same app over keeps the file's name, so nobody takes it for a new one.
 
 Release the server first. To go back to the development app, unset `EXPO_PUBLIC_ORIGIN`, run `prebuild` again, then
 `./gradlew :app:installDebug -PreactNativeDevServerPort=8082`.

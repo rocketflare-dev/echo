@@ -5,6 +5,15 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.15.2 (2026-12-27)
+
+- The Android app is 0.5.0. Echo's card shows a connected service's own question with its choices, as Google asks before it changes
+  something, says why it asks where that is not plain, and offers Always allow
+- In the Android app, tapping the workspace's name on Home switches to another, for someone in more than one
+- The top of Home in the Android app is one row. Its search button opens the field under it
+- When the Android app says there is a newer version, Update opens the releases page. Installed 0.4.0 apps have no such button, so
+  install 0.5.0 by hand once
+
 ## 0.15.1 (2026-12-27)
 
 - Rocketflare kit 1.23.0, and the published Google 0.3.0, web search 4.1.0 and global search 4.1.1 plugins. They hold what 0.15.0

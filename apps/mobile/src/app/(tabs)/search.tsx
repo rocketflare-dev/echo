@@ -11,6 +11,7 @@ import {
   useMobile,
   useQuery,
 } from '@rocketflare/plugin-mobile/native'
+import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { FlatList, Pressable, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -33,7 +34,13 @@ export default function Search() {
   const c = useColors()
   const insets = useSafeAreaInsets()
   const { api, config } = useMobile()
+  // Words typed on Home. `at` is when, so that the same ones again count as new.
+  const { q: asked, at } = useLocalSearchParams<{ q?: string; at?: string }>()
   const [text, setText] = useState('')
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `at` is the asking
+  useEffect(() => {
+    if (typeof asked === 'string') setText(asked)
+  }, [asked, at])
   const q = usePaused(text.trim())
   const found = useQuery({
     queryKey: ['search', q],
