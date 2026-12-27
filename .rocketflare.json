@@ -182,28 +182,6 @@
       "history": []
     },
     {
-      "id": "google",
-      "kind": "plugin",
-      "label": "Google",
-      "anchor": "packages/plugin-google/plugin.json",
-      "package": "@rocketflare/plugin-google",
-      "paths": ["packages/plugin-google/**", ".claude/skills/google-setup/**"],
-      "registries": ["packages/shared/src/plugins/index.ts", "apps/web/src/plugins/server.ts"],
-      "source": {
-        "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
-        "subdir": "plugins/google",
-        "version": "0.2.0",
-        "commit": "a541fe0399813b0c9e920dbd0804c9513c96589f"
-      },
-      "installedAt": "2026-12-26",
-      "kit": ">=1.22.0 <2",
-      "requires": {
-        "surfaces": [],
-        "plugins": []
-      },
-      "history": []
-    },
-    {
       "id": "web-knowledge",
       "kind": "plugin",
       "label": "Web knowledge",
@@ -234,6 +212,34 @@
         "plugins": []
       },
       "history": []
+    },
+    {
+      "id": "google",
+      "kind": "plugin",
+      "label": "Google",
+      "anchor": "packages/plugin-google/plugin.json",
+      "package": "@rocketflare/plugin-google",
+      "paths": ["packages/plugin-google/**", ".claude/skills/google-setup/**"],
+      "registries": ["packages/shared/src/plugins/index.ts", "apps/web/src/plugins/server.ts"],
+      "source": {
+        "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
+        "subdir": "plugins/google",
+        "version": "0.3.0",
+        "commit": "235dbe37f6f6d2cc0f9f9a8883fb5604db22db8d"
+      },
+      "installedAt": "2026-12-26",
+      "kit": ">=1.22.0 <2",
+      "requires": {
+        "surfaces": [],
+        "plugins": []
+      },
+      "history": [
+        {
+          "from": "a541fe0399813b0c9e920dbd0804c9513c96589f",
+          "to": "235dbe37f6f6d2cc0f9f9a8883fb5604db22db8d",
+          "at": "2026-12-27"
+        }
+      ]
     }
   ],
   "kitOnlyScripts": [
