@@ -1,0 +1,71 @@
+{
+  "$purpose": "This plugin release's package as it shipped, and the scaffold it lays into an app: read by `pnpm kit:verify` in every app that installs it. Generated: never edit it.",
+  "format": 1,
+  "hash": "sha256",
+  "plugin": {
+    "id": "web-knowledge",
+    "name": "@rocketflare/plugin-web-knowledge",
+    "version": "4.0.1"
+  },
+  "packages": {
+    "plugin-web-knowledge": {
+      "name": "@rocketflare/plugin-web-knowledge",
+      "version": "4.0.1",
+      "digest": "a058fd45878c3ab7bbae717392e42d7db7b0fca4f40842c676d530ab65aa631d",
+      "dependencies": {},
+      "devDependencies": {},
+      "files": {
+        "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
+        "LICENSE": "44e64d93ef7e4ef4bfdf94aa773443f784791050e5bc0b794273f48782f9f0cb",
+        "README.md": "74435b48e10a59aaec0868d496181909d5e289d26ed81f9f8970cd686e7f5cbf",
+        "package.json": "06f796af64744329b56a695409914d28344de3d43d97c4887d0dadd20c5ef64c",
+        "plugin.json": "df6562cbda8340a08268b1ef964d463a6d784d922ac866aa6a4fb46d0c02bfc3",
+        "scaffold/apps/cli/src/plugins/web-knowledge/index.ts": "120d58237a0db3c9f7cc25d30e3bf39e344b723103722846f3524f740be747bf",
+        "scaffold/apps/web/src/plugins/web-knowledge/api/routes.ts": "5b3623c0beabce7460dda3f2c2cdf929627b7c02eafe093599e9d243740be2be",
+        "scaffold/apps/web/src/plugins/web-knowledge/server.ts": "074311e0b06e80f141fca92cf09edc528b6002db61544b0b7ba8c999186a437f",
+        "scaffold/apps/web/src/plugins/web-knowledge/tests/api/routes/web-knowledge-order.test.ts": "57962fb626b05f3822175a6f4f53f2ea64cf5048d9fc3334da13960d4a730c61",
+        "scaffold/apps/web/src/plugins/web-knowledge/tests/api/routes/web-knowledge.test.ts": "bdbae9614a9ff4714a047c4329f8784cb8c06aa6af8f5b65497c06c53e85a1ba",
+        "scaffold/apps/web/src/plugins/web-knowledge/tests/ui/routes/web-search-settings.test.tsx": "7a5f563516b0610639186561479cc122216b0be7b736ef2797b04b6b64e57cb3",
+        "scaffold/apps/web/src/plugins/web-knowledge/ui.ts": "608eed98bf6036f97a0c42e082a97b953a3e2247af68ae04b22382f3c623d412",
+        "scaffold/apps/web/src/plugins/web-knowledge/ui/pages/WebSearchSettings.tsx": "8b0c6fcc492f7901a9bd4ce7f5b38306efc42691ad01875f63978d30ebf481eb",
+        "src/contracts/index.ts": "aeade682cf562b0df44aebaede8c7361553d72bbf4d9195e04ce8db8e6627e64",
+        "src/public.ts": "ba4d1cdd9bfb2496ecace98483571985941ce9cc9d51e6c5ecd79ee0a56e1b3c",
+        "src/registry.test-d.ts": "6375f51dc5313b7d38524f3d761f65af5c9dd7a45db381b2896eb8d5664142b4",
+        "src/schema/index.ts": "80d93204ea86d66f2a075fb151b9da116c268dd21340c640e42f5f94654d76bd",
+        "src/schema/web-search-settings.ts": "212192814b023aec3e5d104e9a434c2af39b64b7260be0ae8584cb1853aee290",
+        "src/server.ts": "acaef91f860bea0c03bfabe8937ab10384c82291e75ffd40417721e5d8e24115",
+        "src/services/fetch-page.ts": "d1646737cc1f037bb5533abf3c28b653d74d8d0b8874de670efd9069883ca529",
+        "src/services/providers/brave.ts": "0deceb984ffc31ff6fba2e2c8e4280822ad7c1c4cda5e28a7d1aeb14daa5e3ea",
+        "src/services/providers/exa.ts": "861973f2a27a5fded003810ba22b170e787a936540722289d6e103957f48c588",
+        "src/services/providers/firecrawl.ts": "d8452d108aba2ff884923d679adc08b00f81cc2e750a69a97a17bda51fd4bfcd",
+        "src/services/providers/index.ts": "716495c1fa6ff6761ca6d4aa8255125009fd0e4e4ac984d02a8f37931d4f6151",
+        "src/services/providers/serper.ts": "1d347422c98cace71bf69e1c56a36fe28984423bdb886a63a26899aae331b465",
+        "src/services/providers/tavily.ts": "448e163f4b8e685b7ba8f3dd08c7c61faeca520cd6ebc064ba953515490884c7",
+        "src/services/providers/types.ts": "722816ec8f5c05a8e560d766b58e4ddd10c96ccb02be43e1e94ec303462ec232",
+        "src/services/requests.ts": "3ecc2bf1d9d6d51b284189bb6682884bc7127c296d4878895f48442e1d57e796",
+        "src/services/settings.ts": "368dd77b881cb30532c2f4f17f4be70a6c8cf42a5e6ea6da27ccebef54135ed7",
+        "src/tools/errors.ts": "3fb29aeaacf9236a0fba36c65b5d708a21684428e466f23775bbcd1d2d8ab95f",
+        "src/tools/fetch-page.ts": "9b0af40643728a792834ae59aeec48510912036c75c7e959965901c9fda64369",
+        "src/tools/web-search.ts": "a2824d691ca9dcbce1c7144126c7a299db214b37fa80ea336ed87ca1a55986ab",
+        "src/tools/web-tools.ts": "6b93c4cd0fe8dac76e4a6029937f44f49d173418b3fecb4a6fc27feab56ca4b8",
+        "src/ui/hooks/useWebSearchSettings.ts": "e4e63041551611847e89ef333c8511f6d5a621868ac6f3589e7de1c0620e7bf6",
+        "src/ui/index.ts": "c75d087fe923dd519fd7336cd2dbe1bed8d9c8dc92674bc8633e47f107596496",
+        "src/ui/public.ts": "23a12771a48a84a0ae93ebf83a40bf75d286221f1f314b90d00ab0cce92420d6",
+        "src/ui/query-keys.ts": "fe1e2ec7c6836ccc81b1de3f38c14cae110cda31f3bec0053c83b738beb46682",
+        "tests/api/web-knowledge.test.ts": "eae058faeedd9907a133d8f3684e160a371fbd77cdf61ebb13d58ff1191158f9",
+        "tests/config/providers.test.ts": "ed9841b20d0b031d460aef6ed723783ef063b27ca50b52d922c7a3218d5780e2",
+        "tsconfig.json": "8a57b58278cc8cb4073582a5f5829606b14a5c540847d88ec175ebfb7078954b"
+      }
+    }
+  },
+  "scaffold": {
+    "apps/cli/src/plugins/web-knowledge/index.ts": "120d58237a0db3c9f7cc25d30e3bf39e344b723103722846f3524f740be747bf",
+    "apps/web/src/plugins/web-knowledge/api/routes.ts": "5b3623c0beabce7460dda3f2c2cdf929627b7c02eafe093599e9d243740be2be",
+    "apps/web/src/plugins/web-knowledge/server.ts": "074311e0b06e80f141fca92cf09edc528b6002db61544b0b7ba8c999186a437f",
+    "apps/web/src/plugins/web-knowledge/tests/api/routes/web-knowledge-order.test.ts": "57962fb626b05f3822175a6f4f53f2ea64cf5048d9fc3334da13960d4a730c61",
+    "apps/web/src/plugins/web-knowledge/tests/api/routes/web-knowledge.test.ts": "bdbae9614a9ff4714a047c4329f8784cb8c06aa6af8f5b65497c06c53e85a1ba",
+    "apps/web/src/plugins/web-knowledge/tests/ui/routes/web-search-settings.test.tsx": "7a5f563516b0610639186561479cc122216b0be7b736ef2797b04b6b64e57cb3",
+    "apps/web/src/plugins/web-knowledge/ui.ts": "608eed98bf6036f97a0c42e082a97b953a3e2247af68ae04b22382f3c623d412",
+    "apps/web/src/plugins/web-knowledge/ui/pages/WebSearchSettings.tsx": "8b0c6fcc492f7901a9bd4ce7f5b38306efc42691ad01875f63978d30ebf481eb"
+  }
+}

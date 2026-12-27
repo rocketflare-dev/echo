@@ -48,19 +48,19 @@ The names units import and the guides name, by package and subpath (generated). 
 |root: docs/kit-sdk (@rocketflare/kit-sdk)
 |access:{AccessScope,rolesThatCan,sharedWithMyGroups}
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
-|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatContextInput,ChatMessage,defineChatContext,defineTool,isolateName,listAgents,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
+|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatContextInput,ChatMessage,defineChatContext,defineTool,InterruptRequest,isolateName,listAgents,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
 |assembly:{withPages,withRoutes}
 |auth:{AbilityCheck,Actions,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,staffOnly,Subjects,User}
 |chat:{streamChat}
 |db:{affected,allTables,asDatabaseOwner,containsPattern,escapeLike,forgetForRequest,isUniqueViolation,newestFirst,pgErrorCode,prefixPattern,rememberForRequest,rows,SeedCtx,Tenant,tenantDatabase,transaction}
 |domain:{defineDomain,defineDomainUi}
-|email:{emailButton,emailShell,enqueueEmail,escapeHtml,queueEmail,writeEmail}
+|email:{emailButton,EmailRef,emailShell,enqueueEmail,escapeHtml,queueEmail,writeEmail}
 |emit:{eventCtx,EventHandler,EventName}
 |errors:{ApiError,ForbiddenError}
 |events:{nudge,nudgeEntity,nudgeUsers,realtimeEvent,recordActivityAs}
 |http:{AppRouter,cookieJar,createRouter,pageWindow,PersonCtx,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{identityFor,provisionFor,resolveOwnerTenant}
-|integrations:{defineIntegration,integrationWebhookRouter,oauth2Auth,standardWebhooks}
+|integrations:{defineIntegration,IntegrationAccount,integrationWebhookRouter,McpIntegrationServer,McpIntegrationTool,oauth2Auth,standardWebhooks}
 |jobs:{jobCtx,JobCtx,JobHandler,perTenantTask,TenantCronCtx}
 |knowledge:{deleteIngestedDocument,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge,SearchKnowledgeHit}
 |observability:{traceStep}

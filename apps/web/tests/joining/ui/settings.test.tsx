@@ -51,7 +51,7 @@ describe('people who join automatically', () => {
       joiningUi.settingsTabs?.({
         can: (action, subject) => allowed && action === 'manage' && subject === 'WorkspaceDomain',
       }) ?? []
-    expect(tabs(true).map(t => [t.id, t.group])).toEqual([['joining', 'Workspace']])
+    expect(tabs(true).map(t => [t.id, t.group])).toEqual([['joining', 'People and access']])
     expect(tabs(false)).toEqual([])
   })
 })

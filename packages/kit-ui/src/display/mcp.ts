@@ -94,7 +94,7 @@ export const BACK_TO_ORGANISATION_LABEL = "Back to your organisation's setting"
 
 /** What My connections says above a connection's tools. */
 export const MY_TOOLS_HELP =
-  'Your organisation decides what each tool may do. You can make any of them stricter for your own account, never looser.'
+  'Your organisation chose how each tool starts. Choose for your own account as you like; a tool it turned off stays off.'
 
 /**
  * A row in a person's own list says nothing while the tool follows the organisation's choice. An
@@ -104,24 +104,15 @@ export const MY_TOOLS_HELP =
 export const LOCKED_BY_ORGANISATION_WORDS =
   "Your organisation turned this tool off. You can't turn it on for your own account."
 
-/** Beside a tool the person made stricter: their own choice, and what the organisation chose. */
+/** Beside a tool the person chose for: their own choice, and what the organisation chose. */
 export function ownChoiceWords(floor: IntegrationMcpToolApproval): string {
-  return `Your own choice. Your organisation chose ${approvalLabel(floor)}; you made it stricter for your own account.`
+  return `Your own choice. Your organisation chose ${approvalLabel(floor)}.`
 }
 
 /** The per-tool way back, naming what it goes back to. */
 export function backToOrganisationWords(floor: IntegrationMcpToolApproval): string {
   return `${BACK_TO_ORGANISATION_LABEL}: ${approvalLabel(floor)}`
 }
-
-/** Under a choice a person cannot pick for one tool, because it is looser than the organisation's. */
-export function looserThanOrganisationWords(floor: IntegrationMcpToolApproval): string {
-  return `Your organisation chose ${approvalLabel(floor)}. You can make it stricter for your own account, not looser.`
-}
-
-/** Under Always allow on a group's choice in a person's own list. */
-export const GROUP_ALLOW_NOT_YOURS_WORDS =
-  'Your organisation decides which tools may run without asking.'
 
 /** What the opened row says of the organisation's choice. */
 export function organisationChoseSentence(floor: IntegrationMcpToolApproval): string {
@@ -155,6 +146,10 @@ export function policyOverrideNote(policy: IntegrationMcpServerPolicy): string |
  */
 export const ASKS_ANYWAY_WORDS =
   'Asks first: the organisation’s setting makes every tool ask before it is used, even one set to Always allow.'
+
+/** Beside a tool that starts at Always allow in chat only (`asksInRuns`). */
+export const ASKS_IN_RUNS_WORDS =
+  'An agent asks before each call. Choose Always allow again to let agents run it without asking.'
 
 /**
  * The confirmation before a tool that changes things, or a group of them, runs without asking.
@@ -282,9 +277,10 @@ export const TOOL_PROBLEM_WORDS: Record<IntegrationMcpToolProblem, string> = {
   schema_unsupported: 'It asks for something agents cannot fill in, so it cannot be offered.',
 }
 
-/** A tool's heading: the service's title, else its own name. */
+/** A tool's heading: the service's title, else (or where it wrote a sentence there) its own name. */
 export function toolHeading(tool: Pick<IntegrationMcpServerTool, 'title' | 'name'>): string {
-  return tool.title?.trim() || tool.name
+  const title = tool.title?.trim()
+  return title && !/[.!?]$/.test(title) ? title : tool.name
 }
 
 /** The line under a server's name when nothing is wrong: how many of its tools agents may use. */

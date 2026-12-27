@@ -29,6 +29,7 @@ interface InterruptRequest
 - `key: string` — Stable across attempts.
 - `spec: AgentInterruptSpec`
 - `toolCallId?: string` — The model's id for the call this ask gates, when it gates one.
+- `question?: { readonly resume: unknown }` — Set on a question a tool's service asks before it acts.
 
 ## isolateName
 
@@ -461,15 +462,18 @@ interface Tool<Input = unknown>
 - `durable?: boolean` — The handler is safe to run again with the same ToolCallInfo.idempotencyKey — the system it writes to deduplicates on it.
 - `requiresApproval?: boolean` — Gate this call on a person.
 - `requiresApprovalWhen?(input: Input): boolean` — Gate only the calls that matter (`input => input.recipients.length > 10`), overriding Tool.requiresApproval.
+- `asksInRuns?: true` — In an agent run it asks a person before every call, as requiresApproval does, though in chat it does not.
 - `ownContextCheck?: string` — In a chat on a page (`defineChatContext`), the kit refuses a call that acts and names another record than the open one in a field the context's ref has too (`leadId`).
 - `approvalMessage?: string` — The question a person is asked.
 - `approvalCard?( input: Input, call?: Pick<ToolCallInfo, 'context' | 'thread'> ): Promise<ToolApprovalCard> | ToolApprovalCard` — **What the person reads before they approve this call in chat**, worked out here from the parsed input.
 - `allowEdits?: boolean` — May the approver change the arguments before approving? The route re-validates the edit.
 - `onReject?: 'cancel_run' | 'tell_model'` — What a rejection does.
 - `surfaces?: readonly ToolSurface[]` — Where the tool is offered.
+- `isFailure?: (text: string) => boolean` — Does this answer say the call failed? Asked after a call a person approved in chat, so its card never says "done" over a failure.
 - `cards?(result: string, input: Input): readonly UnitChatCard[]` — **Cards for the chat** (`UnitChatCard`).
 - `mcp?: ToolMcpOptions` — How the tool reads to an MCP client.
 - `remoteMcp?: { readonly serverId: string; readonly slug: string }` — **A remote MCP server's tool**, offered here by `kit:integrations`.
+- `service?: string` — App edit (Echo).
 
 ## ToolApproval
 

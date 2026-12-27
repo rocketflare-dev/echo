@@ -255,7 +255,15 @@ export async function sendMessage(
   nudgeMentioned(ctx, sent.mentions.reached)
   // Only an Echo conversation asks with no text: files alone, which it cannot read.
   if (sent.asked && !body.trim()) await endReply(ctx, channelId, sent.id, { kind: 'textOnly' })
-  else if (sent.asked) ctx.defer(() => startEcho(ctx, channelId, sent.id, timeZone))
+  else if (sent.asked)
+    ctx.defer(() =>
+      startEcho(ctx, {
+        channelId,
+        messageId: sent.id,
+        ...(rootId && { rootId }),
+        ...(timeZone && { timeZone }),
+      })
+    )
   // Built after the commit: nobody waits in line for this answer.
   const answer = sentMessage(ctx.db, ctx, channelId, sent.id, own)
   ctx.defer(() =>

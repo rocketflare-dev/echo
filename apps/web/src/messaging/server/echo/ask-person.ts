@@ -6,14 +6,20 @@
 import type { InterruptRequest } from '@rocketflare/kit-sdk/ai'
 import { allTables, transaction } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
-import type { AnswerAsk, EchoAsk } from '@rocketflare/shared/echo-tools/index'
+import { type AnswerAsk, OWN_ADDRESS_WHY } from '@rocketflare/shared/echo-tools/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
-import { messagingChannels, messagingMessages } from '../../db/schema'
+import {
+  type AlwaysTool,
+  messagingChannels,
+  messagingMessages,
+  type StoredAsk,
+} from '../../db/schema'
 import { readableChannel } from '../access'
 import { toMessage } from '../extras'
 import { nudgeMessages } from '../nudges'
 import { type Db, findMessage, inChannel, lockChannel, takeNext } from '../store'
+import { type AskFacts, rememberAlways } from './always'
 import { nudgeFromRun, type ReplyContext, readableQuestion } from './reply'
 
 const m = messagingMessages
@@ -23,13 +29,29 @@ const DETAILS_MAX = 20
 const shown = (value: unknown) =>
   (typeof value === 'string' ? value : (JSON.stringify(value) ?? '')).slice(0, VALUE_MAX)
 
-export function askOf({ key, spec }: InterruptRequest): EchoAsk {
+export function askOf({ key, spec }: InterruptRequest, facts: AskFacts): StoredAsk {
   const input = 'tool' in spec && spec.tool ? spec.tool.input : null
   const entries = input && typeof input === 'object' ? Object.entries(input) : []
+  const service = spec.kind === 'choice' ? spec : null
+  const approves = spec.kind === 'approval' ? spec.tool?.name : undefined
+  const always = approves ? facts.alwaysFor(approves) : undefined
+  const ownAddress = Boolean(approves && facts.ownAddress(approves))
   return {
     id: key,
-    question: spec.message ?? 'May Echo do this?',
+    question: ownAddress
+      ? 'May Echo open this page?'
+      : [...new Set([service?.title, spec.message])].filter(Boolean).join('\n') ||
+        'May Echo do this?',
     details: entries.slice(0, DETAILS_MAX).map(([name, value]) => ({ name, value: shown(value) })),
+    ...(ownAddress && { why: OWN_ADDRESS_WHY }),
+    ...(always && {
+      always: always.own ? ('connection' as const) : ('account' as const),
+      tool: always,
+    }),
+    ...(service && {
+      choices: service.options.map(({ value, label }) => ({ value, label })),
+      ...(service.rejectLabel && { decline: service.rejectLabel }),
+    }),
   }
 }
 
@@ -39,7 +61,8 @@ export async function showAsk(
   channelId: string,
   questionId: string,
   runId: string,
-  requests: InterruptRequest[]
+  requests: InterruptRequest[],
+  facts: AskFacts
 ): Promise<void> {
   const { tenantId } = ctx
   const channel = await transaction(ctx.db, async tx => {
@@ -64,7 +87,7 @@ export async function showAsk(
       .where(and(eq(messagingChannels.tenantId, tenantId), eq(messagingChannels.id, channelId)))
       .returning({ rev: messagingChannels.lastRev })
     if (!next) return null
-    const asks = requests.map(askOf)
+    const asks = requests.map(request => askOf(request, facts))
     await tx
       .update(m)
       .set({
@@ -88,7 +111,10 @@ async function interruptId(db: Db, tenantId: string, runId: string, key: string)
   return row
 }
 
-export async function answerAsk(ctx: RequestCtx, { askId, approve }: AnswerAsk): Promise<Message> {
+export async function answerAsk(
+  ctx: RequestCtx,
+  { askId, approve, choice, always }: AnswerAsk
+): Promise<Message> {
   const channelId = ctx.uuid('id')
   await readableChannel(ctx, channelId)
   const messageId = ctx.uuid('messageId')
@@ -97,14 +123,31 @@ export async function answerAsk(ctx: RequestCtx, { askId, approve }: AnswerAsk):
   if (message.privateToUserId !== ctx.userId) ctx.notFound('Message not found')
   const over = () => ctx.conflict('This is no longer waiting for an answer', 'ask_over')
   const { echoAsk } = message
-  if (message.echoState !== 'asking' || !echoAsk?.asks.some(ask => ask.id === askId)) over()
+  const ask = echoAsk?.asks.find(one => one.id === askId)
+  if (message.echoState !== 'asking' || !ask) over()
   const { runId } = echoAsk as NonNullable<typeof echoAsk>
   const asked = await interruptId(ctx.db, ctx.tenantId, runId, askId)
   if (asked?.status !== 'pending') over()
+  const choices = ask?.choices
+  // An installed phone app that knows no choices sends none. Never guess between several.
+  const picked = choices?.length === 1 && !choice ? choices[0]?.value : choice
+  if (approve && choices && !choices.some(({ value }) => value === picked)) {
+    ctx.conflict(
+      'Choose one of the answers. If you see none, update Echo or answer in a browser.',
+      'choose_one'
+    )
+  }
+
+  if (approve && always) {
+    if (!ask?.tool) ctx.conflict('This one is always asked about', 'not_always')
+    // First, so that the run finds it when it goes on.
+    await rememberAlways(ctx.db, ctx, (ask as { tool: AlwaysTool }).tool)
+  }
 
   await ctx.answerAgentRun(runId, {
     interruptId: (asked as NonNullable<typeof asked>).id,
     status: approve ? 'resolved' : 'cancelled',
+    ...(approve && choices && picked && { payload: { value: picked } }),
   })
   const channel = await transaction(ctx.db, async tx => {
     const locked = await lockChannel(tx, ctx, channelId)

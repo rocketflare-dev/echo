@@ -77,16 +77,36 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
   search is left out: `search_messages` knows who reads the answer, and those do not
 - With such tools it is also told who asks, their time (`timeZone`, sent with the
   message) and may look up people by name (`find_people`)
-- **Who sees the answer is decided by code**, from the tools the model called: anything but `search_messages` makes it the
-  asker's alone (`private_to_user_id`), and so does being given an earlier private answer. Nothing the model writes changes it.
-  In Ask Echo nobody else reads, so nothing is marked
+- **Who sees the answer is decided by code** (`sharedWithAll` in `echo/services.ts`), from the calls the run made. It is open to
+  the conversation when each was `search_messages`, web search, `find_people`, or a service through the connection an admin
+  made for the whole workspace. Whose connection acted is read from the kit's record of each call (`audit_events`,
+  `connectionOwner`), so a tool that may use either is judged by the one it used. A person's own connection, a call with no
+  record, any other tool, or being given an earlier private answer makes it the asker's alone (`private_to_user_id`). Nothing
+  the model writes changes it. In Ask Echo nobody else reads, so nothing is marked
+- **Show to channel** (`echo/show.ts`): the asker alone may open their private answer to everyone who can read the conversation.
+  It asks them first, and is not taken back. The phone app does not have it yet
 - **`toMessages` is the one place that hides it** (`echoOf` in `server/extras.ts`). Whatever else reads a message's body must
   leave such rows out or check the person: `echo/about.ts`, `echo/thread.ts` and the two notification queries do. Echo's
   messages are in no search or index. `private_to_user_id` has no foreign key on purpose: one that cleared it would show the text
 - **Approval**: the loop stops before the tool runs, `showAsk` writes what it would do into the reply (`asking`), and the asker's
   answer (`POST …/messages/:id/answer`) resumes the run. Anyone else gets a 404, owners included. Declining does not end the run:
   Echo is told, and says so. An ask nobody answers ends the reply when the kit expires it
-- What a tool may do is the admin's choice for each tool. One set to Always allow runs without asking, changes included
+- **Always allow** (`echo/always.ts`): the asker may let one tool run for them without asking. It takes the place of their Approve
+  only: a service's own question still comes. For a service they connected it is saved as their choice under My connections
+  (`Tool.ownChoice`, `alwaysAllowOwnTool`), so the two always agree. For the web, or a connection of the workspace's, it is in
+  `messaging_echo_always`: one person's, by the tool's name and the server an admin added, so another server given that name is not
+  let through. It is not offered, and does not count, while the workspace has every
+  tool ask first or limits Echo's autonomy. They take those back on their account page
+  (`ui/echo/AlwaysAllowed.tsx`)
+- **An address Echo chose itself** is asked about every time, whatever is set: a page it read could otherwise have it send what it
+  knows out in a link. The card says so (`why`), and does not offer Always allow
+- **The notification** that a run waits opens the thread: the agent's `askLink`, a kit edit (`AgentMeta`, `interrupts/internal/hitl.ts`)
+- **A service's own question** (Google: "Send invitations?") is shown on the same card with the service's choices, to the asker
+  alone. A change in Google starts on Needs approval, so Echo's Approve comes first, then Google's question where it has one.
+  An admin choosing Always allow for the tool leaves only Google's, and a change Google does not question happens at once. A phone app that knows no choices
+  gets a 409 `choose_one` where there are several, and nothing is done. Pinned in `apps/web/tests/messaging/api/echo-google.test.ts`
+- An admin chooses for each tool. Off is final. Needs approval and Always allow are where it starts: each person may choose any of the
+  three for their own connection. One on Always allow runs without asking, changes included. `trusted_only` still makes every tool ask
 - The kit edit is `Tool.service`, the name a person knows a service by (`agent-loop.ts`, `client/tools.ts`, `client/mcp-tools.ts`)
 
 ### Owners reading it ("family mode")

@@ -166,13 +166,21 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
   (`baseUrl` + `path` for a per-organisation address). An ordinary integration (card, switch, connections, health);
   its named tools reach the model as `<id>_<tool>`, egress accepted, `readsContent`. Leave `approval` out unless you
   mean it: absent, only a tool the server marks read-only runs without asking. `'never'` is a reviewed choice per
-  tool, and the card's Technical details lists it. A named tool the server drops is a health problem; never a `tools()` or
+  tool, and the card's Technical details lists it. A server that asks the person itself before most changes, but not all:
+  `approval: 'never', approvalInRuns: 'ask'`, so chat shows its question alone and an agent run never changes anything unseen,
+  until an admin chooses Always allow for the tool. `reads: true` on a tool that only reads lets Settings say so before anyone has connected; calls go by the server's word. A named tool the server drops is a health problem; never a `tools()` or
   `health` of your own. A server that takes OAuth declares `oauth2Auth({ discover: true, scopes: [], pkce: true, flows: ['auth_code'] })`:
   no endpoint, no app of your own, the app's metadata document is its client id
+- **A vendor with one server per product: `servers: { calendar: { title, url, scopes, permissions, tools, startsOn } }`**
+  instead of `url` and `tools`, never one integration each: a person signs in once, an admin turns each product on
+  (`policy.servers`), and the sign-in asks only for what is on. Put a product's scopes on it, not on `oauth2Auth`, or an
+  account that lacks them is never told. Tools are `<id>_<server>_<tool>`, code uses `mcp('<id>/<server>')`
+- **`account({ idToken })`** names the account and lets an admin limit which domains connect (`policy.allowedDomains`).
+  Take `domain` from the vendor's own claim, never from an email address
 - **The organisation adds it: an AI tool connection** (`docs/CONCEPTS.md` §17). Never wrap one in a declared
   integration, and never set `remoteMcp` on a tool of your own. They reach chat and runs, never `/mcp`. Each tool
   has ONE choice, `allow`, `ask` or `off` (`mcpDefaultApproval` starts it, an admin changes it), and the
-  organisation's setting is laid over it with `mcpEffectiveApproval`: ask that, never re-derive it; a person may make their own connection's tools stricter (`mcp-personal.ts`), never looser, and that is the third argument
+  organisation's setting is laid over it with `mcpEffectiveApproval`: ask that, never re-derive it; a person may choose for their own connection's tools (`mcp-personal.ts`), except one the admin turned off, and that is the third argument
 - **A remote server's logo is fetched by the server**, through `client/mcp-logo.ts` (guarded, pinned, a small
   image; an SVG refused, never repaired, unless `plainSvg` passes it), and shown as the stored `data:` URL through
   `<img>` only: never an `<img>` pointing at the vendor, never inline SVG

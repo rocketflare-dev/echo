@@ -22,7 +22,9 @@ import {
   InterruptRequested,
   type Tool,
   type ToolApproval,
+  type ToolQuestionAnswer,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { ToolAsks, type ToolQuestion } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import {
   AUDIT_EXPORT_MAX_LIMIT,
   type AuditEvent,
@@ -128,6 +130,8 @@ export interface ToolAuditDeps {
   actor: Actor | null | undefined
   /** The run's answered gates, by tool call id — who approved a gated call. */
   approvals: ReadonlyMap<string, ToolApproval>
+  /** The answers to what tools' services asked, by tool call id — who let the call go on. */
+  questions?: ReadonlyMap<string, ToolQuestionAnswer>
   /** `AGENT_AUDIT_FULL_ARGS`. */
   fullArgs: boolean
   logger: Logger
@@ -158,6 +162,7 @@ export function auditedTools(tools: readonly Tool[], deps: ToolAuditDeps): Tool[
       ...tool,
       handler: async (input, call) => {
         const approval = call?.toolCallId ? deps.approvals.get(call.toolCallId) : undefined
+        const answer = call?.toolCallId ? deps.questions?.get(call.toolCallId) : undefined
         let id: string
         try {
           const [row] = await deps.db
@@ -184,6 +189,12 @@ export function auditedTools(tools: readonly Tool[], deps: ToolAuditDeps): Tool[
                           approvedByUserId: approval.approvedByUserId ?? null,
                         }
                       : null,
+                  ...(answer?.status === 'resolved' && {
+                    answered: {
+                      interruptId: answer.interruptId,
+                      answeredByUserId: answer.answeredByUserId ?? null,
+                    },
+                  }),
                   outcome: 'started',
                 },
               })
@@ -219,7 +230,7 @@ export function auditedTools(tools: readonly Tool[], deps: ToolAuditDeps): Tool[
         } catch (err) {
           // An interrupt raised from inside a handler is an ask, not a failure: the resumed attempt
           // calls the handler again, which is recorded as its own call.
-          const asked = err instanceof InterruptRequested
+          const asked = err instanceof InterruptRequested || err instanceof ToolAsks
           await settleToolCall(deps, id, {
             ...notes,
             outcome: asked ? 'interrupted' : 'error',
@@ -268,7 +279,11 @@ export async function recordToolCall(
     runId?: string | null
   }
 ): Promise<{
-  settle(outcome: 'ok' | 'error', result?: unknown, durationMs?: number): Promise<void>
+  settle(
+    outcome: 'ok' | 'error' | 'interrupted',
+    result?: unknown,
+    durationMs?: number
+  ): Promise<void>
 }> {
   const [row] = await db
     .insert(auditEvents)
@@ -310,6 +325,9 @@ export async function recordToolCall(
   }
 }
 
+/** What an approved call came to: `question` when its service asks the person before it acts. */
+type ApprovedResult = { text: string; isError: boolean; question?: ToolQuestion }
+
 interface RecordedCall {
   tenantId: string
   tool: Pick<Tool, 'name' | 'egress' | 'sideEffects'>
@@ -332,7 +350,7 @@ async function recordedCall<T>(
   input: RecordedCall,
   data: AuditEventData,
   run: () => Promise<T>,
-  read: (result: T) => { text: string; isError: boolean }
+  read: (result: T) => ApprovedResult
 ): Promise<T> {
   let id: string
   try {
@@ -391,7 +409,12 @@ async function recordedCall<T>(
     await settle({ outcome: 'error', ...(isApiError(err) && err.code && { code: err.code }) })
     throw err
   }
-  const { text, isError } = read(result)
+  const { text, isError, question } = read(result)
+  // A question of the service's is an ask, as an interrupt is: the answered call is its own row.
+  if (question) {
+    await settle({ outcome: 'interrupted' })
+    return result
+  }
   await settle({ outcome: isError ? 'error' : 'ok', resultDigest: await auditDigest(text) })
   return result
 }
@@ -407,8 +430,8 @@ export function recordApprovedToolCall(
     toolCallId: string
     approval: { approvalId: string; approvedByUserId: string }
   },
-  run: () => Promise<{ text: string; isError: boolean }>
-): Promise<{ text: string; isError: boolean }> {
+  run: () => Promise<ApprovedResult>
+): Promise<ApprovedResult> {
   const approval = { ...input.approval, surface: 'chat' }
   return recordedCall(db, input, { approval }, run, result => result)
 }

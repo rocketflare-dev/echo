@@ -11,6 +11,7 @@ import {
 import { createElement, lazy, Suspense } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { takeChannelHint } from './channels/live'
+import { AlwaysAllowed } from './echo/AlwaysAllowed'
 import { takeSteps } from './echo/steps'
 import { takeMessage } from './messages/live'
 import { DesktopBadge } from './notifications/DesktopBadge'
@@ -110,7 +111,7 @@ export const messagingUi = defineDomainUi({
             id: 'ask-echo',
             label: 'Ask Echo',
             icon: createElement(RobotOutlineIcon, { className: 'w-4 h-4' }),
-            group: 'Workspace',
+            group: 'AI',
             content: createElement(Suspense, { fallback: null }, createElement(OversightSection)),
           },
         ]
@@ -122,7 +123,7 @@ export const messagingUi = defineDomainUi({
     // Asked first about every live update (`WebSocketProvider`).
     'realtime.handlers': [noteForDesktop, takeMessage, takeChannelHint, takeTyping, takeSteps],
     // Sections of the account page (`ui/pages/Profile.tsx`).
-    'account.sections': [NotificationsLink],
+    'account.sections': [NotificationsLink, AlwaysAllowed],
     'global-search.commands': messagingCommands(MESSAGING_GUARD),
     'shell.panel': [{ ...messagingPanel, guard: MESSAGING_GUARD }],
   },

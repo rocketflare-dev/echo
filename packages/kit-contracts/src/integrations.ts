@@ -80,6 +80,30 @@ export const integrationAppModeSchema = z.enum(INTEGRATION_APP_MODES)
 export type IntegrationAppMode = z.infer<typeof integrationAppModeSchema>
 
 /**
+ * How one tool of a remote MCP server may be used: `allow` runs without asking (Always allow),
+ * `ask` asks a person before each call (Needs approval), `off` is never offered.
+ */
+export const INTEGRATION_MCP_TOOL_APPROVALS = ['allow', 'ask', 'off'] as const
+export const integrationMcpToolApprovalSchema = z.enum(INTEGRATION_MCP_TOOL_APPROVALS)
+export type IntegrationMcpToolApproval = z.infer<typeof integrationMcpToolApprovalSchema>
+
+/** What the admin decided a tool does, over the server's own `readOnlyHint`. Unset: the hint decides. */
+export const INTEGRATION_MCP_SIDE_EFFECTS = ['read', 'write'] as const
+export const integrationMcpSideEffectsSchema = z.enum(INTEGRATION_MCP_SIDE_EFFECTS)
+export type IntegrationMcpSideEffects = z.infer<typeof integrationMcpSideEffectsSchema>
+
+/** A domain accounts belong to, as an admin types it: kept lower case. */
+export const accountDomainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(
+    /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/,
+    'Enter a domain, like acme.com'
+  )
+
+/**
  * An installation's policy. Configuration that narrows what the role matrix allows, never a
  * power: a member connects their own account only when the matrix lets them AND
  * `allowUserConnections` is on. The organisation's MCP server policy is not here: it is one per
@@ -89,6 +113,32 @@ export const integrationPolicySchema = z.object({
   allowUserConnections: z.boolean(),
   /** Extra OAuth scopes to request beyond the integration's own; never fewer. */
   extraScopes: z.array(z.string().min(1).max(200)).max(50),
+  /**
+   * A declared MCP integration's tools an admin chose for, by the server's name for each: over the
+   * choice its code starts it with. In an update, the tools and the fields named change.
+   */
+  tools: z
+    .record(
+      z.string().min(1).max(128),
+      z
+        .object({
+          approval: integrationMcpToolApprovalSchema.optional(),
+          /** `null` hands the decision back to the server's hint. */
+          sideEffects: integrationMcpSideEffectsSchema.nullable().optional(),
+        })
+        .strict()
+    )
+    .optional(),
+  /**
+   * The products (`servers`) of a declared MCP integration an admin turned on or off, by key: over
+   * where its code starts each. In an update, the products named change.
+   */
+  servers: z.record(z.string().min(1).max(24), z.boolean()).optional(),
+  /**
+   * Only accounts of these domains may be connected and used (`acme.com`); empty or absent, any.
+   * For an integration that names its accounts (its descriptor's `limitsAccounts`).
+   */
+  allowedDomains: z.array(accountDomainSchema).max(50).optional(),
 })
 export type IntegrationPolicy = z.infer<typeof integrationPolicySchema>
 
@@ -211,8 +261,10 @@ export const integrationDescriptorSchema = z.object({
   credentialFields: z.array(integrationCredentialFieldSchema),
   /** What the connection may do, as plain sentences ("Can read calendars"). */
   permissions: z.array(z.string()),
-  /** False when the operator's app secrets this integration needs are not configured. */
+  /** False when it needs an app to sign in with, and neither the operator nor the organisation has set one up. */
   available: z.boolean(),
+  /** Its sign-in needs an app and the operator set none up: an organisation must save its own. */
+  needsOwnApp: z.literal(true).optional(),
   /**
    * Set when an admin enters the vendor's address for their organisation (a self-hosted server, a
    * regional site): the form's field. Null when the integration's hosts are fixed.
@@ -240,6 +292,8 @@ export const integrationDescriptorSchema = z.object({
    * no part in it. Absent for any other integration.
    */
   discoversSignIn: z.literal(true).optional(),
+  /** An admin may say which accounts connect, by domain (`policy.allowedDomains`). */
+  limitsAccounts: z.literal(true).optional(),
 })
 export type IntegrationDescriptor = z.infer<typeof integrationDescriptorSchema>
 
@@ -306,25 +360,15 @@ export const integrationConnectionSchema = z.object({
   createdAt: z.coerce.date(),
   /** Who made it; for an OAuth organisation connection, whose vendor account it holds. */
   createdByUserId: z.string().uuid().nullable(),
+  /**
+   * On the overview: the products that are on and this account gave no permission for, by title. The
+   * rest works; reconnecting asks for them.
+   */
+  needsPermission: z.array(z.string()).optional(),
+  /** On the overview: the organisation does not allow this account (`policy.allowedDomains`). */
+  accountNotAllowed: z.literal(true).optional(),
 })
 export type IntegrationConnection = z.infer<typeof integrationConnectionSchema>
-
-/** One card of `GET /api/integrations`: the integration, its installation, and what the reader may see. */
-export const integrationOverviewItemSchema = z.object({
-  integration: integrationDescriptorSchema,
-  /** Null until an admin first turns it on or connects it. */
-  installation: integrationInstallationSchema.nullable(),
-  /** The organisation's connections (state only for a reader who cannot manage them). */
-  organisationConnections: z.array(integrationConnectionSchema),
-  /** The reader's own connections. */
-  myConnections: z.array(integrationConnectionSchema),
-})
-export type IntegrationOverviewItem = z.infer<typeof integrationOverviewItemSchema>
-
-export const integrationOverviewResponseSchema = z.object({
-  items: z.array(integrationOverviewItemSchema),
-})
-export type IntegrationOverviewResponse = z.infer<typeof integrationOverviewResponseSchema>
 
 /** `GET /api/integrations/connections` — `owner` narrows to the organisation's or the reader's own. */
 export const integrationConnectionListQuerySchema = z.object({
@@ -500,14 +544,6 @@ export type UpdateIntegrationMcpPolicyRequest = z.infer<
 >
 
 /**
- * How one tool of a remote MCP server may be used: `allow` runs without asking (Always allow),
- * `ask` asks a person before each call (Needs approval), `off` is never offered.
- */
-export const INTEGRATION_MCP_TOOL_APPROVALS = ['allow', 'ask', 'off'] as const
-export const integrationMcpToolApprovalSchema = z.enum(INTEGRATION_MCP_TOOL_APPROVALS)
-export type IntegrationMcpToolApproval = z.infer<typeof integrationMcpToolApprovalSchema>
-
-/**
  * A server's slug: it names its tools `<slug>_<tool>`, unique in the organisation. Lower case,
  * digits and single `-` inside, at most 24 characters. No `_`, so the first `_` of a tool's name
  * always ends the slug.
@@ -590,11 +626,6 @@ export const integrationMcpAuthSchema = z.discriminatedUnion('kind', [
 ])
 export type IntegrationMcpAuth = z.infer<typeof integrationMcpAuthSchema>
 
-/** What the admin decided a tool does, over the server's own `readOnlyHint`. Unset: the hint decides. */
-export const INTEGRATION_MCP_SIDE_EFFECTS = ['read', 'write'] as const
-export const integrationMcpSideEffectsSchema = z.enum(INTEGRATION_MCP_SIDE_EFFECTS)
-export type IntegrationMcpSideEffects = z.infer<typeof integrationMcpSideEffectsSchema>
-
 /**
  * One tool as the server listed it (`tools/list`), cached. Everything in it is the server's word,
  * shown to an admin and never trusted: `inputSchema` is opaque JSON, passed on and never read.
@@ -603,7 +634,8 @@ export const integrationMcpToolSchema = z.object({
   /** MCP allows 128 characters and `.`; a name the chat models refuse is never offered. */
   name: z.string().min(1).max(128),
   title: z.string().max(500).nullable(),
-  description: z.string().max(20_000).nullable(),
+  /** Whole, however long: what the model is sent of it is the client's to cut (`mcp-instructions.ts`). */
+  description: z.string().nullable(),
   inputSchema: z.record(z.string(), z.unknown()),
   /** The server's `annotations.readOnlyHint`; null when it gave none. */
   readOnlyHint: z.boolean().nullable(),
@@ -651,30 +683,32 @@ export function mcpStricter(
 }
 
 /**
- * May a person choose `own` where the admin chose `admin`? Only the same or stricter: the admin's
- * choice is the floor. The one rule the service refuses by and the screen offers by.
+ * May a person choose `own` where the admin chose `admin`? What the admin turned off stays off. Always
+ * allow and Needs approval are where a tool starts, and a person sets either way for their own account.
+ * The one rule the service refuses by and the screen offers by.
  */
 export function mcpPersonalChoiceAllowed(
   admin: IntegrationMcpToolApproval,
   own: IntegrationMcpToolApproval
 ): boolean {
-  return APPROVAL_STRICTNESS[own] >= APPROVAL_STRICTNESS[admin]
+  return admin !== 'off' || own === 'off'
 }
 
 /**
- * How a tool is offered now: the strictest of the organisation's policy, the admin's choice and,
- * for a call made with a person's OWN connection, that person's choice (`own`, null when they made
- * none or the connection is the organisation's). `off` offers nothing; `trusted_only` (every tool
- * asks first) turns `allow` into `ask`. The one rule: the services and the screens ask it.
+ * How a tool is offered now. `off`, the organisation's or the admin's for this tool, stands over
+ * everything. Else a call made with a person's OWN connection goes by that person's choice (`own`, null
+ * when they made none or the connection is the organisation's), and any other by the admin's; and
+ * `trusted_only` (every tool asks first) turns `allow` into `ask`, whoever chose it. The one rule: the
+ * services and the screens ask it.
  */
 export function mcpEffectiveApproval(
   policy: IntegrationMcpServerPolicy,
   approval: IntegrationMcpToolApproval,
   own: IntegrationMcpToolApproval | null = null
 ): IntegrationMcpToolApproval {
-  const set: IntegrationMcpToolApproval =
-    policy === 'off' || approval === 'off' ? 'off' : policy === 'trusted_only' ? 'ask' : approval
-  return own ? mcpStricter(set, own) : set
+  if (policy === 'off' || approval === 'off') return 'off'
+  const chosen = own ?? approval
+  return policy === 'trusted_only' && chosen === 'allow' ? 'ask' : chosen
 }
 
 /**
@@ -802,6 +836,64 @@ export const integrationMcpServerToolSchema = integrationMcpToolSchema.extend({
 })
 export type IntegrationMcpServerTool = z.infer<typeof integrationMcpServerToolSchema>
 
+/** A declared MCP integration's tools and the organisation's choice for each, as its card lists them. */
+export const integrationDeclaredToolsSchema = z.object({
+  /** The organisation's setting, laid over every tool's own choice. */
+  policy: integrationMcpServerPolicySchema,
+  /** When the server last listed them; null before the first connection. */
+  fetchedAt: z.coerce.date().nullable(),
+  tools: z.array(
+    integrationMcpServerToolSchema.omit({ inputSchema: true }).extend({
+      /** Its `allow` is where the code starts it, for chat: an agent run asks first until an admin chooses. */
+      asksInRuns: z.literal(true).optional(),
+      /** The reader's own choice for the account they connected; null for none. Absent without one. */
+      mine: integrationMcpToolApprovalSchema.nullable().optional(),
+    })
+  ),
+  /** Tools the code names that the server no longer lists. */
+  missing: z.array(z.string()),
+})
+export type IntegrationDeclaredTools = z.infer<typeof integrationDeclaredToolsSchema>
+
+/** One card of `GET /api/integrations`: the integration, its installation, and what the reader may see. */
+/** One product of a declared MCP integration that has several, as every reader sees it. */
+export const integrationProductStateSchema = z.object({
+  key: z.string(),
+  title: z.string(),
+  /** What it may do, as plain sentences. */
+  permissions: z.array(z.string()),
+  on: z.boolean(),
+  /** When its server last listed its tools; null before the first connection. */
+  fetchedAt: z.coerce.date().nullable(),
+})
+export type IntegrationProductState = z.infer<typeof integrationProductStateSchema>
+
+export const integrationOverviewItemSchema = z.object({
+  integration: integrationDescriptorSchema,
+  /** Null until an admin first turns it on or connects it. */
+  installation: integrationInstallationSchema.nullable(),
+  /** The organisation's connections (state only for a reader who cannot manage them). */
+  organisationConnections: z.array(integrationConnectionSchema),
+  /** The reader's own connections. */
+  myConnections: z.array(integrationConnectionSchema),
+  /**
+   * A declared MCP integration's tools and how each may be used, for a reader who may change that or
+   * has connected their own account. Absent for any other.
+   */
+  declaredTools: integrationDeclaredToolsSchema.optional(),
+  /**
+   * The products of an integration that has several, each on or off (`policy.servers`). Its tools in
+   * `declaredTools` are then named `<product>.<tool>`.
+   */
+  products: z.array(integrationProductStateSchema).optional(),
+})
+export type IntegrationOverviewItem = z.infer<typeof integrationOverviewItemSchema>
+
+export const integrationOverviewResponseSchema = z.object({
+  items: z.array(integrationOverviewItemSchema),
+})
+export type IntegrationOverviewResponse = z.infer<typeof integrationOverviewResponseSchema>
+
 /**
  * `GET|PUT /api/integrations/mcp/servers/:id/tools`, `POST …/tools/refresh`. `missing` names the
  * tools an admin decided on that the server no longer lists: kept, and offered again only if it
@@ -848,16 +940,15 @@ export type UpdateIntegrationMcpToolsRequest = z.infer<
 >
 
 /**
- * What a person may choose for one tool of their own connection: only Needs approval or Off
- * (Always allow is the admin's to give, and the loosest there is). Which of the two is open
- * depends on the admin's choice (`mcpPersonalChoiceAllowed`).
+ * What a person may choose for one tool of their own connection: any of the three, unless the admin
+ * turned it off (`mcpPersonalChoiceAllowed`).
  */
-export const integrationMcpPersonalApprovalSchema = z.enum(['ask', 'off'])
+export const integrationMcpPersonalApprovalSchema = z.enum(['allow', 'ask', 'off'])
 export type IntegrationMcpPersonalApproval = z.infer<typeof integrationMcpPersonalApprovalSchema>
 
 /**
  * `GET|PUT|DELETE /api/integrations/mcp/connections/:id/tools`: a person's own AI tool connection,
- * its tools as the organisation chose them (`approval`, the floor), the person's own stricter
+ * its tools as the organisation chose them (`approval`, the floor), the person's own
  * choice (`mine`, null when they made none) and what applies to a call made with it (`effective`:
  * the strictest of the organisation's setting, the admin's choice and `mine`).
  */
@@ -878,8 +969,8 @@ export const integrationMcpMyToolsResponseSchema = integrationMcpServerToolsResp
 export type IntegrationMcpMyToolsResponse = z.infer<typeof integrationMcpMyToolsResponseSchema>
 
 /**
- * `PUT /api/integrations/mcp/connections/:id/tools`: set each named tool to `ask` or `off`, or
- * `null` to go back to the organisation's choice. A choice looser than the admin's is a 400.
+ * `PUT /api/integrations/mcp/connections/:id/tools`: set each named tool, or
+ * `null` to go back to the organisation's choice. One the admin turned off cannot be turned on: a 400.
  */
 export const updateIntegrationMcpMyToolsRequestSchema = z
   .object({

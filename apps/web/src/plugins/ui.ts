@@ -17,8 +17,13 @@
 import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import { desktopUi } from './desktop/ui'
 import { globalSearchUi } from './global-search/ui'
+import { webKnowledgeUi } from './web-knowledge/ui'
 
-export const UI_PLUGINS = [desktopUi, globalSearchUi] as const satisfies readonly AnyUiPlugin[]
+export const UI_PLUGINS = [
+  desktopUi,
+  globalSearchUi,
+  webKnowledgeUi,
+] as const satisfies readonly AnyUiPlugin[]
 
 /** The barrel as a plain list. Iterate this; `UI_PLUGINS` is for type derivation. */
 export const uiPlugins: readonly AnyUiPlugin[] = UI_PLUGINS

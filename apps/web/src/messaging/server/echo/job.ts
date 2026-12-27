@@ -7,7 +7,7 @@ import { tenantDatabase } from '@rocketflare/kit-sdk/db'
 import { ApiError } from '@rocketflare/kit-sdk/errors'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { type JobHandler, jobCtx } from '@rocketflare/kit-sdk/jobs'
-import { ASK_ECHO_JOB, ECHO_AGENT } from '@rocketflare/shared/at-echo/index'
+import { ASK_ECHO_JOB, type AskEchoPayload, ECHO_AGENT } from '@rocketflare/shared/at-echo/index'
 import { and, eq, isNull } from 'drizzle-orm'
 import { messagingChannels, messagingMessages } from '../../db/schema'
 import { inChannel } from '../store'
@@ -22,22 +22,18 @@ export function refusal(err: unknown): Outcome {
 }
 
 /** One run a message, in its own slot: a second question in a thread never gets the first's run. */
-const runOf = (channelId: string, messageId: string, timeZone?: string) => ({
+const runOf = ({ channelId, messageId, rootId, timeZone }: AskEchoPayload) => ({
   agentKey: ECHO_AGENT as typeof ECHO_AGENT,
-  input: { channelId, messageId, ...(timeZone && { timeZone }) },
+  input: { channelId, messageId, ...(rootId && { rootId }), ...(timeZone && { timeZone }) },
   concurrencyKey: messageId,
 })
 
 /** Call after the send's commit, from `ctx.defer`: the person does not wait for it. */
-export async function startEcho(
-  ctx: RequestCtx,
-  channelId: string,
-  messageId: string,
-  timeZone?: string
-): Promise<void> {
+export async function startEcho(ctx: RequestCtx, asked: AskEchoPayload): Promise<void> {
+  const { channelId, messageId } = asked
   try {
     await ctx.startAgentRun({
-      ...runOf(channelId, messageId, timeZone),
+      ...runOf(asked),
       idempotencyKey: `echo:${messageId}`,
     })
   } catch (err) {
@@ -47,7 +43,7 @@ export async function startEcho(
     try {
       await ctx.enqueue({
         type: ASK_ECHO_JOB,
-        payload: { channelId, messageId, ...(timeZone && { timeZone }) },
+        payload: asked,
       })
     } catch (queueErr) {
       ctx.logger.warn({ err: queueErr, messageId }, 'messaging: @echo could not be queued')
@@ -58,7 +54,7 @@ export async function startEcho(
 
 export const handleAskEcho: JobHandler<typeof ASK_ECHO_JOB> = async (job, raw) => {
   const base = jobCtx(raw)
-  const { channelId, messageId, timeZone } = job.payload
+  const { channelId, messageId } = job.payload
   // A person's stamp names the workspace; an API key's send may not, so the channel says.
   const stamped = job.actor?.kind === 'person' ? job.actor.tenantId : null
   const [found] = stamped
@@ -98,7 +94,7 @@ export const handleAskEcho: JobHandler<typeof ASK_ECHO_JOB> = async (job, raw) =
   try {
     await base.startAgentRun({
       tenantId,
-      ...runOf(channelId, messageId, timeZone),
+      ...runOf(job.payload),
       triggeredBy: question.askerId,
       // As the send's start is stored (`ctx.startAgentRun` keys it to the person).
       idempotencyKey: `user:${question.askerId}:echo:${messageId}`,

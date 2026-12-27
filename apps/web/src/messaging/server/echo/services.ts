@@ -2,14 +2,17 @@
  * What Echo may use beside its own search (`@rocketflare/shared/echo-tools`): the tools the kit hands
  * every run, built for the person who asked with their rights and their own connections.
  *
- * Asked where others read, using any of them makes the answer that person's alone. That is told from
- * the tools the model called, kept in the run's transcript, so a resumed run knows it too.
+ * Asked where others read, an answer is that person's alone unless every call it made was one the whole
+ * workspace shares (`sharedWithAll`). That is told from the tools the model called, kept in the run's
+ * transcript, so a resumed run knows it too.
  */
 import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { ChatMessage, Tool } from '@rocketflare/kit-sdk/ai'
+import { allTables } from '@rocketflare/kit-sdk/db'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
+import { WEB_TOOLS } from '@rocketflare/plugin-web-knowledge/contracts'
 import { ECHO_SERVICES_MAX } from '@rocketflare/shared/echo-tools/index'
-import { and, eq, ilike, or } from 'drizzle-orm'
+import { and, eq, ilike, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { belongsToWorkspace } from '../access'
 import type { Searcher } from '../search/readable'
@@ -79,16 +82,6 @@ export function peopleTool({ db, tenantId }: Pick<Searcher, 'db' | 'tenantId'>):
   return tool as Tool
 }
 
-/** The names of every tool the model has called in this run. */
-export function calledIn(messages: readonly ChatMessage[]): Set<string> {
-  const names = new Set<string>()
-  for (const { content } of messages) {
-    if (typeof content === 'string') continue
-    for (const block of content) if (block.type === 'tool_use') names.add(block.name)
-  }
-  return names
-}
-
 /** Those it reached: one whose account is not connected was asked for, and not used. */
 export function servicesOf(tools: readonly Tool[], messages: readonly ChatMessage[]): string[] {
   const blocks = messages.flatMap(({ content }) => (typeof content === 'string' ? [] : content))
@@ -105,6 +98,43 @@ export function servicesOf(tools: readonly Tool[], messages: readonly ChatMessag
   return [
     ...new Set(tools.flatMap(tool => (tool.service && used.has(tool.name) ? [tool.service] : []))),
   ].slice(0, ECHO_SERVICES_MAX)
+}
+
+/** The web, on the workspace's own search key; and names and addresses every member can look up. */
+const OPEN_TOOLS = new Set<string>([...WEB_TOOLS, PEOPLE_TOOL])
+
+/**
+ * Whether everything these calls read is the whole workspace's: the web, or a service through the
+ * connection an admin made for everyone. Whose connection acted is what the kit recorded of each call as
+ * it ran (`tool.called`), never the tool's settings: one may use a person's own account or the
+ * workspace's. A call with no such record, or any other tool, is the asker's.
+ * `known`: the names whose calls are already accounted for.
+ */
+export async function sharedWithAll(
+  { db, tenantId, runId }: Pick<Searcher, 'db' | 'tenantId'> & { runId: string },
+  tools: readonly Tool[],
+  messages: readonly ChatMessage[],
+  known: ReadonlySet<string>
+): Promise<boolean> {
+  // A service's tool may be named like one of ours: what acts through a connection says so.
+  const services = new Set(tools.flatMap(tool => (tool.service ? [tool.name] : [])))
+  const calls = messages
+    .flatMap(({ content }) => (typeof content === 'string' ? [] : content))
+    .flatMap(block => (block.type === 'tool_use' && !known.has(block.name) ? [block] : []))
+    .filter(({ name }) => services.has(name) || !OPEN_TOOLS.has(name))
+  if (!calls.length) return true
+  const { auditEvents: rows } = allTables(db)
+  const recorded = await db
+    .select({
+      callId: sql<string | null>`${rows.data}->>'toolCallId'`,
+      owner: sql<string | null>`${rows.data}->>'connectionOwner'`,
+    })
+    .from(rows)
+    .where(and(eq(rows.tenantId, tenantId), eq(rows.runId, runId), eq(rows.type, 'tool.called')))
+  return calls.every(({ id }) => {
+    const its = recorded.filter(({ callId }) => callId === id)
+    return its.length > 0 && its.every(({ owner }) => owner === 'org')
+  })
 }
 
 export async function askerOf(

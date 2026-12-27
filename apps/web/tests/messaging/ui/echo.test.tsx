@@ -1,10 +1,17 @@
 /** @echo on screen: offering it, its mention, and the messages it writes. */
 
-import { jsonResponse } from '@rocketflare/kit-testkit/integration'
+import {
+  jsonResponse,
+  makeSession,
+  renderWithProviders,
+  stubFetch,
+} from '@rocketflare/kit-testkit/integration'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { MESSAGING_ECHO_STEPS_ENTITY } from '@rocketflare/shared/messaging/index'
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AlwaysAllowed } from '@/messaging/ui/echo/AlwaysAllowed'
+import { EchoWorking, WORKING_LINE_MS, WORKING_LINES } from '@/messaging/ui/echo/EchoWorking'
 import { takeSteps } from '@/messaging/ui/echo/steps'
 import {
   API,
@@ -153,14 +160,14 @@ describe("Echo's messages", () => {
     expect(within(row).queryByRole('button', { name: 'Edit message' })).not.toBeInTheDocument()
   })
 
-  it('R4 show a calm working line, said to screen readers, then the answer', async () => {
+  it('R4 show a line while Echo works, said to screen readers, then the answer', async () => {
     const thinking = echoed(2, 'thinking')
     const { nudge } = openThread([thinking])
     const panel = await thread()
     const line = await within(panel).findByText('Echo is looking for an answer…')
     expect(line.closest('[role="status"]')).not.toBeNull()
-    const dot = line.querySelector('[aria-hidden="true"]')
-    expect(dot?.className).toContain('motion-safe:animate-pulse')
+    const icon = line.parentElement?.querySelector('[aria-hidden="true"] svg')
+    expect(icon).toHaveClass('motion-safe:animate-pulse')
     await nudge(echoed(2, 'answered', { rev: 99 }))
     expect(await within(panel).findByText('echo answered')).toBeInTheDocument()
     expect(within(panel).getByText('Echo has replied: echo answered')).toBeInTheDocument()
@@ -276,6 +283,42 @@ it('has no Stop for anyone else', async () => {
   expect(screen.queryByRole('button', { name: 'Stop Echo' })).toBeNull()
 })
 
+it('says something new every few seconds while it works, and only one plain thing aloud', () => {
+  vi.useFakeTimers()
+  try {
+    const { container } = render(<EchoWorking messageId={uuid(1)} />)
+    const shown = () => container.querySelector('[aria-hidden="true"]')
+    const seen = new Set<string>()
+    const icons = new Set<string>()
+    for (const _ of WORKING_LINES) {
+      seen.add(shown()?.textContent ?? '')
+      icons.add(shown()?.querySelector('path')?.getAttribute('d') ?? '')
+      expect(screen.getByText('Echo is looking for an answer…')).toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(WORKING_LINE_MS))
+    }
+    expect(seen).toEqual(new Set(WORKING_LINES.map(line => line.words)))
+    expect(icons.size).toBe(WORKING_LINES.length)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('lists what Echo does for them without asking, and asks again once told to', async () => {
+  const path = '/api/messaging/echo-always'
+  const id = uuid(7)
+  let items = [{ id, label: 'Web search', service: null, since: '2026-12-27T07:00:00.000Z' }]
+  stubFetch({
+    [path]: () => ({ items }),
+    [`DELETE ${path}/${id}`]: () => {
+      items = []
+      return new Response(null, { status: 204 })
+    },
+  })
+  renderWithProviders(<AlwaysAllowed />, { session: makeSession() })
+  fireEvent.click(await screen.findByRole('button', { name: 'Ask me again: Web search' }))
+  await waitFor(() => expect(screen.queryByText('Web search')).toBeNull())
+})
+
 describe('an answer from a connected service', () => {
   const ASK = {
     id: 'call-1',
@@ -300,6 +343,29 @@ describe('an answer from a connected service', () => {
     expect(within(aside).getByText('Used Team Calendar and Linear')).toBeInTheDocument()
   })
 
+  it('is shown to the channel once the asker says so twice', async () => {
+    const mine = echoed(1, 'answered', {
+      echo: { state: 'answered', sources: [], privateTo: { mine: true, name: 'Ann' } },
+    })
+    const path = `${BASE}/messages/${reply(1).id}/show`
+    const { sent } = show({
+      route: `/channels/${CHANNEL}?thread=${uuid(1)}`,
+      items: [rootWith(1)],
+      replies: [mine],
+      routes: {
+        [`POST ${path}`]: () =>
+          jsonResponse({ ...mine, rev: mine.rev + 1, echo: { state: 'answered', sources: [] } }),
+      },
+    })
+    const aside = await thread()
+    fireEvent.click(await within(aside).findByRole('button', { name: 'Show to channel' }))
+    expect(sent('POST', path)).toHaveLength(0)
+    const sure = await screen.findByRole('dialog')
+    fireEvent.click(within(sure).getByRole('button', { name: 'Show to channel' }))
+    await waitFor(() => expect(within(aside).queryByText('Only you can see this')).toBeNull())
+    expect(sent('POST', path)).toHaveLength(1)
+  })
+
   it('claims no such thing to anyone else', async () => {
     openThread([
       echoed(1, 'answered', {
@@ -312,13 +378,25 @@ describe('an answer from a connected service', () => {
     expect(within(aside).queryByText('Only you can see this')).toBeNull()
   })
 
+  const QUESTION = {
+    ...ASK,
+    choices: [
+      { value: 'all', label: 'Send invitations' },
+      { value: 'none', label: 'Do not send' },
+    ],
+    decline: 'Go back',
+  }
   it.each([
-    ['Approve', true],
-    ['Cancel', false],
-  ])('shows what it would do, and %s answers it', async (name, approve) => {
+    ['Approve', ASK, { approve: true }],
+    ['Always allow', { ...ASK, always: 'connection' as const }, { approve: true, always: true }],
+    ['Cancel', ASK, { approve: false }],
+    ['Send invitations', QUESTION, { approve: true, choice: 'all' }],
+    ['Do not send', QUESTION, { approve: true, choice: 'none' }],
+    ['Go back', QUESTION, { approve: false }],
+  ])('shows what it would do or is asked, and %s answers it', async (name, ask, said) => {
     const asking = echoed(1, 'asking', {
       body: '',
-      echo: { state: 'asking', sources: [], privateTo: { mine: true, name: 'Ann' }, ask: ASK },
+      echo: { state: 'asking', sources: [], privateTo: { mine: true, name: 'Ann' }, ask },
     })
     const { sent } = show({
       route: `/channels/${CHANNEL}?thread=${uuid(1)}`,
@@ -333,7 +411,7 @@ describe('an answer from a connected service', () => {
     expect(card).toHaveTextContent('Catch up')
     fireEvent.click(within(card).getByRole('button', { name }))
     await waitFor(() => expect(sent('POST', answerPath)).toHaveLength(1))
-    expect(body(sent('POST', answerPath)[0]?.[1])).toEqual({ askId: 'call-1', approve })
+    expect(body(sent('POST', answerPath)[0]?.[1])).toEqual({ askId: 'call-1', ...said })
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Echo needs your approval' })).toBeNull()
     )

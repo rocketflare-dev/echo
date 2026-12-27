@@ -1,0 +1,1 @@
+ALTER TABLE "web_search_settings" ADD COLUMN "tools" jsonb DEFAULT '{}'::jsonb NOT NULL;

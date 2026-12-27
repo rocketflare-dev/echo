@@ -110,7 +110,9 @@
       "!packages/kit-ui",
       "!packages/plugin-desktop",
       "!packages/plugin-global-search",
-      "!packages/plugin-mobile"
+      "!packages/plugin-google",
+      "!packages/plugin-mobile",
+      "!packages/plugin-web-knowledge"
     ]
   },
   "overrides": [

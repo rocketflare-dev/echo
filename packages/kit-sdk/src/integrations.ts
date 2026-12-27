@@ -68,6 +68,7 @@ export {
   apiKeyAuth,
   defineIntegration,
   defineWebhooks,
+  type IntegrationAccount,
   type IntegrationAuth,
   type IntegrationClient,
   type IntegrationConnectedContext,
@@ -94,6 +95,7 @@ export {
   type IntegrationWebhookVerdict,
   type IntegrationWebhookVerifier,
   type McpIntegrationDeclaration,
+  type McpIntegrationServer,
   type McpIntegrationTool,
   type McpToolApproval,
   type NoAuth,
@@ -102,6 +104,13 @@ export {
   oauth2Auth,
   on,
 } from '@rocketflare/kit-integrations/define'
+/**
+ * For an app whose own approval card offers "always": keeps Always allow as the person's choice for
+ * a tool of the account they connected (`Tool.ownChoice` on the tool that asked), where My
+ * connections shows it and they change it. An admin's Off, and a workspace where every tool asks
+ * first, still stand over it. Pass the person who answered, never one named in a request.
+ */
+export { alwaysAllowOwnTool, type OwnChoice } from '@rocketflare/kit-integrations/mcp-personal'
 /**
  * Receiving webhooks at a path a vendor fixes in its console: `integrationWebhookRouter({ mode,
  * id })` is a router for a public `outsideMounts` entry (`access: 'public'`, with its reason), the

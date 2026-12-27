@@ -28,17 +28,18 @@ import {
   echoOutputSchema,
 } from '@rocketflare/shared/at-echo/index'
 import { z } from 'zod'
+import { allowAlways } from './always'
 import { showAsk } from './ask-person'
 import { toMarks } from './marks'
 import { endReply } from './reply'
 import { SEARCH_TOOL, searcherFor, searchReach, searchTool } from './search'
 import {
   askerOf,
-  calledIn,
   peopleTool,
   SERVICES_PROMPT,
   servicesOf,
   serviceTools,
+  sharedWithAll,
 } from './services'
 import { stepTeller } from './steps'
 import { readQuestion } from './thread'
@@ -134,6 +135,9 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     promptKey: ECHO_PROMPT,
     exclusive: false,
     startedBy: 'unit',
+    // Its question is answered on the card in the thread.
+    askLink: ({ channelId, messageId, rootId }) =>
+      `/channels/${channelId}?thread=${rootId ?? messageId}`,
     approvers: 'requester',
     // GLM 5.3 thinks at its deepest unless told, which is slow and at times never ends in an answer.
     modelCall: { reasoning: 'light' },
@@ -175,6 +179,7 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     )
     const resume = await ctx.checkpoint.load()
     const services = serviceTools(ctx.tools)
+    const facts = await allowAlways(searcher, services, ctx.cfg.INTEGRATIONS_MCP_SERVERS_DEFAULT)
     const asker = services.length
       ? await agentCtx(ctx).once('asker', () => askerOf(searcher, ctx.input.timeZone))
       : null
@@ -225,7 +230,7 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
       policy: echoAgent.meta.policy,
       onInterrupt: async requests => {
         const { channelId, messageId } = ctx.input
-        if (context) await showAsk(context, channelId, messageId, ctx.runId, requests)
+        if (context) await showAsk(context, channelId, messageId, ctx.runId, requests, facts)
         return 'throw'
       },
       ...(resume ? { resume } : {}),
@@ -249,17 +254,22 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
       : []
     // A reply is a message: nothing in it may mention anybody, or ask Echo again.
     const text = toMarks(answer.data.text).replaceAll('<@', '@').trim().slice(0, ANSWER_MAX_CHARS)
-    const called = calledIn(loop.messages)
     const output = {
       found,
       text,
       sourceIds,
       services: servicesOf(services, loop.messages),
-      // Decided here and not by the model: what everyone there can read is its search and the thread.
+      // Decided here and not by the model: what everyone there can read is its search, the thread, and
+      // what the whole workspace shares.
       private:
         !question.own &&
         (question.private ||
-          [...called].some(name => name !== SEARCH_TOOL && name !== SUBMIT_TOOL)),
+          !(await sharedWithAll(
+            { db: ctx.db, tenantId: ctx.tenantId, runId: ctx.runId },
+            services,
+            loop.messages,
+            new Set([SEARCH_TOOL, SUBMIT_TOOL])
+          ))),
     }
     await ctx.checkCancelled()
     await agentCtx(ctx).once('post-answer', () => post(ctx, output))

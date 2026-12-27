@@ -13,7 +13,8 @@ import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { and, asc, eq, exists, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
-import { claimReminder, notifyApprovers } from '../interrupts/internal/hitl'
+import { claimReminder, askLinkOf,
+  notifyApprovers } from '../interrupts/internal/hitl'
 import { agentRunInterrupts } from '../interrupts/tables/agent-run-interrupts'
 import { agentRunTurns } from '../runtime/tables/agent-run-turns'
 import { type AgentRunEngine, sweepRun } from './internal/runs'
@@ -152,6 +153,7 @@ export async function runSendReminders(
         matrix,
         {
           reminder: true,
+          link: askLinkOf(meta, run.input),
         }
       )
       sent++
