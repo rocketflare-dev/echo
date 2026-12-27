@@ -816,7 +816,14 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         <URLTabs
           param="view"
           keepMounted
-          tabs={[...tabs, { id: 'configuration', label: scope === 'mine' ? 'Details' : 'Configuration', content: configuration }]}
+          tabs={[
+            ...tabs,
+            {
+              id: 'configuration',
+              label: scope === 'mine' ? 'Details' : 'Configuration',
+              content: configuration,
+            },
+          ]}
         />
       ) : (
         configuration

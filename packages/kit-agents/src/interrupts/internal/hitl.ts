@@ -15,8 +15,8 @@
  * answered) and wakes the run, exactly as if a person had said no. Never approve-by-default.
  */
 
-import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { isSameOriginPath } from '@rocketflare/kit-contracts/identity/auth'
+import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { AgentHitl, AgentMeta } from '@rocketflare/kit-contracts/registry/agents'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import { notifyMany } from '@rocketflare/kit-core/notifications/notifications'

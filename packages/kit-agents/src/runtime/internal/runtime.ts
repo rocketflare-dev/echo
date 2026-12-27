@@ -126,8 +126,7 @@ import { auditedTools, type ToolAuditDeps } from '../../governance/audit'
 import { tenantAutonomyFor } from '../../governance/autonomy-limits'
 import { runLoopAdmission } from '../../governance/internal/loop-admission'
 import type { AgentsDatabase } from '../../internal/database'
-import { askTiming, askLinkOf,
-  notifyApprovers } from '../../interrupts/internal/hitl'
+import { askLinkOf, askTiming, notifyApprovers } from '../../interrupts/internal/hitl'
 import {
   answersForRun,
   expireInterrupts,

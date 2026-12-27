@@ -5,8 +5,8 @@
   "kit": {
     "name": "rocketflare",
     "repo": "https://github.com/rocketflare-dev/rocketflare.git",
-    "version": "1.22.0",
-    "commit": "58b73744a8142a55abc990203a4a516354ef8d53"
+    "version": "1.23.0",
+    "commit": "bcc4890af4945b6ddd514b37c14eead985095ba9"
   },
   "app": {
     "slug": "echo",
@@ -77,6 +77,12 @@
       "to": "58b73744a8142a55abc990203a4a516354ef8d53",
       "at": "2026-12-26",
       "versions": "1.21.0 → 1.22.0"
+    },
+    {
+      "from": "58b73744a8142a55abc990203a4a516354ef8d53",
+      "to": "bcc4890af4945b6ddd514b37c14eead985095ba9",
+      "at": "2026-12-27",
+      "versions": "1.22.0 → 1.23.0"
     }
   ],
   "$guard": "The Claude Code guard (`packages/kit-tools/bin/guard.mjs`, docs/CONCEPTS.md §13): a UI review after every edit to a UI file, and, in a copy, generated files refused with the command to use instead, and a note before the first edit in a session to a kit package file (`packages/kit-*`) or to kit scaffold, on the seam that usually fits. `enabled: false` turns it off for everyone; `ROCKETFLARE_GUARD=0` for one shell.",
@@ -84,33 +90,6 @@
     "enabled": true
   },
   "surfaces": [
-    {
-      "id": "global-search",
-      "kind": "plugin",
-      "label": "Global search",
-      "anchor": "packages/plugin-global-search/plugin.json",
-      "package": "@rocketflare/plugin-global-search",
-      "paths": ["packages/plugin-global-search/**", "apps/web/src/plugins/global-search/**"],
-      "registries": [
-        "packages/shared/src/plugins/index.ts",
-        "apps/web/src/plugins/server.ts",
-        "apps/web/src/plugins/ui.ts",
-        "apps/web/src/plugins/schema.ts"
-      ],
-      "source": {
-        "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
-        "subdir": "plugins/global-search",
-        "version": "4.1.0",
-        "commit": "51565b9c9d6ec958fdf7d46709fcea0196cda4ae"
-      },
-      "installedAt": "2026-12-25",
-      "kit": ">=1.0.0 <2",
-      "requires": {
-        "surfaces": ["feature-knowledge"],
-        "plugins": []
-      },
-      "history": []
-    },
     {
       "id": "mobile",
       "kind": "plugin",
@@ -192,8 +171,8 @@
       "source": {
         "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
         "subdir": "plugins/google",
-        "version": "0.2.0",
-        "commit": "a541fe0399813b0c9e920dbd0804c9513c96589f"
+        "version": "0.3.0",
+        "commit": "235dbe37f6f6d2cc0f9f9a8883fb5604db22db8d"
       },
       "installedAt": "2026-12-26",
       "kit": ">=1.22.0 <2",
@@ -201,7 +180,13 @@
         "surfaces": [],
         "plugins": []
       },
-      "history": []
+      "history": [
+        {
+          "from": "a541fe0399813b0c9e920dbd0804c9513c96589f",
+          "to": "235dbe37f6f6d2cc0f9f9a8883fb5604db22db8d",
+          "at": "2026-12-27"
+        }
+      ]
     },
     {
       "id": "web-knowledge",
@@ -224,8 +209,8 @@
       "source": {
         "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
         "subdir": "plugins/web-knowledge",
-        "version": "4.0.1",
-        "commit": "6b02adc0443b2bdd8c3e754400281517262afe3b"
+        "version": "4.1.0",
+        "commit": "235dbe37f6f6d2cc0f9f9a8883fb5604db22db8d"
       },
       "installedAt": "2026-12-27",
       "kit": ">=1.0.0 <2",
@@ -233,7 +218,46 @@
         "surfaces": [],
         "plugins": []
       },
-      "history": []
+      "history": [
+        {
+          "from": "6b02adc0443b2bdd8c3e754400281517262afe3b",
+          "to": "235dbe37f6f6d2cc0f9f9a8883fb5604db22db8d",
+          "at": "2026-12-27"
+        }
+      ]
+    },
+    {
+      "id": "global-search",
+      "kind": "plugin",
+      "label": "Global search",
+      "anchor": "packages/plugin-global-search/plugin.json",
+      "package": "@rocketflare/plugin-global-search",
+      "paths": ["packages/plugin-global-search/**", "apps/web/src/plugins/global-search/**"],
+      "registries": [
+        "packages/shared/src/plugins/index.ts",
+        "apps/web/src/plugins/server.ts",
+        "apps/web/src/plugins/ui.ts",
+        "apps/web/src/plugins/schema.ts"
+      ],
+      "source": {
+        "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
+        "subdir": "plugins/global-search",
+        "version": "4.1.1",
+        "commit": "235dbe37f6f6d2cc0f9f9a8883fb5604db22db8d"
+      },
+      "installedAt": "2026-12-25",
+      "kit": ">=1.0.0 <2",
+      "requires": {
+        "surfaces": ["feature-knowledge"],
+        "plugins": []
+      },
+      "history": [
+        {
+          "from": "51565b9c9d6ec958fdf7d46709fcea0196cda4ae",
+          "to": "235dbe37f6f6d2cc0f9f9a8883fb5604db22db8d",
+          "at": "2026-12-27"
+        }
+      ]
     }
   ],
   "kitOnlyScripts": [

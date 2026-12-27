@@ -73,14 +73,11 @@ rules for the screens (`DESIGN.md`). Read it before building.
 
 - **Google** is the plugin `packages/plugin-google`: each person connects their own account. Its secrets are `GOOGLE_APPS_CLIENT_ID` and
   `GOOGLE_APPS_CLIENT_SECRET`, not sign-in's `GOOGLE_CLIENT_ID`; `/google-setup` sets them up. An admin may save the workspace's own client
-  in Settings instead: kit edit in kit-integrations (`registry.ts`, `installations.ts`, `outbound-job.ts`), pinned in
-  `apps/web/tests/messaging/api/google-own-app.test.ts` until a kit release has it, with the On/Off strip on each integration's page (kit-ui `components/integrations`). A service's own question is shown on Echo's
+  in Settings instead (`apps/web/tests/messaging/api/google-own-app.test.ts`). A service's own question is shown on Echo's
   Approve card (`docs/app/at-echo.md`), pinned in `apps/web/tests/messaging/api/echo-google.test.ts`
-- Two more kit edits until a release has them: `AgentMeta.askLink` (a waiting run's notification opens the thread; pinned in
-  `apps/web/tests/messaging/api/echo-tools.test.ts`), and a person chooses for the tools of their own connection, looser than the admin too, but never over Off
-  (kit-ui `components/integrations`, kit-integrations `mcp-personal.ts`, `Tool.ownChoice`; pinned in `apps/web/tests/messaging/api/google-own-app.test.ts`)
-- **Web search** is the plugin `packages/plugin-web-knowledge`, edited until its release has it: Settings → Web search says for each tool
-  Always allow, Needs approval or Off
+- A person chooses for the tools of their own connection, looser than the admin too, but never over Off. Always allow on Echo's card
+  is saved as the same choice (`alwaysAllowOwnTool`)
+- **Web search** is the plugin `packages/plugin-web-knowledge`: Settings → Web search says for each tool Always allow, Needs approval or Off
 
 The kit's guidance is `KIT.md`, imported above; an agent that does not follow `@` imports reads
 it first. This file is the app's own: what the app is, its domains, its ports, and where it differs

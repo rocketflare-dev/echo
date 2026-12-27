@@ -594,9 +594,7 @@ export function McpToolPicker({
         }))
       )
     } else if (declared) {
-      const tools = Object.fromEntries(
-        changes.map(({ name, ...change }) => [nameOf(name), change])
-      )
+      const tools = Object.fromEntries(changes.map(({ name, ...change }) => [nameOf(name), change]))
       installationUpdate.mutate(
         { integrationId: declared.integrationId, body: { policy: { tools } } },
         done

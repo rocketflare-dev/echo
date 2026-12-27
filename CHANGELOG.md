@@ -5,6 +5,12 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.15.1 (2026-12-27)
+
+- Rocketflare kit 1.23.0, and the published Google 0.3.0, web search 4.1.0 and global search 4.1.1 plugins. They hold what 0.15.0
+  brought early, so nothing looks different
+- Always allow on Echo's card checks that your role may change your connection
+
 ## 0.15.0 (2026-12-27)
 
 - People can connect their own Google account, so Echo can read their calendar and change it for them. An admin turns Google on, and
