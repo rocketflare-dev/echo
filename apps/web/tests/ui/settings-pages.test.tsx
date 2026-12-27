@@ -77,6 +77,29 @@ describe('the settings frame', () => {
   })
 })
 
+describe('the settings menu', () => {
+  it('files each page where a person looks for it', async () => {
+    open('owner', '/settings')
+    const nav = await sections()
+    const names = (group: string) =>
+      within(within(nav).getByRole('tablist', { name: group }))
+        .getAllByRole('tab')
+        .map(tab => tab.textContent)
+    expect(names('Workspace')).toEqual(['General'])
+    expect(names('People and access')).toEqual(['People', 'Joining', 'Groups', 'Domains'])
+    expect(names('AI')).toEqual([
+      'Providers',
+      'Agents',
+      'Agent models',
+      'Prompts',
+      'Usage',
+      'Ask Echo',
+    ])
+    expect(names('Knowledge')).toEqual(['Knowledge base', 'Document search', 'Re-ranking'])
+    expect(names('Integrations')).toEqual(expect.arrayContaining(['API keys', 'Web search']))
+  })
+})
+
 describe('who is offered them', () => {
   it.each([
     '/agents',

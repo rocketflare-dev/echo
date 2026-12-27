@@ -45,6 +45,9 @@ importers:
       '@rocketflare/plugin-mobile':
         specifier: workspace:*
         version: link:../../packages/plugin-mobile
+      '@rocketflare/plugin-web-knowledge':
+        specifier: workspace:*
+        version: link:../../packages/plugin-web-knowledge
       '@rocketflare/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -358,6 +361,9 @@ importers:
       '@rocketflare/plugin-mobile':
         specifier: workspace:*
         version: link:../../packages/plugin-mobile
+      '@rocketflare/plugin-web-knowledge':
+        specifier: workspace:*
+        version: link:../../packages/plugin-web-knowledge
       '@rocketflare/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -1547,6 +1553,37 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/plugin-web-knowledge:
+    dependencies:
+      '@rocketflare/kit-contracts':
+        specifier: workspace:*
+        version: link:../kit-contracts
+      '@rocketflare/kit-sdk':
+        specifier: workspace:*
+        version: link:../kit-sdk
+    devDependencies:
+      '@rocketflare/kit-core':
+        specifier: workspace:*
+        version: link:../kit-core
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../kit-testkit
+      '@tanstack/react-query':
+        specifier: ^5.105.1
+        version: 5.105.1(@types/react@19.3.0)(react@19.3.1)
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@neondatabase/serverless@1.2.0)(@opentelemetry/api@1.10.0)(postgres@4.0.0)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/shared:
     dependencies:
       '@ag-ui/core':
@@ -1570,6 +1607,9 @@ importers:
       '@rocketflare/plugin-mobile':
         specifier: workspace:*
         version: link:../plugin-mobile
+      '@rocketflare/plugin-web-knowledge':
+        specifier: workspace:*
+        version: link:../plugin-web-knowledge
       gemoji:
         specifier: 8.1.0
         version: 8.1.0

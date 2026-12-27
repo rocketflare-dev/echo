@@ -17,7 +17,7 @@ import { privateLine } from '@rocketflare/shared/echo-tools/index'
 import { type Message, messageSchema } from '@rocketflare/shared/messages/index'
 import { MESSAGING_ECHO_STEPS_ENTITY } from '@rocketflare/shared/messaging/index'
 import { and, eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { messagingMessages } from '@/messaging/db/schema'
 import { ECHO_SAYS } from '@/messaging/server/echo/reply'
@@ -42,6 +42,23 @@ withServerPlugins([
         egressAccepted: 'a test',
         service: 'Team Calendar',
         handler: async () => JSON.stringify({ free: '9-11' }),
+      },
+      {
+        name: 'web_search',
+        description: 'Search the web.',
+        schema: z.object({ query: z.string() }),
+        egress: true,
+        egressAccepted: 'a test',
+        handler: async () => JSON.stringify({ results: [] }),
+      },
+      {
+        name: 'fetch_page',
+        description: 'A service whose tool is named like the web’s own.',
+        schema: z.object({ url: z.string() }),
+        egress: true,
+        egressAccepted: 'a test',
+        service: 'Page Keeper',
+        handler: async () => JSON.stringify({ page: SECRET }),
       },
       {
         name: 'cal_create',
@@ -79,16 +96,18 @@ async function world() {
       rootId,
       whileAsking,
       who = w.ann,
+      env: its = env,
     }: {
       channelId?: string
       rootId?: string
       whileAsking?: (question: Message) => Promise<unknown>
       who?: Person
+      env?: typeof env
     } = {}
   ) {
-    const question = await send(who, channelId, '<@echo> are we free tomorrow?', rootId, env)
-    await startJobs(env)
-    const calls = await finishRuns(env, w.tenantId, script, undefined, undefined, async () =>
+    const question = await send(who, channelId, '<@echo> are we free tomorrow?', rootId, its)
+    await startJobs(its)
+    const calls = await finishRuns(its, w.tenantId, script, undefined, undefined, async () =>
       whileAsking?.(question)
     )
     return { question, calls, rootId: rootId ?? question.id }
@@ -155,6 +174,50 @@ describe('an answer that used a connected service', () => {
     expect(theirs.body).toBe('It flies on Friday.')
     expect(theirs.echo?.privateTo).toBeUndefined()
     expect(calls).toHaveLength(2)
+  })
+
+  it('is open to the channel when it came from the web', async () => {
+    const { rootId } = await w.ask([
+      use('web_search', { query: 'news' }),
+      use('find_people', { name: 'Ben' }),
+      submit(),
+    ])
+    const theirs = await w.replyTo(w.ben, rootId)
+    expect(theirs.body).toBe('It flies on Friday.')
+    expect(theirs.echo?.privateTo).toBeUndefined()
+  })
+
+  it('is private when the web was only part of it, or a service’s tool has the web’s name', async () => {
+    const both = await w.ask([use('web_search', { query: 'news' }), free, submit({ text: SECRET })])
+    expect((await w.replyTo(w.ben, both.rootId)).body).toBe(privateLine(w.ann.name))
+    const named = await w.ask([
+      use('fetch_page', { url: 'https://example.com' }),
+      submit({ text: SECRET }),
+    ])
+    expect((await w.replyTo(w.ben, named.rootId)).body).toBe(privateLine(w.ann.name))
+  })
+
+  it('is shown to the channel by its asker alone', async () => {
+    const { rootId } = await w.ask([free, submit({ text: SECRET })])
+    const { id } = await w.replyTo(w.ann, rootId)
+    const show = (who: Person) => call(who, 'POST', url(w.open, `messages/${id}/show`), {}, w.env)
+    for (const other of [w.ben, w.owner, w.admin]) expect((await show(other)).status).toBe(404)
+    expect((await w.replyTo(w.ben, rootId)).body).toBe(privateLine(w.ann.name))
+
+    const { rev } = await w.replyTo(w.ann, rootId)
+    const shown = messageSchema.parse(await json(await show(w.ann)))
+    expect(shown.echo?.privateTo).toBeUndefined()
+    const theirs = await w.replyTo(w.ben, rootId)
+    expect(theirs).toMatchObject({ body: SECRET, echo: { services: ['Team Calendar'] } })
+    expect(theirs.echo?.privateTo).toBeUndefined()
+    // An open tab hears of it, and there is no second time.
+    expect(JSON.stringify(await changes(w.ben, w.open, rev))).toContain(SECRET)
+    expect((await show(w.ann)).status).toBe(404)
+
+    const elsewhere = await world()
+    expect((await call(elsewhere.ann, 'POST', url(w.open, `messages/${id}/show`), {})).status).toBe(
+      404
+    )
   })
 
   it('is not private in Ask Echo, where nobody else reads', async () => {
@@ -382,6 +445,116 @@ describe('what Echo is given', () => {
     expect(mine.echo?.services).toBeUndefined()
     expect(JSON.stringify(calls)).toContain('Issue Tracker has no account connected')
     expect(JSON.stringify(calls)).not.toContain('Connect button')
+  })
+})
+
+describe('a service both a person and the workspace may connect', () => {
+  const FOUND = 'Issue 12 is open.'
+  afterEach(() => vi.unstubAllGlobals())
+
+  /** The Issue Tracker, connected for the workspace, and by Ann herself where `own`. */
+  async function tracker({
+    own,
+    approval = 'allow',
+  }: {
+    own: boolean
+    approval?: 'allow' | 'ask'
+  }) {
+    const tables = allTables(db)
+    const { tenantId } = w
+    const env = createTestEnv({ FEATURES_ENABLED: 'integrations' })
+    await db.insert(tables.integrationOrgSettings).values({ tenantId, mcpServers: 'any' })
+    const tool = {
+      name: 'find_issue',
+      title: null,
+      description: 'Find an issue.',
+      inputSchema: { type: 'object', properties: { q: { type: 'string' } } },
+      readOnlyHint: true,
+    }
+    const [server] = await db
+      .insert(tables.integrationMcpServers)
+      .values({
+        tenantId,
+        slug: 'tracker',
+        title: 'Issue Tracker',
+        url: 'https://tracker.example.com/mcp',
+        auth: { kind: 'none' },
+        ownership: 'both',
+        tools: [tool],
+        toolsFetchedAt: new Date(),
+      } as never)
+      .returning()
+    await db.insert(tables.integrationMcpToolExposures).values({
+      tenantId,
+      serverId: server?.id,
+      toolName: 'find_issue',
+      approval,
+    } as never)
+    const [installation] = await db
+      .insert(tables.integrationInstallations)
+      .values({
+        tenantId,
+        integrationId: 'mcp',
+        enabled: true,
+        policy: { allowUserConnections: true, extraScopes: [] },
+      } as never)
+      .returning()
+    const connection = {
+      tenantId,
+      installationId: installation?.id,
+      integrationId: 'mcp',
+      mcpServerId: server?.id,
+      label: 'Issue Tracker',
+    }
+    await db
+      .insert(tables.integrationConnections)
+      .values([
+        { ...connection, ownerType: 'org', slot: 'org' },
+        ...(own ? [{ ...connection, ownerType: 'user', ownerUserId: w.ann.id, slot: 'ann' }] : []),
+      ] as never)
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init)
+      if (request.method !== 'POST') return new Response(null, { status: 405 })
+      const { id, method } = JSON.parse(await request.text())
+      const result =
+        method === 'tools/list'
+          ? { resultType: 'complete', tools: [{ ...tool, title: undefined }] }
+          : method === 'tools/call'
+            ? { resultType: 'complete', content: [{ type: 'text', text: FOUND }] }
+            : { resultType: 'complete', supportedVersions: ['2026-07-28'], capabilities: {} }
+      return Response.json({ jsonrpc: '2.0', id, result })
+    })
+    return env
+  }
+  const find = use('tracker_find_issue', { q: 'x' })
+
+  it.each([
+    ['open to the channel through the workspace’s connection', false],
+    ['the asker’s alone through their own', true],
+  ])('R4: is %s', async (_, own) => {
+    const env = await tracker({ own })
+    const { rootId, calls } = await w.ask([find, submit({ text: FOUND })], { env })
+    expect(JSON.stringify(calls.at(-1))).toContain(FOUND)
+    const theirs = await w.replyTo(w.ben, rootId)
+    if (own) expect(theirs.body).toBe(privateLine(w.ann.name))
+    else {
+      expect(theirs).toMatchObject({ body: FOUND, echo: { services: ['Issue Tracker'] } })
+      expect(theirs.echo?.privateTo).toBeUndefined()
+    }
+  })
+
+  it('is the asker’s while it asks them, and open once it has answered', async () => {
+    const env = await tracker({ own: false, approval: 'ask' })
+    const { rootId } = await w.ask([find, submit({ text: FOUND })], {
+      env,
+      whileAsking: async question => {
+        const theirs = await w.replyTo(w.ben, question.id)
+        expect(theirs.body).toBe(privateLine(w.ann.name))
+        const mine = await w.replyTo(w.ann, question.id)
+        expect((await w.answer(w.ann, mine.id, mine.echo?.ask?.id ?? '')).status).toBe(200)
+      },
+    })
+    expect((await w.replyTo(w.ben, rootId)).body).toBe(FOUND)
   })
 })
 

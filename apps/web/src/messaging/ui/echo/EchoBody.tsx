@@ -3,7 +3,7 @@ import { ECHO_NAME, type EchoReply } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { PRIVATE_NOTE } from '@rocketflare/shared/echo-tools/index'
 import type { Message } from '@rocketflare/shared/messages/index'
-import { ECHO_ASKS, ECHO_WORKING, echoSays, usedWords } from '@rocketflare/shared/messages/words'
+import { ECHO_ASKS, echoSays, usedWords } from '@rocketflare/shared/messages/words'
 import { messageHref } from '@rocketflare/shared/search/index'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -12,6 +12,8 @@ import { useChannelList } from '../channels/hooks/useChannels'
 import { MessageText } from '../mentions/MessageText'
 import { AskCard } from './AskCard'
 import { EchoSteps } from './EchoSteps'
+import { EchoWorking } from './EchoWorking'
+import { ShowButton } from './ShowButton'
 import { StopButton } from './StopButton'
 
 /** Links to the messages an answer came from. Two from one place are numbered apart. */
@@ -77,13 +79,7 @@ export function EchoBody({
     <>
       <div role="status">
         {thinking ? (
-          <p className="flex items-center gap-2 pl-9 text-muted text-sm">
-            <span
-              aria-hidden="true"
-              className="size-2 shrink-0 rounded-full bg-primary motion-safe:animate-pulse"
-            />
-            {ECHO_WORKING}
-          </p>
+          <EchoWorking messageId={message.id} />
         ) : (
           waited && (
             <span className="sr-only">
@@ -99,10 +95,11 @@ export function EchoBody({
         </div>
       )}
       {privateTo?.mine && !thinking && (
-        <p className="flex items-center gap-1 pl-9 text-muted text-xs">
+        <div className="flex flex-wrap items-center gap-1 pl-9 text-muted text-xs">
           <LockClosedIcon aria-hidden="true" className="size-3.5" />
-          {PRIVATE_NOTE}
-        </p>
+          <span>{PRIVATE_NOTE}</span>
+          {state === 'answered' && <ShowButton message={message} kind={channel.kind} />}
+        </div>
       )}
       {!thinking && message.body && (
         <div

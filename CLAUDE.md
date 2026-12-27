@@ -66,15 +66,18 @@ rules for the screens (`DESIGN.md`). Read it before building.
   person's own direct message with it, where each question starts a thread and it reads what they may read. As @echo
   elsewhere it searches public channels and the conversation it was asked in, by code and never by its prompt. The
   `ask-echo` domain is the one switch for both
-  - It uses connected services as the asker. An answer that did is theirs alone where others read (`private_to_user_id`), decided
-    by code from the tools called: anything new that reads `messaging_messages.body` must respect it (`docs/app/at-echo.md`).
+  - It uses connected services as the asker. An answer that used their own account is theirs alone where others read
+    (`private_to_user_id`), until they choose Show to channel; the web, or a connection the whole workspace shares, is open. Decided
+    by code from the calls made: anything new that reads `messaging_messages.body` must respect it (`docs/app/at-echo.md`).
     Pinned in `apps/web/tests/messaging/api/echo-tools.test.ts`, with the kit edit `Tool.service`
 
 - **Google** is the plugin `packages/plugin-google`: each person connects their own account. Its secrets are `GOOGLE_APPS_CLIENT_ID` and
   `GOOGLE_APPS_CLIENT_SECRET`, not sign-in's `GOOGLE_CLIENT_ID`; `/google-setup` sets them up. An admin may save the workspace's own client
   in Settings instead: kit edit in kit-integrations (`registry.ts`, `installations.ts`, `outbound-job.ts`), pinned in
-  `apps/web/tests/messaging/api/google-own-app.test.ts` until a kit release has it. A service's own question is shown on Echo's
+  `apps/web/tests/messaging/api/google-own-app.test.ts` until a kit release has it, with the On/Off strip on each integration's page (kit-ui `components/integrations`). A service's own question is shown on Echo's
   Approve card (`docs/app/at-echo.md`), pinned in `apps/web/tests/messaging/api/echo-google.test.ts`
+- **Web search** is the plugin `packages/plugin-web-knowledge`, edited until its release has it: Settings → Web search says for each tool
+  Always allow, Needs approval or Off
 
 The kit's guidance is `KIT.md`, imported above; an agent that does not follow `@` imports reads
 it first. This file is the app's own: what the app is, its domains, its ports, and where it differs

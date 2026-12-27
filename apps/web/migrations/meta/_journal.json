@@ -624,6 +624,20 @@
       "when": 1798320897620,
       "tag": "0088_kit-1-22-0",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798354882027,
+      "tag": "0089_plugin-web-knowledge-4.0.1",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798355152689,
+      "tag": "0090_plugin-web-knowledge-tools",
+      "breakpoints": true
     }
   ]
 }

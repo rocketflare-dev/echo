@@ -111,7 +111,8 @@
       "!packages/plugin-desktop",
       "!packages/plugin-global-search",
       "!packages/plugin-google",
-      "!packages/plugin-mobile"
+      "!packages/plugin-mobile",
+      "!packages/plugin-web-knowledge"
     ]
   },
   "overrides": [

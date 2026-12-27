@@ -9,8 +9,15 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
   chooses its products (Calendar, Tasks, Contacts, Drive, Docs, Sheets, Slides, Gmail); only Calendar starts on
 - Echo asks the person who asked before it changes anything in Google. Where Google has a question of its own, such as whether to send
   invitations, it comes next on the same card, with Google's choices. An admin can choose Always allow for a tool, to leave only Google's
-- In Settings, Agents is under AI. AI tool connections and MCP server are first under Integrations, and Search there is called
-  Re-ranking
+- Echo can search the web and read a page, once an admin adds a search provider's key in Settings, Web search. Settings says for each
+  of the two whether Echo may use it, asks first, or never does
+- The menu in Settings is denser, with stronger headings. People, Joining, Groups and Domains have a heading of their own, People and
+  access. Ask Echo is under AI, and API keys under Integrations
+- An answer from the web, or from a service connected for the whole workspace, is shown to everyone in the channel. One from a person's
+  own account is still theirs alone, and they can now choose Show to channel
+- While Echo works it says something new every few seconds, with an icon for each
+- In Settings, Agents is under AI, whose first item is now Providers. AI tool connections and MCP server
+  are first under Integrations, and the rest is in alphabetical order. Search there is now Re-ranking, under Knowledge
 - An integration's page in Settings says plainly whether it is on, off or not set up yet, and what it still needs
 - The next version of the Android app shows those choices. 0.4.0 keeps working: where there are several, it says to answer in a browser
 

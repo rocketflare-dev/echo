@@ -6,6 +6,7 @@
  * the order on screen; `group` is the heading each sits under in the settings nav.
  */
 import {
+  AdjustmentsHorizontalIcon,
   BookOpenIcon,
   ChartBarIcon,
   Cog6ToothIcon,
@@ -62,6 +63,15 @@ export const PAGE_TAB_PATHS: Record<PageSettingsTabId, string> = {
   'document-search': '/search',
 }
 
+/** An Echo page that sits among the core ones, right after the page named. Others end their group. */
+const PLACED_AFTER: Readonly<Record<string, string>> = { joining: 'people' }
+
+export function placed<T extends { id: string }>(tabs: readonly T[]): T[] {
+  const after = (id: string) => tabs.filter(t => PLACED_AFTER[t.id] === id)
+  const ids = new Set(tabs.map(t => t.id))
+  return tabs.flatMap(t => (ids.has(PLACED_AFTER[t.id] ?? '') ? [] : [t, ...after(t.id)]))
+}
+
 export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] = [
   {
     id: 'general',
@@ -72,14 +82,14 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
   },
   {
     id: 'people',
-    group: 'Workspace',
+    group: 'People and access',
     label: 'People',
     icon: UserGroupIcon,
     keywords: ['members', 'invite', 'invitations', 'roles'],
   },
   {
     id: 'groups',
-    group: 'Workspace',
+    group: 'People and access',
     label: 'Groups',
     icon: RectangleGroupIcon,
     guard: { action: 'manage', subject: 'Group' },
@@ -87,25 +97,18 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
   },
   {
     id: 'domains',
-    group: 'Workspace',
+    group: 'People and access',
     label: 'Domains',
     icon: PuzzlePieceIcon,
     guard: { action: 'manage', subject: 'Group' },
     keywords: ['domain access', 'grants', 'departments', 'plugins', 'roles'],
   },
   {
-    id: 'api-keys',
-    group: 'Workspace',
-    label: 'API keys',
-    icon: KeyIcon,
-    keywords: ['tokens', 'cli'],
-  },
-  {
     id: 'ai',
     group: 'AI',
-    label: 'AI',
+    label: 'Providers',
     icon: SparklesIcon,
-    keywords: ['providers', 'models', 'keys'],
+    keywords: ['ai', 'models', 'keys'],
   },
   {
     id: 'agents',
@@ -116,18 +119,18 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     keywords: ['runs'],
   },
   {
+    id: 'agent-models',
+    group: 'AI',
+    label: 'Agent models',
+    icon: AdjustmentsHorizontalIcon,
+    guard: { action: 'manage', subject: 'AiConfig' },
+  },
+  {
     id: 'prompts',
     group: 'AI',
     label: 'Prompts',
     icon: DocumentTextIcon,
     keywords: ['system prompt'],
-  },
-  {
-    id: 'agent-models',
-    group: 'AI',
-    label: 'Agent models',
-    icon: CpuChipIcon,
-    guard: { action: 'manage', subject: 'AiConfig' },
   },
   {
     id: 'usage',
@@ -147,6 +150,13 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     // The deployment ships it (the flag), and the reader may change it (owners and admins).
     guard: [{ feature: 'mcp' }, { action: 'manage', subject: 'McpSettings' }],
     keywords: ['claude', 'chatgpt', 'connectors', 'model context protocol', 'clients'],
+  },
+  {
+    id: 'api-keys',
+    group: 'Integrations',
+    label: 'API keys',
+    icon: KeyIcon,
+    keywords: ['tokens', 'cli'],
   },
   {
     id: 'knowledge',

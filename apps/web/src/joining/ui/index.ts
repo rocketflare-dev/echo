@@ -23,7 +23,7 @@ export const joiningUi = defineDomainUi({
             id: 'joining',
             label: 'Joining',
             icon: createElement(UserPlusIcon, { className: 'w-4 h-4' }),
-            group: 'Workspace',
+            group: 'People and access',
             content: createElement(Suspense, { fallback: null }, createElement(AutoJoinSection)),
           },
         ]

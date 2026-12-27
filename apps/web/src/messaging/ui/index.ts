@@ -110,7 +110,7 @@ export const messagingUi = defineDomainUi({
             id: 'ask-echo',
             label: 'Ask Echo',
             icon: createElement(RobotOutlineIcon, { className: 'w-4 h-4' }),
-            group: 'Workspace',
+            group: 'AI',
             content: createElement(Suspense, { fallback: null }, createElement(OversightSection)),
           },
         ]

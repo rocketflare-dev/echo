@@ -15,6 +15,7 @@ import {
 } from '@rocketflare/shared/messages/index'
 import { type Typing, typingSchema } from '@rocketflare/shared/typing/index'
 import { answerAsk } from '../echo/ask-person'
+import { showAnswer } from '../echo/show'
 import { stopEcho } from '../echo/stop'
 import { sayTyping } from '../typing'
 import {
@@ -70,6 +71,11 @@ messagesRouter.post(
     return c.json(await answerAsk(ctx, ctx.valid<AnswerAsk>('json')))
   }
 )
+
+messagesRouter.post('/channels/:id/messages/:messageId/show', async c => {
+  const ctx: RequestCtx = requestCtx(c)
+  return c.json(await showAnswer(ctx))
+})
 
 messagesRouter.post('/channels/:id/messages/:messageId/stop', async c => {
   const ctx: RequestCtx = requestCtx(c)

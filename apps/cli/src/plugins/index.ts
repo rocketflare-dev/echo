@@ -12,8 +12,13 @@
 import type { AnyCliPlugin } from '@rocketflare/kit-cli/plugins/types'
 import { desktopCli } from './desktop'
 import { mobileCli } from './mobile'
+import { webKnowledgeCli } from './web-knowledge'
 
-export const CLI_PLUGINS = [desktopCli, mobileCli] as const satisfies readonly AnyCliPlugin[]
+export const CLI_PLUGINS = [
+  desktopCli,
+  mobileCli,
+  webKnowledgeCli,
+] as const satisfies readonly AnyCliPlugin[]
 
 /** The barrel as a plain list. Iterate this; `CLI_PLUGINS` is for type derivation. */
 export const cliPlugins: readonly AnyCliPlugin[] = CLI_PLUGINS

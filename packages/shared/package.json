@@ -29,6 +29,7 @@
     "@rocketflare/plugin-global-search": "workspace:*",
     "@rocketflare/plugin-google": "workspace:*",
     "@rocketflare/plugin-mobile": "workspace:*",
+    "@rocketflare/plugin-web-knowledge": "workspace:*",
     "gemoji": "8.1.0",
     "zod": "^4.6.7"
   },

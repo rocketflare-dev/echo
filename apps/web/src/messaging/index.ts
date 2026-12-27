@@ -27,7 +27,8 @@ export const messaging = defineDomain({
   id: MESSAGING_ID,
   shared: messagingShared,
   // `desktop`: its contract for speaking to the app around the page, in `ui/notifications/desktop.ts`.
-  dependsOn: ['ask-echo', 'desktop'],
+  // `web-knowledge`: the names of its tools, whose answers everyone may read (`echo/services.ts`).
+  dependsOn: ['ask-echo', 'desktop', 'web-knowledge'],
   mounts: [['/api/messaging', messagingRouter]],
   // Ask Echo's search, for the chat alone (docs/app/chat.md).
   uploadTargets: [messageFileTarget, channelPictureTarget],

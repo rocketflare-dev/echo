@@ -34,11 +34,11 @@ import { endReply } from './reply'
 import { SEARCH_TOOL, searcherFor, searchReach, searchTool } from './search'
 import {
   askerOf,
-  calledIn,
   peopleTool,
   SERVICES_PROMPT,
   servicesOf,
   serviceTools,
+  sharedWithAll,
 } from './services'
 import { stepTeller } from './steps'
 import { readQuestion } from './thread'
@@ -249,17 +249,22 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
       : []
     // A reply is a message: nothing in it may mention anybody, or ask Echo again.
     const text = toMarks(answer.data.text).replaceAll('<@', '@').trim().slice(0, ANSWER_MAX_CHARS)
-    const called = calledIn(loop.messages)
     const output = {
       found,
       text,
       sourceIds,
       services: servicesOf(services, loop.messages),
-      // Decided here and not by the model: what everyone there can read is its search and the thread.
+      // Decided here and not by the model: what everyone there can read is its search, the thread, and
+      // what the whole workspace shares.
       private:
         !question.own &&
         (question.private ||
-          [...called].some(name => name !== SEARCH_TOOL && name !== SUBMIT_TOOL)),
+          !(await sharedWithAll(
+            { db: ctx.db, tenantId: ctx.tenantId, runId: ctx.runId },
+            services,
+            loop.messages,
+            new Set([SEARCH_TOOL, SUBMIT_TOOL])
+          ))),
     }
     await ctx.checkCancelled()
     await agentCtx(ctx).once('post-answer', () => post(ctx, output))

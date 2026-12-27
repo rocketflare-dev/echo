@@ -162,7 +162,8 @@ export async function endReply(
     let sourceIds: string[] = []
     let text = ''
     let services: string[] = []
-    // Once private, it stays so, however it ends. In their own conversation nobody else reads it.
+    // It is the asker's while it asks them something, and stays so if it ends with no answer. An answer
+    // says for itself. In their own conversation nobody else reads it.
     let privateToUserId = isEchoConversation(channel) ? null : reply.privateToUserId
     if (outcome.kind === 'answer') {
       const question = on && (await readableQuestion(tx, tenantId, channel, questionId))
@@ -184,7 +185,7 @@ export async function endReply(
           text = answer.text.slice(0, MESSAGE_BODY_MAX)
           sourceIds = sources.kept
           services = answer.services
-          if (answer.private && !isEchoConversation(channel)) privateToUserId = question.askerId
+          privateToUserId = answer.private && !isEchoConversation(channel) ? question.askerId : null
         }
       }
     }

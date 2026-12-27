@@ -3,11 +3,15 @@
  * Served under `/api/messaging`:
  *
  *   POST /channels/:id/messages/:messageId/answer   `answerAskSchema` → `messageSchema`
+ *   POST /channels/:id/messages/:messageId/show     → `messageSchema`
  *
  * - Echo has the tools an agent of the workspace has, in Ask Echo and as @echo anywhere, and each acts
  *   with the asker's rights and their own connection where they have one
- * - Asked where others read, an answer is **private** once the run used anything but the search of what
- *   everyone there can read. Code decides it from the tools that ran, never the model
+ * - Asked where others read, an answer is **private** once the run used a person's own connection. The
+ *   search of what everyone there can read, the web, and a service through the connection an admin made
+ *   for the whole workspace leave it open. Code decides it from what ran, never the model
+ * - The asker may show a private answer to everyone there (`show`). It is not taken back. Anyone else
+ *   gets the 404 an absent one gives
  * - A private message is an ordinary one that says whose it is. The asker gets its text; everyone else,
  *   owners and admins included, gets `privateLine`, and none of its sources, services or ask. It is
  *   never searched, indexed or given to Echo for anyone else

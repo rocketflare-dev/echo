@@ -202,6 +202,38 @@
         "plugins": []
       },
       "history": []
+    },
+    {
+      "id": "web-knowledge",
+      "kind": "plugin",
+      "label": "Web knowledge",
+      "anchor": "packages/plugin-web-knowledge/plugin.json",
+      "package": "@rocketflare/plugin-web-knowledge",
+      "paths": [
+        "packages/plugin-web-knowledge/**",
+        "apps/web/src/plugins/web-knowledge/**",
+        "apps/cli/src/plugins/web-knowledge/**"
+      ],
+      "registries": [
+        "packages/shared/src/plugins/index.ts",
+        "apps/web/src/plugins/server.ts",
+        "apps/web/src/plugins/ui.ts",
+        "apps/web/src/plugins/schema.ts",
+        "apps/cli/src/plugins/index.ts"
+      ],
+      "source": {
+        "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
+        "subdir": "plugins/web-knowledge",
+        "version": "4.0.1",
+        "commit": "6b02adc0443b2bdd8c3e754400281517262afe3b"
+      },
+      "installedAt": "2026-12-27",
+      "kit": ">=1.0.0 <2",
+      "requires": {
+        "surfaces": [],
+        "plugins": []
+      },
+      "history": []
     }
   ],
   "kitOnlyScripts": [

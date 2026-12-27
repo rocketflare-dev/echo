@@ -56,6 +56,7 @@ import {
   type CoreSettingsTabId,
   PAGE_TAB_PATHS,
   type PageSettingsTabId,
+  placed,
   settingsTabPath,
 } from './tabs'
 import UsageSettings from './Usage'
@@ -245,15 +246,18 @@ export default function SettingsLayout({
         defaultTab={framed?.tab ?? 'general'}
         param={framed ? 'section' : 'tab'}
         groups={groupTabs(
-          [
+          placed([
             ...coreTabs.filter(t => t.group !== 'Integrations'),
-            // What manages connections opens the group, whatever is connected.
+            ...pluginTabs.filter(t => t.group !== 'Integrations'),
+            // Integrations is the last group. What manages connections opens it; everything else in it is by name.
             ...mcpOverviewTabs,
             ...coreTabs.filter(t => t.group === 'Integrations'),
-            ...integrationTabs,
-            ...mcpTabs,
-            ...pluginTabs,
-          ],
+            ...[
+              ...integrationTabs,
+              ...mcpTabs,
+              ...pluginTabs.filter(t => t.group === 'Integrations'),
+            ].sort((a, b) => a.label.localeCompare(b.label)),
+          ]),
           'Integrations'
         )}
       />

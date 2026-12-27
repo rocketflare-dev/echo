@@ -77,9 +77,14 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
   search is left out: `search_messages` knows who reads the answer, and those do not
 - With such tools it is also told who asks, their time (`timeZone`, sent with the
   message) and may look up people by name (`find_people`)
-- **Who sees the answer is decided by code**, from the tools the model called: anything but `search_messages` makes it the
-  asker's alone (`private_to_user_id`), and so does being given an earlier private answer. Nothing the model writes changes it.
-  In Ask Echo nobody else reads, so nothing is marked
+- **Who sees the answer is decided by code** (`sharedWithAll` in `echo/services.ts`), from the calls the run made. It is open to
+  the conversation when each was `search_messages`, web search, `find_people`, or a service through the connection an admin
+  made for the whole workspace. Whose connection acted is read from the kit's record of each call (`audit_events`,
+  `connectionOwner`), so a tool that may use either is judged by the one it used. A person's own connection, a call with no
+  record, any other tool, or being given an earlier private answer makes it the asker's alone (`private_to_user_id`). Nothing
+  the model writes changes it. In Ask Echo nobody else reads, so nothing is marked
+- **Show to channel** (`echo/show.ts`): the asker alone may open their private answer to everyone who can read the conversation.
+  It asks them first, and is not taken back. The phone app does not have it yet
 - **`toMessages` is the one place that hides it** (`echoOf` in `server/extras.ts`). Whatever else reads a message's body must
   leave such rows out or check the person: `echo/about.ts`, `echo/thread.ts` and the two notification queries do. Echo's
   messages are in no search or index. `private_to_user_id` has no foreign key on purpose: one that cleared it would show the text
