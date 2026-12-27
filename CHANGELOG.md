@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.15.0 (2026-12-27)
+
 - People can connect their own Google account, so Echo can read their calendar and change it for them. An admin turns Google on, and
   chooses its products (Calendar, Tasks, Contacts, Drive, Docs, Sheets, Slides, Gmail); only Calendar starts on
 - Echo asks the person who asked before it changes anything in Google. Where Google has a question of its own, such as whether to send
@@ -15,6 +17,13 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
   access. Ask Echo is under AI, and API keys under Integrations
 - An answer from the web, or from a service connected for the whole workspace, is shown to everyone in the channel. One from a person's
   own account is still theirs alone, and they can now choose Show to channel
+- When Echo asks for approval, Always allow lets it use that tool for you from then on without asking. It is yours alone. Change
+  it under My connections for a service you connected, or on your account page for the rest. An admin's Off, or having every tool ask
+  first, still applies
+- When Echo asks to open a page it found itself, the question now says why it asks each time
+- The notification that Echo needs your approval opens the thread, where the question is
+- Under My connections, a service you connected, such as Google, lists its tools, and you choose for
+  each: Always allow, Needs approval or Off. What an admin chose is where it starts, and only what they turned Off is fixed
 - While Echo works it says something new every few seconds, with an icon for each
 - In Settings, Agents is under AI, whose first item is now Providers. AI tool connections and MCP server
   are first under Integrations, and the rest is in alphabetical order. Search there is now Re-ranking, under Knowledge

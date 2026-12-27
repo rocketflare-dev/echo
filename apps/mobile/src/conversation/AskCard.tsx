@@ -18,7 +18,7 @@ export function AskCard({ message, ask }: { message: Message; ask: EchoAsk }) {
   const { api } = useMobile()
   const queries = useQueryClient()
   const answer = useMutation({
-    mutationFn: (said: Pick<AnswerAsk, 'approve' | 'choice'>) =>
+    mutationFn: (said: Omit<AnswerAsk, 'askId'>) =>
       api.ask(routes.answerAsk, {
         params: { id: message.channelId, messageId: message.id },
         body: { askId: ask.id, ...said },
@@ -26,7 +26,7 @@ export function AskCard({ message, ask }: { message: Message; ask: EchoAsk }) {
     onSettled: () =>
       queries.invalidateQueries({ queryKey: messageKeys.changes(message.channelId) }),
   })
-  const button = (label: string, said: Pick<AnswerAsk, 'approve' | 'choice'>, main = false) => (
+  const button = (label: string, said: Omit<AnswerAsk, 'askId'>, main = false) => (
     <Pressable
       key={label}
       accessibilityRole="button"
@@ -66,14 +66,22 @@ export function AskCard({ message, ask }: { message: Message; ask: EchoAsk }) {
           {value}
         </Text>
       ))}
+      {ask.why ? <Text style={{ fontSize: 13, color: c.muted }}>{ask.why}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
         {ask.choices
           ? ask.choices.map(({ value, label }, i) =>
               button(label, { approve: true, choice: value }, i === 0)
             )
           : button('Approve', { approve: true }, true)}
+        {ask.always ? button('Always allow', { approve: true, always: true }) : null}
         {button(ask.decline ?? 'Cancel', { approve: false })}
       </View>
+      {ask.always ? (
+        <Text style={{ fontSize: 13, color: c.muted }}>
+          Always allow: Echo does this for you from now on without asking. You can change it in a
+          browser, {ask.always === 'connection' ? 'under My connections' : 'on your account page'}.
+        </Text>
+      ) : null}
       {answer.error ? <ErrorText>{messageOf(answer.error)}</ErrorText> : null}
     </View>
   )

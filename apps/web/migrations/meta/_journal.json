@@ -638,6 +638,20 @@
       "when": 1798355152689,
       "tag": "0090_plugin-web-knowledge-tools",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798356446067,
+      "tag": "0091_echo-always",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798356885524,
+      "tag": "0092_mcp-own-choices",
+      "breakpoints": true
     }
   ]
 }

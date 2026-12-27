@@ -9,7 +9,7 @@ import { channelUrl } from '../messages/hooks/useMessages'
 export function AskCard({ message, ask }: { message: Message; ask: EchoAsk }) {
   const client = useQueryClient()
   const answer = useMutation({
-    mutationFn: (said: Pick<AnswerAsk, 'approve' | 'choice'>) =>
+    mutationFn: (said: Omit<AnswerAsk, 'askId'>) =>
       api.post(
         `${channelUrl(message.channelId)}/messages/${message.id}/answer`,
         { askId: ask.id, ...said } satisfies AnswerAsk,
@@ -34,6 +34,7 @@ export function AskCard({ message, ask }: { message: Message; ask: EchoAsk }) {
           ))}
         </dl>
       )}
+      {ask.why && <p className="mt-2 text-muted text-xs">{ask.why}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         {yes.map(({ value, label }, i) => (
           <button
@@ -48,6 +49,16 @@ export function AskCard({ message, ask }: { message: Message; ask: EchoAsk }) {
             {label}
           </button>
         ))}
+        {ask.always && (
+          <button
+            type="button"
+            className="btn btn-outline btn-sm pointer-coarse:min-h-11"
+            disabled={answer.isPending}
+            onClick={() => answer.mutate({ approve: true, always: true })}
+          >
+            Always allow
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
@@ -57,6 +68,12 @@ export function AskCard({ message, ask }: { message: Message; ask: EchoAsk }) {
           {ask.decline ?? 'Cancel'}
         </button>
       </div>
+      {ask.always && (
+        <p className="mt-2 text-muted text-xs">
+          Always allow: Echo does this for you from now on without asking. You can change it{' '}
+          {ask.always === 'connection' ? 'under My connections' : 'on your account page'}.
+        </p>
+      )}
     </section>
   )
 }

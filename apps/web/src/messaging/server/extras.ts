@@ -219,7 +219,7 @@ function echoOf(
     return state === 'thinking'
       ? { body: '', echo: { state, sources: [] } }
       : { body: privateLine(privateTo.name), echo: { state: 'answered', sources: [], privateTo } }
-  const ask = message.echoAsk?.asks[0]
+  const { tool: _kept, ...ask } = message.echoAsk?.asks[0] ?? { tool: undefined }
   return {
     body,
     echo: {
@@ -227,7 +227,7 @@ function echoOf(
       sources: (message.echoSourceIds ?? []).flatMap(id => sources.get(id) ?? []),
       ...(privateTo && { privateTo }),
       ...(message.echoServices?.length && { services: message.echoServices }),
-      ...(state === 'asking' && ask && { ask }),
+      ...(state === 'asking' && 'id' in ask && { ask }),
       ...(mayStop && { mayStop }),
     },
   }

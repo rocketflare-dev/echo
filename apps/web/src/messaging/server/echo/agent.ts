@@ -28,6 +28,7 @@ import {
   echoOutputSchema,
 } from '@rocketflare/shared/at-echo/index'
 import { z } from 'zod'
+import { allowAlways } from './always'
 import { showAsk } from './ask-person'
 import { toMarks } from './marks'
 import { endReply } from './reply'
@@ -134,6 +135,9 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     promptKey: ECHO_PROMPT,
     exclusive: false,
     startedBy: 'unit',
+    // Its question is answered on the card in the thread.
+    askLink: ({ channelId, messageId, rootId }) =>
+      `/channels/${channelId}?thread=${rootId ?? messageId}`,
     approvers: 'requester',
     // GLM 5.3 thinks at its deepest unless told, which is slow and at times never ends in an answer.
     modelCall: { reasoning: 'light' },
@@ -175,6 +179,7 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     )
     const resume = await ctx.checkpoint.load()
     const services = serviceTools(ctx.tools)
+    const facts = await allowAlways(searcher, services, ctx.cfg.INTEGRATIONS_MCP_SERVERS_DEFAULT)
     const asker = services.length
       ? await agentCtx(ctx).once('asker', () => askerOf(searcher, ctx.input.timeZone))
       : null
@@ -225,7 +230,7 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
       policy: echoAgent.meta.policy,
       onInterrupt: async requests => {
         const { channelId, messageId } = ctx.input
-        if (context) await showAsk(context, channelId, messageId, ctx.runId, requests)
+        if (context) await showAsk(context, channelId, messageId, ctx.runId, requests, facts)
         return 'throw'
       },
       ...(resume ? { resume } : {}),

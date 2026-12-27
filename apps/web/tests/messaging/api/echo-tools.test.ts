@@ -12,8 +12,13 @@ import {
   setupTestDatabase,
   stubs,
 } from '@rocketflare/kit-testkit/integration'
+import { ECHO_AGENT } from '@rocketflare/shared/at-echo/index'
 import { echoStepsHintSchema } from '@rocketflare/shared/echo-steps/index'
-import { privateLine } from '@rocketflare/shared/echo-tools/index'
+import {
+  echoAlwaysListSchema,
+  OWN_ADDRESS_WHY,
+  privateLine,
+} from '@rocketflare/shared/echo-tools/index'
 import { type Message, messageSchema } from '@rocketflare/shared/messages/index'
 import { MESSAGING_ECHO_STEPS_ENTITY } from '@rocketflare/shared/messaging/index'
 import { and, eq } from 'drizzle-orm'
@@ -59,6 +64,14 @@ withServerPlugins([
         egressAccepted: 'a test',
         service: 'Page Keeper',
         handler: async () => JSON.stringify({ page: SECRET }),
+      },
+      {
+        name: 'open_page',
+        description: 'Opens a page.',
+        schema: z.object({ url: z.string() }),
+        egress: true,
+        egressGuard: { urlInput: 'url', urlFrom: ['user'] },
+        handler: async () => JSON.stringify({ page: 'A page' }),
       },
       {
         name: 'cal_create',
@@ -117,8 +130,13 @@ async function world() {
     if (!found) throw new Error('Echo did not reply')
     return found
   }
-  const answer = (who: Person, messageId: string, askId: string, approve = true) =>
-    call(who, 'POST', url(open, `messages/${messageId}/answer`), { askId, approve }, env)
+  const answer = (
+    who: Person,
+    messageId: string,
+    askId: string,
+    approve = true,
+    always?: boolean
+  ) => call(who, 'POST', url(open, `messages/${messageId}/answer`), { askId, approve, always }, env)
   return { ...w, open, env, ask, replyTo, answer }
 }
 type World = Awaited<ReturnType<typeof world>>
@@ -292,6 +310,133 @@ describe('R3: a tool that needs approval', () => {
     expect(booked).toEqual([{ title: 'Catch up', with: 'priya@example.com' }])
     expect((await w.replyTo(w.ann, rootId)).body).toBe('Booked for nine.')
     expect((await w.replyTo(w.ben, rootId)).body).toBe(privateLine(w.ann.name))
+  })
+
+  it('is told of with a link to its thread, also for a question asked within one', async () => {
+    const { notifications } = allTables(db)
+    const { rootId } = await w.ask([submit()])
+    await w.ask([book, submit()], {
+      rootId,
+      whileAsking: async question => {
+        const mine = await w.replyTo(w.ann, rootId)
+        await w.answer(w.ann, mine.id, mine.echo?.ask?.id ?? '')
+        expect(question.id).not.toBe(rootId)
+      },
+    })
+    const told = await db.select().from(notifications).where(eq(notifications.tenantId, w.tenantId))
+    expect(told.map(({ userId, data }) => [userId, (data as { link?: string }).link])).toEqual([
+      [w.ann.id, `/channels/${w.open}?thread=${rootId}`],
+    ])
+  })
+
+  it('says why it asks about an address Echo chose, and never offers to stop asking', async () => {
+    let ask: NonNullable<Message['echo']>['ask']
+    await w.ask([use('open_page', { url: 'https://example.com/a' }), submit()], {
+      whileAsking: async question => {
+        const mine = await w.replyTo(w.ann, question.id)
+        ask = mine.echo?.ask
+        await w.answer(w.ann, mine.id, ask?.id ?? '')
+      },
+    })
+    expect(ask).toMatchObject({
+      question: 'May Echo open this page?',
+      why: OWN_ADDRESS_WHY,
+      details: [{ name: 'url', value: 'https://example.com/a' }],
+    })
+    expect(ask?.always).toBeUndefined()
+  })
+
+  describe('Always allow', () => {
+    const done = submit({ text: 'Booked.' })
+    /** Asks for a booking; answers how the reply was while Echo waited, if it did. */
+    async function booking(who: Person, always?: boolean) {
+      let asked: Message | undefined
+      await w.ask([book, done], {
+        who,
+        whileAsking: async question => {
+          asked = await w.replyTo(who, question.id)
+          const said = await w.answer(who, asked.id, asked.echo?.ask?.id ?? '', true, always)
+          expect(said.status).toBe(200)
+        },
+      })
+      return asked?.echo?.ask
+    }
+    const list = async (who: Person) =>
+      echoAlwaysListSchema.parse(await json(await call(who, 'GET', '/api/messaging/echo-always')))
+        .items
+
+    it('runs it now and from then on without asking, for that person alone', async () => {
+      const first = await booking(w.ann, true)
+      expect(first?.always).toBe('account')
+      expect(first).not.toHaveProperty('tool')
+      expect(booked).toHaveLength(1)
+      expect(await booking(w.ann)).toBeUndefined()
+      expect(booked).toHaveLength(2)
+      // Anybody else is asked, and an Approve alone is remembered for nobody.
+      expect((await booking(w.ben))?.always).toBe('account')
+      expect(await booking(w.ben)).toBeDefined()
+      expect(await list(w.ben)).toEqual([])
+    })
+
+    it('is theirs to see and take back, and then it asks again', async () => {
+      await booking(w.ann, true)
+      const [kept] = await list(w.ann)
+      expect(kept).toMatchObject({ label: 'Cal create', service: 'Team Calendar' })
+      const forget = (who: Person) => call(who, 'DELETE', `/api/messaging/echo-always/${kept?.id}`)
+      const elsewhere = await world()
+      for (const other of [w.ben, w.owner, elsewhere.ann])
+        expect((await forget(other)).status).toBe(404)
+      expect(await booking(w.ann)).toBeUndefined()
+      expect((await forget(w.ann)).status).toBe(204)
+      expect(await list(w.ann)).toEqual([])
+      expect(await booking(w.ann)).toBeDefined()
+    })
+
+    it.each([
+      [
+        'has every tool ask first',
+        async () => {
+          const { integrationOrgSettings } = allTables(db)
+          await db
+            .insert(integrationOrgSettings)
+            .values({ tenantId: w.tenantId, mcpServers: 'trusted_only' })
+        },
+      ],
+      [
+        'limits what Echo may do alone',
+        async () => {
+          const { autonomyLimits } = allTables(db)
+          await db.insert(autonomyLimits).values({
+            tenantId: w.tenantId,
+            scope: 'agent',
+            key: ECHO_AGENT,
+            maxAutonomy: 'approve',
+          })
+        },
+      ],
+    ])('counts for nothing, and is not offered, while the workspace %s', async (_, set) => {
+      await booking(w.ann, true)
+      await set()
+      const asked = await booking(w.ann)
+      expect(asked).toBeDefined()
+      expect(asked?.always).toBeUndefined()
+    })
+
+    it('is not taken where it was not offered', async () => {
+      const { integrationOrgSettings } = allTables(db)
+      await db
+        .insert(integrationOrgSettings)
+        .values({ tenantId: w.tenantId, mcpServers: 'trusted_only' })
+      await w.ask([book, done], {
+        whileAsking: async question => {
+          const mine = await w.replyTo(w.ann, question.id)
+          const askId = mine.echo?.ask?.id ?? ''
+          expect((await w.answer(w.ann, mine.id, askId, true, true)).status).toBe(409)
+          expect((await w.answer(w.ann, mine.id, askId)).status).toBe(200)
+        },
+      })
+      expect(await list(w.ann)).toEqual([])
+    })
   })
 
   it('does not run when they decline, and Echo says so', async () => {
@@ -527,6 +672,49 @@ describe('a service both a person and the workspace may connect', () => {
     return env
   }
   const find = use('tracker_find_issue', { q: 'x' })
+
+  it('Always allow for a service they connected is their choice under My connections, until an admin turns it off', async () => {
+    const env = await tracker({ own: true, approval: 'ask' })
+    const tables = allTables(db)
+    const asks = async (always?: boolean) => {
+      let ask: NonNullable<Message['echo']>['ask']
+      const { rootId } = await w.ask([find, submit({ text: SECRET })], {
+        env,
+        whileAsking: async question => {
+          const mine = await w.replyTo(w.ann, question.id)
+          ask = mine.echo?.ask
+          const path = url(w.open, `messages/${mine.id}/answer`)
+          const said = { askId: ask?.id, approve: true, always }
+          expect((await call(w.ann, 'POST', path, said, env)).status).toBe(200)
+        },
+      })
+      return { ask, reply: await w.replyTo(w.ann, rootId) }
+    }
+    expect((await asks(true)).ask?.always).toBe('connection')
+    const { integrationMcpConnectionToolChoices: choices, integrationConnections } = tables
+    const kept = await db
+      .select({
+        tool: choices.toolName,
+        approval: choices.approval,
+        owner: integrationConnections.ownerUserId,
+      })
+      .from(choices)
+      .innerJoin(integrationConnections, eq(integrationConnections.id, choices.connectionId))
+      .where(eq(choices.tenantId, w.tenantId))
+    expect(kept).toEqual([{ tool: 'find_issue', approval: 'allow', owner: w.ann.id }])
+    const after = await asks()
+    expect(after.ask).toBeUndefined()
+    expect(after.reply.body).toBe(SECRET)
+    // Its answer is still from their own account.
+    expect(after.reply.echo?.privateTo?.mine).toBe(true)
+
+    await db
+      .update(tables.integrationMcpToolExposures)
+      .set({ approval: 'off' })
+      .where(eq(tables.integrationMcpToolExposures.tenantId, w.tenantId))
+    const { calls } = await w.ask([submit()], { env })
+    expect(JSON.stringify(calls)).not.toContain('tracker_find_issue')
+  })
 
   it.each([
     ['open to the channel through the workspace’s connection', false],

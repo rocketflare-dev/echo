@@ -341,6 +341,16 @@ export interface Tool<Input = unknown> {
    */
   remoteMcp?: { readonly serverId: string; readonly slug: string }
   /**
+   * Set only by `kit:integrations`, when a call would use the requester's own account: which tool of
+   * which integration it is, so that answering its approval with "always" can be kept as their choice.
+   */
+  ownChoice?: {
+    readonly integrationId: string
+    /** The AI tool connection's server; null for an integration the code declares. */
+    readonly mcpServerId: string | null
+    readonly toolName: string
+  }
+  /**
    * App edit (Echo): the connected service this tool calls, by the name people know it by. Set only by
    * `kit:integrations`, on an integration's tools and a remote MCP server's.
    */

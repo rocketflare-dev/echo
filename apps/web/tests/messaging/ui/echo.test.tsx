@@ -1,10 +1,16 @@
 /** @echo on screen: offering it, its mention, and the messages it writes. */
 
-import { jsonResponse } from '@rocketflare/kit-testkit/integration'
+import {
+  jsonResponse,
+  makeSession,
+  renderWithProviders,
+  stubFetch,
+} from '@rocketflare/kit-testkit/integration'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { MESSAGING_ECHO_STEPS_ENTITY } from '@rocketflare/shared/messaging/index'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AlwaysAllowed } from '@/messaging/ui/echo/AlwaysAllowed'
 import { EchoWorking, WORKING_LINE_MS, WORKING_LINES } from '@/messaging/ui/echo/EchoWorking'
 import { takeSteps } from '@/messaging/ui/echo/steps'
 import {
@@ -297,6 +303,22 @@ it('says something new every few seconds while it works, and only one plain thin
   }
 })
 
+it('lists what Echo does for them without asking, and asks again once told to', async () => {
+  const path = '/api/messaging/echo-always'
+  const id = uuid(7)
+  let items = [{ id, label: 'Web search', service: null, since: '2026-12-27T07:00:00.000Z' }]
+  stubFetch({
+    [path]: () => ({ items }),
+    [`DELETE ${path}/${id}`]: () => {
+      items = []
+      return new Response(null, { status: 204 })
+    },
+  })
+  renderWithProviders(<AlwaysAllowed />, { session: makeSession() })
+  fireEvent.click(await screen.findByRole('button', { name: 'Ask me again: Web search' }))
+  await waitFor(() => expect(screen.queryByText('Web search')).toBeNull())
+})
+
 describe('an answer from a connected service', () => {
   const ASK = {
     id: 'call-1',
@@ -366,6 +388,7 @@ describe('an answer from a connected service', () => {
   }
   it.each([
     ['Approve', ASK, { approve: true }],
+    ['Always allow', { ...ASK, always: 'connection' as const }, { approve: true, always: true }],
     ['Cancel', ASK, { approve: false }],
     ['Send invitations', QUESTION, { approve: true, choice: 'all' }],
     ['Do not send', QUESTION, { approve: true, choice: 'none' }],

@@ -76,6 +76,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
   in Settings instead: kit edit in kit-integrations (`registry.ts`, `installations.ts`, `outbound-job.ts`), pinned in
   `apps/web/tests/messaging/api/google-own-app.test.ts` until a kit release has it, with the On/Off strip on each integration's page (kit-ui `components/integrations`). A service's own question is shown on Echo's
   Approve card (`docs/app/at-echo.md`), pinned in `apps/web/tests/messaging/api/echo-google.test.ts`
+- Two more kit edits until a release has them: `AgentMeta.askLink` (a waiting run's notification opens the thread; pinned in
+  `apps/web/tests/messaging/api/echo-tools.test.ts`), and a person chooses for the tools of their own connection, looser than the admin too, but never over Off
+  (kit-ui `components/integrations`, kit-integrations `mcp-personal.ts`, `Tool.ownChoice`; pinned in `apps/web/tests/messaging/api/google-own-app.test.ts`)
 - **Web search** is the plugin `packages/plugin-web-knowledge`, edited until its release has it: Settings → Web search says for each tool
   Always allow, Needs approval or Off
 

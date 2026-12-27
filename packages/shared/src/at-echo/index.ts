@@ -60,6 +60,8 @@ export const askEchoPayloadSchema = z.object({
   channelId: z.uuid(),
   /** The question. */
   messageId: z.uuid(),
+  /** The message its thread is under, where that is another. */
+  rootId: z.uuid().optional(),
   /** The asker's, so "tomorrow at 9" is theirs. Left out: UTC. */
   timeZone: timeZoneSchema.optional(),
 })

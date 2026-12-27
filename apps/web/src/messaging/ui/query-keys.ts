@@ -13,6 +13,9 @@ export {
 /** A channel's settings. Under the channels' root, so a nudge and a saved change read them again. */
 export const channelSettingsKey = (id: string) => [...channelKeys.all, 'settings', id] as const
 
+/** The tools Echo uses for the reader without asking. */
+export const echoAlwaysKey = [...channelKeys.all, 'echo-always'] as const
+
 /** What owners read of Ask Echo. Under the channels' root too, which a change of the setting nudges. */
 export const oversightKeys = {
   setting: () => [...channelKeys.all, 'oversight'] as const,

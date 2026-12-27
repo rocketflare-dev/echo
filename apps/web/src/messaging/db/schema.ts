@@ -10,6 +10,8 @@
  * A reply takes the channel's next `rev` but its `seq` from its original message (`last_reply_seq`), so
  * it marks no channel unread. A thread is unread as a channel is: `last_reply_seq > last_read_seq`.
  */
+
+import type { OwnChoice } from '@rocketflare/kit-sdk/integrations'
 import {
   files,
   groups,
@@ -39,6 +41,17 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+
+/** Which tool a person always allows: its name, and the server an admin added that it is of, else ''. */
+export interface AlwaysTool {
+  tool: string
+  serverId: string
+  service: string | null
+  /** It uses their own account: the choice is kept with that, where My connections shows it. */
+  own?: OwnChoice
+}
+/** `tool`: what Always allow would remember. Never sent. */
+export type StoredAsk = EchoAsk & { tool?: AlwaysTool }
 
 export const messagingChannelKind = pgEnum('messaging_channel_kind', ['public', 'private', 'dm'])
 
@@ -181,7 +194,7 @@ export const messagingMessages = pgTable(
      */
     privateToUserId: uuid('private_to_user_id'),
     /** While `asking`: the run that waits, and what it asks, first to last. */
-    echoAsk: jsonb('echo_ask').$type<{ runId: string; asks: EchoAsk[] }>(),
+    echoAsk: jsonb('echo_ask').$type<{ runId: string; asks: StoredAsk[] }>(),
     /** The connected services an answer used, by name. */
     echoServices: text('echo_services').array(),
     ...timestamps(),
@@ -519,6 +532,37 @@ export const messagingEchoRecords = pgTable(
       foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
     }).onDelete('cascade'),
     tenantIsolation('messaging_echo_records'),
+  ]
+)
+
+/**
+ * The tools Echo uses for a person without asking them, where no account of theirs is used: the web, or
+ * the workspace's own connection (`../server/echo/always.ts`).
+ */
+export const messagingEchoAlways = pgTable(
+  'messaging_echo_always',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    tool: text('tool').notNull(),
+    serverId: text('server_id').notNull(),
+    service: text('service'),
+    ...timestamps(),
+  },
+  table => [
+    unique('messaging_echo_always_tool_key').on(
+      table.tenantId,
+      table.userId,
+      table.serverId,
+      table.tool
+    ),
+    foreignKey({
+      name: 'messaging_echo_always_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_echo_always'),
   ]
 )
 
