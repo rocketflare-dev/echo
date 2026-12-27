@@ -9,12 +9,12 @@ const config: ExpoConfig = {
   name: mobile.name,
   slug: mobile.scheme,
   scheme: mobile.scheme,
-  version: '0.4.0',
+  version: '0.5.0',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
   android: {
     package: ids.android,
-    versionCode: 4,
+    versionCode: 5,
     adaptiveIcon: { foregroundImage: './assets/icon-foreground.png', backgroundColor: background },
     // The session cookie stays on the phone.
     allowBackup: false,

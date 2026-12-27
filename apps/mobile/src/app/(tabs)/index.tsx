@@ -15,10 +15,20 @@ import type { Channel } from '@rocketflare/shared/channels/index'
 import { inSections, isUnread } from '@rocketflare/shared/channels/unread'
 import { router, useIsFocused } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { Pressable, RefreshControl, SectionList, Text, View } from 'react-native'
+import { useState } from 'react'
+import {
+  LayoutAnimation,
+  Pressable,
+  RefreshControl,
+  SectionList,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ConversationRow, Count, ListRow } from '../../conversations/ConversationRow'
 import { useChannels, useListRefresh } from '../../conversations/channels'
+import { OrganisationSheet } from '../../conversations/OrganisationSheet'
 import { useAsksEcho } from '../../conversations/useAsksEcho'
 import { useFolded } from '../../conversations/useFolded'
 import { type AndroidSymbol, type SFSymbol, SymbolView } from '../../symbol'
@@ -153,67 +163,114 @@ export default function Home() {
   )
 }
 
-/** The workspace, and the way into search. */
+/**
+ * The workspace, which opens the choice of another for someone in several, and search: one row, so that
+ * the conversations have the room. The field comes under it when asked for, and the Search tab answers.
+ */
 function Bar() {
   const insets = useSafeAreaInsets()
-  const { tenant } = useSession()
+  const { tenant, tenants } = useSession()
+  const [choosing, setChoosing] = useState(false)
+  const [searching, setSearching] = useState(false)
   const name = tenant?.name ?? 'Echo'
+  const several = tenants.length > 1
+  const show = (on: boolean) => {
+    LayoutAnimation.configureNext(LayoutAnimation.create(150, 'easeInEaseOut', 'opacity'))
+    setSearching(on)
+  }
   return (
     <View
       style={{
-        paddingTop: insets.top + 8,
+        paddingTop: insets.top + 6,
         paddingLeft: insets.left + 16,
-        paddingRight: insets.right + 16,
-        paddingBottom: 14,
-        gap: 12,
+        paddingRight: insets.right + 6,
+        paddingBottom: 6,
         backgroundColor: BAR.surface,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 9,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: BAR.tile,
-          }}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Pressable
+          accessible={several}
+          accessibilityRole="button"
+          accessibilityLabel={several ? `${name}. Switch organisation` : undefined}
+          disabled={!several}
+          onPress={() => setChoosing(true)}
+          style={{ flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 }}
         >
-          <Text
-            allowFontScaling={false}
-            style={{ fontSize: 18, fontWeight: '700', color: BAR.tileText }}
+          <View
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 9,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: BAR.tile,
+            }}
           >
-            {name.charAt(0).toUpperCase()}
+            <Text
+              allowFontScaling={false}
+              style={{ fontSize: 18, fontWeight: '700', color: BAR.tileText }}
+            >
+              {name.charAt(0).toUpperCase()}
+            </Text>
+          </View>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={{ flexShrink: 1, fontSize: 21, fontWeight: '700', color: BAR.text }}
+          >
+            {name}
           </Text>
-        </View>
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={{ flex: 1, fontSize: 21, fontWeight: '700', color: BAR.text }}
+          {several ? (
+            <Glyph android="keyboard_arrow_down" ios="chevron.down" color={BAR.muted} />
+          ) : null}
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={searching ? 'Close search' : 'Search'}
+          accessibilityState={{ expanded: searching }}
+          onPress={() => show(!searching)}
+          android_ripple={{ color: '#ffffff22', borderless: true }}
+          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
         >
-          {name}
-        </Text>
+          <Glyph
+            android={searching ? 'close' : 'search'}
+            ios={searching ? 'xmark' : 'magnifyingglass'}
+            color={BAR.text}
+          />
+        </Pressable>
       </View>
-      <Pressable
-        accessibilityRole="search"
-        accessibilityLabel="Search messages, channels and people"
-        onPress={() => router.navigate('/(tabs)/search')}
-        style={{
-          minHeight: 44,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          paddingHorizontal: 14,
-          borderRadius: 12,
-          backgroundColor: BAR.field,
-        }}
-      >
-        <Glyph android="search" ios="magnifyingglass" color={BAR.text} />
-        <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, color: BAR.text }}>
-          Search {name}
-        </Text>
-      </Pressable>
+      {searching ? (
+        <TextInput
+          autoFocus
+          accessibilityLabel="Search messages, channels and people"
+          placeholder={`Search ${name}`}
+          placeholderTextColor={BAR.muted}
+          selectionColor={BAR.text}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          onSubmitEditing={({ nativeEvent }) => {
+            const q = nativeEvent.text.trim()
+            setSearching(false)
+            // The time, so that the same words asked again are asked again.
+            if (q)
+              router.navigate({ pathname: '/(tabs)/search', params: { q, at: `${Date.now()}` } })
+          }}
+          style={{
+            minHeight: 44,
+            marginTop: 4,
+            marginRight: 10,
+            marginBottom: 8,
+            paddingHorizontal: 14,
+            borderRadius: 12,
+            fontSize: 16,
+            color: BAR.text,
+            backgroundColor: BAR.field,
+          }}
+        />
+      ) : null}
+      {choosing ? <OrganisationSheet onClose={() => setChoosing(false)} /> : null}
     </View>
   )
 }

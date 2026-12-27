@@ -10,6 +10,8 @@ export const mobile = {
   ...identity,
   /** Where the app is deployed. `EXPO_PUBLIC_ORIGIN` points one build at another server. */
   origin: process.env.EXPO_PUBLIC_ORIGIN ?? 'https://echo.rocketflare.dev',
+  /** The Update button opens it, in the phone's browser: the newest release has the app to install. */
+  updateUrl: 'https://github.com/rocketflare-dev/echo/releases',
   colors: {
     background: '#f2f3ef',
     surface: '#fdfefc',

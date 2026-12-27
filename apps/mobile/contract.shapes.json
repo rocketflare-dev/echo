@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "routes": {
     "channels": {
       "method": "GET",
@@ -766,6 +766,10 @@
                       "properties": {
                         "ask": {
                           "properties": {
+                            "always": {
+                              "enum": ["connection", "account"],
+                              "type": "string"
+                            },
                             "choices": {
                               "items": {
                                 "properties": {
@@ -803,6 +807,9 @@
                               "type": "string"
                             },
                             "question": {
+                              "type": "string"
+                            },
+                            "why": {
                               "type": "string"
                             }
                           },
@@ -1240,6 +1247,10 @@
                       "properties": {
                         "ask": {
                           "properties": {
+                            "always": {
+                              "enum": ["connection", "account"],
+                              "type": "string"
+                            },
                             "choices": {
                               "items": {
                                 "properties": {
@@ -1277,6 +1288,9 @@
                               "type": "string"
                             },
                             "question": {
+                              "type": "string"
+                            },
+                            "why": {
                               "type": "string"
                             }
                           },
@@ -1666,6 +1680,10 @@
                     "properties": {
                       "ask": {
                         "properties": {
+                          "always": {
+                            "enum": ["connection", "account"],
+                            "type": "string"
+                          },
                           "choices": {
                             "items": {
                               "properties": {
@@ -1703,6 +1721,9 @@
                             "type": "string"
                           },
                           "question": {
+                            "type": "string"
+                          },
+                          "why": {
                             "type": "string"
                           }
                         },
@@ -2112,6 +2133,10 @@
                       "properties": {
                         "ask": {
                           "properties": {
+                            "always": {
+                              "enum": ["connection", "account"],
+                              "type": "string"
+                            },
                             "choices": {
                               "items": {
                                 "properties": {
@@ -2149,6 +2174,9 @@
                               "type": "string"
                             },
                             "question": {
+                              "type": "string"
+                            },
+                            "why": {
                               "type": "string"
                             }
                           },
@@ -2588,6 +2616,10 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "always": {
+                        "enum": ["connection", "account"],
+                        "type": "string"
+                      },
                       "choices": {
                         "items": {
                           "properties": {
@@ -2625,6 +2657,9 @@
                         "type": "string"
                       },
                       "question": {
+                        "type": "string"
+                      },
+                      "why": {
                         "type": "string"
                       }
                     },
@@ -3043,6 +3078,10 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "always": {
+                        "enum": ["connection", "account"],
+                        "type": "string"
+                      },
                       "choices": {
                         "items": {
                           "properties": {
@@ -3080,6 +3119,9 @@
                         "type": "string"
                       },
                       "question": {
+                        "type": "string"
+                      },
+                      "why": {
                         "type": "string"
                       }
                     },
@@ -3398,6 +3440,9 @@
       "query": null,
       "body": {
         "properties": {
+          "always": {
+            "type": "boolean"
+          },
           "approve": {
             "type": "boolean"
           },
@@ -3505,6 +3550,10 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "always": {
+                        "enum": ["connection", "account"],
+                        "type": "string"
+                      },
                       "choices": {
                         "items": {
                           "properties": {
@@ -3542,6 +3591,9 @@
                         "type": "string"
                       },
                       "question": {
+                        "type": "string"
+                      },
+                      "why": {
                         "type": "string"
                       }
                     },
@@ -3934,6 +3986,10 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "always": {
+                        "enum": ["connection", "account"],
+                        "type": "string"
+                      },
                       "choices": {
                         "items": {
                           "properties": {
@@ -3971,6 +4027,9 @@
                         "type": "string"
                       },
                       "question": {
+                        "type": "string"
+                      },
+                      "why": {
                         "type": "string"
                       }
                     },
@@ -4363,6 +4422,10 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "always": {
+                        "enum": ["connection", "account"],
+                        "type": "string"
+                      },
                       "choices": {
                         "items": {
                           "properties": {
@@ -4400,6 +4463,9 @@
                         "type": "string"
                       },
                       "question": {
+                        "type": "string"
+                      },
+                      "why": {
                         "type": "string"
                       }
                     },
@@ -4804,6 +4870,10 @@
                 "properties": {
                   "ask": {
                     "properties": {
+                      "always": {
+                        "enum": ["connection", "account"],
+                        "type": "string"
+                      },
                       "choices": {
                         "items": {
                           "properties": {
@@ -4841,6 +4911,9 @@
                         "type": "string"
                       },
                       "question": {
+                        "type": "string"
+                      },
+                      "why": {
                         "type": "string"
                       }
                     },
@@ -5735,6 +5808,10 @@
                         "properties": {
                           "ask": {
                             "properties": {
+                              "always": {
+                                "enum": ["connection", "account"],
+                                "type": "string"
+                              },
                               "choices": {
                                 "items": {
                                   "properties": {
@@ -5772,6 +5849,9 @@
                                 "type": "string"
                               },
                               "question": {
+                                "type": "string"
+                              },
+                              "why": {
                                 "type": "string"
                               }
                             },
