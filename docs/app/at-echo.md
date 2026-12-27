@@ -100,7 +100,7 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
   (`ui/echo/AlwaysAllowed.tsx`)
 - **An address Echo chose itself** is asked about every time, whatever is set: a page it read could otherwise have it send what it
   knows out in a link. The card says so (`why`), and does not offer Always allow
-- **The notification** that a run waits opens the thread: the agent's `askLink`, a kit edit (`AgentMeta`, `interrupts/internal/hitl.ts`)
+- **The notification** that a run waits opens the thread: the agent's `askLink` (`AgentMeta`)
 - **A service's own question** (Google: "Send invitations?") is shown on the same card with the service's choices, to the asker
   alone. A change in Google starts on Needs approval, so Echo's Approve comes first, then Google's question where it has one.
   An admin choosing Always allow for the tool leaves only Google's, and a change Google does not question happens at once. A phone app that knows no choices

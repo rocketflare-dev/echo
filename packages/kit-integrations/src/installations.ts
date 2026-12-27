@@ -15,8 +15,8 @@ import {
   type IntegrationOverviewResponse,
   type IntegrationPolicy,
   integrationBaseUrlSchema,
-  type UpdateIntegrationInstallationRequest,
   mcpPersonalChoiceAllowed,
+  type UpdateIntegrationInstallationRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import {
@@ -40,9 +40,9 @@ import {
   toConnectionStatus,
 } from './connections'
 import { declaredTools, mergeServerChoices, mergeToolChoices } from './declared-tools'
-import { ownDeclaredChoices } from './mcp-personal'
 import type { IntegrationDefinition } from './define'
 import { ownAppSecretAad } from './internal/credentials'
+import { ownDeclaredChoices } from './mcp-personal'
 import { accountAllowed, declaredListing, permits, productStates, serversOn } from './mcp-servers'
 import { describeIntegration, registeredIntegration, registeredIntegrations } from './registry'
 import { integrationConnections, integrationCredentials, integrationInstallations } from './schema'

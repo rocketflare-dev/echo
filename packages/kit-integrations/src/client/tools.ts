@@ -208,7 +208,6 @@ async function declaredMcpTools(
   const tenantId = ctx.scope.tenantId
   const rulesNow = async () => {
     const [policy, [row], mine] = await Promise.all([
-
       policyOf(env, tenantId),
       env.db
         .select({ policy: integrationInstallations.policy })
