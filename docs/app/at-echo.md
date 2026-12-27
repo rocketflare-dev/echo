@@ -87,8 +87,8 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
   answer (`POST …/messages/:id/answer`) resumes the run. Anyone else gets a 404, owners included. Declining does not end the run:
   Echo is told, and says so. An ask nobody answers ends the reply when the kit expires it
 - **A service's own question** (Google: "Send invitations?") is shown on the same card with the service's choices, to the asker
-  alone. A change in Google asks twice by default: Echo's Approve, then Google's question where it has one, as Google does not
-  question every change. An admin choosing Always allow for the tool leaves only Google's. A phone app that knows no choices
+  alone. A change in Google starts with Google's question only, and one Google does not question (a task, an event with no
+  guests) happens at once. An admin choosing Needs approval for the tool puts Echo's Approve first. A phone app that knows no choices
   gets a 409 `choose_one` where there are several, and nothing is done. Pinned in `apps/web/tests/messaging/api/echo-google.test.ts`
 - What a tool may do is the admin's choice for each tool. One set to Always allow runs without asking, changes included
 - The kit edit is `Tool.service`, the name a person knows a service by (`agent-loop.ts`, `client/tools.ts`, `client/mcp-tools.ts`)

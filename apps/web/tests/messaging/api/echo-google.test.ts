@@ -103,7 +103,7 @@ afterEach(() => vi.unstubAllGlobals())
 /** Ann asks in a public channel; each ask she is shown is given to `answers` in turn. */
 async function asked(
   answers: ((ask: EchoAsk) => object)[],
-  look?: (w: { ben: Person; owner: Person; admin: Person }, mine: Message) => Promise<unknown>
+  tools: Record<string, { approval: 'ask' }> = {}
 ) {
   const w = await workspace()
   const e = env()
@@ -125,7 +125,10 @@ async function asked(
   const listed = { tools: [CREATE_EVENT], fetchedAt: new Date().toISOString(), ttlMs: null }
   await db
     .update(integrationInstallations)
-    .set({ mcpTools: { servers: { calendar: listed } } } as never)
+    .set({
+      mcpTools: { servers: { calendar: listed } },
+      policy: { allowUserConnections: true, extraScopes: [], tools },
+    } as never)
     .where(eq(integrationInstallations.tenantId, w.tenantId))
   const question = await send(w.ann, open, '<@echo> book a catch up with Priya', undefined, e)
   const replyTo = async (who: Person) =>
@@ -145,7 +148,6 @@ async function asked(
       const mine = await replyTo(w.ann)
       const ask = mine.echo?.ask as EchoAsk
       asks.push(ask)
-      await look?.(w, mine)
       const others = await Promise.all([w.ben, w.owner, w.admin].map(replyTo))
       expect(JSON.stringify(others)).not.toMatch(/Catch up|priya|invitations/)
       for (const who of [w.ben, w.owner, w.admin]) {
@@ -166,11 +168,10 @@ async function asked(
 
 const yes = () => ({ approve: true })
 
-it('asks before the change, then shows Google’s question, and sends the asker’s choice once', async () => {
-  const { asks, statuses, reply } = await asked([yes, () => ({ approve: true, choice: 'NONE' })])
-  expect(asks).toHaveLength(2)
-  expect(asks[0]?.choices).toBeUndefined()
-  expect(asks[1]).toMatchObject({
+it('shows Google’s question and no other, and sends the asker’s choice once', async () => {
+  const { asks, statuses, reply } = await asked([() => ({ approve: true, choice: 'NONE' })])
+  expect(asks).toHaveLength(1)
+  expect(asks[0]).toMatchObject({
     question: 'Send invitations?\nCreate “Catch up” and invite priya@example.com',
     details: [{ name: 'summary', value: 'Catch up' }],
     choices: [
@@ -180,7 +181,7 @@ it('asks before the change, then shows Google’s question, and sends the asker�
     decline: 'Go back',
   })
   expect(JSON.stringify([asks, reply])).not.toContain(STATE)
-  expect(statuses).toEqual([200, 200])
+  expect(statuses).toEqual([200])
   expect(google.sent).toHaveLength(2)
   expect(google.sent[1]).toMatchObject({
     requestState: STATE,
@@ -189,25 +190,35 @@ it('asks before the change, then shows Google’s question, and sends the asker�
   expect(reply.body).toBe('Done.')
 })
 
-it('asks even where Google does not, and no means nothing is sent', async () => {
+it('makes a change Google does not question at once', async () => {
   google.asks = false
-  const { asks } = await asked([() => ({ approve: false })])
-  expect(asks).toHaveLength(1)
+  const { asks } = await asked([])
+  expect(asks).toHaveLength(0)
+  expect(google.sent).toHaveLength(1)
+})
+
+it('asks first where an admin chose Needs approval: no sends nothing, yes brings Google’s question', async () => {
+  const ask = { 'calendar.create_event': { approval: 'ask' as const } }
+  const no = await asked([() => ({ approve: false })], ask)
+  expect(no.asks).toHaveLength(1)
+  expect(no.asks[0]?.choices).toBeUndefined()
   expect(google.sent).toHaveLength(0)
+  const both = await asked([yes, () => ({ approve: true, choice: 'ALL' })], ask)
+  expect(both.asks.map(a => a.choices?.length ?? 0)).toEqual([0, 2])
+  expect(google.sent).toHaveLength(2)
 })
 
 it('sends nothing more when the asker says no to Google’s question', async () => {
-  const { asks, reply } = await asked([yes, () => ({ approve: false })])
-  expect(asks).toHaveLength(2)
+  const { asks, reply } = await asked([() => ({ approve: false })])
+  expect(asks).toHaveLength(1)
   expect(google.sent).toHaveLength(1)
   expect(reply.body).toBe('Done.')
 })
 
 it('never guesses between choices for a phone app that sends none, or takes one not offered', async () => {
   const { statuses } = await asked([
-    yes,
     () => [{ approve: true }, { approve: true, choice: 'MAYBE' }, { approve: true, choice: 'ALL' }],
   ])
-  expect(statuses).toEqual([200, 409, 409, 200])
+  expect(statuses).toEqual([409, 409, 200])
   expect(google.sent).toHaveLength(2)
 })
