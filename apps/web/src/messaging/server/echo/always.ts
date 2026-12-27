@@ -20,7 +20,6 @@ import { and, desc, eq, or } from 'drizzle-orm'
 import { type AlwaysTool, messagingEchoAlways } from '../../db/schema'
 import { requireWorkspaceMember } from '../access'
 import type { Searcher } from '../search/readable'
-import type { Db } from '../store'
 
 const t = messagingEchoAlways
 
@@ -115,12 +114,9 @@ export async function allowAlways(
   return { alwaysFor: name => offered.get(name), ownAddress }
 }
 
-export async function rememberAlways(
-  db: Db,
-  { tenantId, userId }: Pick<RequestCtx, 'tenantId' | 'userId'>,
-  { own, ...its }: AlwaysTool
-): Promise<void> {
-  if (own) return alwaysAllowOwnTool(db as never, tenantId, userId, own)
+export async function rememberAlways(ctx: RequestCtx, { own, ...its }: AlwaysTool): Promise<void> {
+  if (own) return alwaysAllowOwnTool(ctx, own)
+  const { db, tenantId, userId } = ctx
   await db
     .insert(t)
     .values({ tenantId, userId, ...its })

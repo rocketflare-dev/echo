@@ -141,7 +141,7 @@ export async function answerAsk(
   if (approve && always) {
     if (!ask?.tool) ctx.conflict('This one is always asked about', 'not_always')
     // First, so that the run finds it when it goes on.
-    await rememberAlways(ctx.db, ctx, (ask as { tool: AlwaysTool }).tool)
+    await rememberAlways(ctx, (ask as { tool: AlwaysTool }).tool)
   }
 
   await ctx.answerAgentRun(runId, {
