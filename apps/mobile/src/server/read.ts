@@ -309,3 +309,35 @@ const hitSchema = z.object({
 })
 /** Only what a result shows and opens: how it was ranked is not this app's to read. */
 export const searchReader = z.object({ items: itemsOf(by(hitSchema), hitSchema) })
+
+/** Only a web address is opened, whatever was sent. */
+const linkSchema = z
+  .url({ protocol: /^https?$/ })
+  .nullable()
+  .catch(null)
+export const policiesReader = z.object({
+  privacyUrl: linkSchema,
+  termsUrl: linkSchema,
+  deleteAccountUrl: linkSchema,
+})
+/** What is agreed to is sent back as it came, so all of it has to be readable. */
+export const agreementReader = z.object({
+  policies: policiesReader,
+  needed: z.boolean(),
+  agreedBefore: z.boolean().catch(false),
+  termsVersion: z.string(),
+  aiCompany: z.string().min(1),
+})
+export type ReadAgreement = z.infer<typeof agreementReader>
+
+export const blocksReader = z.object({ items: itemsOf(by(lenientPerson), personSchema) })
+
+const workspacesSchema = z.array(z.object({ id: z.string(), name: z.string() }))
+/** A reason this app does not know still refuses. */
+export const deletionReader = z.object({
+  refused: z.string().nullable(),
+  handOver: workspacesSchema,
+  alone: workspacesSchema,
+  leaves: workspacesSchema,
+})
+export type ReadDeletion = z.infer<typeof deletionReader>

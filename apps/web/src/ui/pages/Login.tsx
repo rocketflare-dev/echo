@@ -48,6 +48,7 @@ import {
   PROVIDER_ICONS,
   providerLabel,
 } from '@rocketflare/kit-ui/components/identity/ProviderIcons'
+import { useUiExtensions } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 import { FieldError, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
 import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
 import { DEFAULT_ORG_WORDS, type OrgWords } from '@rocketflare/kit-ui/display/words'
@@ -57,7 +58,7 @@ import { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
 import { useSignIn } from '@rocketflare/kit-ui/hooks/useSignIn'
 import { useKitUi, useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { hardNavigate, safeReturnUrl } from '@rocketflare/kit-ui/navigation/navigation'
-import { useState } from 'react'
+import { type ComponentType, type ReactNode, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 
 /** Friendly copy per `?error=` code the auth routes redirect with, in the app's word for an organisation. */
@@ -128,7 +129,9 @@ export default function Login() {
   if (sentTo) {
     return (
       <AuthCard split>
-        <MagicLinkSentCard email={sentTo} outsideOf={sentOutsideOf} onReset={clearSent} />
+        <Sent email={sentTo} returnUrl={returnUrl} onReset={clearSent}>
+          <MagicLinkSentCard email={sentTo} outsideOf={sentOutsideOf} onReset={clearSent} />
+        </Sent>
       </AuthCard>
     )
   }
@@ -285,6 +288,8 @@ export default function Login() {
         </>
       )}
 
+      <UnitFooters />
+
       {methods?.devLogin && (
         <section aria-labelledby="dev-login-heading" className="surface-inset mt-8 p-4">
           <div className="mb-1 flex items-center justify-between gap-2">
@@ -318,6 +323,27 @@ export default function Login() {
       )}
     </AuthCard>
   )
+}
+
+interface SentProps {
+  email: string
+  returnUrl: string
+  onReset: () => void
+  children: ReactNode
+}
+
+/** What a unit shows once a link is asked for (extension `login.sent`), given the page's own card. */
+function Sent(props: SentProps) {
+  const [Instead] = useUiExtensions('login.sent') as ComponentType<
+    SentProps & { onSignedIn: (location: string) => void }
+  >[]
+  return Instead ? <Instead {...props} onSignedIn={hardNavigate} /> : props.children
+}
+
+/** What a unit puts under the sign-in options (extension `login.footer`). */
+function UnitFooters() {
+  const footers = useUiExtensions('login.footer') as ComponentType[]
+  return footers.map(Footer => <Footer key={Footer.name} />)
 }
 
 /** One plugin-contributed method: a button, behind an email field when it `askEmail`s. */

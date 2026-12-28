@@ -1,6 +1,7 @@
 /** One message. */
 import { useColors } from '@rocketflare/plugin-mobile/native'
 import type { About } from '@rocketflare/shared/ask-about/index'
+import { BLOCKED_MESSAGE_WORDS } from '@rocketflare/shared/blocking/index'
 import { PRIVATE_NOTE } from '@rocketflare/shared/echo-tools/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import type { Message } from '@rocketflare/shared/messages/index'
@@ -24,6 +25,7 @@ import { NewerNote } from './NewerNote'
 import { Picture } from './Picture'
 import { Reactions } from './Reactions'
 import { RowFrame } from './RowFrame'
+import { SmallButton } from './SmallButton'
 import { Sources } from './Sources'
 import { StopButton } from './StopButton'
 import { aloud } from './spoken'
@@ -38,6 +40,8 @@ export interface RowActs {
   onWho: (message: Message) => void
   /** Shows the message a question was asked about. */
   onAbout: (about: About) => void
+  /** Shows one that is covered. */
+  onShow: (message: Message) => void
 }
 
 /** What a screen reader says of it, in one stop. */
@@ -52,17 +56,24 @@ export const MessageRow = memo(function MessageRow({
   grouped,
   target,
   canReact,
+  covered,
+  aboutCovered,
   onThread,
   onPicture,
   onMenu,
   onWho,
   onAbout,
+  onShow,
 }: RowActs & {
   message: Message
   grouped: boolean
   /** The message a link points at. */
   target: boolean
   canReact: boolean
+  /** From someone the reader has blocked, and not shown yet. */
+  covered: boolean
+  /** The one it asks about is. */
+  aboutCovered: boolean
 }) {
   const { author, echo, files, thread } = message
   const c = useColors()
@@ -72,6 +83,28 @@ export const MessageRow = memo(function MessageRow({
   const used = deleted ? '' : usedWords(echo?.services)
   const small = { fontSize: 13, color: c.muted }
   const onOpen = useCallback((file: MessageFile) => onPicture(message, file), [onPicture, message])
+  const replies =
+    onThread && thread && thread.replyCount > 0 ? (
+      <Replies thread={thread} onOpen={() => onThread(message)} />
+    ) : null
+  // Others may have replied to it, and those are not covered.
+  if (covered)
+    return (
+      <View style={{ paddingLeft: 60, paddingRight: 14, paddingVertical: 2 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
+          <Text style={{ fontSize: 15, fontStyle: 'italic', color: c.muted }}>
+            {BLOCKED_MESSAGE_WORDS}
+          </Text>
+          <SmallButton
+            quiet
+            label="Show"
+            said={`Show the message, ${timeOf(message.createdAt)}`}
+            onPress={() => onShow(message)}
+          />
+        </View>
+        {replies}
+      </View>
+    )
   return (
     <RowFrame
       author={author}
@@ -81,7 +114,9 @@ export const MessageRow = memo(function MessageRow({
       target={target}
       onLongPress={menu}
     >
-      {message.about && !deleted ? <AboutLine about={message.about} onPress={onAbout} /> : null}
+      {message.about && !deleted ? (
+        <AboutLine about={message.about} covered={aboutCovered} onPress={onAbout} />
+      ) : null}
       {echo?.privateTo?.mine && echo.state !== 'thinking' && !deleted ? (
         <Text style={small}>{PRIVATE_NOTE}</Text>
       ) : null}
@@ -98,9 +133,7 @@ export const MessageRow = memo(function MessageRow({
       {deleted || unknown ? null : (
         <Reactions message={message} canReact={canReact} onWho={onWho} />
       )}
-      {onThread && thread && thread.replyCount > 0 ? (
-        <Replies thread={thread} onOpen={() => onThread(message)} />
-      ) : null}
+      {replies}
     </RowFrame>
   )
 })

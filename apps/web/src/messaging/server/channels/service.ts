@@ -40,6 +40,7 @@ import {
   requireWorkspaceMember,
 } from '../access'
 import { joinAccessGroup, removeFromChannel } from '../access-group'
+import { mentionNotBlocked, refuseClosedDirectMessage } from '../blocking/rules'
 import { echoDmKey, isEchoConversation, notEchoConversation } from '../echo/conversation'
 import { saysOwnersRead } from '../echo/oversight'
 import { mentionableChannels } from '../mentions/permission'
@@ -158,7 +159,8 @@ async function unreadMentionsIn(ctx: RequestCtx, channelIds: string[]) {
         eq(m.tenantId, ctx.tenantId),
         eq(m.userId, ctx.userId),
         inArray(m.channelId, channelIds),
-        isNull(m.readAt)
+        isNull(m.readAt),
+        mentionNotBlocked(ctx.db, ctx.tenantId)
       )
     )
     .groupBy(m.channelId)
@@ -473,6 +475,8 @@ export async function startDirectMessage(
     if (!channel) throw new Error('startDirectMessage: no conversation for its key')
     // Anyone who left the workspace and came back is put back in.
     const added = await admit(tx, ctx, channel, everyone)
+    // Refused, it is undone. One already there with both in it is only opened, to be read.
+    if (inserted || added.length) await refuseClosedDirectMessage(tx, ctx, channel)
     return { channel, created: Boolean(inserted), added }
   })
 

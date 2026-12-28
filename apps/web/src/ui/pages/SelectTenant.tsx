@@ -13,7 +13,7 @@ import {
   createTenantRequestSchema,
   slugify,
 } from '@rocketflare/kit-contracts/org/tenants'
-import { AuthCard, SignedInAs } from '@rocketflare/kit-ui/components/identity/AuthCard'
+import { AuthCard } from '@rocketflare/kit-ui/components/identity/AuthCard'
 import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import { EmptyState, FieldError, fieldErrorFor } from '@rocketflare/kit-ui/components/shared'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
@@ -22,6 +22,7 @@ import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { hardNavigate, safeReturnUrl } from '@rocketflare/kit-ui/navigation/navigation'
 import { useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { AccountFooter } from '../components/AccountFooter'
 
 export default function SelectTenant() {
   const navigate = useNavigate()
@@ -45,7 +46,9 @@ export default function SelectTenant() {
   if (tenancyMode === 'single') {
     if (!suspendedTenant) return <Navigate to="/" replace />
     return (
-      <AuthCard footer={user ? <SignedInAs email={user.email} onSignOut={() => logout()} /> : null}>
+      <AuthCard
+        footer={user ? <AccountFooter email={user.email} onSignOut={() => logout()} /> : null}
+      >
         <SuspendedNotice name={suspendedTenant.name} hasOthers={false} />
       </AuthCard>
     )
@@ -71,7 +74,7 @@ export default function SelectTenant() {
   return (
     <AuthCard
       width="lg"
-      footer={user ? <SignedInAs email={user.email} onSignOut={() => logout()} /> : null}
+      footer={user ? <AccountFooter email={user.email} onSignOut={() => logout()} /> : null}
     >
       {creating && canCreateTenant ? (
         <CreateOrgForm

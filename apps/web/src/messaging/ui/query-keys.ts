@@ -1,6 +1,8 @@
 import { channelKeys } from '@rocketflare/shared/messaging/query-keys'
+import { MESSAGING_REPORTS_ENTITY } from '@rocketflare/shared/reports/index'
 
 export {
+  blockKeys,
   channelKeys,
   echoStepKeys,
   mentionKeys,
@@ -21,4 +23,14 @@ export const oversightKeys = {
   setting: () => [...channelKeys.all, 'oversight'] as const,
   people: () => [...channelKeys.all, 'oversight-people'] as const,
   person: (userId: string) => [...channelKeys.all, 'oversight-people', userId] as const,
+}
+
+/** What deleting the reader's account would do. */
+export const accountDeletionKey = ['messaging:account-deletion'] as const
+
+/** The root is the entity a new or settled report nudges. */
+export const reportKeys = {
+  all: [MESSAGING_REPORTS_ENTITY] as const,
+  list: (scope: string, status: string, page: number) =>
+    [MESSAGING_REPORTS_ENTITY, scope, status, page] as const,
 }

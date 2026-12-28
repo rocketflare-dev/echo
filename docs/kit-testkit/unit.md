@@ -4,7 +4,7 @@
 
 `@testkit/unit` — builders for the plugin context family.
 
-**Functions:** [`buildAgentTools`](#buildagenttools) · [`expectOwnContributions`](#expectowncontributions) · [`isOwnContribution`](#isowncontribution) · [`makeAgentToolContext`](#makeagenttoolcontext) · [`makeCronCtx`](#makecronctx) · [`makeEmailCtx`](#makeemailctx) · [`makeJobCtx`](#makejobctx) · [`makeRequestCtx`](unit-2.md#makerequestctx) · [`makeToolCtx`](unit-2.md#maketoolctx) · [`makeWorkflowCtx`](unit-2.md#makeworkflowctx) · [`ownContributions`](unit-2.md#owncontributions) · [`testContracts`](unit-2.md#testcontracts)
+**Functions:** [`buildAgentTools`](#buildagenttools) · [`expectOwnContributions`](#expectowncontributions) · [`isOwnContribution`](#isowncontribution) · [`makeAgentToolContext`](#makeagenttoolcontext) · [`makeCronCtx`](#makecronctx) · [`makeEmailCtx`](#makeemailctx) · [`makeJobCtx`](unit-2.md#makejobctx) · [`makeRequestCtx`](unit-2.md#makerequestctx) · [`makeToolCtx`](unit-2.md#maketoolctx) · [`makeWorkflowCtx`](unit-2.md#makeworkflowctx) · [`ownContributions`](unit-2.md#owncontributions) · [`testContracts`](unit-2.md#testcontracts)
 
 **Classes:** [`MemoryInboundEmail`](unit-2.md#memoryinboundemail) · [`MemoryLocks`](unit-2.md#memorylocks) · [`MemoryPublicSiteSwitches`](unit-2.md#memorypublicsiteswitches) · [`MemoryRateLimiter`](unit-2.md#memoryratelimiter) · [`MemoryStorage`](unit-2.md#memorystorage) · [`RecordingConverter`](unit-2.md#recordingconverter) · [`RecordingJobsQueue`](unit-2.md#recordingjobsqueue) · [`RecordingMailer`](unit-2.md#recordingmailer) · [`RecordingModelRuntime`](unit-2.md#recordingmodelruntime) · [`RecordingRealtimeHub`](unit-2.md#recordingrealtimehub) · [`RecordingRunEngine`](unit-2.md#recordingrunengine)
 
@@ -232,6 +232,7 @@ Inherited from `PersonCtx` (`packages/kit-sdk/src/person.ts`):
   - `groupIds: string[]`
   - `bypass: boolean` — Admin-level readers see every row in the tenant.
   - `domains?: readonly string[]` — The units whose COLLECTIONS this reader may read (`documents.domain` other than `core`).
+  - `conversationFiles?: true | string` — App edit (Echo).
 - `readonly groups: readonly GroupRef[]` — The reader's groups in this organisation, each with the name of the TYPE it belongs to.
 - `readonly visibility: RequestVisibility` — Read and write who may see one of this plugin's own rows — see `RequestVisibility`.
   - `resolve( input: { visibility?: ResourceVisibility; groupIds?: readonly string[] } | undefined ): Promise<SetResourceGroupsInput>` — Validate what a CLIENT asked for, against the caller's own groups.
@@ -372,14 +373,4 @@ One inbound message's context (`emailHandlers`), through the kit's own `emailCtx
 
 ```ts
 function makeEmailCtx(options: CronCtxOptions): FakeEmailCtx
-```
-
-## makeJobCtx
-
-function.
-
-One queue message's context, through the kit's own `jobCtx` adapter.
-
-```ts
-function makeJobCtx(options: BackgroundCtxOptions): FakeJobCtx
 ```

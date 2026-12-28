@@ -144,6 +144,11 @@ export interface DeleteTenantDeps {
   readonly logger?: Pick<Logger, 'warn'>
   /** A global admin's override: skip a unit whose hook failed. Never a refusal. */
   readonly force?: boolean
+  /**
+   * App edit (Echo): asked with the organisation's row locked, so nobody can join before the delete
+   * commits; false is a 409 `tenant_in_use` and nothing is deleted.
+   */
+  readonly onlyIf?: (tx: KitDatabase) => Promise<boolean>
 }
 
 /**
@@ -176,10 +181,26 @@ export async function deleteTenant(
       logger: deps.logger,
     }))
   }
-  const [row] = await db
-    .delete(tenants)
-    .where(eq(tenants.id, tenantId))
-    .returning({ id: tenants.id, slug: tenants.slug })
+  const { onlyIf } = deps
+  const remove = (on: KitDatabase) =>
+    on
+      .delete(tenants)
+      .where(eq(tenants.id, tenantId))
+      .returning({ id: tenants.id, slug: tenants.slug })
+  const [row] = onlyIf
+    ? await db.transaction(async tx => {
+        // A new membership refers to this row, so it either committed before and is seen, or waits.
+        await tx
+          .select({ id: tenants.id })
+          .from(tenants)
+          .where(eq(tenants.id, tenantId))
+          .for('update')
+        if (!(await onlyIf(tx))) {
+          throw new ConflictError('Somebody belongs to this organisation', 'tenant_in_use')
+        }
+        return remove(tx)
+      })
+    : await remove(db)
   forgetTenantStatus(db, tenantId)
   if (!row) throw new NotFoundError('Organisation not found')
   await enqueueJob(queue, {

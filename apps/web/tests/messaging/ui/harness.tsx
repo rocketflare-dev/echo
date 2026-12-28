@@ -137,6 +137,7 @@ export function show({
     [`POST ${BASE}/read`]: () => new Response(null, { status: 204 }),
     [`GET ${BASE}/members`]: { items: members.map(p => ({ ...p, isCreator: false })) },
     [`GET ${API}/people`]: { items: people },
+    [`GET ${API}/blocks`]: { items: [] },
     ...(root && {
       [`GET ${BASE}/messages/${root.id}/thread`]: { ...page(replies), root },
       [`POST ${BASE}/messages/${root.id}/thread/read`]: () => new Response(null, { status: 204 }),

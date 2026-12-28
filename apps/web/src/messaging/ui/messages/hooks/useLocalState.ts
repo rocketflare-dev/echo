@@ -5,6 +5,10 @@
  */
 import { ApiError, api } from '@rocketflare/kit-sdk/ui-kit'
 import type { About } from '@rocketflare/shared/ask-about/index'
+import {
+  DIRECT_MESSAGE_CLOSED,
+  DIRECT_MESSAGE_CLOSED_WORDS,
+} from '@rocketflare/shared/blocking/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import type { Named } from '@rocketflare/shared/mentions/draft'
 import { type Message, sentMessageSchema } from '@rocketflare/shared/messages/index'
@@ -23,6 +27,8 @@ import { foldMessages } from '../cache'
 import { channelUrl } from './useMessages'
 
 export interface Unsent extends UnsentMessage {
+  /** Refused because the direct message is closed (`@rocketflare/shared/blocking`). */
+  closed?: boolean
   /** The message it asks Echo about, sent again by a retry. */
   about?: About
   /** Told the message as the server saved it, after a retry too. */
@@ -142,8 +148,8 @@ function deliver(
 async function post(client: QueryClient, channelId: string, rootId: string | null, unsent: Unsent) {
   const { clientId, body, about } = unsent
   const fileIds = unsent.files?.map(file => file.id)
-  const mark = (failed: boolean, reason?: string) =>
-    update(client, channelId, rootId, all => marked(all, clientId, { failed, reason }))
+  const mark = (failed: boolean, reason?: string, closed = false) =>
+    update(client, channelId, rootId, all => marked(all, clientId, { failed, reason, closed }))
   mark(false)
   try {
     const message = await api.post(
@@ -171,7 +177,9 @@ async function post(client: QueryClient, channelId: string, rootId: string | nul
     const explained =
       error instanceof ApiError &&
       (error.code === 'channel_mention_limited' || error.code === 'about_not_in_thread')
-    mark(true, explained ? error.message : undefined)
+    const closed = error instanceof ApiError && error.code === DIRECT_MESSAGE_CLOSED
+    if (closed) mark(true, DIRECT_MESSAGE_CLOSED_WORDS, true)
+    else mark(true, explained ? error.message : undefined)
     // Ask Echo was switched off while this was open: its conversation is not there any more.
     if (error instanceof ApiError && error.code === 'domain_unavailable')
       client.setQueryData(channelKeys.detail(channelId), null)

@@ -3,15 +3,12 @@
  * Any pending invitations for this email are surfaced so the reader can accept one right here.
  */
 import { LockClosedIcon } from '@heroicons/react/24/outline'
-import {
-  AdminAreaLink,
-  AuthCard,
-  SignedInAs,
-} from '@rocketflare/kit-ui/components/identity/AuthCard'
+import { AdminAreaLink, AuthCard } from '@rocketflare/kit-ui/components/identity/AuthCard'
 import { PendingInvitationsBanner } from '@rocketflare/kit-ui/components/shell/PendingInvitationsBanner'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { Navigate } from 'react-router'
+import { AccountFooter } from '../components/AccountFooter'
 
 export default function NoAccess() {
   const { user, tenant, tenants, logout, isGlobalAdmin } = useAuth()
@@ -21,7 +18,7 @@ export default function NoAccess() {
   if (!user) return null
 
   return (
-    <AuthCard footer={<SignedInAs email={user.email} onSignOut={() => logout()} />}>
+    <AuthCard footer={<AccountFooter email={user.email} onSignOut={() => logout()} />}>
       <div className="flex items-start gap-4">
         <span className="grid place-items-center w-11 h-11 shrink-0 rounded-full surface-inset">
           <LockClosedIcon className="w-5 h-5 text-muted" />

@@ -93,6 +93,17 @@ import {
   removeIdpMembership,
   upsertIdpMembership,
 } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
+import {
+  type DeletionDeps,
+  deleteOwnWorkspace,
+  eraseAccount,
+  findDeletion,
+  heirIn,
+  isAloneIn,
+  leaveWorkspace,
+  unfinishedDeletions,
+  workspacesEverOf,
+} from '@rocketflare/kit-core/identity/delete-own-account'
 import { deleteFormerExternal } from '@rocketflare/kit-core/identity/internal/former-external'
 import {
   findProviderLink,
@@ -126,7 +137,7 @@ import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creat
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { externalRoles, roleContractsOf, staffRoles } from '@rocketflare/kit-core/permissions/roles'
-import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import { collectingRealtime, type Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import {
   oauthProviders,
   tenants,
@@ -950,5 +961,49 @@ export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): Pl
       )
       return c.redirect(safeRedirectPath(input.redirectTo), 302)
     },
+  }
+}
+
+/** App edit (Echo): the steps of `accountDeletion`, each safe to run again. */
+export interface AccountDeletion {
+  /** `null`: the account is gone, or nobody asked for it to go. */
+  find(userId: string): Promise<{ deleteMessages: boolean } | null>
+  /** Asked for before `before` and not finished. */
+  unfinished(before: Date, limit: number): Promise<{ userId: string; deleteMessages: boolean }[]>
+  /** Every organisation they are in, or were in. */
+  organisations(userId: string): Promise<string[]>
+  /** Whether nobody else belongs to it. */
+  isAlone(tenantId: string, userId: string): Promise<boolean>
+  /** Who takes on what they leave there: its longest-standing other owner, else other staff. */
+  heir(tenantId: string, userId: string): Promise<{ userId: string } | null>
+  /** Delete an organisation they are alone in. False: somebody joined first. */
+  deleteOrganisation(tenantId: string, userId: string): Promise<boolean>
+  /** End their membership, leaving the organisation an owner. */
+  leave(tenantId: string, userId: string): Promise<void>
+  /** The row itself. `again`: something of theirs is back, or `stillThere` says so. */
+  erase(
+    userId: string,
+    stillThere: (tx: PluginContext['db']) => Promise<boolean>
+  ): Promise<'erased' | 'again' | 'gone'>
+}
+
+/**
+ * App edit (Echo): finishing the deletion of an account its owner asked for
+ * (`@rocketflare/kit-core/identity/delete-own-account`), for a job or a cron task whose `db` names no
+ * organisation. The kit ends what is the kit's; the caller deletes its own rows first.
+ */
+export function accountDeletion(ctx: PluginContext, realtime: Realtime): AccountDeletion {
+  const deps = { ...ctx, realtime } as unknown as DeletionDeps
+  const { db } = deps
+  return {
+    find: userId => findDeletion(db, userId),
+    unfinished: (before, limit) => unfinishedDeletions(db, before, limit),
+    organisations: userId => workspacesEverOf(db, userId),
+    isAlone: (tenantId, userId) => isAloneIn(deps, tenantId, userId),
+    heir: (tenantId, userId) => heirIn(deps, tenantId, userId),
+    deleteOrganisation: (tenantId, userId) => deleteOwnWorkspace(deps, tenantId, userId),
+    leave: (tenantId, userId) => leaveWorkspace(deps, tenantId, userId),
+    erase: (userId, stillThere) =>
+      eraseAccount(deps, userId, tx => stillThere(tx as PluginContext['db'])),
   }
 }

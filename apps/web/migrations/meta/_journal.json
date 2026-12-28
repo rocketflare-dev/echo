@@ -652,6 +652,27 @@
       "when": 1798356885524,
       "tag": "0092_mcp-own-choices",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798440657398,
+      "tag": "0093_store-requirements",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798443279781,
+      "tag": "0094_agreement-setting",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798443640836,
+      "tag": "0095_workspace-policy-links",
+      "breakpoints": true
     }
   ]
 }

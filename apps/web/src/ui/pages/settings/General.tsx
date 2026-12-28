@@ -7,6 +7,7 @@
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { updateTenantSettingsRequestSchema } from '@rocketflare/kit-contracts/org/tenant-settings'
 import { updateTenantRequestSchema } from '@rocketflare/kit-contracts/org/tenants'
+import { useUiExtensions } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 import {
   FieldError,
   fieldErrorFor,
@@ -27,7 +28,7 @@ import {
   useUpdateTenantSettings,
 } from '@rocketflare/kit-ui/hooks/useTenant'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
-import { useState } from 'react'
+import { type ComponentType, useState } from 'react'
 
 type Issues = { path: PropertyKey[]; message: string }[] | undefined
 
@@ -36,9 +37,16 @@ export default function General() {
     <div className="space-y-4">
       <OrganisationPanel />
       <PreferencesPanel />
+      <UnitGeneralSections />
       <DangerZone />
     </div>
   )
+}
+
+/** What a unit adds here (extension `settings.general`). */
+function UnitGeneralSections() {
+  const sections = useUiExtensions('settings.general') as ComponentType[]
+  return sections.map(Section => <Section key={Section.name} />)
 }
 
 function OrganisationPanel() {

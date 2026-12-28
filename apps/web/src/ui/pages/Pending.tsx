@@ -7,17 +7,14 @@
 
 import { ClockIcon, NoSymbolIcon, PaperAirplaneIcon } from '@heroicons/react/24/outline'
 import { createAccessRequestSchema } from '@rocketflare/kit-contracts/identity/access-requests'
-import {
-  AdminAreaLink,
-  AuthCard,
-  SignedInAs,
-} from '@rocketflare/kit-ui/components/identity/AuthCard'
+import { AdminAreaLink, AuthCard } from '@rocketflare/kit-ui/components/identity/AuthCard'
 import { FieldError, fieldErrorFor } from '@rocketflare/kit-ui/components/shared'
 import { useCreateAccessRequest } from '@rocketflare/kit-ui/hooks/useAccessRequests'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
 import { Navigate } from 'react-router'
+import { AccountFooter } from '../components/AccountFooter'
 
 export default function Pending() {
   const { user, tenant, tenants, session, logout, isGlobalAdmin } = useAuth()
@@ -55,7 +52,7 @@ export default function Pending() {
   }
 
   return (
-    <AuthCard footer={<SignedInAs email={user.email} onSignOut={() => logout()} />}>
+    <AuthCard footer={<AccountFooter email={user.email} onSignOut={() => logout()} />}>
       <div className="flex items-start gap-4">
         <span className="grid place-items-center w-11 h-11 shrink-0 rounded-full surface-inset">
           {rejected ? (

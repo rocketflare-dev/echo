@@ -1,7 +1,10 @@
-import { ChatBubbleLeftIcon, PencilIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, FlagIcon, PencilIcon } from '@heroicons/react/24/outline'
 import { EmptyState, SkeletonRows, useAuth, useRoleLabel } from '@rocketflare/kit-sdk/ui-kit'
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { BlockButton } from '../blocking/BlockButton'
 import { avatarOf, personName } from '../channels/names'
+import { ReportModal } from '../reports/ReportModal'
 import { PersonAvatar } from './PersonAvatar'
 import { useProfile } from './useProfile'
 
@@ -13,6 +16,8 @@ export function ProfileCard({ userId }: { userId: string }) {
   const roleLabel = useRoleLabel()
   const profile = useProfile(userId)
   const person = profile.data
+  /** Whom the dialog is open for: another profile in this panel closes it. */
+  const [reporting, setReporting] = useState<string | null>(null)
 
   if (person === null)
     return (
@@ -67,6 +72,21 @@ export function ProfileCard({ userId }: { userId: string }) {
           <dd>{roleLabel(person.role)}</dd>
         </div>
       </dl>
+      {person.id !== user?.id && (
+        <div className="flex flex-wrap gap-2 border-[color:var(--border-subtle)] border-t pt-4">
+          <button type="button" className={ACTION} onClick={() => setReporting(person.id)}>
+            <FlagIcon aria-hidden="true" className="size-4" />
+            Report
+          </button>
+          <BlockButton person={person} />
+        </div>
+      )}
+      {reporting === person.id && (
+        <ReportModal
+          subject={{ kind: 'person', userId: person.id, name: personName(person) }}
+          onClose={() => setReporting(null)}
+        />
+      )}
     </div>
   )
 }

@@ -4,11 +4,40 @@
 
 `identityFor(c, pluginId)` — how a plugin signs a person in and provisions memberships without touching `user_sessions`, cookie flags, sign-up rules or `tenant_users` itself.
 
-**Functions:** [`identityFor`](#identityfor) · [`provisionFor`](#provisionfor) · [`resolveOwnerTenant`](#resolveownertenant)
+**Functions:** [`accountDeletion`](#accountdeletion) · [`identityFor`](#identityfor) · [`provisionFor`](#provisionfor) · [`resolveOwnerTenant`](#resolveownertenant)
 
-**Interfaces:** [`ExternalInvitation`](#externalinvitation) · [`ExternalRegistration`](#externalregistration) · [`InviteExternalInput`](#inviteexternalinput) · [`PluginDeprovisionResult`](#plugindeprovisionresult) · [`PluginIdentity`](#pluginidentity) · [`PluginIdentityUser`](#pluginidentityuser) · [`PluginLoginMethodDeclaration`](#pluginloginmethoddeclaration) · [`PluginMember`](#pluginmember) · [`PluginProvision`](#pluginprovision) · [`PluginSignInInput`](#pluginsignininput) · [`RegisterExternalInput`](#registerexternalinput) · [`SsoRequirement`](#ssorequirement)
+**Interfaces:** [`AccountDeletion`](#accountdeletion-1) · [`ExternalInvitation`](#externalinvitation) · [`ExternalRegistration`](#externalregistration) · [`InviteExternalInput`](#inviteexternalinput) · [`PluginDeprovisionResult`](#plugindeprovisionresult) · [`PluginIdentity`](#pluginidentity) · [`PluginIdentityUser`](#pluginidentityuser) · [`PluginLoginMethodDeclaration`](#pluginloginmethoddeclaration) · [`PluginMember`](#pluginmember) · [`PluginProvision`](#pluginprovision) · [`PluginSignInInput`](#pluginsignininput) · [`RegisterExternalInput`](#registerexternalinput) · [`SsoRequirement`](#ssorequirement)
 
 **Types:** [`IdpAppRole`](#idpapprole)
+
+## accountDeletion
+
+function.
+
+App edit (Echo).
+
+```ts
+function accountDeletion(ctx: PluginContext, realtime: Realtime): AccountDeletion
+```
+
+## AccountDeletion
+
+interface.
+
+App edit (Echo).
+
+```ts
+interface AccountDeletion
+```
+
+- `find(userId: string): Promise<{ deleteMessages: boolean } | null>` — `null`.
+- `unfinished(before: Date, limit: number): Promise<{ userId: string; deleteMessages: boolean }[]>` — Asked for before `before` and not finished.
+- `organisations(userId: string): Promise<string[]>` — Every organisation they are in, or were in.
+- `isAlone(tenantId: string, userId: string): Promise<boolean>` — Whether nobody else belongs to it.
+- `heir(tenantId: string, userId: string): Promise<{ userId: string } | null>` — Who takes on what they leave there.
+- `deleteOrganisation(tenantId: string, userId: string): Promise<boolean>` — Delete an organisation they are alone in.
+- `leave(tenantId: string, userId: string): Promise<void>` — End their membership, leaving the organisation an owner.
+- `erase( userId: string, stillThere: (tx: PluginContext['db']) => Promise<boolean> ): Promise<'erased' | 'again' | 'gone'>` — The row itself.
 
 ## ExternalInvitation
 

@@ -5,12 +5,21 @@ import { aboutWords } from '@rocketflare/shared/messages/words'
 import { Pressable, Text } from 'react-native'
 import { LINK } from '../theme'
 
-export function AboutLine({ about, onPress }: { about: About; onPress?: (about: About) => void }) {
+export function AboutLine({
+  about,
+  covered,
+  onPress,
+}: {
+  about: About
+  /** That message is from someone the reader has blocked. */
+  covered?: boolean
+  onPress?: (about: About) => void
+}) {
   const c = useColors()
   const opens = onPress && !about.deleted
   const words = (
     <Text numberOfLines={1} style={{ fontSize: 14, color: opens ? LINK : c.muted }}>
-      {aboutWords(about)}
+      {covered ? 'Asking about a message from someone you blocked' : aboutWords(about)}
     </Text>
   )
   if (!opens) return words

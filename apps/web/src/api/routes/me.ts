@@ -9,15 +9,27 @@ import {
   updateProfileRequestSchema,
   updateTenantUserSettingsRequestSchema,
 } from '@rocketflare/kit-contracts/identity/user-settings'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { withAuth, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
+import {
+  previewOwnDeletion,
+  requestOwnDeletion,
+} from '@rocketflare/kit-core/identity/delete-own-account'
 import {
   getMyPreferences,
   getMyProfile,
   updateMyPreferences,
   updateMyProfile,
 } from '@rocketflare/kit-core/identity/profile'
+import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
+import {
+  type AccountDeletion,
+  DELETE_ACCOUNT_JOB,
+  deleteAccountSchema,
+} from '@rocketflare/shared/delete-account/index'
 
 export const meRouter = createRouter()
 
@@ -29,6 +41,27 @@ meRouter.get('/', async c => {
 meRouter.patch('/', validate('json', updateProfileRequestSchema), async c => {
   const { db, auth } = withAuth(c)
   return c.json(await updateMyProfile({ db, auth }, c.req.valid('json')))
+})
+
+/** What deleting the account would do. With no workspace chosen too, as the request below. */
+meRouter.get('/deletion', async c => {
+  const { db, cfg, auth } = withAuth(c)
+  return c.json((await previewOwnDeletion({ db, config: cfg, auth })) satisfies AccountDeletion)
+})
+
+/** The person's own account and nobody else's: signed out at once, and a job does the rest. */
+meRouter.delete('/', validate('json', deleteAccountSchema), async c => {
+  const { db, cfg, auth, logger, realtime } = withAuth(c)
+  const { deleteMessages } = c.req.valid('json')
+  await requestOwnDeletion(
+    { db, config: cfg, auth, logger, realtime, units: unitsOf(c), platform: platformOf(c) },
+    cookieJar(c),
+    {
+      deleteMessages,
+      job: { type: DELETE_ACCOUNT_JOB, payload: { userId: auth.user.id, deleteMessages } },
+    }
+  )
+  return c.body(null, 202)
 })
 
 meRouter.get('/preferences', async c => {

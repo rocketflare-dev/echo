@@ -10,7 +10,7 @@ import type {
   RecentNotifications,
   RecentNotificationsQuery,
 } from '@rocketflare/shared/notifications/index'
-import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, ne, not, or, sql } from 'drizzle-orm'
 import {
   messagingChannelMembers,
   messagingChannels,
@@ -21,6 +21,7 @@ import {
   messagingThreadMembers,
 } from '../../db/schema'
 import { requireWorkspaceMember } from '../access'
+import { hasBlocked } from '../blocking/rules'
 import { plainText } from '../search/text'
 import { pushPayload } from './content'
 import { isQuietAt } from './quiet'
@@ -94,6 +95,7 @@ export async function recentNotifications(
         or(isNull(m.echoState), eq(m.echoState, 'answered')),
         or(isNull(m.privateToUserId), eq(m.privateToUserId, userId)),
         sql`${m.authorUserId} is distinct from ${userId}`,
+        not(hasBlocked(ctx.db, tenantId, userId, m.authorUserId)),
         // Not read yet, on any device.
         sql`case when ${m.rootId} is null then ${member.lastReadSeq}
           else coalesce(${thread.lastReadSeq}, 0) end < ${m.seq}`,

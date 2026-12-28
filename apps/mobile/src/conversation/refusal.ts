@@ -1,4 +1,8 @@
 /** Why a message was not sent, in words, and whether trying again could help. Pure. */
+import {
+  DIRECT_MESSAGE_CLOSED,
+  DIRECT_MESSAGE_CLOSED_WORDS,
+} from '@rocketflare/shared/blocking/index'
 import { MESSAGE_BODY_MAX } from '@rocketflare/shared/messages/index'
 import { FileRefused, NotUploaded } from '../files/upload'
 
@@ -32,6 +36,7 @@ export function refusalOf(error: unknown, body: string): Refusal {
   if (code === 'not_in_channel')
     return { cannot: 'left', reason: 'You are not in this channel any more.' }
   if (code === 'message_deleted') return never('The message you replied to was deleted.')
+  if (code === DIRECT_MESSAGE_CLOSED) return never(DIRECT_MESSAGE_CLOSED_WORDS)
   if (unknownRoute) return { reason: message }
   if (status === 404) return never('This conversation is not open to you.')
   if (error instanceof FileRefused && [400, 413, 415, 422].includes(status))

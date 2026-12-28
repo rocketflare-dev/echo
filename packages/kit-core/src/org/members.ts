@@ -18,7 +18,7 @@
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { Member, MemberListQuery, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
 import { isExternalRoleIn } from '@rocketflare/kit-contracts/registry/roles'
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, not, or, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
 import type { KitDatabase } from '../db/client'
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors'
@@ -26,6 +26,7 @@ import { isOwnerLevel, rolesOf } from '../http/middleware/internal/permissions'
 import { asCount, pageWindow } from '../http/pagination'
 import type { AuthContext } from '../http/types'
 import { markLetIn } from '../identity/external-only'
+import { beingDeleted } from '../identity/internal/being-deleted'
 import { userSessions } from '../identity/tables/user-sessions'
 import { users } from '../identity/tables/users'
 import { type Actor, actorOfAuth } from '../permissions/internal/actor'
@@ -107,11 +108,19 @@ export async function listMembers(
   return { items, total: asCount(count?.count) }
 }
 
+/** App edit (Echo): not one whose account is being deleted, or the last other owner could leave too. */
 export async function countOwners(db: KitDatabase, tenantId: string): Promise<number> {
   const [row] = await db
     .select({ count: sql`count(*)` })
     .from(tenantUsers)
-    .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.role, 'owner')))
+    .innerJoin(users, eq(users.id, tenantUsers.userId))
+    .where(
+      and(
+        eq(tenantUsers.tenantId, tenantId),
+        eq(tenantUsers.role, 'owner'),
+        or(isNull(users.blockedSource), not(beingDeleted()))
+      )
+    )
   return asCount(row?.count)
 }
 

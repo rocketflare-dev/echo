@@ -18,6 +18,7 @@ import {
   messagingChannels,
   messagingPlacedMembers,
 } from '../db/schema'
+import { workspaceRole } from './store'
 
 /** Someone who belongs to the workspace, as opposed to a visiting platform admin. */
 export const belongsToWorkspace = ne(tenantUsers.role, 'support')
@@ -92,4 +93,15 @@ export async function requireWorkspaceMember(ctx: RequestCtx): Promise<{ placed:
     .limit(1)
   if (!row) ctx.forbidden('Only members of this workspace can use its channels', 'not_a_member')
   return { placed: row.placed !== null }
+}
+
+/** Owners and admins, by the role the database holds: a platform admin has every right and no say here. */
+export async function requireOwnerOrAdmin(
+  ctx: RequestCtx,
+  words: string,
+  code = 'owners_and_admins_only'
+): Promise<void> {
+  ctx.guard('read', MESSAGING_CHANNEL_SUBJECT)
+  const role = await workspaceRole(ctx.db, ctx)
+  if (role !== 'owner' && role !== 'admin') ctx.forbidden(words, code)
 }

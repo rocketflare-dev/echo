@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.16.0 (2026-12-28)
+
 - Knowledge is in the main panel, for every member, and no longer in Settings. Its search opens from there
 - A document sent in a message has "Add to Knowledge base". From a public channel the whole workspace can find it. From a private
   channel or a direct message only the people in that conversation can, and Echo uses it only for them; no owner or admin
@@ -16,6 +18,19 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - With Knowledge facts on, facts about customers, partners, projects, people and competitors are kept from documents added or
   changed from now on, and Echo can look them up. None are kept from messages. Their prompts are in Settings, Prompts again
 - Reading facts from documents stops for the day at $5 a workspace, and goes on the next day
+- Links to the privacy policy and terms of whoever runs the server, on the sign-in page and in the Android app. Where the server has terms,
+  each person is asked once in a workspace to agree to them and, apart, to messages and documents being sent to the AI company used there
+- An owner or admin can give their workspace its own policy links, or turn that question off, in Settings → General (`docs/app/policies.md`)
+- Your account has its sections in a left nav, like Settings, with notification settings and My connections among them
+- Report a message, one of Echo's answers or a person. Owners and admins see it in Settings, Reports, and whoever runs Echo in Admin,
+  Reports, never when it is about themselves. It holds a copy of that one message and opens nothing else. Settled ones go after 90 days
+- Block a person, from their profile. Their direct message with you closes, nothing they write notifies you, and their messages are
+  covered until you show them. They are not told
+- Delete your account, from your account page or the Android app. What you said to others stays with no name, unless you choose to
+  delete it too. It cannot be undone
+- An app store's reviewer can sign in with an address and a password that the server's owner sets, into a demo workspace and nothing else.
+  Off unless both secrets are set (`docs/app/policies.md`)
+- The Android app is 0.6.0, with all of that and a new icon. Its Update button opens Google Play
 
 ## 0.15.2 (2026-12-27)
 

@@ -839,6 +839,39 @@ export async function chatModelAvailable(
   return row !== undefined || platformChat(ctx.config, ctx.platform) !== null
 }
 
+/** Who a model call goes to: the provider, and the address it is called at when that is not the provider's own. */
+export interface AiDestination {
+  provider: AiProvider
+  baseUrl: string | null
+}
+
+/**
+ * App edit (Echo): which providers answer this prompt key and index for this tenant, in the
+ * resolvers' own order, so a person can be told where what they write is sent. No client is built
+ * and no credential read. `null`: nothing would answer.
+ */
+export async function aiDestinations(
+  ctx: Pick<PluginContext, 'db' | 'config'> & { platform: Pick<PluginPlatform, 'ai'> },
+  tenantId: string,
+  promptKey: string
+): Promise<{ chat: AiDestination | null; embeddings: AiDestination | null }> {
+  const { findDefaultConfig, planChat, platformChat, readiness } = await import(
+    '@rocketflare/kit-ai/models/internal/resolve'
+  )
+  const [{ config: chatRow }, embeddingsRow, { embeddings }] = await Promise.all([
+    planChat(ctx.db, tenantId, promptKey as PromptKey),
+    findDefaultConfig(ctx.db, tenantId, 'embeddings'),
+    readiness(ctx.db, ctx.config, ctx.platform, tenantId),
+  ])
+  const chat = chatRow ?? platformChat(ctx.config, ctx.platform)
+  return {
+    chat: chat && { provider: chat.provider, baseUrl: chatRow?.baseUrl ?? null },
+    embeddings: embeddings.provider
+      ? { provider: embeddings.provider, baseUrl: embeddingsRow?.baseUrl ?? null }
+      : null,
+  }
+}
+
 /**
  * What `chatModelAvailable` reads of its context: its own
  * `platform` when the kit built it, the app's in its place when a plugin assembled it by hand. The

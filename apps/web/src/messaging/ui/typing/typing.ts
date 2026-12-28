@@ -15,6 +15,7 @@ import {
 } from '@rocketflare/shared/typing/typists'
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
+import { isBlocked, useBlockedIds } from '../blocking/useBlocks'
 import { channelUrl } from '../messages/hooks/useMessages'
 import { typingKeys } from '../query-keys'
 
@@ -27,7 +28,7 @@ export function takeTyping(
   if ((event.payload as { entity?: unknown } | undefined)?.entity !== MESSAGING_TYPING_ENTITY)
     return false
   const hint = typingHintSchema.safeParse(event.payload).data
-  if (!hint || hint.person.id === userId) return true
+  if (!hint || hint.person.id === userId || isBlocked(queryClient, hint.person.id)) return true
   queryClient.setQueryData<Typist[]>(typingKeys.in(hint.channelId, hint.rootId), held =>
     heardTyping(held, hint.person, Date.now())
   )
@@ -37,6 +38,7 @@ export function takeTyping(
 /** The others writing here now, in the order they began. */
 export function useTypists(channelId: string, rootId: string | null, messages: Message[]) {
   const client = useQueryClient()
+  const { ids: blocked } = useBlockedIds()
   const queryKey = useMemo(() => typingKeys.in(channelId, rootId), [channelId, rootId])
   const held = useQuery<Typist[]>({
     queryKey,
@@ -66,7 +68,8 @@ export function useTypists(channelId: string, rootId: string | null, messages: M
     return () => clearTimeout(timer)
   }, [client, queryKey, held])
 
-  return held.filter(one => !one.sent)
+  // One blocked while already writing goes at once.
+  return held.filter(one => !one.sent && !blocked.has(one.id))
 }
 
 /** Tells the others: `typed` on each change of the text, `stopped` once there is none or it is sent. */

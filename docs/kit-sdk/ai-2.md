@@ -6,6 +6,40 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## fuseByRank
+
+function. Declared in `packages/kit-ai/src/knowledge/internal/fusion.ts`.
+
+Reciprocal Rank Fusion of two ordered candidate lists (best first).
+
+```ts
+function fuseByRank<T>( dense: T[], lexical: T[], keyOf: (item: T) => string, k = RRF_K ): FusedItem<T>[]
+```
+
+## FusedItem
+
+interface. Declared in `packages/kit-ai/src/knowledge/internal/fusion.ts`.
+
+```ts
+interface FusedItem<T>
+```
+
+- `item: T`
+- `score: number`
+- `rank: number`
+- `denseRank: number | null`
+- `lexicalRank: number | null`
+
+## ImageBlock
+
+type. Declared in `packages/kit-ai/src/models/types.ts`.
+
+An image a person's turn carries, for a model that reads images.
+
+```ts
+type ImageBlock = | { type: 'image'; mediaType: ImageMediaType; data: string } | { type: 'image'; url: string }
+```
+
 ## ImageMediaType
 
 type. Declared in `packages/kit-ai/src/models/types.ts`.
@@ -476,21 +510,3 @@ interface Tool<Input = unknown>
 - `remoteMcp?: { readonly serverId: string; readonly slug: string }` — **A remote MCP server's tool**, offered here by `kit:integrations`.
 - `ownChoice?: { readonly integrationId: string /** The AI tool connection's server; null for an integration the code declares. */ readonly mcpServerId: string | null readonly toolName: string }` — Set only by `kit:integrations`, when a call would use the requester's own account.
 - `service?: string` — App edit (Echo).
-
-## ToolApproval
-
-interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-
-```ts
-interface ToolApproval
-```
-
-- `interruptId: string`
-- `status: 'resolved' | 'cancelled'` — AG-UI's own vocabulary.
-- `input?: unknown` — Replaces the model's arguments when the approver edited them (`allowEdits`); re-validated server-side.
-- `note?: string`
-- `onReject: 'cancel_run' | 'tell_model'` — What this rejection means — `rejectionFor(spec)`, resolved once by the runtime.
-- `approvedCall: { name: string; input: unknown } | null` — The call the person was shown (`spec.tool`).
-- `approvedByUserId?: string | null` — Who answered — what the audit record names as the approver.

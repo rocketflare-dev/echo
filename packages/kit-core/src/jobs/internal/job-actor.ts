@@ -46,8 +46,16 @@ export const LOST_ACCESS_POLICY: LostAccessPolicy = 'refuse'
  * deleted it), and `event.deliver` hands a fact already recorded to its subscribers (an agent
  * trigger re-checks its own requester). They run as their unit's system actor, standing in for the
  * person.
+ *
+ * App edit (Echo): finishing the deletion of an account, asked for by somebody who is blocked from that
+ * moment, and deleting stored files whose rows are gone, which nothing would find again.
  */
-export const UNGATED_JOB_TYPES: ReadonlySet<string> = new Set(['tenant.purge', 'event.deliver'])
+export const UNGATED_JOB_TYPES: ReadonlySet<string> = new Set([
+  'tenant.purge',
+  'event.deliver',
+  'messaging.delete-account',
+  'messaging.delete-files',
+])
 
 /** The stamp an actor leaves on the jobs it enqueues; none for the public or for no actor. */
 export function jobStampOf(actor: Actor | null | undefined): JobActorStamp | undefined {

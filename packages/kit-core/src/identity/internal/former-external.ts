@@ -1,7 +1,7 @@
 /**
  * Deleting the account of an external person who has left (`provisionFor(ctx, id).deleteFormerExternal`):
- * the one place in the kit that deletes a `users` row. It goes only when nothing in the deployment
- * still needs it, and the organisations the person left keep that they did (`identity/erased-departures.ts`).
+ * the one place in the kit that deletes a `users` row (App edit (Echo): a person deleting their own is
+ * `../delete-own-account.ts`). It goes only when nothing in the deployment still needs it, and the organisations the person left keep that they did (`identity/erased-departures.ts`).
  *
  * One transaction, holding the row `FOR UPDATE` from before the first question to the end. Whatever
  * would give the person something new writes a row that refers to theirs (a membership, a session, a
@@ -25,7 +25,7 @@ import type { CoreConfig } from '../../config'
 import { type KitDatabase, ownerDatabase, pgErrorCode } from '../../db/client'
 import { files } from '../../files/internal/tables/files'
 import type { Logger } from '../../observability/logger'
-import { departuresOf, membershipHistoryOf } from '../../org/departures'
+import { type Departure, departuresOf, membershipHistoryOf } from '../../org/departures'
 import { tenantUsers } from '../../org/internal/tables/tenant-users'
 import { teamInvitations } from '../../org/tables/team-invitations'
 import type { Actor } from '../../permissions/internal/actor'
@@ -80,6 +80,19 @@ export async function deleteFormerExternal(
   return true
 }
 
+/** Every organisation the person has left. App edit (Echo): shared with `../delete-own-account.ts`. */
+export async function withLogged(
+  tx: KitDatabase,
+  userId: string,
+  departures: Departure[]
+): Promise<Departure[]> {
+  // An organisation from before departures were recorded has only its log, which goes by the account.
+  const left = new Set(departures.map(d => d.tenantId))
+  const logged = (await membershipHistoryOf(tx, userId)).filter(d => !left.has(d.tenantId))
+  // In one order, so two deletions that write to the same organisations cannot deadlock.
+  return [...departures, ...logged].sort((a, b) => (a.tenantId < b.tenantId ? -1 : 1))
+}
+
 async function erase(
   tx: KitDatabase,
   { config, actor }: { config: CoreConfig; actor: Actor | undefined },
@@ -130,11 +143,7 @@ async function erase(
     .limit(1)
   if (file) return 'has_files'
 
-  // An organisation from before departures were recorded has only its log, which goes by the account.
-  const left = new Set(departures.map(d => d.tenantId))
-  const logged = (await membershipHistoryOf(tx, userId)).filter(d => !left.has(d.tenantId))
-  // In one order, so two deletions that write to the same organisations cannot deadlock.
-  const all = [...departures, ...logged].sort((a, b) => (a.tenantId < b.tenantId ? -1 : 1))
+  const all = await withLogged(tx, userId, departures)
   for (const departure of all) {
     await recordErasedDeparture(tx, config, { ...departure, email: user.email })
   }

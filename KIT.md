@@ -48,7 +48,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |root: docs/kit-sdk (@rocketflare/kit-sdk)
 |access:{AccessScope,rolesThatCan,sharedWithMyGroups}
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
-|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatContextInput,ChatMessage,defineChatContext,defineTool,InterruptRequest,isolateName,listAgents,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
+|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,AiDestination,aiDestinations,ChatContextInput,ChatMessage,defineChatContext,defineTool,InterruptRequest,isolateName,listAgents,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
 |assembly:{withPages,withRoutes}
 |auth:{AbilityCheck,Actions,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,staffOnly,Subjects,User}
 |chat:{streamChat}
@@ -56,17 +56,17 @@ The names units import and the guides name, by package and subpath (generated). 
 |domain:{defineDomain,defineDomainUi}
 |email:{emailButton,EmailRef,emailShell,enqueueEmail,escapeHtml,queueEmail,writeEmail}
 |emit:{eventCtx,EventHandler,EventName}
-|errors:{ApiError,ForbiddenError}
+|errors:{ApiError,BadRequestError,ConflictError,ForbiddenError,NotFoundError}
 |events:{nudge,nudgeEntity,nudgeUsers,realtimeEvent,recordActivityAs}
 |http:{AppRouter,cookieJar,createRouter,pageWindow,PersonCtx,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
-|identity:{identityFor,provisionFor,resolveOwnerTenant}
+|identity:{accountDeletion,AccountDeletion,identityFor,provisionFor,resolveOwnerTenant}
 |integrations:{alwaysAllowOwnTool,defineIntegration,IntegrationAccount,integrationWebhookRouter,McpIntegrationServer,McpIntegrationTool,oauth2Auth,OwnChoice,standardWebhooks}
-|jobs:{jobCtx,JobCtx,JobHandler,perTenantTask,TenantCronCtx}
+|jobs:{backgroundMethods,cronCtx,jobCtx,JobCtx,JobHandler,perTenantTask,ScheduledTask,TenantCronCtx}
 |knowledge:{deleteIngestedDocument,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge,SearchKnowledgeHit}
 |observability:{traceStep}
 |plugin-types:{AnyServerDomain,AnyServerPlugin,AnyUiDomain,AnyUiPlugin,PluginRouteTier,ServerPlugin,ServerUnit,UiPlugin,UiUnit}
 |public:{memberCan,PUBLIC_SITE_BY_VISITOR_HEADER,publicCtx,PublicCtx,publicSiteHosts,resolvePublicSiteTenant}
-|realtime-step:{stepRealtime}
+|realtime-step:{stepRealtime,StepRealtime}
 |schema-symbols:{activityEvents,agentRuns,documents,files,groupMembers,groups,groupTypes,integrationConnections,tenantIsolation,tenantRef,tenants,tenantUsers,timestamps,users}
 |secrets:{openSecret,sealSecret,signState,verifyState}
 |types:{Database,KitConfig,KitSchema,PluginBindings,PluginConfig,PluginContext,PluginLogger,StorageService}

@@ -28,6 +28,7 @@ export function MobileRoot({
   config,
   logo,
   versionWords,
+  underSignIn,
   children,
 }: {
   config: MobileConfig
@@ -35,6 +36,8 @@ export function MobileRoot({
   logo?: ImageSourcePropType
   /** For an app that is not the project's own: what it says when the versions do not match. */
   versionWords?: VersionWords
+  /** Under the Sign in button, before anyone is in: links to the app's policies. */
+  underSignIn?: ReactNode
   children: ReactNode
 }) {
   useEffect(() => {
@@ -49,7 +52,9 @@ export function MobileRoot({
         <SessionProvider config={config}>
           <LockProvider>
             <UpdateGate words={versionWords}>
-              <SignedIn logo={logo}>{children}</SignedIn>
+              <SignedIn logo={logo} underSignIn={underSignIn}>
+                {children}
+              </SignedIn>
             </UpdateGate>
           </LockProvider>
         </SessionProvider>
@@ -58,7 +63,12 @@ export function MobileRoot({
   )
 }
 
-function SignedIn({ logo, children }: { logo?: ImageSourcePropType; children: ReactNode }) {
+interface SignInParts {
+  logo?: ImageSourcePropType
+  underSignIn?: ReactNode
+}
+
+function SignedIn({ logo, underSignIn, children }: SignInParts & { children: ReactNode }) {
   const { config, state, refresh, signOut } = useMobile()
   const insets = useSafeAreaInsets()
   switch (state.status) {
@@ -71,7 +81,7 @@ function SignedIn({ logo, children }: { logo?: ImageSourcePropType; children: Re
         </Message>
       )
     case 'signed-out':
-      return <SignIn logo={logo} />
+      return <SignIn logo={logo} underSignIn={underSignIn} />
     case 'signed-in':
       // Waiting for approval, choosing an organisation, a suspended one: the web app has those pages.
       // Another person or organisation gets screens of their own, with nothing left in them.
@@ -100,7 +110,7 @@ function SignedIn({ logo, children }: { logo?: ImageSourcePropType; children: Re
   }
 }
 
-function SignIn({ logo }: { logo?: ImageSourcePropType }) {
+function SignIn({ logo, underSignIn }: SignInParts) {
   const { config, signIn, signingIn } = useMobile()
   const { busy, problem } = signingIn
   return (
@@ -111,6 +121,7 @@ function SignIn({ logo }: { logo?: ImageSourcePropType }) {
     >
       <Button label="Sign in" busy={busy} onPress={signIn} />
       {problem ? <ErrorText>{signInProblem(problem)}</ErrorText> : null}
+      {underSignIn}
     </Message>
   )
 }

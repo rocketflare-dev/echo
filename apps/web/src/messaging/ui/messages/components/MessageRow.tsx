@@ -3,6 +3,7 @@ import {
   ChevronRightIcon,
   ExclamationCircleIcon,
   FaceSmileIcon,
+  FlagIcon,
   PencilIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline'
@@ -10,8 +11,9 @@ import { formatDateTime, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { aboutWords, authorName } from '@rocketflare/shared/messages/words'
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
+import { BLOCKED_TOGGLE, BlockedLine } from '../../blocking/BlockedLine'
 import { AboutLink } from '../../echo/AboutLine'
 import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
@@ -77,6 +79,8 @@ interface MessageRowProps {
   channel: RowChannel
   message: Message
   grouped: boolean
+  /** Its author is someone the reader blocked: covered until shown. */
+  blocked?: boolean
   /** The message a link points at. */
   target?: boolean
   /** A thread's original: its place counts in the channel, not in the thread's list. */
@@ -93,6 +97,8 @@ interface MessageRowProps {
   onAddReaction: (id: string) => void
   /** Absent where this message cannot be asked about. */
   onAsk?: (message: Message) => void
+  /** Absent for one's own message. */
+  onReport?: (message: Message) => void
   onWho: (id: string) => void
 }
 
@@ -152,6 +158,7 @@ export const MessageRow = memo(function MessageRow({
   channel,
   message,
   grouped,
+  blocked = false,
   target = false,
   isRoot = false,
   canEdit,
@@ -163,11 +170,33 @@ export const MessageRow = memo(function MessageRow({
   onReact,
   onAddReaction,
   onAsk,
+  onReport,
   onWho,
 }: MessageRowProps) {
   const deleted = message.deletedAt !== null
   const canReact = channel.isMember
   const canReply = onReply !== undefined && channel.isMember
+  const [shown, setShown] = useState(false)
+  if (shown && !blocked) setShown(false)
+  const covered = blocked && !shown && !deleted
+  const replies = onReply && message.thread && message.thread.replyCount > 0 && (
+    <Replies thread={message.thread} onOpen={() => onReply(message.id)} />
+  )
+  // Nothing of theirs is in the page: not the words, files or reactions. Others' replies stay reachable.
+  if (covered)
+    return (
+      <li
+        data-row={message.id}
+        data-seq={isRoot ? undefined : message.seq}
+        data-target={target ? '' : undefined}
+        aria-current={target ? 'location' : undefined}
+        tabIndex={-1}
+        className="message-row relative px-3 py-0.5 outline-none"
+      >
+        <BlockedLine onShow={() => setShown(true)} />
+        {replies}
+      </li>
+    )
   return (
     <li
       data-row={message.id}
@@ -180,7 +209,13 @@ export const MessageRow = memo(function MessageRow({
       className="message-row relative px-3 py-0.5 outline-none"
       title={grouped ? formatDateTime(message.createdAt) : undefined}
     >
-      <Frame author={message.author} echo={message.echo} at={message.createdAt} grouped={grouped} />
+      {/* A covered run has no name above it, so one shown says whose it is. */}
+      <Frame
+        author={message.author}
+        echo={message.echo}
+        at={message.createdAt}
+        grouped={grouped && !blocked}
+      />
       {!deleted && message.about && (
         <AboutLink about={message.about} channelId={message.channelId} threadId={message.rootId} />
       )}
@@ -206,71 +241,89 @@ export const MessageRow = memo(function MessageRow({
           onWho={() => onWho(message.id)}
         />
       )}
-      {onReply && message.thread && message.thread.replyCount > 0 && (
-        <Replies thread={message.thread} onOpen={() => onReply(message.id)} />
-      )}
-      {/* Hidden, it takes no tap: a finger on the corner of a message must not delete it. */}
-      {!deleted && !editing && (canReact || onAsk || canReply || canEdit || canDelete) && (
-        <div
-          className={`message-tools floating-tools surface-panel pointer-events-none absolute right-2 z-10 flex rounded-lg! p-0.5! opacity-0 pointer-coarse:top-0 ${isRoot ? 'top-0' : '-top-4'}`}
-        >
-          {canReact && (
-            <button
-              type="button"
-              className={TOOL}
-              aria-label="Add reaction"
-              title="Add reaction"
-              onClick={() => onAddReaction(message.id)}
-            >
-              <FaceSmileIcon className="size-5" />
-            </button>
-          )}
-          {onAsk && (
-            <button
-              type="button"
-              className={TOOL}
-              aria-label="Ask Echo about this"
-              title="Ask Echo about this"
-              onClick={() => onAsk(message)}
-            >
-              <RobotOutlineIcon className="size-5" />
-            </button>
-          )}
-          {canReply && (
-            <button
-              type="button"
-              className={TOOL}
-              aria-label="Reply in thread"
-              title="Reply in thread"
-              onClick={() => onReply(message.id)}
-            >
-              <ChatBubbleLeftRightIcon className="size-5" />
-            </button>
-          )}
-          {canEdit && (
-            <button
-              type="button"
-              className={TOOL}
-              aria-label="Edit message"
-              title="Edit (↑ in an empty box edits your last)"
-              onClick={() => onEdit(message)}
-            >
-              <PencilIcon className="size-5" />
-            </button>
-          )}
-          {canDelete && (
-            <button
-              type="button"
-              className={TOOL}
-              aria-label="Delete message"
-              title="Delete"
-              onClick={() => onDelete(message)}
-            >
-              <TrashIcon className="size-5" />
-            </button>
-          )}
+      {blocked && !deleted && (
+        <div className="pl-9">
+          <button type="button" className={BLOCKED_TOGGLE} onClick={() => setShown(false)}>
+            Hide
+          </button>
         </div>
       )}
+      {replies}
+      {/* Hidden, it takes no tap: a finger on the corner of a message must not delete it. */}
+      {!deleted &&
+        !editing &&
+        (canReact || onAsk || onReport || canReply || canEdit || canDelete) && (
+          <div
+            className={`message-tools floating-tools surface-panel pointer-events-none absolute right-2 z-10 flex rounded-lg! p-0.5! opacity-0 pointer-coarse:top-0 ${isRoot ? 'top-0' : '-top-4'}`}
+          >
+            {canReact && (
+              <button
+                type="button"
+                className={TOOL}
+                aria-label="Add reaction"
+                title="Add reaction"
+                onClick={() => onAddReaction(message.id)}
+              >
+                <FaceSmileIcon className="size-5" />
+              </button>
+            )}
+            {onAsk && (
+              <button
+                type="button"
+                className={TOOL}
+                aria-label="Ask Echo about this"
+                title="Ask Echo about this"
+                onClick={() => onAsk(message)}
+              >
+                <RobotOutlineIcon className="size-5" />
+              </button>
+            )}
+            {canReply && (
+              <button
+                type="button"
+                className={TOOL}
+                aria-label="Reply in thread"
+                title="Reply in thread"
+                onClick={() => onReply(message.id)}
+              >
+                <ChatBubbleLeftRightIcon className="size-5" />
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                className={TOOL}
+                aria-label="Edit message"
+                title="Edit (↑ in an empty box edits your last)"
+                onClick={() => onEdit(message)}
+              >
+                <PencilIcon className="size-5" />
+              </button>
+            )}
+            {onReport && (
+              <button
+                type="button"
+                className={TOOL}
+                aria-label={message.echo ? 'Report this answer' : 'Report message'}
+                title={message.echo ? 'Report this answer' : 'Report message'}
+                onClick={() => onReport(message)}
+              >
+                <FlagIcon className="size-5" />
+              </button>
+            )}
+            {canDelete && (
+              <button
+                type="button"
+                className={TOOL}
+                aria-label="Delete message"
+                title="Delete"
+                onClick={() => onDelete(message)}
+              >
+                <TrashIcon className="size-5" />
+              </button>
+            )}
+          </div>
+        )}
     </li>
   )
 })
@@ -303,13 +356,16 @@ export const UnsentRow = memo(function UnsentRow({
           <ExclamationCircleIcon className="size-4" aria-hidden />
           <span>Not sent</span>
           {unsent.reason && <span>{unsent.reason}</span>}
-          <button
-            type="button"
-            className="btn btn-outline btn-xs pointer-coarse:min-h-11"
-            onClick={() => onRetry(unsent)}
-          >
-            Retry
-          </button>
+          {/* Trying again cannot open a closed direct message. */}
+          {!unsent.closed && (
+            <button
+              type="button"
+              className="btn btn-outline btn-xs pointer-coarse:min-h-11"
+              onClick={() => onRetry(unsent)}
+            >
+              Retry
+            </button>
+          )}
         </div>
       )}
     </li>

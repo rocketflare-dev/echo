@@ -1,13 +1,18 @@
 /**
  * The `messaging` domain, shared half (docs/design/boundaries.md). Its contracts are in
  * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search`,
- * `../notifications`, `../profiles`, `../typing`, `../at-echo` and `../echo-oversight`.
+ * `../notifications`, `../profiles`, `../typing`, `../at-echo`, `../echo-oversight`, `../policies`, `../reports`,
+ * `../blocking` and `../delete-account`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
 import { ASK_ECHO_JOB, askEchoPayloadSchema, ECHO_AGENT, ECHO_PROMPT } from '../at-echo/index'
+import { DELETE_ACCOUNT_JOB, deleteAccountPayloadSchema } from '../delete-account/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '../echo-oversight/index'
 import { messageSchema } from '../messages/index'
+import { policiesConfigShape } from '../policies/index'
+import { reportsConfigShape } from '../reports/index'
+import { reviewerConfigShape } from '../reviewer/index'
 
 export const MESSAGING_ID = 'messaging'
 
@@ -105,6 +110,9 @@ function isWebPushKey(value: string): boolean {
 }
 
 export const messagingConfigShape = {
+  ...policiesConfigShape,
+  ...reportsConfigShape,
+  ...reviewerConfigShape,
   // A blank `KEY=` line is unset. The message is fixed, so a bad value is never printed.
   WEB_PUSH_PRIVATE_KEY: z.preprocess(
     value => (value === '' ? undefined : value),
@@ -130,5 +138,6 @@ export const messagingShared = {
     z.object({ type: z.literal(PUSH_MESSAGE_JOB), payload: pushMessagePayloadSchema }),
     z.object({ type: z.literal(PUSH_TEST_JOB), payload: pushTestPayloadSchema }),
     z.object({ type: z.literal(ASK_ECHO_JOB), payload: askEchoPayloadSchema }),
+    z.object({ type: z.literal(DELETE_ACCOUNT_JOB), payload: deleteAccountPayloadSchema }),
   ],
 } as const satisfies SharedDomain

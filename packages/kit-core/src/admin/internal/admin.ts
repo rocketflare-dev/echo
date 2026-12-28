@@ -33,6 +33,7 @@ import { ConflictError, ForbiddenError, isUniqueViolation, NotFoundError } from 
 import { asCount, pageWindow } from '../../http/pagination'
 import { tieNewTenantToAddress } from '../../identity/address-joining'
 import { emailDomainAllowed, nameFromEmail } from '../../identity/admission'
+import { isBeingDeleted } from '../../identity/internal/being-deleted'
 import { markLetIn } from '../../identity/external-only'
 import {
   deleteUserSessions,
@@ -781,6 +782,15 @@ export async function setUserBlocked(
   }
 ) {
   const { updated, revoked } = await db.transaction(async tx => {
+    // App edit (Echo): the block of an account being deleted says so, and is all that finishes it.
+    const [now] = await tx
+      .select({ blockedSource: users.blockedSource })
+      .from(users)
+      .where(eq(users.id, input.userId))
+      .for('update')
+    if (now && isBeingDeleted(now)) {
+      throw new ConflictError('This person is deleting their account', 'account_deleting')
+    }
     const [row] = await tx
       .update(users)
       .set(

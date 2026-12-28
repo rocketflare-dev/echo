@@ -109,6 +109,7 @@ export async function lockAndTake(
   const [taken] = rows<{
     kind: MessagingChannelRow['kind']
     createdByUserId: string | null
+    dmKey: string | null
     seq: string
     rev: string
     isMember: boolean
@@ -118,7 +119,7 @@ export async function lockAndTake(
         update messaging_channels
         set last_rev = last_rev + 1, last_seq = last_seq + ${what === 'send' ? 1 : 0}::int
         where tenant_id = ${ctx.tenantId}::uuid and id = ${channelId}::uuid
-        returning kind, created_by_user_id, last_seq, last_rev
+        returning kind, created_by_user_id, dm_key, last_seq, last_rev
       ), m as (
         ${
           what === 'send'
@@ -129,14 +130,19 @@ export async function lockAndTake(
           and p.user_id = ${ctx.userId}::uuid
         ${what === 'send' ? sql`returning p.user_id` : sql`for no key update of p`}
       )
-      select c.kind, c.created_by_user_id as "createdByUserId", c.last_seq as seq,
+      select c.kind, c.created_by_user_id as "createdByUserId", c.dm_key as "dmKey", c.last_seq as seq,
         c.last_rev as rev, m.user_id is not null as "isMember"
       from c left join m on true`)
   )
   if (!taken || (!taken.isMember && taken.kind !== 'public')) ctx.notFound('Channel not found')
   if (!taken.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
   return {
-    channel: { id: channelId, kind: taken.kind, createdByUserId: taken.createdByUserId },
+    channel: {
+      id: channelId,
+      kind: taken.kind,
+      createdByUserId: taken.createdByUserId,
+      dmKey: taken.dmKey,
+    },
     seq: Number(taken.seq),
     rev: Number(taken.rev),
   }

@@ -23,8 +23,16 @@ import {
 import { MESSAGING_CHANNEL_SUBJECT, PUSH_MESSAGE_JOB } from '@rocketflare/shared/messaging/index'
 import { and, asc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import { assertEchoOn } from '../../../ask-echo/public'
-import { messagingChannelMembers, messagingMessages, messagingReactions } from '../../db/schema'
+import {
+  type MessagingChannelRow,
+  type MessagingMessageRow,
+  messagingChannelMembers,
+  messagingChannels,
+  messagingMessages,
+  messagingReactions,
+} from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
+import { refuseClosedDirectMessage } from '../blocking/rules'
 import { isInThread, touchQuestionsAbout } from '../echo/about'
 import { asksEcho, echoIsOn, mayAskEcho, postThinking } from '../echo/ask'
 import { clearedBetween } from '../echo/clear'
@@ -153,6 +161,9 @@ export async function sendMessage(
       channelId,
       rootId ? 'change' : 'send'
     )
+    await refuseClosedDirectMessage(tx, ctx, channel, async () => {
+      if (await savedMessage(tx, ctx, channelId, clientId)) throw new AlreadySent()
+    })
     const root = rootId ? await takeReply(tx, ctx, channelId, rootId, { rev, due: !own }) : null
     if (rootId && !root) {
       if (await savedMessage(tx, ctx, channelId, clientId)) throw new AlreadySent()
@@ -286,6 +297,7 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
     const { message } = await findMessage(tx, ctx, channelId, messageId)
     if (message.authorUserId !== ctx.userId) ctx.forbidden('Only its author can edit a message')
     if (!channel.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
+    await refuseClosedDirectMessage(tx, ctx, channel)
     if (message.deletedAt) ctx.conflict('This message was deleted', 'message_deleted')
 
     const { rev } = await takeNext(tx, ctx, channelId)
@@ -360,50 +372,90 @@ export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
       if (owner !== ctx.userId) ctx.forbidden('You cannot delete this message')
       if (!channel.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
     }
-    if (message.deletedAt) return null
-
-    const { rev } = await takeNext(tx, ctx, channelId)
-    await tx
-      .update(messagingMessages)
-      .set({
-        body: '',
-        rev,
-        deletedAt: new Date(),
-        echoSourceIds: null,
-        echoAboutId: null,
-        echoAsk: null,
-        echoServices: null,
-      })
-      .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
-    await touchQuestionsAbout(tx, ctx, channelId, message.id, rev)
-    if (message.rootId) {
-      // `lastReplySeq` stays: a place in a thread is never used twice.
-      await tx
-        .update(messagingMessages)
-        .set({ rev, replyCount: sql`${messagingMessages.replyCount} - 1` })
-        .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, message.rootId)))
-    }
-    await tx
-      .delete(messagingReactions)
-      .where(
-        and(
-          eq(messagingReactions.tenantId, ctx.tenantId),
-          eq(messagingReactions.messageId, message.id)
-        )
-      )
-    await markThreadDue(tx, ctx, channelId, message.rootId ?? message.id, rev)
-    const lost = await removeMentions(tx, ctx, channelId, message.id)
-    const keys = await removeFiles(tx, ctx, message.id)
-    return { channel, lost, keys, rootId: message.rootId }
+    return eraseMessage(tx, ctx, channel, message)
   })
 
-  if (deleted) {
-    queueThread(ctx, channelId, deleted.rootId ?? messageId)
-    await deleteBytes(ctx, deleted.keys)
-    ctx.defer(() => nudgeMessages(ctx, deleted.channel))
-    nudgeMentioned(ctx, deleted.lost)
-  }
+  if (deleted) await afterErase(ctx, deleted)
   return toMessage(ctx.db, ctx, await findMessage(ctx.db, ctx, channelId, messageId))
+}
+
+/** The deleting itself, under the channel's lock: whoever calls has decided they may. */
+async function eraseMessage(
+  tx: Db,
+  ctx: RequestCtx,
+  channel: Pick<MessagingChannelRow, 'id' | 'kind'>,
+  message: MessagingMessageRow
+) {
+  if (message.deletedAt) return null
+  const channelId = channel.id
+  const { rev } = await takeNext(tx, ctx, channelId)
+  await tx
+    .update(messagingMessages)
+    .set({
+      body: '',
+      rev,
+      deletedAt: new Date(),
+      echoSourceIds: null,
+      echoAboutId: null,
+      echoAsk: null,
+      echoServices: null,
+    })
+    .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, message.id)))
+  await touchQuestionsAbout(tx, ctx, channelId, message.id, rev)
+  if (message.rootId) {
+    // `lastReplySeq` stays: a place in a thread is never used twice.
+    await tx
+      .update(messagingMessages)
+      .set({ rev, replyCount: sql`${messagingMessages.replyCount} - 1` })
+      .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, message.rootId)))
+  }
+  await tx
+    .delete(messagingReactions)
+    .where(
+      and(
+        eq(messagingReactions.tenantId, ctx.tenantId),
+        eq(messagingReactions.messageId, message.id)
+      )
+    )
+  await markThreadDue(tx, ctx, channelId, message.rootId ?? message.id, rev)
+  const lost = await removeMentions(tx, ctx, channelId, message.id)
+  const keys = await removeFiles(tx, ctx, message.id)
+  return { channel, lost, keys, rootId: message.rootId, messageId: message.id }
+}
+
+export type Erased = NonNullable<Awaited<ReturnType<typeof eraseMessage>>>
+
+/** After the commit: the index, the stored files and the open tabs. */
+export async function afterErase(ctx: RequestCtx, erased: Erased): Promise<void> {
+  queueThread(ctx, erased.channel.id, erased.rootId ?? erased.messageId)
+  await deleteBytes(ctx, erased.keys)
+  ctx.defer(() => nudgeMessages(ctx, erased.channel))
+  nudgeMentioned(ctx, erased.lost)
+}
+
+/**
+ * With no membership check, in a private conversation too, for the two callers something else allows:
+ * `../reports/`, by the report, in the transaction that settles it and then `afterErase`; and
+ * `../delete-account/`, for what is the person's own. `null`: it is gone already.
+ */
+export async function eraseReportedMessage(
+  tx: Db,
+  ctx: RequestCtx,
+  channelId: string,
+  messageId: string
+): Promise<Erased | null> {
+  const [channel] = await tx
+    .select({ id: messagingChannels.id, kind: messagingChannels.kind })
+    .from(messagingChannels)
+    .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channelId)))
+    .for('no key update')
+  if (!channel) return null
+  const [found] = await selectMessages(
+    tx,
+    ctx.tenantId,
+    and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId))
+  )
+  return found ? eraseMessage(tx, ctx, channel, found.message) : null
 }
 
 /** A page of the channel's own messages: replies are read with their thread. */

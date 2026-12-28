@@ -1,9 +1,10 @@
 /** What is under the messages: the box, or why there is none. The same for a conversation and for a thread. */
 import type { About } from '@rocketflare/shared/ask-about/index'
-import type { Channel } from '@rocketflare/shared/channels/index'
+import type { Channel, Person } from '@rocketflare/shared/channels/index'
 import { OWNERS_READ } from '@rocketflare/shared/echo-oversight/index'
 import type { Named } from '@rocketflare/shared/mentions/draft'
 import type { Message } from '@rocketflare/shared/messages/index'
+import { BlockedBar } from '../blocking/BlockedBar'
 import type { SendingFile } from '../files/sending'
 import { Composer } from './Composer'
 import { EditBox } from './EditBox'
@@ -17,6 +18,7 @@ export function Writing({
   rootId,
   messages,
   editing,
+  blocked,
   onSend,
   onSave,
   onEdited,
@@ -26,6 +28,8 @@ export function Writing({
   messages: readonly Message[]
   /** The message being changed. */
   editing: Message | null
+  /** Whom the reader has blocked, in the direct message of just those two. */
+  blocked: Person | undefined
   onSend: (
     body: string,
     mentions: Named[],
@@ -36,6 +40,7 @@ export function Writing({
   onEdited: () => void
 }) {
   if (!channel.isMember) return <JoinBar channel={channel} />
+  if (blocked) return <BlockedBar person={blocked} />
   return (
     <>
       <OutsiderNotice channel={channel} rootId={rootId} />

@@ -12,6 +12,7 @@ import {
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { messagingMessages, messagingReactions } from '../../db/schema'
 import { readableChannel } from '../access'
+import { refuseClosedDirectMessage } from '../blocking/rules'
 import { toMessage } from '../extras'
 import { nudgeMessages } from '../nudges'
 import { findMessage, inChannel, lockChannel, takeNext } from '../store'
@@ -29,6 +30,7 @@ export async function setReaction(ctx: RequestCtx, { emoji, on }: SetReaction): 
   const result = await transaction(ctx.db, async tx => {
     const channel = await lockChannel(tx, ctx, channelId)
     if (!channel.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
+    await refuseClosedDirectMessage(tx, ctx, channel)
     const found = await findMessage(tx, ctx, channelId, messageId)
     if (found.message.deletedAt) ctx.conflict('This message was deleted', 'message_deleted')
 

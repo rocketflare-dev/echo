@@ -20,6 +20,7 @@ import {
 import { MESSAGING_CHANNEL_SUBJECT, MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import { messagingFiles } from '../../db/schema'
 import { joinedChannel } from '../access'
+import { refuseClosedDirectMessage } from '../blocking/rules'
 import { messageFileOwner } from './access'
 import { isWhatItSays } from './sniff'
 import { makeThumbnail } from './thumbnail'
@@ -44,7 +45,8 @@ export const messageFileTarget: PluginUploadTarget<MessageFileFields> = {
   owner: messageFileOwner,
 
   async prepare(ctx, { uploadId, fields }) {
-    await joinedChannel(ctx, fields.channelId)
+    const { channel } = await joinedChannel(ctx, fields.channelId)
+    await refuseClosedDirectMessage(ctx.db, ctx, channel)
     // Ids only: the key travels in the deletion job, and a file's name is content.
     const key = `tenants/${ctx.tenantId}/${MESSAGING_ID}/${uploadId}`
     return { key, state: { ...fields } }
@@ -52,8 +54,9 @@ export const messageFileTarget: PluginUploadTarget<MessageFileFields> = {
 
   async confirm(ctx, upload) {
     const { channelId, name, width, height } = messageFileFieldsSchema.parse(upload.state)
-    // Asked again: they may have left while the bytes were on their way.
-    await joinedChannel(ctx, channelId)
+    // Asked again: they may have left, or been blocked, while the bytes were on their way.
+    const { channel } = await joinedChannel(ctx, channelId)
+    await refuseClosedDirectMessage(ctx.db, ctx, channel)
     const contentType = await servedType(upload)
     const size = isInlineImage(contentType)
       ? { width: width ?? null, height: height ?? null }

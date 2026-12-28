@@ -26,6 +26,7 @@ export default function AdminLayout() {
       label: tenancyMode === 'single' ? words.Organisation : words.Organisations,
     },
     { to: '/admin/users', label: 'Users' },
+    { to: '/admin/reports', label: 'Reports' },
     { to: '/admin/feature-flags', label: 'Feature flags' },
     ...(canAccess(ADMIN_INTEGRATIONS_GUARD)
       ? [{ to: '/admin/integrations', label: 'Integrations' }]

@@ -9,6 +9,7 @@ import type { Message } from '@rocketflare/shared/messages/index'
 import { and, eq } from 'drizzle-orm'
 import { messagingMessages } from '../../db/schema'
 import { readableChannel } from '../access'
+import { refuseClosedDirectMessage } from '../blocking/rules'
 import { toMessage } from '../extras'
 import { nudgeMessages } from '../nudges'
 import { findMessage, inChannel, lockChannel, takeNext } from '../store'
@@ -20,6 +21,8 @@ export async function showAnswer(ctx: RequestCtx): Promise<Message> {
   const m = messagingMessages
   const channel = await transaction(ctx.db, async tx => {
     const locked = await lockChannel(tx, ctx, channelId)
+    // Showing it to the other person of a direct message is writing to them.
+    await refuseClosedDirectMessage(tx, ctx, locked)
     const { message } = await findMessage(tx, ctx, channelId, messageId)
     // To anyone else, owners included, there is nothing here to show.
     if (message.privateToUserId !== ctx.userId || message.deletedAt)

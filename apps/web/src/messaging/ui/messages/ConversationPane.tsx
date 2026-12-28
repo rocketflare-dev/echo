@@ -20,6 +20,8 @@ import { deleteWarning, rightsOver } from '@rocketflare/shared/messages/rights'
 import { aboutOf, saysArrived } from '@rocketflare/shared/messages/words'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ClosedBox } from '../blocking/ClosedBox'
+import { useBlockedIds } from '../blocking/useBlocks'
 import { EchoStart } from '../echo/EchoStart'
 import type { MessageBox } from '../editor/MessageInput'
 import { addFiles } from '../files/attachments'
@@ -28,6 +30,7 @@ import { OutsiderNotice } from '../mentions/OutsiderNotice'
 import { EmojiPicker } from '../reactions/EmojiPicker'
 import { ReactionPeople } from '../reactions/ReactionPeople'
 import { useSetReaction } from '../reactions/useReactions'
+import { ReportModal } from '../reports/ReportModal'
 import { useLinkedMessage } from '../search/useLinkedMessage'
 import { isTouch } from '../touch'
 import { TypingLine } from '../typing/TypingLine'
@@ -114,6 +117,11 @@ export function ConversationPane({
   const { edit, remove } = useMessageActions(channel.id, atBottom)
   const react = useSetReaction(channel.id, user?.name ?? 'You')
   const online = useOnline()
+  const blocked = useBlockedIds()
+  // The one other person of a direct message.
+  const only = channel.kind === 'dm' && channel.people.length === 1 ? channel.people[0] : undefined
+  const iBlocked = only && blocked.ids.has(only.id) ? only : undefined
+  const shut = Boolean(iBlocked) || Boolean(only && unsent.some(one => one.closed))
 
   const messages = useMemo(() => messagesOf(pages.data), [pages.data])
 
@@ -133,7 +141,8 @@ export function ConversationPane({
   const markSeen = useMarkRead(channel, rootId)
   // Opening a channel clears its unread mark, however long the backlog; the "New" line keeps the
   // reader's place. What arrives after that is read once it has been on screen.
-  const isLoaded = pages.data !== undefined
+  // Until the blocks are known, no message is drawn.
+  const isLoaded = pages.data !== undefined && !blocked.loading
   const lastSeq = rootId ? (root?.thread?.lastSeq ?? 0) : channel.lastSeq
   const [lastOnOpen, setLastOnOpen] = useState(rootId ? null : channel.lastSeq)
   if (lastOnOpen === null && isLoaded) setLastOnOpen(lastSeq)
@@ -144,14 +153,21 @@ export function ConversationPane({
   const rows = useMemo(() => [messages, pending.length], [messages, pending.length])
   const scroll = useScrollPlace({
     atBottom,
-    loaded: pages.data !== undefined,
+    loaded: isLoaded,
     newestLoaded,
     content: rows,
     onSeen: markSeen,
   })
   const { measure, toBottom, toTarget } = scroll
 
-  const linked = useLinkedMessage({ target, messages, loaded: isLoaded, loadAt, toTarget })
+  const linked = useLinkedMessage({
+    target,
+    messages,
+    loaded: isLoaded,
+    loadAt,
+    toTarget,
+    blocked: blocked.ids,
+  })
 
   useEffect(() => {
     const seen = () => {
@@ -231,6 +247,7 @@ export function ConversationPane({
   const [deleting, setDeleting] = useState<Message | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
   const [who, setWho] = useState<string | null>(null)
+  const [reporting, setReporting] = useState<Message | null>(null)
   // A thread is opened to be answered, or on a touch screen to be read first.
   useEffect(() => {
     if (rootId && isLoaded && !isTouch()) box.current?.focus()
@@ -274,8 +291,10 @@ export function ConversationPane({
       ? undefined
       : messages.find(m => m.seq > readOnOpen && m.author?.id !== me)?.id
 
-  const others = arrived.messages.filter(m => m.author?.id !== me)
-  const announcement = saysArrived(others)
+  const others = arrived.messages.filter(
+    m => m.author?.id !== me && !blocked.ids.has(m.author?.id ?? '')
+  )
+  const announcement = blocked.loading ? '' : saysArrived(others)
 
   // The same object until one of these moves: a new message changes the channel's numbers, and must not
   // draw every row again.
@@ -295,6 +314,7 @@ export function ConversationPane({
         channel={rowChannel}
         message={message}
         grouped={grouped}
+        blocked={blocked.ids.has(message.author?.id ?? '')}
         isRoot={isRoot}
         target={!isRoot && message.seq === linked.mark}
         canEdit={may.edit}
@@ -308,6 +328,13 @@ export function ConversationPane({
         onAsk={
           mayAsk && !message.deletedAt && message.echo?.state !== 'thinking' ? onAsk : undefined
         }
+        onReport={
+          message.deletedAt ||
+          message.echo?.state === 'thinking' ||
+          (!message.echo && message.author?.id === me)
+            ? undefined
+            : setReporting
+        }
         onWho={setWho}
       />
     )
@@ -315,7 +342,7 @@ export function ConversationPane({
   // A deleted message with no replies takes none.
   const closed = root?.deletedAt != null && !root.thread?.replyCount
 
-  const drop = useFileDrop(channel.isMember && !closed && !channel.withEcho, files =>
+  const drop = useFileDrop(channel.isMember && !closed && !shut && !channel.withEcho, files =>
     addFiles({ client, channelId: channel.id, rootId }, files)
   )
 
@@ -343,7 +370,7 @@ export function ConversationPane({
               void loadNewer()
           }}
         >
-          {pages.isPending ? (
+          {pages.isPending || (pages.data && blocked.loading) ? (
             <SkeletonRows rows={5} className="p-3" />
           ) : !pages.data ? (
             <div role="alert" className="p-3 text-sm">
@@ -470,7 +497,8 @@ export function ConversationPane({
           onSave={onSave}
         />
       )}
-      {channel.isMember && !closed && !editing && (
+      {channel.isMember && !closed && !editing && shut && <ClosedBox blocked={iBlocked} />}
+      {channel.isMember && !closed && !editing && !shut && (
         <Composer
           channel={channel}
           rootId={rootId}
@@ -499,6 +527,18 @@ export function ConversationPane({
       )}
       {who && (
         <ReactionPeople channelId={channel.id} messageId={who} onClose={() => setWho(null)} />
+      )}
+      {reporting && (
+        <ReportModal
+          subject={{
+            kind: 'message',
+            channelId: channel.id,
+            messageId: reporting.id,
+            echo: reporting.echo !== null,
+            name: reporting.author?.name ?? null,
+          }}
+          onClose={() => setReporting(null)}
+        />
       )}
       <ConfirmModal
         isOpen={deleting !== null}

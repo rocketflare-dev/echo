@@ -26,7 +26,6 @@ import { ChannelList } from '@/messaging/ui/channels/ChannelList'
 import NotificationSettingsPage from '@/messaging/ui/notifications/NotificationSettingsPage'
 import { NotificationsInvite } from '@/messaging/ui/notifications/NotificationsInvite'
 import { NotificationsKeeper } from '@/messaging/ui/notifications/NotificationsKeeper'
-import { NotificationsLink } from '@/messaging/ui/notifications/NotificationsLink'
 import OpenPage from '@/messaging/ui/notifications/OpenPage'
 import { BASE, CHANNEL, channel, show, uuid } from './harness'
 
@@ -303,9 +302,11 @@ describe('turning it on in this browser', () => {
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes(API))).toBe(false)
   })
 
-  it('R1 is mounted on every page and linked from the account page', () => {
+  it('R1 is mounted on every page and has a section on the account page', () => {
     expect(messagingUi.extensions?.['app.root']).toContain(NotificationsKeeper)
-    expect(messagingUi.extensions?.['account.sections']).toContain(NotificationsLink)
+    expect(messagingUi.extensions?.['account.sections']).toContainEqual(
+      expect.objectContaining({ id: 'notifications' })
+    )
   })
 
   it('R1 says when the browser blocks them, or the server cannot send', async () => {

@@ -63,8 +63,11 @@ import {
   updateFeatureFlagRequestSchema,
 } from '@rocketflare/shared/features'
 import type { z } from 'zod'
+import { adminReportsRouter } from './admin-reports'
 
 export const adminRouter = createRouter()
+
+adminRouter.route('/', adminReportsRouter)
 
 // ---- Access requests ------------------------------------------------------------------------
 

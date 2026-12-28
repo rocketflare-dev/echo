@@ -2,7 +2,7 @@
 import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { Mention, MentionListQuery } from '@rocketflare/shared/mentions/index'
-import { and, count, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, count, desc, eq, isNull, not, sql } from 'drizzle-orm'
 import {
   messagingChannelMembers,
   messagingChannels,
@@ -10,6 +10,7 @@ import {
   messagingMessages,
 } from '../../db/schema'
 import { requireWorkspaceMember } from '../access'
+import { hasBlocked, mentionNotBlocked } from '../blocking/rules'
 import { toMessages } from '../extras'
 import { placesOf } from '../places'
 
@@ -28,7 +29,14 @@ export async function countUnreadMentions(ctx: RequestCtx): Promise<number> {
     .select({ unread: count() })
     .from(n)
     .innerJoin(messagingChannelMembers, present)
-    .where(and(eq(n.tenantId, ctx.tenantId), eq(n.userId, ctx.userId), isNull(n.readAt)))
+    .where(
+      and(
+        eq(n.tenantId, ctx.tenantId),
+        eq(n.userId, ctx.userId),
+        isNull(n.readAt),
+        mentionNotBlocked(ctx.db, ctx.tenantId)
+      )
+    )
   return found?.unread ?? 0
 }
 
@@ -61,7 +69,8 @@ export async function listMentions(
         and(eq(messagingChannels.tenantId, n.tenantId), eq(messagingChannels.id, n.channelId))
       )
       .leftJoin(users, eq(users.id, m.authorUserId))
-      .where(mine)
+      // The message is in hand here: its author is asked about without reading it again.
+      .where(and(mine, not(hasBlocked(ctx.db, ctx.tenantId, n.userId, m.authorUserId))))
       .orderBy(desc(n.createdAt), desc(n.messageId))
       .limit(limit)
       .offset(offset),
@@ -72,7 +81,7 @@ export async function listMentions(
       })
       .from(n)
       .innerJoin(messagingChannelMembers, present)
-      .where(mine),
+      .where(and(mine, mentionNotBlocked(ctx.db, ctx.tenantId))),
   ])
   const [messages, places] = await Promise.all([
     toMessages(ctx.db, ctx, found),

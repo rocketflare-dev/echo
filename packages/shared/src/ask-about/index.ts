@@ -23,6 +23,8 @@ export const aboutSchema = z.object({
   seq: z.number().int(),
   /** Who wrote it: a name, `Echo`, or what stands for someone who left. */
   author: z.string(),
+  /** Their id; `null` for Echo and for someone who left. An older server leaves it out. */
+  authorId: z.uuid().nullable().optional(),
   /** Its first words, with names in place of mentions. Empty once deleted, or for files alone. */
   text: z.string(),
   deleted: z.boolean(),
