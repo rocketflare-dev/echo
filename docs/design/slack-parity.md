@@ -32,6 +32,7 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 | Echo from other AI apps, over MCP: create and read channels, post, ask Echo | Stage 11, built 2026-12-28 |
 | Links with words of their own | Stage 12, built 2026-12-28. `docs/app/formatting.md` |
 | A status, and who is online | Stage 12, built 2026-12-28. `docs/app/presence.md`. The Android app is still to say and show it |
+| Home, a list of decisions, and an answer that was given before | Stage 13, built 2026-12-28. `docs/app/noticing.md`. Beyond Slack |
 | Custom emoji | Stage 12 |
 | Previews of links | Stage 12. The server would fetch the page, so it needs care |
 | Undo in the Android app's box that keeps the formatting | waits for the editor it uses |

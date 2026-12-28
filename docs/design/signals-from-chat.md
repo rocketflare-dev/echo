@@ -41,6 +41,10 @@ and 140 more threads that look like the right ones but are about something else.
 - **Cost**: $0.0003 (easy) to $0.00045 (hard) a message, where most messages were questions. In real chat few are, and the rest stop at the first
   small check. A call takes about 0.15 s
 
+**As built**, with Echo's own search, on the same hard set: the right thread was in the first 12 for 35 of 71, and at 0.7 it showed 21 of 71 right and 3 of 142
+wrongly. So it says less than it could, and is as seldom wrong. Matching words as well as meaning did not help here: any shared word counts, and only 20
+passages are compared. Searching by meaning alone is the next thing to try, and needs a kit edit.
+
 ## 2 and 3. Decisions, promises, open questions
 
 One Clef call for each quiet stretch the facts reader already takes, with three yes-or-no questions for each line. 14 invented stretches, 61 lines, yes at 0.7:
@@ -79,7 +83,6 @@ what is already stored. Only promises and open questions come from the reading a
 
 - How it does on real chat. Everything here is invented, and the limits were chosen after seeing both halves of each set
 - How many real messages pass the first check, which decides the cost
-- Whether Echo's own search finds more than 47 of 71
 
 ## Run it again
 

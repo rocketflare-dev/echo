@@ -3,6 +3,7 @@ import {
   BellIcon,
   BookOpenIcon,
   FlagIcon,
+  LightBulbIcon,
   ShieldCheckIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline'
@@ -10,6 +11,7 @@ import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
 import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
+import { MESSAGING_HOME_ENTITY } from '@rocketflare/shared/home/index'
 import { unreadMentionsResponseSchema } from '@rocketflare/shared/mentions/index'
 import {
   MESSAGING_CHANNEL_SUBJECT,
@@ -21,6 +23,10 @@ import {
   MESSAGING_CHAT_FACTS_ENTITY,
 } from '@rocketflare/shared/pause-reading/index'
 import { MESSAGING_REPORTS_ENTITY } from '@rocketflare/shared/reports/index'
+import {
+  MESSAGING_NOTICING_ENTITY,
+  NOTICING_SUBJECT,
+} from '@rocketflare/shared/signals-reading/index'
 import { createElement, lazy, Suspense } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { DeleteAccountSection } from './account/DeleteAccountSection'
@@ -28,7 +34,9 @@ import { BlockedPeople } from './blocking/BlockedPeople'
 import { takeChannelHint } from './channels/live'
 import { AlwaysAllowed } from './echo/AlwaysAllowed'
 import { takeSteps } from './echo/steps'
+import { noteForHome } from './home/live'
 import { takeMessage } from './messages/live'
+import { OwnNoticing } from './noticing/OwnNoticing'
 import { DesktopBadge } from './notifications/DesktopBadge'
 import { noteForDesktop } from './notifications/desktop'
 import { NotificationsKeeper } from './notifications/NotificationsKeeper'
@@ -38,7 +46,15 @@ import { AgreementSetting } from './policies/AgreementSetting'
 import { PoliciesSection, SignInPolicyLinks } from './policies/PolicyLinks'
 import { PresenceKeeper } from './presence/PresenceKeeper'
 import { takePresence } from './presence/usePresence'
-import { chatFactsKeys, guestKeys, mentionKeys, messagingQueryKeys, reportKeys } from './query-keys'
+import {
+  chatFactsKeys,
+  guestKeys,
+  homeKeys,
+  mentionKeys,
+  messagingQueryKeys,
+  noticingKeys,
+  reportKeys,
+} from './query-keys'
 import { AdminReportsSection } from './reports/AdminReports'
 import { PasswordInstead } from './reviewer/PasswordInstead'
 import { messagingCommands } from './search/commands'
@@ -56,6 +72,8 @@ const ChatFactsSection = lazy(() => import('./facts/ChatFactsSection'))
 
 const NotificationSettings = lazy(() => import('./notifications/NotificationSettings'))
 
+const WorkspaceNoticing = lazy(() => import('./noticing/WorkspaceNoticing'))
+
 const ReportsSection = lazy(() => import('./reports/ReportsSection'))
 
 const MENTIONS_BADGE = 'messaging:mentions'
@@ -70,7 +88,7 @@ export const messagingUi = defineDomainUi({
       tier: 'public',
       load: () => import('./account/AccountDeletedPage'),
     },
-    // `/` sends a person on to their last conversation, or to the welcome page at `/home`.
+    // `/` sends a person on: to Home at `/home`, or to their last conversation.
     { path: '/', load: () => import('./home/Landing'), guard: MESSAGING_GUARD },
     { path: '/home', load: () => import('./home/WelcomePage'), guard: MESSAGING_GUARD },
     // The panel's "Ask Echo" (`ask-echo/ui`): the caller's own conversation with it.
@@ -186,12 +204,25 @@ export const messagingUi = defineDomainUi({
           },
         ]
       : []),
+    ...(can('manage', NOTICING_SUBJECT)
+      ? [
+          {
+            id: 'noticing',
+            label: 'Decisions and answers',
+            icon: createElement(LightBulbIcon, { className: 'w-4 h-4' }),
+            group: 'AI',
+            content: createElement(Suspense, { fallback: null }, createElement(WorkspaceNoticing)),
+          },
+        ]
+      : []),
   ],
   queryKeys: {
     ...messagingQueryKeys,
     [MESSAGING_REPORTS_ENTITY]: reportKeys,
     [MESSAGING_CHAT_FACTS_ENTITY]: chatFactsKeys,
     [MESSAGING_GUESTS_ENTITY]: guestKeys,
+    [MESSAGING_HOME_ENTITY]: homeKeys,
+    [MESSAGING_NOTICING_ENTITY]: noticingKeys,
   },
   extensions: {
     // Mounted by `App.tsx` on every page, signed in or not.
@@ -199,6 +230,7 @@ export const messagingUi = defineDomainUi({
     // Asked first about every live update (`WebSocketProvider`).
     'realtime.handlers': [
       noteForDesktop,
+      noteForHome,
       takeMessage,
       takeChannelHint,
       takeTyping,
@@ -232,7 +264,7 @@ export const messagingUi = defineDomainUi({
         label: 'Privacy',
         icon: ShieldCheckIcon,
         group: 'Your data',
-        panels: [BlockedPeople, AlwaysAllowed, PoliciesSection],
+        panels: [OwnNoticing, BlockedPeople, AlwaysAllowed, PoliciesSection],
       },
       {
         id: 'delete',

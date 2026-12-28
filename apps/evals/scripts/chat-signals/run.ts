@@ -1,7 +1,7 @@
 /**
  * The trial in docs/design/signals-from-chat.md, on invented chats (`samples.ts`) with the live models:
  *
- *   cd apps/web && pnpm exec tsx ../evals/scripts/chat-signals/run.ts answers|funnel|lines|replaces [--hard] [--top 12] [--model clef-flash] [--verbose]
+ *   cd apps/web && pnpm exec tsx ../evals/scripts/chat-signals/run.ts answers|funnel|lines|settled|replaces [--hard] [--top 12] [--model clef-flash] [--verbose]
  *
  * answers: a question said before, and the line that answered it. lines: decisions, promises and open questions from one
  * reading of a stretch. replaces: which earlier decision a new one replaces. No text is written by a model in any of them.
@@ -21,6 +21,7 @@ import {
   NEW,
   PAST,
   type Past,
+  SETTLED,
   STRETCHES,
 } from './samples'
 
@@ -416,6 +417,33 @@ async function lines() {
   if (VERBOSE) console.log(notes.sort().join('\n'))
 }
 
+/** `done` and `answered`, in the words of the app's `noticing/questions.ts`. */
+async function settled() {
+  const words = {
+    done: 'The person speaking said in this line that they would do a task. Does a later line in this chat say that it is done?',
+    answered: KINDS.open,
+  }
+  let right = 0
+  await Promise.all(
+    SETTLED.map(async one => {
+      const got = await ask(
+        {
+          channel: '#team',
+          chat: one.lines.map((said, i) => ({ line: i + 1, at: `2026-12-28 1${i}:05`, said })),
+        },
+        { it: { type: 'noul', instructions: `Line 1. ${words[one.kind]}` } }
+      )
+      const p = got?.it?.noul ?? 0
+      const yes = one.kind === 'done' ? p >= 0.7 : p < 0.5
+      if (yes === one.want) right++
+      console.log(
+        `  ${yes === one.want ? 'ok   ' : one.want ? 'miss ' : 'WRONG'} ${one.kind} ${p.toFixed(2)} ${one.lines.join(' / ')}`
+      )
+    })
+  )
+  console.log(`\nSettled or not: ${pct(right, SETTLED.length)}`)
+}
+
 async function replaces() {
   const kept = await embed(KEPT.map(k => k.text))
   const fresh = await embed(NEW.map(n => [...n.before, n.text].join('\n')))
@@ -460,7 +488,7 @@ async function replaces() {
 
 const began = Date.now()
 try {
-  await ({ answers, funnel, lines, replaces } as Record<string, () => Promise<void>>)[
+  await ({ answers, funnel, lines, settled, replaces } as Record<string, () => Promise<void>>)[
     what ?? ''
   ]?.()
 } finally {

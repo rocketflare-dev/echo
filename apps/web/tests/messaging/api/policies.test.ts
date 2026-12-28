@@ -165,7 +165,7 @@ describe('a person’s agreement', () => {
     // The workspace's own choices come before the deployment's.
     await aiConfig(tenantId, 'chat', 'openai')
     await aiConfig(tenantId, 'embeddings', 'openai')
-    expect((await read(ben, anthropic)).aiCompany).toBe('OpenAI')
+    expect((await read(ben, anthropic)).aiCompany).toBe('OpenAI and Cloudflare')
     expect((await read(ann, anthropic)).needed).toBe(true)
   })
 

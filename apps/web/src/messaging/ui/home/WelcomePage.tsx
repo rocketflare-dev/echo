@@ -1,17 +1,25 @@
 /**
- * `/home`: the welcome page, for someone new to the workspace. Its name, what to do next, the public
- * channels to join, and the ways to start a channel or a direct message. `/` sends people here only
- * when they are in no conversation (`./Landing`).
+ * `/home`. Someone in no conversation, new to the workspace, gets the welcome: its name, what to do
+ * next, the public channels to join, and the ways to start a channel or a direct message. Everyone
+ * else gets their Home (`./HomePage`), and a guest their first conversation.
  */
 import { PencilSquareIcon, PlusIcon } from '@heroicons/react/24/outline'
-import { useAuth } from '@rocketflare/kit-sdk/ui-kit'
+import { SkeletonRows, useAuth } from '@rocketflare/kit-sdk/ui-kit'
 import { Link } from 'react-router'
+import { useChannelList } from '../channels/hooks/useChannels'
 import { GuestHome } from '../guests/GuestHome'
 import { useIsGuest } from '../guests/useIsGuest'
+import { HomePage } from './HomePage'
 import { PublicChannels } from './PublicChannels'
 
 export default function WelcomePage() {
-  return useIsGuest() ? <GuestHome /> : <Welcome />
+  return useIsGuest() ? <GuestHome /> : <Member />
+}
+
+function Member() {
+  const list = useChannelList()
+  if (list.isPending) return <SkeletonRows />
+  return list.data?.items.length === 0 ? <Welcome /> : <HomePage />
 }
 
 function Welcome() {

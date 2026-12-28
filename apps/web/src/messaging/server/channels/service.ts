@@ -4,7 +4,7 @@
  * sent are lower-cased before they are compared or joined into a `dm_key`: the database reads
  * either case as the same person, so the code here must too.
  */
-import { containsPattern } from '@rocketflare/kit-sdk/db'
+import { containsPattern, transaction } from '@rocketflare/kit-sdk/db'
 import { type PersonCtx, pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { channelPictureUrl } from '@rocketflare/shared/channel-settings/index'
@@ -55,6 +55,8 @@ import {
   refuseGuest,
 } from '../guests/rules'
 import { mentionableChannels } from '../mentions/permission'
+import { forgetNoticedFor } from '../noticing/note'
+import { nudgeHome } from '../noticing/nudge'
 import { nudgeGuests, nudgeMembership, nudgeMentioned } from '../nudges'
 import { otherPeople } from '../places'
 import type { Db } from '../store'
@@ -647,6 +649,16 @@ export async function addMembers(ctx: RequestCtx, channelId: string, input: AddC
   return membersOf(ctx, channel)
 }
 
+/** Out of the channel, and with them what Echo found there for their Home. */
+async function takeOut(ctx: RequestCtx, channelId: string, userId: string): Promise<boolean> {
+  const { gone, forgot } = await transaction(ctx.db, async tx => {
+    const gone = await removeFromChannel(tx, ctx.tenantId, channelId, userId)
+    return { gone, forgot: await forgetNoticedFor(tx, ctx.tenantId, channelId, userId) }
+  })
+  if (forgot) nudgeHome(ctx, [userId])
+  return gone
+}
+
 export async function removeMember(
   ctx: RequestCtx,
   channelId: string,
@@ -661,8 +673,7 @@ export async function removeMember(
   const target = userId.toLowerCase()
   if (target === ctx.userId) ctx.badRequest('Leave the channel instead', 'leave_instead')
   const waiting = await waitingFor(ctx, channel.id, [target])
-  if (!(await removeFromChannel(ctx.db, ctx.tenantId, channel.id, target)))
-    ctx.notFound('Not in this channel')
+  if (!(await takeOut(ctx, channel.id, target))) ctx.notFound('Not in this channel')
   await nudgeMembership(ctx, channel, [target])
   nudgeMentioned(ctx, waiting)
 }
@@ -683,7 +694,7 @@ export async function leaveChannel(ctx: RequestCtx, channelId: string): Promise<
   const { channel } = await joinedChannel(ctx, channelId)
   refuseDirectMessage(ctx, channel)
   const waiting = await waitingFor(ctx, channel.id, [ctx.userId])
-  await removeFromChannel(ctx.db, ctx.tenantId, channel.id, ctx.userId)
+  await takeOut(ctx, channel.id, ctx.userId)
   await nudgeMembership(ctx, channel, [ctx.userId])
   nudgeMentioned(ctx, waiting)
 }

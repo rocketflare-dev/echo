@@ -676,3 +676,95 @@ export const NEW: { text: string; before: string[]; want: string | null }[] = [
     want: null,
   },
 ]
+
+/** An earlier find (the first line) and what was said later: is it settled? `kind` as in `../../../web/src/messaging/server/noticing/questions.ts`. */
+export const SETTLED: { kind: 'done' | 'answered'; lines: string[]; want: boolean }[] = [
+  {
+    kind: 'done',
+    lines: ['Tom: I will move the campaign', 'Mia: thanks', 'Tom: campaign is moved'],
+    want: true,
+  },
+  {
+    kind: 'done',
+    lines: [
+      'Leo: I will look at the export after lunch',
+      'Mia: any news?',
+      'Leo: found it, a full disk, all fixed',
+    ],
+    want: true,
+  },
+  {
+    kind: 'done',
+    lines: ['Lena: Ich schicke ihnen morgen das Angebot', 'Jonas: super', 'Lena: Angebot ist raus'],
+    want: true,
+  },
+  {
+    kind: 'done',
+    lines: ['Nora: I will call her tonight', 'Priya: how did it go?', 'Nora: she said yes!'],
+    want: true,
+  },
+  {
+    kind: 'done',
+    lines: ['Ines: I will write to them today', 'Leo: thanks', 'Sam: lunch?'],
+    want: false,
+  },
+  {
+    kind: 'done',
+    lines: ['Kai: I will update the docs', 'Leo: did you get to it?', 'Kai: not yet, tomorrow'],
+    want: false,
+  },
+  {
+    kind: 'done',
+    lines: ['Mia: I will tell Marlow', 'Leo: I told Calder already', 'Mia: ok'],
+    want: false,
+  },
+  {
+    kind: 'done',
+    lines: [
+      'Tom: I will send the contract',
+      'Priya: the invoice went out this morning',
+      'Tom: great',
+    ],
+    want: false,
+  },
+  {
+    kind: 'answered',
+    lines: [
+      'Mia: do we tell customers ourselves or does support?',
+      'Sam: hm',
+      'Priya: support does',
+    ],
+    want: true,
+  },
+  { kind: 'answered', lines: ['Tom: who has the Halden contract?', 'Ines: me'], want: true },
+  {
+    kind: 'answered',
+    lines: ['Jonas: Wann kommt der neue Preis?', 'Lena: ab Februar'],
+    want: true,
+  },
+  {
+    kind: 'answered',
+    lines: ['Ruth: can Starter customers export?', 'Leo: only the last 30 days'],
+    want: true,
+  },
+  {
+    kind: 'answered',
+    lines: ['Tom: did Halden renew?', 'Sam: lunch anyone?', 'Mia: me'],
+    want: false,
+  },
+  {
+    kind: 'answered',
+    lines: ['Ruth: who can take Fridays?', 'Leo: good question', 'Mia: not me, sorry'],
+    want: false,
+  },
+  {
+    kind: 'answered',
+    lines: ['Kai: which queue do we use?', 'Leo: let me ask around', 'Kai: thanks'],
+    want: false,
+  },
+  {
+    kind: 'answered',
+    lines: ['Tom: is the price page live?', 'Ella: the icons are done'],
+    want: false,
+  },
+]

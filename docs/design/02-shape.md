@@ -46,6 +46,8 @@ What it needs:
 - The same rule for @echo's runs (`canSeeRun` and `visibleRunsSql` in `packages/kit-agents/src/runs/internal/visibility.ts`):
   a run holds the passages it read, and admins can open every run by default.
 - Nobody can change who sees an indexed thread on the Documents page, or a member could publish a private one.
+- **Home reads private conversations** (owner, 2026-12-28), each for its own members, and only the member sees what was found: no admin does, and it is
+  in no index. On until the person turns it off ([signals-from-chat.md](signals-from-chat.md))
 - No facts are kept from a private conversation, whatever the knowledge facts flag says. Public channels give them
   ([facts-from-chat.md](facts-from-chat.md)). And `OBSERVABILITY_CAPTURE_CONTENT` stays off: both would show private content to admins.
 - A test that asks as every role, platform admin included, through search, the Documents page, Ask Echo, MCP and

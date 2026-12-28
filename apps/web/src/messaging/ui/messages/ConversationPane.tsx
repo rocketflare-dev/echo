@@ -10,6 +10,7 @@ import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import type { About } from '@rocketflare/shared/ask-about/index'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import type { Decision } from '@rocketflare/shared/decisions/index'
 import { OWNERS_READ } from '@rocketflare/shared/echo-oversight/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
@@ -22,6 +23,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ClosedBox } from '../blocking/ClosedBox'
 import { useBlockedIds } from '../blocking/useBlocks'
+import { RecordDialog } from '../decisions/DecisionDialog'
+import { useRemoveDecision, useSuggestions } from '../decisions/useDecisions'
+import { useEarlierAnswers } from '../earlier-answers/useEarlierAnswers'
 import { EchoStart } from '../echo/EchoStart'
 import type { MessageBox } from '../editor/MessageInput'
 import { FactsNotice } from '../facts/FactsNotice'
@@ -63,6 +67,8 @@ export interface ConversationPaneProps {
   onGone?: () => void
   /** Told whether anything has been said here. */
   onContent?: (some: boolean) => void
+  /** Opens the channel's list of decisions. */
+  onShowDecisions?: () => void
 }
 
 const asksEcho = (body: string) => splitMentions(body).some(part => part.kind === 'echo')
@@ -90,6 +96,7 @@ export function ConversationPane({
   onReply,
   onContent,
   onGone,
+  onShowDecisions,
 }: ConversationPaneProps) {
   const rootId = openRoot ?? null
   const { user, tenant } = useAuth()
@@ -127,6 +134,18 @@ export function ConversationPane({
 
   const messages = useMemo(() => messagesOf(pages.data), [pages.data])
 
+  // A guest reads a channel's decisions, and records none. A direct message has none.
+  const guest = useIsGuest()
+  const mayDecide = !guest && channel.isMember && channel.kind !== 'dm' && !channel.withEcho
+  const isPublic = channel.kind === 'public' && !channel.withEcho
+  // Echo notices decisions, and earlier answers, in public channels only.
+  const suggestions = useSuggestions(channel.id, mayDecide && isPublic)
+  // A question in a thread is never looked up, so the thread asks for none.
+  const earlier = useEarlierAnswers(channel.id, !rootId && !guest && channel.isMember && isPublic)
+  const { mutate: dismiss } = useRemoveDecision(channel.id)
+  const onNotADecision = useCallback((one: Decision) => dismiss(one.id), [dismiss])
+  const [deciding, setDeciding] = useState<Message | null>(null)
+
   const saved = useMemo(() => savedClientIds(messages, me), [messages, me])
   const waiting = useMemo(() => stillUnsent(unsent, saved), [unsent, saved])
   useEffect(() => {
@@ -152,7 +171,11 @@ export function ConversationPane({
     if (isLoaded && lastOnOpen !== null) markSeen(lastOnOpen)
   }, [isLoaded, markSeen, lastOnOpen])
   useEffect(markOpened, [markOpened])
-  const rows = useMemo(() => [messages, pending.length], [messages, pending.length])
+  // A box that appears under a message moves the rows as a new message does: the reader's place is kept.
+  const rows = useMemo(
+    () => [messages, pending.length, suggestions, earlier],
+    [messages, pending.length, suggestions, earlier]
+  )
   const scroll = useScrollPlace({
     atBottom,
     loaded: isLoaded,
@@ -207,7 +230,6 @@ export function ConversationPane({
   }, [])
   // A question to Echo is answered in its thread, which opens beside it.
   // A guest cannot ask Echo: their "@echo" posts as any message does.
-  const guest = useIsGuest()
   const echoOn = useNavGuard()({ domain: ASK_ECHO_ID }) && !guest
   const onSend = useCallback(
     (
@@ -311,6 +333,13 @@ export function ConversationPane({
   const myself = { id: me ?? '', name: user?.name ?? null, avatarUrl: user?.avatarUrl ?? null }
   let previous: { authorId: string | undefined; at: Date } | undefined
 
+  /** Only under the reader's own question, until somebody replies to it. */
+  const earlierFor = (message: Message) => {
+    if (message.author?.id !== me || message.thread?.replyCount) return undefined
+    const found = earlier.get(message.id)
+    return found && !blocked.ids.has(found.answer.author?.id ?? '') ? found : undefined
+  }
+
   const row = (message: Message, grouped: boolean, isRoot = false) => {
     const may = rightsOver(message, channel, { id: me, role: tenant?.role })
     return (
@@ -340,6 +369,10 @@ export function ConversationPane({
             : setReporting
         }
         onWho={setWho}
+        onDecide={mayDecide && !message.deletedAt && !message.echo ? setDeciding : undefined}
+        suggestion={suggestions.get(message.id)}
+        onNotADecision={onNotADecision}
+        earlier={earlierFor(message)}
       />
     )
   }
@@ -542,6 +575,15 @@ export function ConversationPane({
           messageId={who}
           guestIds={guestIds}
           onClose={() => setWho(null)}
+        />
+      )}
+      {deciding && (
+        <RecordDialog
+          channelId={channel.id}
+          message={deciding}
+          guess={suggestions.get(deciding.id)?.replaces ?? null}
+          onClose={() => setDeciding(null)}
+          onShowAll={onShowDecisions}
         />
       )}
       {reporting && (

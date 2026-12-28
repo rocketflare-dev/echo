@@ -461,6 +461,11 @@ describe('what a guest reaches', () => {
       'POST /notifications/test': { endpoint: 'https://fcm.googleapis.com/x', nonce: some },
       'PUT /echo-oversight': { on: false, notice: false },
       'PUT /chat-facts': { on: false },
+      'PUT /home/items': { kind: 'mention', messageId: message.id, done: true },
+      'POST /channels/:id/decisions': { messageId: message.id },
+      'PUT /noticing/workspace': { decisions: false },
+      'PUT /noticing/mine': { home: false },
+      'PUT /earlier-answers/:messageId': { verdict: 'closed' },
       'POST /background-work/read-now': { channelId: w.open, rootId: null },
       'PUT /agreement/setting': { asks: false },
       'POST /reports': {

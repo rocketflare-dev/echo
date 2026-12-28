@@ -34,6 +34,7 @@ import {
 } from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
 import { refuseClosedDirectMessage } from '../blocking/rules'
+import { queueEarlierAnswer } from '../earlier-answers/queue'
 import { isInThread, touchQuestionsAbout } from '../echo/about'
 import { asksEcho, echoIsOn, mayAskEcho, postThinking } from '../echo/ask'
 import { clearedBetween } from '../echo/clear'
@@ -59,6 +60,8 @@ import {
   readMentions,
   removeMentions,
 } from '../mentions/write'
+import { forgetNoticed, noteNoticedEdit, queueNotice } from '../noticing/note'
+import { nudgeNoticed } from '../noticing/nudge'
 import { pushKey } from '../notifications/key'
 import { nudgeArrived, nudgeMentioned, nudgeMessages, nudgeOwnChannels } from '../nudges'
 import { markThreadDue, queueThread } from '../search/mark'
@@ -180,12 +183,7 @@ export async function sendMessage(
 
   // As short as it can be: everyone else writing in the channel waits for it.
   const sent = await transaction(ctx.db, async tx => {
-    const { channel, rev, ...next } = await lockAndTake(
-      tx,
-      ctx,
-      channelId,
-      rootId ? 'change' : 'send'
-    )
+    const { channel, rev, ...next } = await lockAndTake(tx, ctx, channelId, rootId ?? null)
     await refuseClosedDirectMessage(tx, ctx, channel, async () => {
       if (await savedMessage(tx, ctx, channelId, clientId)) throw new AlreadySent()
     })
@@ -279,7 +277,17 @@ export async function sendMessage(
     const reading = readingDue(
       root ? await countReply(tx, ctx, channel, root.id, seq) : next.unreadFacts
     )
-    return { id: row.id, rootId: root?.id ?? null, seq, rev, channel, mentions, asked, reading }
+    return {
+      id: row.id,
+      rootId: root?.id ?? null,
+      seq,
+      rev,
+      channel,
+      mentions,
+      asked,
+      reading,
+      noticing: readingDue(next.unreadNotices),
+    }
   }).catch(err => {
     if (err instanceof AlreadySent) return null
     throw err
@@ -296,8 +304,10 @@ export async function sendMessage(
 
   const thread = sent.rootId ?? sent.id
   queueReading(ctx, { channelId, rootId: sent.rootId }, sent.reading)
+  queueNotice(ctx, { channelId, rootId: sent.rootId }, sent.noticing)
   if (!own) queueThread(ctx, channelId, thread)
   queuePush(ctx, channelId, sent.id)
+  queueEarlierAnswer(ctx, { ...sent, body, fromApp })
   nudgeMentioned(ctx, sent.mentions.reached)
   // Only an Echo conversation asks with no text: files alone, which it cannot read.
   if (sent.asked && !body.trim()) await endReply(ctx, channelId, sent.id, { kind: 'textOnly' })
@@ -352,6 +362,7 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
       })
     await markThreadDue(tx, ctx, channelId, rootId ?? message.id, rev)
     const reread = body !== message.body && (await noteEdit(tx, ctx, channel, message.id, rev))
+    const noticed = body !== message.body ? await noteNoticedEdit(tx, ctx, message) : null
     const mentions = isEchoConversation(channel)
       ? { reached: [], lost: [], named: [] }
       : await editMentions(
@@ -371,11 +382,14 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
         mentions.named,
         rootId ? seq - 1 : 0
       )
-    return { channel, mentions, rootId, reread }
+    return { channel, mentions, rootId, reread, noticed }
   })
 
   queueThread(ctx, channelId, edited.rootId ?? messageId)
   if (edited.reread) queueRereading(ctx, channelId, messageId, edited.rootId)
+  const { noticed } = edited
+  for (const place of noticed?.again ?? []) queueNotice(ctx, place, 'pause')
+  if (noticed) ctx.defer(() => nudgeNoticed(ctx, edited.channel, noticed))
   ctx.defer(() => nudgeMessages(ctx, edited.channel))
   nudgeMentioned(ctx, [...edited.mentions.reached, ...edited.mentions.lost])
   return sentMessage(ctx.db, ctx, channelId, messageId, isEchoConversation(edited.channel))
@@ -456,9 +470,10 @@ async function eraseMessage(
     )
   await markThreadDue(tx, ctx, channelId, message.rootId ?? message.id, rev)
   const reread = await forgetMessage(tx, ctx, channel, message.id, rev)
+  const noticed = await forgetNoticed(tx, ctx, message)
   const lost = await removeMentions(tx, ctx, channelId, message.id)
   const keys = await removeFiles(tx, ctx, message.id)
-  return { channel, lost, keys, rootId: message.rootId, messageId: message.id, reread }
+  return { channel, lost, keys, rootId: message.rootId, messageId: message.id, reread, noticed }
 }
 
 export type Erased = NonNullable<Awaited<ReturnType<typeof eraseMessage>>>
@@ -471,6 +486,7 @@ export async function afterErase(ctx: RequestCtx, erased: Erased): Promise<void>
     ctx.nudge('knowledge')
   }
   await deleteBytes(ctx, erased.keys)
+  ctx.defer(() => nudgeNoticed(ctx, erased.channel, erased.noticed))
   ctx.defer(() => nudgeMessages(ctx, erased.channel))
   nudgeMentioned(ctx, erased.lost)
 }

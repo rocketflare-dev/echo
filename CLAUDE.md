@@ -80,6 +80,10 @@ rules for the screens (`DESIGN.md`). Read it before building.
   people in the place of the kit's and keeps agents for admins. Threads are found as messages, never as documents. Installed phones ask
   `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons in
   `search-parts.tsx`. Pinned in `apps/web/tests/messaging/{api,ui}/search.test.ts*`
+- **Home, decisions and earlier answers** (`docs/app/noticing.md`): Clef answers typed questions about what is said and writes nothing. Home reads
+  private conversations too, for each of their members alone, until they turn it off: no admin, tool, search or log may read `messaging_home_items`. Words
+  reach a person only through `messaging/server/noticing/shown.ts`. Kit edit: `clef-only.ts` in kit-ai, so private text goes to Cloudflare and no other company.
+  Pinned in `apps/web/tests/messaging/api/{noticing,home,decisions,earlier-answers}.test.ts`
 - `Layout`'s `navPanel` draws Echo's one navigation panel (`apps/web/src/ui/shell/EchoPanel.tsx`) in place of the kit's
   side nav. Pinned in `apps/web/tests/ui/shell/panel.test.tsx`
 - **Echo, the assistant** (`docs/app/at-echo.md`) is an agent of `messaging` that replies in the thread. Ask Echo is a

@@ -12,8 +12,11 @@ import {
   type MessagingChannelRow,
   messagingChannelMembers,
   messagingChannels,
+  messagingFactReading,
   messagingMessages,
+  messagingNoticeReading,
 } from '../db/schema'
+import { echoDmKey } from './echo/conversation'
 
 export type Db = RequestCtx['db']
 
@@ -103,7 +106,8 @@ export async function lockChannel(tx: Db, ctx: RequestCtx, channelId: string) {
 
 /**
  * `lockChannel` and `takeNext` in one round trip, for a send: everyone else writing in the channel waits
- * from here to the commit. Refusing afterwards gives the numbers back. `send`: the caller has read their own message too.
+ * from here to the commit. Refusing afterwards gives the numbers back. With no `rootId` it takes the channel's next `seq`,
+ * and the caller has read their own message too; a reply's `seq` is its thread's.
  *
  * The channel first, then the caller's row, as every writer locks them. A row whose removal commits
  * while this waits is passed over, so someone removed meanwhile is not in the channel.
@@ -112,7 +116,7 @@ export async function lockAndTake(
   tx: Db,
   ctx: PersonCtx,
   channelId: string,
-  what: 'send' | 'change'
+  rootId: string | null
 ) {
   const [taken] = rows<{
     kind: MessagingChannelRow['kind']
@@ -122,31 +126,34 @@ export async function lockAndTake(
     rev: string
     isMember: boolean
     unreadFacts: number | null
+    unreadNotices: number | null
     isGuest: boolean
   }>(
     await tx.execute(sql`
       with c as (
         update messaging_channels
-        set last_rev = last_rev + 1, last_seq = last_seq + ${what === 'send' ? 1 : 0}::int
+        set last_rev = last_rev + 1, last_seq = last_seq + ${rootId ? 0 : 1}::int
         where tenant_id = ${ctx.tenantId}::uuid and id = ${channelId}::uuid
         returning kind, created_by_user_id, dm_key, last_seq, last_rev
       ), m as (
         ${
-          what === 'send'
-            ? sql`update messaging_channel_members p set last_read_seq = c.last_seq from c`
-            : sql`select p.user_id from messaging_channel_members p, c`
+          rootId
+            ? sql`select p.user_id from messaging_channel_members p, c`
+            : sql`update messaging_channel_members p set last_read_seq = c.last_seq from c`
         }
         where p.tenant_id = ${ctx.tenantId}::uuid and p.channel_id = ${channelId}::uuid
           and p.user_id = ${ctx.userId}::uuid
-        ${what === 'send' ? sql`returning p.user_id` : sql`for no key update of p`}
+        ${rootId ? sql`for no key update of p` : sql`returning p.user_id`}
       ), f as (
-        ${what === 'send' ? countUnread(ctx.tenantId, channelId) : sql`select null::int as unread`}
+        ${rootId ? sql`select null::int as unread` : countForFacts(ctx.tenantId, channelId)}
+      ), n as (
+        ${countForNotices(ctx.tenantId, channelId, rootId)}
       )
       select c.kind, c.created_by_user_id as "createdByUserId", c.dm_key as "dmKey", c.last_seq as seq,
         c.last_rev as rev, m.user_id is not null as "isMember",
-        f.unread as "unreadFacts",
+        f.unread as "unreadFacts", n.unread as "unreadNotices",
         case when c.kind = 'public' then ${callerIsGuest(ctx)} else false end as "isGuest"
-      from c left join m on true left join f on true`)
+      from c left join m on true left join f on true left join n on true`)
   )
   if (!taken || (taken.kind === 'public' ? taken.isGuest : !taken.isMember))
     ctx.notFound('Channel not found')
@@ -162,20 +169,46 @@ export async function lockAndTake(
     rev: Number(taken.rev),
     /** Of a public channel, outside threads: how many messages no facts were read from (`facts/note.ts`). */
     unreadFacts: taken.unreadFacts,
+    /** Of the thread, or outside threads: how many messages Echo has not read for what it notices (`noticing/`). */
+    unreadNotices: taken.unreadNotices,
   }
 }
 
 /**
- * Counts the message being sent as one to read facts from, in the statement that holds the channel anyway.
+ * Counts the message being sent as one still to be read, in the statement that holds the channel anyway.
  * What was said before there was a row is never read by itself.
  */
-const countUnread = (tenantId: string, channelId: string) => sql`
-  insert into messaging_fact_reading as r (tenant_id, channel_id, place_id, read_seq, unread)
-  select ${tenantId}::uuid, ${channelId}::uuid, ${channelId}::uuid, c.last_seq - 1, 1
-  from c where c.kind = 'public'
+const countUnread = (
+  table: typeof messagingFactReading | typeof messagingNoticeReading,
+  tenantId: string,
+  channelId: string,
+  { placeId, readSeq, where }: { placeId: string; readSeq: SQL; where: SQL }
+) => sql`
+  insert into ${table} as r (tenant_id, channel_id, place_id, read_seq, unread)
+  select ${tenantId}::uuid, ${channelId}::uuid, ${placeId}::uuid, ${readSeq}, 1
+  from c where ${where}
   on conflict (tenant_id, channel_id, place_id)
     do update set unread = r.unread + 1, last_message_at = now()
   returning r.unread`
+
+/** Public channels, and not a reply: `facts/note.ts` counts those. */
+const countForFacts = (tenantId: string, channelId: string) =>
+  countUnread(messagingFactReading, tenantId, channelId, {
+    placeId: channelId,
+    readSeq: sql`c.last_seq - 1`,
+    where: sql`c.kind = 'public'`,
+  })
+
+/** Every conversation but one with Echo. A reply to nothing is refused after this, which undoes it. */
+const countForNotices = (tenantId: string, channelId: string, rootId: string | null) =>
+  countUnread(messagingNoticeReading, tenantId, channelId, {
+    placeId: rootId ?? channelId,
+    readSeq: rootId
+      ? sql`coalesce((select o.last_reply_seq from messaging_messages o where o.tenant_id = ${tenantId}::uuid
+          and o.channel_id = ${channelId}::uuid and o.id = ${rootId}::uuid), 0)`
+      : sql`c.last_seq - 1`,
+    where: sql`(c.dm_key is null or c.dm_key not like ${`${echoDmKey('')}%`})`,
+  })
 
 /** The channel's next `rev`. */
 export async function takeNext(tx: Db, ctx: PersonCtx, channelId: string) {

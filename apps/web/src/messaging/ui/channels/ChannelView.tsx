@@ -1,5 +1,6 @@
 import {
   ArrowRightStartOnRectangleIcon,
+  CheckBadgeIcon,
   Cog6ToothIcon,
   TrashIcon,
   UsersIcon,
@@ -12,6 +13,7 @@ import type { Channel } from '@rocketflare/shared/channels/index'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { DecisionList } from '../decisions/DecisionList'
 import { AssistantLabel, EchoAvatar } from '../echo/EchoIdentity'
 import { useClearEcho } from '../echo/useEcho'
 import { GuestBadge } from '../guests/GuestBadge'
@@ -48,7 +50,9 @@ function OpenChannel({ channel }: { channel: Channel }) {
   const [params, setParams] = useSearchParams()
   const thread = params.get('thread')
   const profile = params.get('profile')
-  const beside = profile || thread
+  // The channel's decisions share the third column with a thread and a profile.
+  const decisions = params.has('decisions') && channel.kind !== 'dm'
+  const beside = profile || thread || (decisions ? 'decisions' : null)
   // With a thread open, the linked message is one of its replies.
   const linked = Number(params.get('message') ?? Number.NaN)
   const target = Number.isInteger(linked) && linked > 0 ? linked : undefined
@@ -59,6 +63,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
         const next = new URLSearchParams(current)
         next.delete('message')
         next.delete('profile')
+        next.delete('decisions')
         if (id) next.set('thread', id)
         else next.delete('thread')
         return next
@@ -66,6 +71,16 @@ function OpenChannel({ channel }: { channel: Channel }) {
     [setParams]
   )
   const closePanel = useCallback(() => showThread(null), [showThread])
+  const showDecisions = useCallback(
+    () =>
+      setParams(current => {
+        const next = new URLSearchParams(current)
+        for (const key of ['message', 'profile', 'thread']) next.delete(key)
+        next.set('decisions', '')
+        return next
+      }),
+    [setParams]
+  )
   const backToThread = useCallback(() => showThread(thread), [showThread, thread])
   // Beside `thread` in the URL, which stays: closing the profile is going back to it.
   const openProfile = useCallback(
@@ -74,6 +89,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
       setParams(current => {
         const next = new URLSearchParams(current)
         next.delete('message')
+        next.delete('decisions')
         next.set('profile', id)
         return next
       })
@@ -124,6 +140,18 @@ function OpenChannel({ channel }: { channel: Channel }) {
                   <UsersIcon aria-hidden="true" className="h-4 w-4" />
                   <span className={HEADER_WORD}>Members</span>
                 </button>
+                {channel.kind !== 'dm' && (
+                  <button
+                    type="button"
+                    className={HEADER_BUTTON}
+                    title="Decisions"
+                    aria-expanded={decisions}
+                    onClick={decisions ? closePanel : showDecisions}
+                  >
+                    <CheckBadgeIcon aria-hidden="true" className="h-4 w-4" />
+                    <span className={HEADER_WORD}>Decisions</span>
+                  </button>
+                )}
                 {!guest && channel.kind !== 'dm' && (
                   <Link
                     to={`/channels/${channel.id}/settings`}
@@ -200,6 +228,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
             target={thread ? undefined : target}
             onReply={showThread}
             onContent={setSome}
+            onShowDecisions={showDecisions}
           />
         </div>
 
@@ -246,24 +275,25 @@ function OpenChannel({ channel }: { channel: Channel }) {
       </div>
       {beside && (
         <SidePanel
-          title={profile ? 'Profile' : 'Thread'}
+          title={profile ? 'Profile' : thread ? 'Thread' : 'Decisions'}
           showing={beside}
-          takesFocus={Boolean(profile)}
+          takesFocus={!thread || Boolean(profile)}
           onBack={profile && thread ? backToThread : undefined}
           onClose={closePanel}
         >
           {profile ? (
             <ProfileCard key={profile} userId={profile} />
+          ) : thread ? (
+            <ConversationPane
+              key={thread}
+              channel={channel}
+              rootId={thread}
+              target={target}
+              onGone={withEcho ? closePanel : undefined}
+              onShowDecisions={showDecisions}
+            />
           ) : (
-            thread && (
-              <ConversationPane
-                key={thread}
-                channel={channel}
-                rootId={thread}
-                target={target}
-                onGone={withEcho ? closePanel : undefined}
-              />
-            )
+            <DecisionList channel={channel} />
           )}
         </SidePanel>
       )}

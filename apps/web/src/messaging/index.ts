@@ -27,6 +27,7 @@ import { endStaleReplies } from './server/echo/settled-sweep'
 import { readDueChat } from './server/facts/sweep'
 import { messageFileTarget } from './server/files/target'
 import { deleteUnsentFiles } from './server/files/unsent'
+import { noticeDue } from './server/noticing/sweep'
 import { listAllReports, settleAnyReport } from './server/reports/admin'
 import { deleteOldReports } from './server/reports/sweep'
 import { isReviewer } from './server/reviewer/account'
@@ -85,6 +86,7 @@ export const messaging = defineDomain({
       deleteUnsentFiles,
       indexDueThreads,
       readDueChat,
+      noticeDue,
       endStaleReplies,
       deleteOldReports,
       finishAccountDeletions,
@@ -106,6 +108,8 @@ export const messaging = defineDomain({
       'finds every workspace an account being deleted left something in',
     'src/messaging/server/search/index-thread.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/facts/read-chat.ts': 'finds the workspace of a queued channel id',
+    'src/messaging/server/noticing/job.ts': 'finds the workspace of a queued channel id',
+    'src/messaging/server/earlier-answers/job.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/notifications/job.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/echo/job.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/reports/admin.ts':

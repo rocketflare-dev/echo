@@ -21,6 +21,15 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - A status: an emoji and a few words, which clear by themselves when you say. Press your name at the foot of the navigation. Appear
   offline is there too
 
+- Home is a page of your own: who is waiting for you, what you said you would do, and which of your questions nobody has answered. Echo opens on
+  it when something needs you. **To find these Echo reads the conversations you are in, private channels and direct messages too, with a small model
+  on Cloudflare.** Only you see what it finds, admins included, and you can turn it off in your account, under Privacy
+- Each channel has a list of its decisions. Echo suggests them in public channels and a person says yes; anywhere but in a direct message you can record
+  one from the message's menu. An owner or admin can turn the suggestions off
+- Ask something in a public channel that was answered before, and Echo shows you that answer, and nobody else. Turn it off for yourself in your
+  account, or for everyone in Settings
+- Where a workspace uses an AI company other than Cloudflare, people are asked again to agree, as Cloudflare is now named too
+
 ## 0.17.0 (2026-12-28)
 
 - Search shows what it found under headings: channels, people, messages, files, records, facts and documents. Members find documents too.

@@ -195,3 +195,21 @@ native screens, live; recent conversations saved, and unsent messages kept. It i
 **Goal**: links with their own words, a status and who is online, custom emoji, and previews of links. Chosen by the owner on
 2026-12-28. Links (`docs/app/formatting.md`), and status and who is online (`docs/app/presence.md`), are
 built; the others are to be designed.
+
+## Stage 13: What Echo notices
+
+**Goal**: Echo saves people from asking twice, forgetting and searching, without a large model reading everything. Chosen by the owner on
+2026-12-28 from a list of ideas that go beyond Slack. Built 2026-12-28: `docs/app/noticing.md`, tried first in
+[signals-from-chat.md](signals-from-chat.md).
+
+**Done when**:
+
+- Home shows a person what needs them, what they said they would do and what they wait for, from every conversation they are in.
+- Nobody else can read it, owners and platform admins included.
+- A public channel's decisions are suggested, a person confirms them, and a later one replaces an earlier one.
+- Someone who asks what was answered before is shown that answer alone.
+- Each can be turned off, and then reads nothing.
+
+**Not in this stage**: the Android app, summaries of channels, Home on a schedule.
+
+**Depends on**: Stage 7, for what a guest may see.

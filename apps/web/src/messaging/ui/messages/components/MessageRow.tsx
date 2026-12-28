@@ -1,5 +1,6 @@
 import {
   ChatBubbleLeftRightIcon,
+  CheckBadgeIcon,
   ChevronRightIcon,
   ExclamationCircleIcon,
   FaceSmileIcon,
@@ -8,12 +9,16 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline'
 import { formatDateTime, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
+import type { EarlierAnswer } from '@rocketflare/shared/answered-before/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import type { Decision } from '@rocketflare/shared/decisions/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { aboutWords, authorName } from '@rocketflare/shared/messages/words'
 import { memo, useState } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { BLOCKED_TOGGLE, BlockedLine } from '../../blocking/BlockedLine'
+import { SuggestionBox } from '../../decisions/SuggestionBox'
+import { EarlierAnswerBox } from '../../earlier-answers/EarlierAnswerBox'
 import { AboutLink } from '../../echo/AboutLine'
 import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
@@ -107,6 +112,13 @@ interface MessageRowProps {
   /** Absent for one's own message. */
   onReport?: (message: Message) => void
   onWho: (id: string) => void
+  /** Absent where this message cannot be recorded as a decision. */
+  onDecide?: (message: Message) => void
+  /** Echo noticed a decision in it, and nobody has answered. */
+  suggestion?: Decision
+  onNotADecision?: (decision: Decision) => void
+  /** The reader's own question, answered before. */
+  earlier?: EarlierAnswer
 }
 
 const TOOL = 'btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11'
@@ -179,6 +191,10 @@ export const MessageRow = memo(function MessageRow({
   onAsk,
   onReport,
   onWho,
+  onDecide,
+  suggestion,
+  onNotADecision,
+  earlier,
 }: MessageRowProps) {
   const deleted = message.deletedAt !== null
   const canReact = channel.isMember
@@ -256,11 +272,19 @@ export const MessageRow = memo(function MessageRow({
           </button>
         </div>
       )}
+      {!deleted && suggestion && onDecide && onNotADecision && (
+        <SuggestionBox
+          decision={suggestion}
+          onRecord={() => onDecide(message)}
+          onNo={onNotADecision}
+        />
+      )}
+      {!deleted && earlier && <EarlierAnswerBox channelId={message.channelId} earlier={earlier} />}
       {replies}
       {/* Hidden, it takes no tap: a finger on the corner of a message must not delete it. */}
       {!deleted &&
         !editing &&
-        (canReact || onAsk || onReport || canReply || canEdit || canDelete) && (
+        (canReact || onAsk || onDecide || onReport || canReply || canEdit || canDelete) && (
           <div
             className={`message-tools floating-tools surface-panel pointer-events-none absolute right-2 z-10 flex rounded-lg! p-0.5! opacity-0 pointer-coarse:top-0 ${isRoot ? 'top-0' : '-top-4'}`}
           >
@@ -295,6 +319,17 @@ export const MessageRow = memo(function MessageRow({
                 onClick={() => onReply(message.id)}
               >
                 <ChatBubbleLeftRightIcon className="size-5" />
+              </button>
+            )}
+            {onDecide && (
+              <button
+                type="button"
+                className={TOOL}
+                aria-label="Record as a decision"
+                title="Record as a decision"
+                onClick={() => onDecide(message)}
+              >
+                <CheckBadgeIcon className="size-5" />
               </button>
             )}
             {canEdit && (
