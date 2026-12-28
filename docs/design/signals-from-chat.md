@@ -1,6 +1,6 @@
 # Signals from chat
 
-**Status: a trial, run on 2026-12-28. Nothing here is built.**
+**Status: tried on invented chats on 2026-12-28, and now being built.**
 
 **Goal**: three things Echo could notice without a large model reading everything, and without lists of patterns:
 
@@ -60,9 +60,16 @@ One Clef call for each quiet stretch the facts reader already takes, with three 
 **Most of Home needs no model**: mentions, unanswered direct messages, replies in your threads and Echo's questions to you are queries on
 what is already stored. Only promises and open questions come from the reading above.
 
+## Decided by the owner, 2026-12-28
+
+- Home reads all of a person's channels and direct messages, is private to them, and is on until they turn it off
+- No silent test on real channels first: build all three, and make each possible to turn off
+
 ## Rules for building it
 
-- Public channels only, as for facts. Private channels and direct messages are not read in the background unless their owner decides otherwise
+- **Answered before** and **decisions** are for public channels. In a private channel a person records a decision by hand
+- **Home** reads every conversation its person is in, private channels and direct messages too. What it finds is that person's alone: no other member, owner
+  or admin sees it, and it goes when they leave the conversation
 - Only the person asking sees an earlier answer. It must be a message they can open now: not deleted, not by someone they blocked, not an answer private to
   someone else, and never for a guest
 - A limit for each person a day, a "Not helpful" button, and silence whenever a call fails
