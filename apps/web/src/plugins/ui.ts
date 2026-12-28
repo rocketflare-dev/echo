@@ -15,8 +15,8 @@
  */
 
 import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
+import { webKnowledgeUi } from '@rocketflare/plugin-web-knowledge/ui'
 import { desktopUi } from './desktop/ui'
-import { webKnowledgeUi } from './web-knowledge/ui'
 
 export const UI_PLUGINS = [desktopUi, webKnowledgeUi] as const satisfies readonly AnyUiPlugin[]
 

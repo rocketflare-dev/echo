@@ -194,25 +194,23 @@ describe('an answer that used a connected service', () => {
     expect(calls).toHaveLength(2)
   })
 
-  it('is open to the channel when it came from the web', async () => {
-    const { rootId } = await w.ask([
-      use('web_search', { query: 'news' }),
-      use('find_people', { name: 'Ben' }),
-      submit(),
-    ])
+  it('is open to the channel when it looked up a name, as from the web (`echo-web.test.ts`)', async () => {
+    const { rootId } = await w.ask([use('find_people', { name: 'Ben' }), submit()])
     const theirs = await w.replyTo(w.ben, rootId)
     expect(theirs.body).toBe('It flies on Friday.')
     expect(theirs.echo?.privateTo).toBeUndefined()
   })
 
-  it('is private when the web was only part of it, or a service’s tool has the web’s name', async () => {
-    const both = await w.ask([use('web_search', { query: 'news' }), free, submit({ text: SECRET })])
+  it('is private when that was only part of it, or another tool has the web’s name', async () => {
+    const both = await w.ask([use('find_people', { name: 'Ben' }), free, submit({ text: SECRET })])
     expect((await w.replyTo(w.ben, both.rootId)).body).toBe(privateLine(w.ann.name))
-    const named = await w.ask([
+    for (const named of [
+      use('web_search', { query: 'news' }),
       use('fetch_page', { url: 'https://example.com' }),
-      submit({ text: SECRET }),
-    ])
-    expect((await w.replyTo(w.ben, named.rootId)).body).toBe(privateLine(w.ann.name))
+    ]) {
+      const { rootId } = await w.ask([named, submit({ text: SECRET })])
+      expect((await w.replyTo(w.ben, rootId)).body).toBe(privateLine(w.ann.name))
+    }
   })
 
   it('is shown to the channel by its asker alone', async () => {

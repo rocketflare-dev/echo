@@ -91,7 +91,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - **A document sent in a message** can be added to the Knowledge base. From a private conversation it is its members' alone, by the
   rule that guards threads (kit edit `AccessScope.conversationFiles`): `docs/app/knowledge.md`, pinned in
   `apps/web/tests/messaging/api/file-knowledge.test.ts`
-- **Web search** is the plugin `packages/plugin-web-knowledge`: Settings → Web search says for each tool Always allow, Needs approval or Off
+- **Web search** is the plugin `packages/plugin-web-knowledge`: Settings → Integrations → Web search holds the key and says for each tool
+  Always allow, Needs approval or Off. Pinned with Echo in `apps/web/tests/messaging/api/echo-web.test.ts`
 
 The kit's guidance is `KIT.md`, imported above; an agent that does not follow `@` imports reads
 it first. This file is the app's own: what the app is, its domains, its ports, and where it differs

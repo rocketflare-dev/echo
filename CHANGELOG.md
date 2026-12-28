@@ -9,7 +9,10 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
   `/search` is one page over all of it. The Re-ranking settings are gone: search uses Cloudflare's re-ranker, or the one set in Settings → AI
 - Where Echo asks to use a tool, a warning from whoever made it shows beside Always allow
 - An admin can have the documents already in the Knowledge base read for facts (Settings → Facts)
-- The Rocketflare kit is 1.25.0
+- Web search is set up in Settings → Integrations → Web search. The key and choices saved before move there by themselves, and a key is
+  checked when it is given
+- A warning shows before Always allow for the Google tools that reach other people, such as sending mail or sharing a file
+- The Rocketflare kit is 1.25.0, with the plugins google 0.4.0 and web-knowledge 5.0.0
 
 ## 0.16.1 (2026-12-28)
 

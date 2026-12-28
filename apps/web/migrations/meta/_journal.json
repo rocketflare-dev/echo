@@ -694,6 +694,13 @@
       "when": 1798454121621,
       "tag": "0098_plugin-global-search-remove",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798456311173,
+      "tag": "0099_plugin-web-knowledge-integrations",
+      "breakpoints": true
     }
   ]
 }

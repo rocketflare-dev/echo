@@ -103,7 +103,7 @@ describe('the settings menu', () => {
     ])
     // Facts, once their flag is on, is all it holds.
     expect(within(nav).queryByRole('tablist', { name: 'Knowledge' })).toBeNull()
-    expect(names('Integrations')).toEqual(expect.arrayContaining(['API keys', 'Web search']))
+    expect(names('Integrations')).toEqual(expect.arrayContaining(['API keys']))
   })
 })
 

@@ -16,9 +16,9 @@
 
 import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import { googleServer } from '@rocketflare/plugin-google/server'
+import { webKnowledgeServer } from '@rocketflare/plugin-web-knowledge/server'
 import { desktopServer } from './desktop/server'
 import { mobileServer } from './mobile/server'
-import { webKnowledgeServer } from './web-knowledge/server'
 
 export const SERVER_PLUGINS = [
   desktopServer,
