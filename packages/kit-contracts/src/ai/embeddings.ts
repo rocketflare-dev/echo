@@ -203,6 +203,9 @@ export type DocumentFacets = z.infer<typeof documentFacetsSchema>
 export function documentSourceLabel(source: string): string {
   if (source === 'upload') return 'Uploaded or pasted'
   if (source === 'text') return 'Pasted'
+  // App edit (Echo): a file sent in a message, from a public channel or a private conversation.
+  if (source === 'conversation-file' || source.startsWith('messaging:shared-file:'))
+    return 'Shared in a conversation'
   if (source.startsWith('agent:')) {
     const words = source.slice('agent:'.length).replace(/[-_]+/g, ' ').trim()
     return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)} agent` : 'Agent'
@@ -259,6 +262,9 @@ export const searchResponseSchema = z.object({
 export type SearchResponse = z.infer<typeof searchResponseSchema>
 
 // ---- File upload -----------------------------------------------------------------------------
+
+/** App edit (Echo): 25 MB, where the kit has 5. The Worker holds the whole file while it is converted. */
+export const DOCUMENT_UPLOAD_MAX_BYTES = 25 * 1024 * 1024
 
 /**
  * What the `documents` upload target accepts. `text` types are decoded as UTF-8 and indexed like

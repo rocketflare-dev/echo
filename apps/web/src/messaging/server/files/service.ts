@@ -3,9 +3,10 @@ import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { files } from '@rocketflare/kit-sdk/schema-symbols'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { DELETE_FILES_JOB } from '@rocketflare/shared/messaging/index'
-import { and, asc, eq, exists, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, exists, inArray, isNotNull, isNull, type SQL, sql } from 'drizzle-orm'
 import { messagingFiles } from '../../db/schema'
 import type { Db } from '../store'
+import { forgetFiles } from './knowledge'
 import { deleteStored } from './thumbnail'
 
 /**
@@ -88,31 +89,12 @@ export async function filesOf(
 }
 
 /**
- * Remove a message's file rows (`messaging_files` goes with them), so its links stop at the commit.
+ * Remove a message's file rows (`messaging_files` goes with them), so its links stop at the commit,
+ * and what was added from them to the Knowledge base.
  * Answers the storage keys, for `deleteBytes` afterwards.
  */
 export async function removeFiles(tx: Db, ctx: RequestCtx, messageId: string): Promise<string[]> {
-  const removed = await tx
-    .delete(files)
-    .where(
-      and(
-        eq(files.tenantId, ctx.tenantId),
-        inArray(
-          files.id,
-          tx
-            .select({ id: messagingFiles.fileId })
-            .from(messagingFiles)
-            .where(
-              and(
-                eq(messagingFiles.tenantId, ctx.tenantId),
-                eq(messagingFiles.messageId, messageId)
-              )
-            )
-        )
-      )
-    )
-    .returning({ key: files.key })
-  return removed.map(row => row.key)
+  return removeWhere(tx, ctx, eq(messagingFiles.messageId, messageId))
 }
 
 /** As `removeFiles`, for every file sent in a channel. */
@@ -121,26 +103,24 @@ export async function removeSentFiles(
   ctx: RequestCtx,
   channelId: string
 ): Promise<string[]> {
+  return removeWhere(
+    tx,
+    ctx,
+    and(eq(messagingFiles.channelId, channelId), isNotNull(messagingFiles.messageId))
+  )
+}
+
+async function removeWhere(tx: Db, ctx: RequestCtx, which: SQL | undefined): Promise<string[]> {
+  const found = await tx
+    .select({ id: messagingFiles.fileId })
+    .from(messagingFiles)
+    .where(and(eq(messagingFiles.tenantId, ctx.tenantId), which))
+  if (!found.length) return []
+  const ids = found.map(file => file.id)
+  await forgetFiles(tx, ctx, ids)
   const removed = await tx
     .delete(files)
-    .where(
-      and(
-        eq(files.tenantId, ctx.tenantId),
-        inArray(
-          files.id,
-          tx
-            .select({ id: messagingFiles.fileId })
-            .from(messagingFiles)
-            .where(
-              and(
-                eq(messagingFiles.tenantId, ctx.tenantId),
-                eq(messagingFiles.channelId, channelId),
-                isNotNull(messagingFiles.messageId)
-              )
-            )
-        )
-      )
-    )
+    .where(and(eq(files.tenantId, ctx.tenantId), inArray(files.id, ids)))
     .returning({ key: files.key })
   return removed.map(row => row.key)
 }

@@ -18,6 +18,7 @@ import { readableBy, type Searcher } from '../search/readable'
 import { type Db, inChannel } from '../store'
 import { echoIsOn } from './ask'
 import { askedReach, echoPersonOf, isEchoConversation } from './conversation'
+import { documentReach, openDocuments } from './documents'
 import { keepRecord } from './oversight'
 
 export type ReplyContext = Pick<PluginContext, 'db' | 'platform'> & { tenantId: string }
@@ -79,15 +80,17 @@ export async function readableQuestion(
 
 /**
  * Those of the answer's sources still there and in the question's reach (`askedReach`), and not
- * Echo's own. `lost`: one is still there and the asker can no longer read it.
+ * Echo's own, with the Knowledge base documents still in its reach (`documentReach`). `lost`: a message is
+ * still there and the asker can no longer read it. `closed`: a document is still there and out of reach.
  */
 async function keptSources(
   db: Db,
   asker: { tenantId: string; userId: string },
   channelId: string,
+  own: boolean,
   ids: string[]
 ) {
-  if (!ids.length) return { kept: [], lost: false }
+  if (!ids.length) return { kept: [], lost: false, closed: false }
   const reader = { db, ...asker } as Searcher
   const m = messagingMessages
   const read = (where: SQL | undefined) =>
@@ -99,13 +102,18 @@ async function keptSources(
         and(eq(messagingChannels.tenantId, m.tenantId), eq(messagingChannels.id, m.channelId))
       )
       .where(and(eq(m.tenantId, asker.tenantId), inArray(m.id, ids), isNull(m.deletedAt), where))
-  const [inReach, readable] = await Promise.all([
+  const [documents, inReach, readable] = await Promise.all([
+    openDocuments(db, await documentReach(reader, own, channelId), ids),
     read(and(readableBy(reader), askedReach(reader, channelId), isNull(m.echoState))),
     read(readableBy(reader)),
   ])
-  const found = new Set(inReach.map(row => row.id))
+  const found = new Set([...inReach, ...documents.open].map(row => row.id))
   const there = await read(undefined)
-  return { kept: ids.filter(id => found.has(id)), lost: there.length > readable.length }
+  return {
+    kept: ids.filter(id => found.has(id)),
+    lost: there.length > readable.length,
+    closed: documents.closed,
+  }
 }
 
 /** Tells open tabs, from where there is no request. */
@@ -176,11 +184,13 @@ export async function endReply(
               tx,
               { tenantId, userId: question.askerId },
               channelId,
+              isEchoConversation(channel),
               answer.sourceIds
             )
-          : { kept: [], lost: false }
+          : { kept: [], lost: false, closed: false }
         // Asked in their own conversation it may quote a private one they have since left.
-        if (sources.lost && isEchoConversation(channel)) kind = 'unreadable'
+        // And a document may have been closed to its readers since it was read.
+        if (sources.closed || (sources.lost && isEchoConversation(channel))) kind = 'unreadable'
         else {
           text = answer.text.slice(0, MESSAGE_BODY_MAX)
           sourceIds = sources.kept

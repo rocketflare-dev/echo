@@ -19,6 +19,7 @@ import {
   BookOpenIcon,
   LockClosedIcon,
   LockOpenIcon,
+  MagnifyingGlassIcon,
   PencilSquareIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline'
@@ -68,6 +69,7 @@ import {
   STACK_ROW,
   STACK_TABLE,
 } from '@rocketflare/kit-ui/styles/stacked-table'
+import { isPrivateFileSource } from '@rocketflare/shared/files/knowledge'
 import { type ReactNode, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { FACTS_VIEW_PARAMS, FactsBrowser } from './FactsBrowser'
@@ -122,7 +124,13 @@ export default function DocumentsPage() {
     <div className="max-w-6xl">
       <PageHeader
         title="Knowledge"
-        description="Documents this workspace can search. Anything indexed here can be found under Document search, and every agent can search and read it too."
+        description="Documents Echo can read when it answers, each only for the people who may open it."
+        actions={
+          <Link to="/search" className="btn btn-outline btn-sm">
+            <MagnifyingGlassIcon className="w-4 h-4" />
+            Search documents
+          </Link>
+        }
       />
       {facts && (
         <ViewSwitch
@@ -223,8 +231,11 @@ function DocumentsTable() {
   const rows = documents.data?.items ?? []
 
   // The same rules the routes apply, on THIS document: the control appears where the call succeeds.
-  const canDelete = (doc: Document) => can('delete', instanceOf('Document', doc))
-  const canShare = (doc: Document) => can('update', instanceOf('Document', doc))
+  // One from a private conversation follows it: nobody shares it, and it is taken out where it was sent.
+  const canDelete = (doc: Document) =>
+    !isPrivateFileSource(doc.source) && can('delete', instanceOf('Document', doc))
+  const canShare = (doc: Document) =>
+    !isPrivateFileSource(doc.source) && can('update', instanceOf('Document', doc))
 
   return (
     <SectionPanel
@@ -293,7 +304,13 @@ function DocumentsTable() {
                     </Link>
                     <div className="flex items-center gap-2 text-xs text-muted">
                       {documentTypeLabel(doc.contentType)}
-                      <AccessBadge visibility={doc.visibility} groups={doc.groups} />
+                      {isPrivateFileSource(doc.source) ? (
+                        <span className="badge badge-ghost badge-sm">
+                          Only people in the conversation
+                        </span>
+                      ) : (
+                        <AccessBadge visibility={doc.visibility} groups={doc.groups} />
+                      )}
                     </div>
                   </td>
                   <td className={`text-secondary ${STACK_HIDE}`}>{sourceLabel(doc)}</td>

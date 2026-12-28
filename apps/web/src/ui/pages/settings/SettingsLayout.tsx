@@ -73,8 +73,6 @@ const CONTENT: Record<CoreSettingsTabId, () => ReactElement> = {
   usage: () => <UsageSettings />,
   mcp: () => <McpSettings />,
   agents: () => <Navigate to={PAGE_TAB_PATHS.agents} replace />,
-  knowledge: () => <Navigate to={PAGE_TAB_PATHS.knowledge} replace />,
-  'document-search': () => <Navigate to={PAGE_TAB_PATHS['document-search']} replace />,
 }
 
 /**

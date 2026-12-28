@@ -151,7 +151,10 @@ export default function SearchPage() {
 
   return (
     <div className="max-w-6xl">
-      <PageHeader title="Search" description="Ask the knowledge base a question." />
+      <PageHeader
+        title="Search documents"
+        breadcrumbs={[{ label: 'Knowledge', to: '/documents' }, { label: 'Search' }]}
+      />
       <form onSubmit={submit} className="surface-panel mb-4" role="search" noValidate>
         <div className="flex gap-2">
           <label className="input flex-1 min-w-0">

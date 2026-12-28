@@ -2,6 +2,7 @@
  * Telling the asker what Echo is doing (`@rocketflare/shared/echo-steps`), as each tool starts and ends. Nothing
  * waits for it, and an answer is owed to nobody when it fails.
  */
+import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { AgentContext, Tool } from '@rocketflare/kit-sdk/ai'
 import { stepRealtime } from '@rocketflare/kit-sdk/realtime-step'
 import type { AskEchoPayload } from '@rocketflare/shared/at-echo/index'
@@ -35,6 +36,12 @@ export function stepWords(tool: Tool, input: unknown): string {
   const words = () => {
     if (tool.name === SEARCH_TOOL) return `Searching messages for “${field(input, 'query')}”`
     if (tool.name === PEOPLE_TOOL) return `Looking up ${field(input, 'name')}`
+    if (tool.name === KNOWLEDGE_TOOLS.search)
+      return `Searching documents for “${field(input, 'query')}”`
+    if (tool.name === KNOWLEDGE_TOOLS.get) return 'Reading a document'
+    if (tool.name === KNOWLEDGE_TOOLS.list) return 'Looking through the documents'
+    if (tool.name === KNOWLEDGE_TOOLS.facts)
+      return `Looking up facts about ${field(input, 'entity') || 'this'}`
     if (tool.service) return `${tool.service}: ${plainName(tool)}`
     const own = typeof tool.label === 'function' ? tool.label(input) : tool.label
     return own || `Using ${plainName(tool)}`

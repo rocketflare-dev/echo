@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="rocketflare design-docs">
+<title>Slack parity · Echo design</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Variable:wght@400;600;700&amp;family=JetBrains+Mono+Variable:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-inner">
+      <a class="brand" href="index.html"><img src="logo.svg" alt="" width="30" height="30"><span>Echo<small>Design</small></span></a>
+      <nav aria-label="Design pages">
+        <ul>
+          <li><a href="index.html">Destination</a></li>
+          <li><a href="02-shape.html">Shape</a></li>
+          <li><a href="03-glossary.html">Glossary</a></li>
+          <li><a href="04-stages.html">Stages</a></li>
+          <li><a href="05-fog.html">Fog</a></li>
+          <li><a href="06-brand.html">Brand</a></li>
+          <li><a href="design.html">DESIGN: rules for the screens</a></li>
+          <li><a href="boundaries.html">Boundaries</a></li>
+          <li><a href="facts-from-chat.html">Facts from chat</a></li>
+          <li><a href="slack-parity.html" aria-current="page">Slack parity</a></li>
+        </ul>
+      </nav>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="page-header">
+      <h1>Slack parity</h1>
+    </header>
+    <main class="content">
+<section class="panel prose">
+<p>What people miss from Slack, and small things that would make Echo nicer every day. Started by the owner on
+2026-12-26. The stages (<a href="04-stages.html">04-stages.md</a>) hold the large pieces; this list holds the rest.</p>
+<p><strong>Keeping it:</strong> add an idea as a row under Ideas, in the asker&#39;s words. Move it to Next when somebody will build it, and to
+Shipped with the release that has it. A &quot;no&quot; moves to Ruled out with the reason, so it is not asked again.</p>
+</section>
+<section class="panel prose" aria-labelledby="shipped">
+<h2 id="shipped">Shipped</h2>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">What</th><th scope="col">Release</th></tr></thead>
+<tbody>
+<tr><td>Ask Echo about one message, from a button on it</td><td>0.12.0</td></tr>
+<tr><td>Echo&#39;s face among those who replied</td><td>0.12.0</td></tr>
+<tr><td>Text a phone&#39;s browser shows at a readable size</td><td>0.12.0</td></tr>
+<tr><td>Settings without the prompts and agent models Echo never uses</td><td>0.12.0</td></tr>
+<tr><td>A better members list</td><td>0.12.0</td></tr>
+<tr><td>Channel settings: a name, a picture, and what Echo should know about the channel</td><td>0.12.0</td></tr>
+<tr><td>Starting channels, which everyone new to the workspace is in</td><td>0.12.0</td></tr>
+<tr><td>A rich message box on web and desktop: bold, italic, strikethrough, code, lists, quotes, <code>:emoji:</code>, @mentions as chips</td><td>0.12.0</td></tr>
+<tr><td>The same message box, and all of the above, in the Android app. Channel settings stay on the web</td><td>0.12.0, app 0.2.0</td></tr>
+<tr><td>Owners can read Ask Echo, for a family&#39;s workspace: off by default, and members are told</td><td>0.12.0</td></tr>
+<tr><td>Echo&#39;s answers with formatting</td><td>0.13.0</td></tr>
+<tr><td>Echo using connected services, with replies only the asker sees and an Approve button</td><td>0.13.0</td></tr>
+<tr><td>What Echo is doing, step by step, and a button to stop it</td><td>0.14.0</td></tr>
+</tbody>
+</table></div>
+</section>
+<section class="panel prose" aria-labelledby="next">
+<h2 id="next">Next</h2>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">What</th><th scope="col">Notes</th></tr></thead>
+<tbody>
+<tr><td>Undo in the Android app&#39;s box that keeps the formatting</td><td>waits for the editor it uses</td></tr>
+</tbody>
+</table></div>
+</section>
+<section class="panel prose" aria-labelledby="ideas">
+<h2 id="ideas">Ideas</h2>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">What</th><th scope="col">Notes</th></tr></thead>
+<tbody>
+<tr><td>Lists inside lists</td><td>a message has one level</td></tr>
+<tr><td>Links with words of their own</td><td><code>[words](address)</code> or Slack&#39;s paste-over-a-selection</td></tr>
+<tr><td>Previews of links</td><td>the server would fetch the page, so it needs care</td></tr>
+<tr><td>Pin a message to its channel</td><td></td></tr>
+<tr><td>Save a message for later</td><td></td></tr>
+<tr><td>Remind me about a message</td><td></td></tr>
+<tr><td>Send a message later</td><td></td></tr>
+<tr><td>Forward a message to another channel</td><td>what of a private channel&#39;s message?</td></tr>
+<tr><td>A topic under a channel&#39;s name</td><td></td></tr>
+<tr><td>Archive a channel</td><td>an admin&#39;s right in the design already</td></tr>
+<tr><td>Sections of one&#39;s own in the channel list</td><td></td></tr>
+<tr><td>Custom emoji</td><td></td></tr>
+<tr><td>A status, and who is online</td><td>profiles hold neither today</td></tr>
+<tr><td>&quot;Catch me up&quot; on a channel</td><td>left out of the first version of Ask Echo</td></tr>
+<tr><td>Echo asked in private about one message</td><td>the button asks in the thread, where others read the answer</td></tr>
+</tbody>
+</table></div>
+</section>
+<section class="panel prose" aria-labelledby="ruled-out">
+<h2 id="ruled-out">Ruled out</h2>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">What</th><th scope="col">Why</th></tr></thead>
+<tbody>
+<tr><td>An owner changing a member&#39;s name or email</td><td>the owner, 2026-12-26. An address is how a person signs in, so whoever changes it could open their account</td></tr>
+<tr><td>Channels shared between two workspaces</td><td><a href="02-shape.html">02-shape.md</a>, &quot;Organisations&quot;</td></tr>
+</tbody>
+</table></div>
+</section>
+<nav class="next" aria-label="Previous and next page"><a href="facts-from-chat.html">← Facts from chat</a></nav>
+    </main>
+    <footer class="foot">Generated from <code>docs/design/</code> by <code>pnpm design:docs</code>. Edit the markdown, then run it again.</footer>
+  </div>
+</div>
+</body>
+</html>

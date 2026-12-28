@@ -14,6 +14,7 @@ import type { VisibilityResource } from '@rocketflare/kit-core/permissions/inter
 import {
   type AccessScope,
   accessScopeOf,
+  CONVERSATION_FILE_PREFIX,
   inMembersOnlyDomain,
   isListedGroupType,
   isMembersOnlyDomain,
@@ -54,20 +55,31 @@ export function visibleDocuments(scope: AccessScope): SQL | undefined {
     sql`${documents.id}`,
     sql`${documents.visibility}`
   )
+  const files = scope.conversationFiles
+  const theirs = typeof files === 'string' ? sql`${documents.source} = ${files}` : undefined
+  const domains = visibleDocumentDomains(scope)
+  const wanted = theirs ?? sql`starts_with(${documents.source}, ${CONVERSATION_FILE_PREFIX})`
   return and(
-    visibleDocumentDomains(scope),
-    sql`case when ${membersOnly} then ${toMembers} else ${visibleOrBypassed(scope)} end`
+    files && domains ? sql`(${domains} or (${membersOnly} and ${wanted}))` : domains,
+    sql`case when ${membersOnly} then ${theirs ? sql`(${theirs} or ${toMembers})` : toMembers} else ${visibleOrBypassed(scope)} end`
   )
 }
 
 /**
  * App edit (Echo): the scope of the Documents and Search pages, which leave a members-only unit's
- * documents out for everyone: the unit shows its own records. One opened by its id, the tools and
+ * documents out for everyone: the unit shows its own records. The files people added from its private
+ * conversations stay in, for those in the conversation. One opened by its id, the tools and
  * `searchKnowledge` take the reader's whole scope.
  */
 export function libraryScopeOf(auth: AuthContext): AccessScope {
   const scope = accessScopeOf(auth)
-  return { ...scope, domains: (scope.domains ?? []).filter(id => !isMembersOnlyDomain(id)) }
+  const domains = scope.domains ?? []
+  const listed = domains.filter(id => !isMembersOnlyDomain(id))
+  return {
+    ...scope,
+    domains: listed,
+    ...(listed.length < domains.length && { conversationFiles: true as const }),
+  }
 }
 
 function visibleOrBypassed(scope: AccessScope): SQL {

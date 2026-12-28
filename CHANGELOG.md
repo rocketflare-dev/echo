@@ -5,6 +5,18 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Knowledge is in the main panel, for every member, and no longer in Settings. Its search opens from there
+- A document sent in a message has "Add to Knowledge base". From a public channel the whole workspace can find it. From a private
+  channel or a direct message only the people in that conversation can, and Echo uses it only for them; no owner or admin
+  gets in, and it follows who joins and leaves. It goes when its message is deleted
+- The Knowledge base takes files up to 25 MB, where it took 5
+- Facts are read from documents by a better model, which finds them where the last one often found none
+- Echo reads the Knowledge base's documents too, and links the ones an answer came from. In Ask Echo it reads what you may open.
+  In a channel or direct message it reads only documents open to the whole workspace
+- With Knowledge facts on, facts about customers, partners, projects, people and competitors are kept from documents added or
+  changed from now on, and Echo can look them up. None are kept from messages. Their prompts are in Settings, Prompts again
+- Reading facts from documents stops for the day at $5 a workspace, and goes on the next day
+
 ## 0.15.2 (2026-12-27)
 
 - The Android app is 0.5.0. Echo's card shows a connected service's own question with its choices, as Google asks before it changes

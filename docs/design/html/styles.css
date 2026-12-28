@@ -120,6 +120,8 @@
   --composer-surface: light-dark(oklch(99.57% 0.0028 128.49), oklch(31.05% 0.0195 119.94));
   --composer-border: light-dark(oklch(55.06% 0.0508 117.55), oklch(60.07% 0.0502 118.69));
   --thread-surface: light-dark(oklch(95.83% 0.0175 117.29), oklch(29.04% 0.0198 120.03));
+  --code-surface: light-dark(oklch(90.07% 0.026 118.92), oklch(19.95% 0.0156 119.24));
+  --code-border: light-dark(oklch(83.06% 0.0346 118.13), oklch(40.07% 0.0249 119.66));
 
   /* Names the diagrams may use, over the DaisyUI ones above */
   --primary: var(--color-primary);

@@ -11,6 +11,7 @@
 | Daily AI spending limit per workspace | the owner | 5 |
 | Which Slack plan, and does its export include private channels and direct messages? If so, import those too? Public only is assumed | the Slack workspace's owner | 6 |
 | Which Slack people have no rocketflare.dev account, and how their messages are shown | the owner | 6 |
+| Whether Echo keeps facts from messages, where it is on, and what a trial may read: [facts-from-chat.md](facts-from-chat.md) | the owner | after the kit's next release |
 | How guests sign in: email links, or any Google account | the owner | 7 |
 | What guests may do: upload files, start direct messages, use Ask Echo | the owner | 7 |
 

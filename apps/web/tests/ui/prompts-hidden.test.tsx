@@ -13,13 +13,7 @@ import Prompts from '@/ui/pages/settings/Prompts'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const HIDDEN = [
-  'agent-decide',
-  'knowledge-extract',
-  'knowledge-context',
-  'knowledge-decide',
-  'evals-judge',
-]
+const HIDDEN = ['agent-decide', 'knowledge-context', 'evals-judge']
 const session = () => {
   const tenant = makeTenant({ role: 'owner' })
   return makeSession({ tenant, tenants: [tenant] })

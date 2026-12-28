@@ -17,9 +17,9 @@ import { BRAND } from '@/brand'
 
 export const NAV: NavConfig = [
   {
-    // `/` opens the last conversation, so Home has an address of its own. Agents and the knowledge
-    // base are reached from Settings.
-    items: [{ ...KIT_NAV.home, to: '/home' }],
+    // `/` opens the last conversation, so Home has an address of its own. The panel puts
+    // Mentions and Ask Echo between it and Knowledge. Agents are reached from Settings.
+    items: [{ ...KIT_NAV.home, to: '/home' }, KIT_NAV.knowledge],
   },
   // The app's word for an organisation (`words` in `src/brand.ts`): a unit's group lands above it.
   { label: orgWords(BRAND.words).Organisation, items: [KIT_NAV.settings, KIT_NAV.activity] },

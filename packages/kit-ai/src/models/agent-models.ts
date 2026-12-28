@@ -25,6 +25,7 @@ import { and, eq } from 'drizzle-orm'
 import type { AiConfig } from '../config'
 import {
   type PromptUnit,
+  promptPlatformModel,
   promptRegistry,
   type RegistryPromptKey,
 } from '../prompts/internal/registry'
@@ -69,6 +70,9 @@ export async function listAgentModelsAs(
   const items: AgentModelEntry[] = []
   const registry = promptRegistry(units)
   for (const key of Object.keys(registry) as RegistryPromptKey[]) {
+    // App edit (Echo): the prompt's own choice, as `resolveChat` reads it.
+    const chosen = promptPlatformModel(units, key)
+    const own = chosen?.provider === platform?.provider ? chosen?.model : undefined
     const { assignment, config, model } = await planChat(db, tenantId, key)
     items.push({
       promptKey: key,
@@ -85,7 +89,7 @@ export async function listAgentModelsAs(
           ? {
               source: assignment ? 'assignment' : 'platform',
               provider: platform.provider,
-              model: model ?? platform.model,
+              model: model ?? own ?? platform.model,
             }
           : { source: 'none' },
     })

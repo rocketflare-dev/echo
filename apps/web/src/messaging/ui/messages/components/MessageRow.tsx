@@ -197,7 +197,7 @@ export const MessageRow = memo(function MessageRow({
           </div>
         )
       )}
-      {!deleted && <MessageFiles files={message.files} />}
+      {!deleted && <MessageFiles files={message.files} sent />}
       {!deleted && (
         <ReactionChips
           reactions={message.reactions}

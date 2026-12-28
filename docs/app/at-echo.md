@@ -74,11 +74,11 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
 
 - A run is offered the tools the kit hands every agent run (`ctx.tools`): AI tool connections, integrations, and any a plugin
   brings, built for the asker, with their rights and their own connection where they have one. The kit's document and fact
-  search is left out: `search_messages` knows who reads the answer, and those do not
+  tools are taken out of it and built again for where Echo was asked (`docs/app/knowledge.md`)
 - With such tools it is also told who asks, their time (`timeZone`, sent with the
   message) and may look up people by name (`find_people`)
 - **Who sees the answer is decided by code** (`sharedWithAll` in `echo/services.ts`), from the calls the run made. It is open to
-  the conversation when each was `search_messages`, web search, `find_people`, or a service through the connection an admin
+  the conversation when each was `search_messages`, a document tool, web search, `find_people`, or a service through the connection an admin
   made for the whole workspace. Whose connection acted is read from the kit's record of each call (`audit_events`,
   `connectionOwner`), so a tool that may use either is judged by the one it used. A person's own connection, a call with no
   record, any other tool, or being given an earlier private answer makes it the asker's alone (`private_to_user_id`). Nothing

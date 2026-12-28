@@ -221,6 +221,7 @@ export const WORKERS_AI_VISION_MODELS: readonly string[] = [
   '@cf/google/gemma-4-26b-a4b-it',
   '@cf/qwen/qwen3.8-27b',
   '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
+  '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
   '@cf/thinkingmachines/inkling-2-small',
   '@cf/meta/llama-4-scout-17b-16e-instruct',
   '@cf/mistralai/mistral-small-3.1-24b-instruct',
@@ -236,6 +237,8 @@ export const WORKERS_AI_VISION_MODELS: readonly string[] = [
 const WORKERS_AI_EFFORT_MODELS: ReadonlySet<string> = new Set([
   '@cf/zai-org/glm-5.3',
   '@cf/zai-org/glm-5.3-flash',
+  // App edit (Echo): checked against `wrangler ai models schema`, 2026-12-27.
+  '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
 ])
 
 const VISION_MODELS: ReadonlySet<string> = new Set(WORKERS_AI_VISION_MODELS)

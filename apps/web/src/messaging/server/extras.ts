@@ -1,6 +1,6 @@
 /**
  * A message as the API answers it: its thread, reactions, files and mentioned names added. At
- * most ten queries, however many messages there are: one for what no message has (a mention, a
+ * most eleven queries, however many messages there are: one for what no message has (a mention, a
  * thread, a source, a message asked about, an answer in the making) is not sent.
  */
 import { rows } from '@rocketflare/kit-sdk/db'
@@ -18,6 +18,7 @@ import {
 } from '../db/schema'
 import { belongsToWorkspace } from './access'
 import { aboutsOf } from './echo/about'
+import { openDocuments } from './echo/documents'
 import { filesOf } from './files/service'
 import { mentionsIn } from './mentions/parse'
 import { readableBy } from './search/readable'
@@ -211,6 +212,7 @@ function echoOf(
   { message }: Found,
   privateTo: PrivateTo | undefined,
   sources: Map<string, Source>,
+  documents: Map<string, { id: string; title: string }>,
   mayStop: boolean
 ): { body: string; echo: Message['echo'] } {
   const { echoState: state, body, deletedAt } = message
@@ -219,12 +221,14 @@ function echoOf(
     return state === 'thinking'
       ? { body: '', echo: { state, sources: [] } }
       : { body: privateLine(privateTo.name), echo: { state: 'answered', sources: [], privateTo } }
+  const cited = (message.echoSourceIds ?? []).flatMap(id => documents.get(id) ?? [])
   const { tool: _kept, ...ask } = message.echoAsk?.asks[0] ?? { tool: undefined }
   return {
     body,
     echo: {
       state,
       sources: (message.echoSourceIds ?? []).flatMap(id => sources.get(id) ?? []),
+      ...(cited.length && { documents: cited }),
       ...(privateTo && { privateTo }),
       ...(message.echoServices?.length && { services: message.echoServices }),
       ...(state === 'asking' && 'id' in ask && { ask }),
@@ -247,8 +251,8 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
   const asked = found.flatMap(f =>
     f.message.echoAboutId && !f.message.deletedAt ? [f.message.echoAboutId] : []
   )
-  const [reactions, names, reads, files, faces, sources, abouts, privates, own] = await Promise.all(
-    [
+  const [reactions, names, reads, files, faces, sources, documents, abouts, privates, own] =
+    await Promise.all([
       reactionsOf(
         db,
         ctx,
@@ -267,11 +271,12 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
       ),
       repliersOf(db, ctx, threads),
       sourcesOf(db, ctx, cited),
+      openDocuments(db, { ...ctx.scope, conversationFiles: true }, cited),
       aboutsOf(db, ctx, [...new Set(asked)]),
       privatesOf(db, ctx, found),
       stoppable(db, ctx, found),
-    ]
-  )
+    ])
+  const opened = new Map(documents.open.map(one => [one.id, one]))
   return found.map(({ message, author }, i) => {
     const read = reads.get(message.id)
     const about = message.deletedAt ? undefined : abouts.get(message.echoAboutId ?? '')
@@ -283,7 +288,13 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
       seq: message.seq,
       rev: message.rev,
       author,
-      ...echoOf({ message, author }, privates.get(message.id), sources, own.has(message.id)),
+      ...echoOf(
+        { message, author },
+        privates.get(message.id),
+        sources,
+        opened,
+        own.has(message.id)
+      ),
       ...(about && { about }),
       createdAt: message.createdAt,
       editedAt: message.editedAt,

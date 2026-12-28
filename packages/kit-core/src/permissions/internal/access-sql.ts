@@ -29,6 +29,12 @@ export interface AccessScope {
    * collection; any other scope reads `core` only — fail-closed.
    */
   domains?: readonly string[]
+  /**
+   * App edit (Echo). Files of private conversations, read beside whatever `domains` lists: `true` is
+   * those of the conversations this reader is in now, a document `source` is that one conversation's,
+   * for an answer only its members read.
+   */
+  conversationFiles?: true | string
 }
 
 /**
@@ -37,6 +43,9 @@ export interface AccessScope {
  * platform admin) and, for a restricted row, in one of its groups at the moment of the query.
  */
 const MEMBERS_ONLY_DOMAINS: readonly string[] = ['messaging']
+
+/** App edit (Echo). What the `source` of a private conversation's file starts with. */
+export const CONVERSATION_FILE_PREFIX = 'messaging:shared-file:'
 
 export const isMembersOnlyDomain = (domain: string): boolean => MEMBERS_ONLY_DOMAINS.includes(domain)
 

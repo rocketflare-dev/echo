@@ -26,6 +26,8 @@
           <li><a href="06-brand.html">Brand</a></li>
           <li><a href="design.html">DESIGN: rules for the screens</a></li>
           <li><a href="boundaries.html">Boundaries</a></li>
+          <li><a href="facts-from-chat.html">Facts from chat</a></li>
+          <li><a href="slack-parity.html">Slack parity</a></li>
         </ul>
       </nav>
     </div>
@@ -35,6 +37,9 @@
       <h1>Stages</h1>
     </header>
     <main class="content">
+<section class="panel prose">
+<p>Smaller improvements, and ideas for later: <a href="slack-parity.html">slack-parity.md</a>.</p>
+</section>
 <section class="panel prose" aria-labelledby="stage-1-talk-in-channels-and-direct-messages">
 <h2 id="stage-1-talk-in-channels-and-direct-messages">Stage 1: Talk in channels and direct messages</h2>
 <p><strong>Goal</strong>: two people can hold a live conversation, in the open or in private. Runs locally.</p>
@@ -146,8 +151,9 @@ stage adds something to the navigation.</p>
 <ul>
 <li>There is one left-hand panel, not a rail of icons beside a list: mentions, channels, direct messages and
 settings are all in it, with their names and unread counts.</li>
-<li>The kit&#39;s Chat, Knowledge base, Agents and document Search pages are not in the navigation.</li>
-<li>Agents, the Knowledge base and its document search are reached from the settings pages.</li>
+<li>The kit&#39;s Chat, Agents and document Search pages are not in the navigation.</li>
+<li>Agents are reached from the settings pages. The Knowledge base was too, until the owner moved it into the panel for every
+member on 2026-12-27; its search opens from it.</li>
 <li>Home welcomes someone new to the workspace and shows its public channels to join. It shows none of the kit&#39;s
 default content.</li>
 <li>On a phone the same panel opens from the menu button.</li>
@@ -173,6 +179,22 @@ screen, as a thread does.</li>
 <p><strong>Depends on</strong>: Stage 2&#39;s thread panel.</p>
 <p><strong>Later, not in this stage</strong>: job title, phone, time zone and local time, a status, and whether they are online. Echo
 stores no title, phone or status today.</p>
+</section>
+<section class="panel prose" aria-labelledby="stage-10-the-android-app">
+<h2 id="stage-10-the-android-app">Stage 10: The Android app</h2>
+<p><strong>Goal</strong>: Echo on a phone, beside the web app, for a team that replaced Slack. Asked for by the owner in December 2026.
+How it is kept working with the server: <code>docs/app/mobile.md</code>.</p>
+<p><strong>Built in 0.10.0</strong>: Home, DMs, Mentions and Search; conversations, threads, reactions, pictures, files and Ask Echo on
+native screens, live; recent conversations saved, and unsent messages kept. It is an APK installed by hand.</p>
+<p><strong>Done when</strong>, still to come:</p>
+<ul>
+<li>With the app closed, a direct message or mention notifies, and opens at the message. Mute, quiet hours, what is already
+read and an active computer are respected.</li>
+<li>After sign-out nothing arrives.</li>
+<li>The person can point the app at another Echo server, and it holds nothing from the first.</li>
+<li>The team installs it from Google Play.</li>
+</ul>
+<p><strong>Not in this stage</strong>: several servers at once, notifications on an iPhone, dark mode, an online indicator.</p>
 </section>
 <nav class="next" aria-label="Previous and next page"><a href="03-glossary.html">← Glossary</a><a class="go" href="05-fog.html">Fog →</a></nav>
     </main>
