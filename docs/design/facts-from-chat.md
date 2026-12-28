@@ -23,7 +23,8 @@ Cost, a rough guess and not measured: about $0.002 for one stretch of chat with 
 
 ## How it would work
 
-1. **Choose the stretch.** Read after 20 quiet minutes, or 50 messages: starting numbers, for the trial to settle. A thread is one
+1. **Choose the stretch.** Read after 15 quiet minutes (the owner's choice, 2026-12-28), or at 50 unread messages, so a busy channel is
+   read too. Proposed: one delayed job a stretch, which waits again if somebody has spoken since, and the hourly sweep for a lost one. A thread is one
    stretch. Messages outside threads are grouped by time, because each is indexed as a document of its own today
    (`apps/web/src/messaging/server/search/index-thread.ts`)
 2. **Give it names and times.** `threadText` joins the bodies alone, so "I'll own it" cannot be understood. The reading needs who

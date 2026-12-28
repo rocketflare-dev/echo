@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Facts from chat: what the trial found</title>
+<style>
+:root{color-scheme:light dark;--ink:light-dark(oklch(30% .016 117.5),oklch(95% .005 118));--soft:light-dark(oklch(43% .016 116),oklch(82% .01 113));--bg:light-dark(oklch(96.2% .005 118),oklch(19.6% .01 125));--panel:light-dark(oklch(99.6% .003 128),oklch(24.5% .011 115));--line:light-dark(oklch(88.5% .01 119.6),oklch(37% .014 118.5));--olive:light-dark(oklch(50% .108 118),oklch(75% .088 118));--tint:light-dark(oklch(95.1% .02 119),oklch(32% .04 118));--bad:light-dark(oklch(48% .19 17),oklch(81% .106 12))}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Variable","IBM Plex Sans",system-ui,sans-serif;text-wrap:pretty}
+main{max-width:960px;margin:auto;padding:clamp(1.25rem,4vw,3.5rem) clamp(1rem,4vw,2rem)}
+h1{font-size:clamp(1.7rem,4.5vw,2.5rem);line-height:1.15;margin:0 0 .9rem;text-wrap:balance}
+h2{font-size:1.3rem;line-height:1.3;margin:2.75rem 0 .6rem}
+p,li{max-width:68ch} p{margin:0 0 .9rem} .lead{font-size:1.13rem} .soft,caption{color:var(--soft)}
+ul{padding-left:1.2rem} li{margin-bottom:.55rem}
+.wrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:.94rem}
+caption{text-align:left;padding:.8rem 1rem;font-size:.9rem}
+th,td{padding:.6rem 1rem;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+th{font-weight:500} thead th{font-size:.85rem;font-weight:600;color:var(--soft);vertical-align:bottom}
+.n{font-variant-numeric:tabular-nums} .pick{background:var(--tint)} .pick th{font-weight:700}
+.ways th[scope=row]{width:30%} .bar{min-width:15rem} .bar>*{display:inline-block;vertical-align:middle} .bar b{margin-left:.6rem;font-variant-numeric:tabular-nums}
+.track{width:calc(100% - 3.6rem);height:14px;background:var(--line);border-radius:0 4px 4px 0} .track i{display:block;height:100%;background:var(--olive);border-radius:0 4px 4px 0}
+.grid{min-width:760px} .grid th[scope=row]{width:32%} .grid td{font-variant-numeric:tabular-nums} .grid small{display:block;color:var(--soft)}
+.full{color:var(--soft)} .part{font-weight:600} .none,.bad{font-weight:700;color:var(--bad)}
+.chat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:1rem 1.1rem;margin:1rem 0} .chat p{margin:0 0 .3rem} .chat time{color:var(--soft);font-size:.85rem;margin-right:.4rem} .chat .read{margin:.8rem 0 0;padding-top:.8rem;border-top:1px solid var(--line)}
+</style>
+</head>
+<body><main>
+<h1>Echo can learn facts from chat if it waits for a pause and knows who is speaking</h1>
+<p class="lead">On 14 invented chats, reading each one once it had gone quiet found 89% of the facts and kept nothing false. It cost about $0.0006 a chat.</p>
+<p class="soft">Trial run on 28 December 2026. Nothing is built yet, and no real conversation was read.</p>
+
+<h2>Four ways of reading the same chats</h2>
+<div class="wrap" tabindex="0" role="region" aria-label="Four ways compared"><table class="ways">
+<thead><tr><th scope="col">When Echo reads</th><th scope="col">Facts found</th><th scope="col">Wrong facts, per pass</th><th scope="col">Cost a chat</th></tr></thead>
+<tbody><tr class=pick><th scope="row">At a pause, names and times</th><td class="bar"><div class="track" title="51 of 57 answers found"><i style="width:89%"></i></div><b>89%</b></td><td class="n">0</td><td class="n">$0.0006</td></tr><tr><th scope="row">Every message</th><td class="bar"><div class="track" title="17 of 19 answers found"><i style="width:89%"></i></div><b>89%</b></td><td class="n">1</td><td class="n">$0.0021</td></tr><tr><th scope="row">Only when asked</th><td class="bar"><div class="track" title="43 of 57 answers found"><i style="width:75%"></i></div><b>75%</b></td><td class="n">0</td><td class="n">$0.0004</td></tr><tr><th scope="row">At a pause, words alone</th><td class="bar"><div class="track" title="29 of 57 answers found"><i style="width:51%"></i></div><b>51%</b></td><td class="n">3.3</td><td class="n">$0.0006</td></tr></tbody></table></div>
+<p style="margin-top:.9rem">A pass is one reading of all 14 chats, which hold 19 facts. Every way had three passes, except “every message”, which had one. “Words alone” is how messages are stored for search today: no names, no times, and the instructions written for documents.</p>
+<ul>
+<li><strong>Every message</strong> cost over three times as much and found no more. An earlier run also hit Cloudflare’s limit on calls per minute.</li>
+<li><strong>Only when asked</strong> is reliable where somebody asks: 43 of 45 answers. It misses what nobody thinks to save. We guessed that three of the ten chats with facts would go unasked.</li>
+</ul>
+
+<h2>Why names, times and chat rules matter</h2>
+<div class="chat">
+<p><time>16:30</time><b>Jonas</b> the build broke again. I am moving to a farm</p>
+<p><time>16:31</time><b>Lena</b> Jonas is now Head of Goats at Harbourline</p>
+<p><time>16:31</time><b>Jonas</b> finally a job I am qualified for</p>
+<p class="read">With words alone, two passes of three kept <strong>“Jonas, job title: Head of Goats”</strong>. With names, times and rules for chat, none did.</p>
+</div>
+<p>Names also settle who “I” is. When Priya wrote “I will” about looking after a new customer, only the readings with names knew it was Priya. Names and chat rules were added together, so we cannot say how much each one helped.</p>
+
+<h2>Chat by chat</h2>
+<div class="wrap" tabindex="0" role="region" aria-label="Results for each chat"><table class="grid">
+<caption>Answers found, over all passes. The last four chats hold nothing worth keeping.</caption>
+<thead><tr><th scope="col">The chat</th><th scope="col">At a pause, names and times</th><th scope="col">Every message</th><th scope="col">Only when asked</th><th scope="col">At a pause, words alone</th></tr></thead>
+<tbody><tr><th scope="row">“I will look after them”, and a yes that means nothing alone</th><td class="full">15 of 15</td><td class="full">5 of 5</td><td class="full">15 of 15</td><td class="part">12 of 15</td></tr><tr><th scope="row">A launch date that moves twice</th><td class="full">3 of 3</td><td class="full">1 of 1</td><td class="full">3 of 3</td><td class="none">0 of 3</td></tr><tr><th scope="row">A project and the last mince pie, at once</th><td class="full">6 of 6</td><td class="full">2 of 2</td><td class="full">6 of 6</td><td class="part">5 of 6</td></tr><tr><th scope="row">A decision with its reason</th><td class="part">11 of 12</td><td class="full">4 of 4</td><td class="part">11 of 12</td><td class="part">6 of 12</td></tr><tr><th scope="row">The same decision, later and changed</th><td class="full">3 of 3</td><td class="full">1 of 1</td><td class="part">2 of 3</td><td class="none">0 of 3</td></tr><tr><th scope="row">Days said from where the speaker stands</th><td class="full">3 of 3</td><td class="full">1 of 1</td><td class="full">3 of 3</td><td class="full">3 of 3</td></tr><tr><th scope="row">A wrong name put right by a colleague</th><td class="full">3 of 3</td><td class="full">1 of 1<small>⚠ 1 wrong</small></td><td class="full">3 of 3</td><td class="full">3 of 3<small>⚠ 6 wrong</small></td></tr><tr><th scope="row">Somebody’s own new job</th><td class="full">6 of 6</td><td class="full">2 of 2</td><td class="none">0 of 6<small>nobody asked</small></td><td class="none">0 of 6</td></tr><tr><th scope="row">A project stopped in passing</th><td class="part">1 of 3</td><td class="none">0 of 1</td><td class="none">0 of 3<small>nobody asked</small></td><td class="none">0 of 3</td></tr><tr><th scope="row">Ideas about a company not yet a customer</th><td class="none">0 of 3</td><td class="none">0 of 1</td><td class="none">0 of 3<small>nobody asked</small></td><td class="none">0 of 3</td></tr><tr><th scope="row">“Jonas is now Head of Goats”</th><td class="full">Kept nothing</td><td class="full">Kept nothing</td><td class="full">Kept nothing</td><td class="bad">Kept a joke<small>⚠ 4 wrong</small></td></tr><tr><th scope="row">Late trains</th><td class="full">Kept nothing</td><td class="full">Kept nothing</td><td class="full">Kept nothing</td><td class="full">Kept nothing</td></tr><tr><th scope="row">A fault fixed by lunch</th><td class="full">Kept nothing</td><td class="full">Kept nothing</td><td class="full">Kept nothing</td><td class="full">Kept nothing</td></tr><tr><th scope="row">A rumour about a competitor</th><td class="full">Kept nothing</td><td class="full">Kept nothing</td><td class="full">Kept nothing</td><td class="full">Kept nothing</td></tr></tbody></table></div>
+
+<h2>Two ideas that did not work out</h2>
+<ul>
+<li><strong>A cheap filter first.</strong> A smaller model, Clef, decided whether each chat was worth reading. It chose well, skipping the four empty chats and one whose only fact was missed anyway. It saved no money here. It could pay where more of the chat is idle, so measure that first.</li>
+<li><strong>Keeping decisions as facts.</strong> The same decision was named “Publish prices” in one chat and “Public price increase” in another. A later change would not replace the earlier one. The second name is also a misreading: the prices were being published, not raised.</li>
+</ul>
+
+<h2>What this does not show</h2>
+<ul>
+<li>The chats were short, tidy and in English, and the same author wrote the chats and the answers. Expect lower scores on real ones.</li>
+<li>It tested reading only. How long a pause should be, and what happens when a chat contradicts a document, are still open.</li>
+</ul>
+
+<h2>What to do next</h2>
+<ul>
+<li>Build it for public channels first: read at a pause, and when somebody writes “@echo remember this”. Tell members clearly.</li>
+<li>Start with customers, partners, projects, people and competitors.</li>
+<li>Design decisions separately, as a dated list that links to the messages.</li>
+<li>Leave private channels until their facts can be kept apart from everyone else’s.</li>
+</ul>
+<p class="soft">The full plan is in <code>docs/design/facts-from-chat.md</code>. The chats, the answers and the script are in <code>apps/evals/scripts/chat-facts/</code>.</p>
+</main></body></html>
