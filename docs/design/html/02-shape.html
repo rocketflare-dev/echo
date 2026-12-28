@@ -26,6 +26,8 @@
           <li><a href="06-brand.html">Brand</a></li>
           <li><a href="design.html">DESIGN: rules for the screens</a></li>
           <li><a href="boundaries.html">Boundaries</a></li>
+          <li><a href="facts-from-chat.html">Facts from chat</a></li>
+          <li><a href="slack-parity.html">Slack parity</a></li>
         </ul>
       </nav>
     </div>
@@ -83,7 +85,8 @@ considered; it leaves platform admins with full sight, and hides unrelated docum
 <li>The same rule for @echo&#39;s runs (<code>canSeeRun</code> and <code>visibleRunsSql</code> in <code>packages/kit-agents/src/runs/internal/visibility.ts</code>):
 a run holds the passages it read, and admins can open every run by default.</li>
 <li>Nobody can change who sees an indexed thread on the Documents page, or a member could publish a private one.</li>
-<li>The knowledge facts flag and <code>OBSERVABILITY_CAPTURE_CONTENT</code> stay off: both would show content to admins.</li>
+<li>No facts are kept from messages, whatever the knowledge facts flag says (<code>docs/app/knowledge.md</code>), and
+<code>OBSERVABILITY_CAPTURE_CONTENT</code> stays off: both would show content to admins.</li>
 <li>A test that asks as every role, platform admin included, through search, the Documents page, Ask Echo, MCP and
 @echo&#39;s runs.</li>
 <li>One kit group behind each private channel and direct message. <strong>The channel&#39;s member list is the truth</strong> and
@@ -97,6 +100,11 @@ settings cannot do it: an owner always reads every field. Both ship with the fir
 <li>Files get their own upload target, which asks the channel&#39;s membership check: the kit gives files no
 visibility of their own.</li>
 </ul>
+<p><strong>Changed on 2026-12-26, for a family&#39;s workspace:</strong> owners may read what members ask in <strong>Ask Echo</strong>, and its answers, once an
+owner turns that on. It is off by default, members are told, only what is asked from then on is kept, and turning it off deletes
+it. It is a separate record, so the rule above stands for every channel, every other direct message, search and AI answers. An answer
+may quote a private conversation the asker is in: accepted by the owner. Admins and platform admins get nothing
+(<code>docs/app/at-echo.md</code>).</p>
 <p>Whoever runs the database or the Cloudflare account can still read everything. Messages are not end-to-end
 encrypted.</p>
 </section>
@@ -136,13 +144,16 @@ must be open to outside accounts.</p>
 <tbody>
 <tr><td>Platform admin</td><td>global admin</td><td>approves requests. When they enter a workspace they are not a member of, they read no messages there, public channels included (default)</td></tr>
 <tr><td>Owner</td><td>owner</td><td>no access to private conversations they are not in</td></tr>
-<tr><td>Admin</td><td>admin</td><td>as Owner. Manages webhooks and import; can archive any public channel</td></tr>
+<tr><td>Admin</td><td>admin</td><td>as Owner. Manages webhooks and import; can archive any public channel, change its settings and make it a starting channel</td></tr>
 <tr><td>Member</td><td>member</td><td>creates channels, invites people to channels they are in</td></tr>
 <tr><td>Guest</td><td>new, Stage 7</td><td>sees only the channels they were added to. An ordinary added role, not a &quot;confined&quot; one: those get no live updates</td></tr>
 </tbody>
 </table></div>
 <p>Default: any member may create public and private channels. Alternative: admins only, which slows people
 down in a small company.</p>
+<p>A channel&#39;s settings (its name, its picture, what Echo should know): in a public channel its creator, owners and admins
+change them; in a private one, whoever may remove people from it, and an owner who is in it may change its picture. Everyone new to a workspace joins its starting
+channels, once (owner, 2026-12-26).</p>
 </section>
 <section class="panel prose" aria-labelledby="ai">
 <h2 id="ai">AI</h2>
