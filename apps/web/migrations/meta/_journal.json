@@ -708,6 +708,13 @@
       "when": 1798456723716,
       "tag": "0100_facts-from-chat",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798467973817,
+      "tag": "0101_right_unus",
+      "breakpoints": true
     }
   ]
 }

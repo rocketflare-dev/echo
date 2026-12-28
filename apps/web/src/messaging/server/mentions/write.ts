@@ -14,6 +14,7 @@ import {
   messagingMentions,
 } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
+import { knownTo } from '../guests/rules'
 import type { Db } from '../store'
 import { mentionsIn } from './parse'
 import { requireChannelMention } from './permission'
@@ -77,7 +78,8 @@ const insertNamed = (tx: Db, ctx: RequestCtx, target: MentionTarget, userIds: st
         target,
         false,
         sql`from ${tenantUsers} p where p.tenant_id = ${ctx.tenantId}
-          and p.role <> 'support' and p.user_id in (${list(userIds)})`
+          and p.role <> 'support' and p.user_id in (${list(userIds)})
+          and ${knownTo({ ...ctx, db: tx }, sql`p.user_id`)}`
       )
     : Promise.resolve([])
 
@@ -229,6 +231,7 @@ export async function notInChannel(
         eq(tenantUsers.tenantId, ctx.tenantId),
         inArray(tenantUsers.userId, people),
         belongsToWorkspace,
+        knownTo({ ...ctx, db }, tenantUsers.userId),
         isNull(messagingChannelMembers.userId)
       )
     )

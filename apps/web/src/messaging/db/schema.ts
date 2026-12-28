@@ -16,6 +16,7 @@ import {
   documents,
   files,
   groups,
+  teamInvitations,
   tenantIsolation,
   tenantRef,
   tenants,
@@ -159,6 +160,32 @@ export const messagingPlacedMembers = pgTable(
       foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
     }).onDelete('cascade'),
     tenantIsolation('messaging_placed_members'),
+  ]
+)
+
+/** Which private channels an invited guest is put in once they accept (`@rocketflare/shared/guests`). */
+export const messagingGuestInvitations = pgTable(
+  'messaging_guest_invitations',
+  {
+    tenantId: tenantRef(tenants),
+    invitationId: uuid('invitation_id')
+      .notNull()
+      .references(() => teamInvitations.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id').notNull(),
+    invitedByUserId: uuid('invited_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.invitationId, table.channelId] }),
+    index('messaging_guest_invitations_channel_idx').on(table.tenantId, table.channelId),
+    foreignKey({
+      name: 'messaging_guest_invitations_channel_fk',
+      columns: [table.tenantId, table.channelId],
+      foreignColumns: [messagingChannels.tenantId, messagingChannels.id],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_guest_invitations'),
   ]
 )
 

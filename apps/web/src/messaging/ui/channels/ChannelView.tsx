@@ -10,10 +10,12 @@ import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AssistantLabel, EchoAvatar } from '../echo/EchoIdentity'
 import { useClearEcho } from '../echo/useEcho'
+import { GuestBadge } from '../guests/GuestBadge'
+import { useIsGuest } from '../guests/useIsGuest'
 import { ConversationPane } from '../messages/ConversationPane'
 import { dropUnlessOpensAt, loadAhead } from '../messages/hooks/useMessages'
 import { openingAt } from '../messages/window'
@@ -28,7 +30,7 @@ import { useChannel, useChannelList, useJoinChannel, useLeaveChannel } from './h
 import { useRememberConversation } from './lastConversation'
 import { MembersModal } from './MembersModal'
 import { NotThere } from './NotThere'
-import { channelTitle } from './names'
+import { channelTitle, personName } from './names'
 
 const HEADER_BUTTON = 'btn btn-ghost btn-sm gap-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 /** In a narrow column the icon stands alone, and the word still names the button. */
@@ -39,6 +41,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
   const [showMembers, setShowMembers] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const join = useJoinChannel()
+  const guest = useIsGuest()
   const leave = useLeaveChannel(() => navigate('/channels'))
   const title = channelTitle(channel)
   const [params, setParams] = useSearchParams()
@@ -91,6 +94,9 @@ function OpenChannel({ channel }: { channel: Channel }) {
   // The one other person of a direct message, whose name is its title.
   const only = channel.kind === 'dm' && channel.people.length === 1 ? channel.people[0] : undefined
 
+  const guests = new Set(channel.guestIds)
+  const guestPeople = channel.kind === 'dm' && channel.people.some(one => guests.has(one.id))
+
   const page = (
     <div className="@container flex min-h-0 flex-1">
       {/* Where both do not fit (700px, as in ui/index.css), the panel takes the area. */}
@@ -117,7 +123,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
                   <UsersIcon aria-hidden="true" className="h-4 w-4" />
                   <span className={HEADER_WORD}>Members</span>
                 </button>
-                {channel.kind !== 'dm' && (
+                {!guest && channel.kind !== 'dm' && (
                   <Link
                     to={`/channels/${channel.id}/settings`}
                     className={HEADER_BUTTON}
@@ -153,12 +159,24 @@ function OpenChannel({ channel }: { channel: Channel }) {
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 text-base font-semibold" title={title}>
                 <PersonButton userId={only?.id} className="block max-w-full truncate">
-                  {title}
+                  {guestPeople && !only
+                    ? channel.people.map((one, i) => (
+                        <Fragment key={one.id}>
+                          {i > 0 && ', '}
+                          {personName(one)} {guests.has(one.id) && <GuestBadge />}
+                        </Fragment>
+                      ))
+                    : title}
                 </PersonButton>
               </h1>
+              {only && guestPeople && <GuestBadge />}
               {withEcho && <AssistantLabel />}
             </div>
             {channel.kind !== 'dm' && <CreatedDetail channel={channel} />}
+            {/* Said to everyone who reads it, a guest too. */}
+            {channel.kind !== 'public' && guests.size > 0 && (
+              <p className="font-medium text-xs">Includes guests</p>
+            )}
             {withEcho && (
               <p className="text-muted text-xs">
                 Answers from the messages you can read. It can be wrong.

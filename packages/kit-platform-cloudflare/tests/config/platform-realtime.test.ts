@@ -142,12 +142,25 @@ describe('Cloudflare: accept', () => {
     expect(tenant).toBe('t1')
     expect(request.url).toBe('https://app.example/ws?tenantId=t1')
     expect([...request.headers.keys()].sort()).toEqual(
-      ['upgrade', ...Object.values(HUB_HEADERS).map(h => h.toLowerCase())].sort()
+      // App edit (Echo): `namedOnly` is sent for a member who has it, and no other.
+      [
+        'upgrade',
+        ...[HUB_HEADERS.tenantId, HUB_HEADERS.userId, HUB_HEADERS.sessionId].map(h =>
+          h.toLowerCase()
+        ),
+      ].sort()
     )
     expect(request.headers.get('Upgrade')).toBe('websocket')
     expect(request.headers.get(HUB_HEADERS.tenantId)).toBe('t1')
     expect(request.headers.get(HUB_HEADERS.userId)).toBe('u1')
     expect(request.headers.get(HUB_HEADERS.sessionId)).toBe('s1')
+  })
+
+  // App edit (Echo).
+  it('says of a member who hears by name alone that they do', async () => {
+    const { hub, forwarded } = hubWithForwarding()
+    await hub.accept(new Request('https://app.example/ws'), { ...member, namedOnly: true })
+    expect(forwarded[0]?.request.headers.get(HUB_HEADERS.namedOnly)).toBe('1')
   })
 })
 

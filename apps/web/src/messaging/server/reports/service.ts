@@ -30,6 +30,7 @@ import {
   requireWorkspaceMember,
 } from '../access'
 import { toMessage } from '../extras'
+import { knownTo } from '../guests/rules'
 import { afterErase, eraseReportedMessage } from '../messages/service'
 import { type Db, findMessage } from '../store'
 import { moderatorsOf, sendReportEmails, writeReportedEmails, writeSettledEmails } from './email'
@@ -161,7 +162,8 @@ async function reportedPerson(ctx: RequestCtx, userId: string): Promise<Subject>
       and(
         eq(tenantUsers.tenantId, ctx.tenantId),
         eq(tenantUsers.userId, userId),
-        belongsToWorkspace
+        belongsToWorkspace,
+        knownTo(ctx, tenantUsers.userId)
       )
     )
   if (!member) ctx.notFound('Person not found')

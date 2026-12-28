@@ -17,6 +17,7 @@ import { defineRoles, type RoleKeyFrom } from '@rocketflare/kit-contracts/regist
 import type { ContractUnit } from '@rocketflare/kit-contracts/registry/units'
 import { exampleAgentsUnit } from './ai/example-agents'
 import { SHARED_DOMAINS, sharedDomains } from './app'
+import { GUEST_ROLE } from './guests/index'
 import { SHARED_PLUGINS } from './plugins/index'
 
 /**
@@ -55,7 +56,22 @@ export const CONTRACT_UNITS = [
  * cells change as any role's do (`withCells`). Nothing in the database changes: a role is stored
  * as text.
  */
-export const APP_ROLES = defineRoles({})
+export const APP_ROLES = defineRoles({
+  // Echo's guests (`./guests`). Confined, so every address not named here refuses them.
+  [GUEST_ROLE]: {
+    label: 'Guest',
+    rank: 50,
+    like: 'member',
+    tone: 'warning',
+    invite: false,
+    idp: false,
+    membersInvite: true,
+    countsAsMember: false,
+    seesAllRows: false,
+    unitGrantsAs: null,
+    confinedTo: ['/api/messaging', '/api/me', '/api/notifications', '/api/uploads', '/api/files'],
+  },
+})
 
 /**
  * The app's contracts, built ONCE from `CONTRACT_UNITS`: the closed job, agent, feature and realtime

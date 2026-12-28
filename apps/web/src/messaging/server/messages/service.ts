@@ -50,6 +50,7 @@ import {
   readingDue,
 } from '../facts/note'
 import { attachFiles, deleteBytes, removeFiles } from '../files/service'
+import { isGuest, refuseGuest } from '../guests/rules'
 import {
   addMentions,
   editMentions,
@@ -158,8 +159,12 @@ export async function sendMessage(
   const channelId = ctx.uuid('id')
   const own = isEchoConversation((await joinedChannel(ctx, channelId)).channel)
   // In the person's own conversation with Echo everything asks, and nothing is sent while it is off.
-  if (own) await assertEchoOn(ctx)
-  const echoOn = own || (mayAskEcho(body, rootId) && (await echoIsOn(ctx)))
+  // A guest asks nothing: their @echo is only words.
+  if (own) {
+    refuseGuest(ctx, 'Guests cannot ask Echo')
+    await assertEchoOn(ctx)
+  }
+  const echoOn = own || (!isGuest(ctx) && mayAskEcho(body, rootId) && (await echoIsOn(ctx)))
 
   // As short as it can be: everyone else writing in the channel waits for it.
   const sent = await transaction(ctx.db, async tx => {

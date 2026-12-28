@@ -36,6 +36,23 @@ There is one cap, `ECHO_DAILY_COST_USD` a day for a workspace.
 - **Stop** (`echo/stop.ts`): on the reply, for the asker alone (`mayStop`). It ends the reply first, then cancels the run. What
   a connected service was already doing may still finish there
 
+## Guests
+
+A guest is somebody from outside the workspace, in the channels they were invited to (`docs/app/guests.md`). The rule: where
+a guest reads the answer, it holds nothing they could not read. Code decides it, never the prompt. Pinned in
+`apps/web/tests/messaging/api/echo-guests.test.ts`.
+
+- **A guest never asks.** Their "@echo", and their reply in a thread Echo is in, are ordinary messages (`asksEcho`). The send,
+  `readQuestion` and `readableQuestion` refuse a guest's question too, the last two by the role in the database
+- **A member asking where a guest is** gets that conversation alone: no public channel (`askedReach`), no document, no fact,
+  nothing to remember, and `find_people` finds only the people in it. What the channel tells Echo is its own, so it stays
+- **Anything else it used makes the answer the asker's**: any connected service, one the whole workspace shares and web search
+  included, and `find_people`, whose addresses a guest does not see. They may still choose Show to channel
+- **A guest who joins while Echo works**: the run records at its start whether a guest was there (`withGuest` in its output).
+  As the answer is posted, under the channel's lock, one made without a guest where there is one now is the asker's alone.
+  Searches made after they joined are already narrowed
+- An answer Echo gave before the guest came is history, like any message
+
 ## What a channel tells Echo
 
 A channel's settings hold up to 2,000 characters for Echo (`echo_context`, `packages/shared/src/channel-settings/`). A
@@ -97,7 +114,7 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
   tools are taken out of it and built again for where Echo was asked (`docs/app/knowledge.md`)
 - With such tools it is also told who asks, their time (`timeZone`, sent with the
   message) and may look up people by name (`find_people`)
-- **Who sees the answer is decided by code** (`sharedWithAll` in `echo/services.ts`), from the calls the run made. It is open to
+- **Who sees the answer is decided by code** (`sharedWithAll` in `echo/services.ts`; with a guest, see Guests above), from the calls the run made. It is open to
   the conversation when each was `search_messages`, a document tool, web search, `find_people`, or a service through the connection an admin
   made for the whole workspace. Whose connection acted is read from the kit's record of each call (`audit_events`,
   `connectionOwner`), so a tool that may use either is judged by the one it used. A person's own connection, a call with no

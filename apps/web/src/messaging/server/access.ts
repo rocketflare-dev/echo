@@ -2,13 +2,14 @@
  * The one membership check for every channel, public ones included (docs/design/02-shape.md). Every
  * read or write of a channel, its people or its messages starts here.
  *
- * It asks the database who is in what and never the caller's role, so an owner, an admin or a
- * platform admin gets no exception. A platform admin visiting a workspace they do not belong to opens
+ * It asks the database who is in what. The caller's role opens nothing, so an owner, an admin or a
+ * platform admin gets no exception; it only closes public channels to a guest. A platform admin visiting a workspace they do not belong to opens
  * nothing, public channels included: the kit gives them no `tenant_users` row, or one whose role is
  * `support`, which it gives to nobody else.
  */
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
+import { isGuestRole } from '@rocketflare/shared/guests/index'
 import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
 import { and, eq, ne } from 'drizzle-orm'
 import {
@@ -33,7 +34,11 @@ export interface ChannelAccess {
 export async function readableChannel(ctx: RequestCtx, channelId: string): Promise<ChannelAccess> {
   ctx.guard('read', MESSAGING_CHANNEL_SUBJECT)
   const [row] = await ctx.db
-    .select({ channel: messagingChannels, membership: messagingChannelMembers })
+    .select({
+      channel: messagingChannels,
+      membership: messagingChannelMembers,
+      role: tenantUsers.role,
+    })
     .from(messagingChannels)
     .innerJoin(
       tenantUsers,
@@ -53,8 +58,10 @@ export async function readableChannel(ctx: RequestCtx, channelId: string): Promi
     )
     .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channelId)))
     .limit(1)
-  if (!row || (row.channel.kind !== 'public' && !row.membership)) ctx.notFound('Channel not found')
-  return row
+  // A public channel is everyone's but a guest's, who has none; the rest are their members'.
+  if (!row || (row.channel.kind === 'public' ? isGuestRole(row.role) : !row.membership))
+    ctx.notFound('Channel not found')
+  return { channel: row.channel, membership: row.membership }
 }
 
 /** As `readableChannel`, for what only people in the channel may do: 403 until they join. */

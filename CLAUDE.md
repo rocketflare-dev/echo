@@ -67,6 +67,10 @@ rules for the screens (`DESIGN.md`). Read it before building.
   - kit-agents `runs/run-actions.ts` lists Echo to owners and admins, who see their own runs of it alone (`background-work.test.ts`);
     `runs/internal/visibility.ts` and `evals/evals.ts`: a run in `messaging` is its requester's alone, and only
     the asker may export an assistant answer
+- **Guests** (`docs/app/guests.md`): a person from outside, in private channels only, by the confined role `guest`. A guest opens a
+  public channel never, so a check of `kind === 'public'` also asks `messaging/server/guests/rules.ts`. Where a guest reads the answer Echo uses that
+  conversation alone. Kit edits, listed there: live updates, files and member-sent invitations for a confined role. Pinned in
+  `apps/web/tests/messaging/api/{guests,guest-kit,echo-guests}.test.ts`
 - **Search** is the kit's (`/api/search`, ⌘K and `/search`). Messaging's lists are `messaging/server/search/lists.ts`; `src/kit.ts` puts its
   people in the place of the kit's and keeps agents for admins. Threads are found as messages, never as documents. Installed phones ask
   `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons in

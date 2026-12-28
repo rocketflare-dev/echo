@@ -9,6 +9,7 @@ import {
 import { eq } from 'drizzle-orm'
 import { messagingChatFacts, messagingFactReading } from '../../db/schema'
 import { requireOwnerOrAdmin, requireWorkspaceMember } from '../access'
+import { refuseGuest } from '../guests/rules'
 import { type Db, workspaceRole } from '../store'
 import { forgetStretches } from './stretch'
 
@@ -38,6 +39,7 @@ async function current(ctx: RequestCtx): Promise<ChatFacts> {
 
 export async function getChatFacts(ctx: RequestCtx): Promise<ChatFacts> {
   await requireWorkspaceMember(ctx)
+  refuseGuest(ctx, 'What Echo keeps belongs to the workspace’s own people')
   return current(ctx)
 }
 

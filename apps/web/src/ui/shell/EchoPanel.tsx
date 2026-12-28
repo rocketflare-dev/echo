@@ -22,6 +22,7 @@ import { usePreloadRoute } from '@rocketflare/kit-ui/navigation/route-preload'
 import { type ComponentType, type ReactNode, useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router'
 import { BrandMark } from '@/ui/brand/BrandMark'
+import { useIsGuest } from '@/ui/useIsGuest'
 
 /** The kit's `lg`, from which the panel stands beside the page. */
 const LG = 1024
@@ -114,10 +115,15 @@ export function EchoPanel({ drawer, footer }: EchoPanelProps) {
   const { name, version } = useAppInfo()
   const drawerOpen = drawer.open && window.innerWidth < LG
   const panel = useDrawerFocus(drawerOpen)
+  const guest = useIsGuest()
 
   // Every entry of this app's nav is a link; one without a page has nothing to open here.
   const groups = filterNavConfig(nav, canAccess).map(node =>
-    navItems([node]).filter((item): item is NavItem & { to: string } => item.to !== undefined)
+    navItems([node]).filter(
+      (item): item is NavItem & { to: string } =>
+        // A guest has their conversations and their mentions.
+        item.to !== undefined && (!guest || item.to === '/mentions')
+    )
   )
   // One assembly for the app's life, so the hook is the same on every render.
   const openRow = (parts?.useCurrentRow ?? noRow)()

@@ -27,6 +27,7 @@ import type { MessageBox } from '../editor/MessageInput'
 import { FactsNotice } from '../facts/FactsNotice'
 import { addFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
+import { useIsGuest } from '../guests/useIsGuest'
 import { OutsiderNotice } from '../mentions/OutsiderNotice'
 import { EmojiPicker } from '../reactions/EmojiPicker'
 import { ReactionPeople } from '../reactions/ReactionPeople'
@@ -205,7 +206,9 @@ export function ConversationPane({
     }
   }, [])
   // A question to Echo is answered in its thread, which opens beside it.
-  const echoOn = useNavGuard()({ domain: ASK_ECHO_ID })
+  // A guest cannot ask Echo: their "@echo" posts as any message does.
+  const guest = useIsGuest()
+  const echoOn = useNavGuard()({ domain: ASK_ECHO_ID }) && !guest
   const onSend = useCallback(
     (
       body: string,
@@ -299,10 +302,10 @@ export function ConversationPane({
 
   // The same object until one of these moves: a new message changes the channel's numbers, and must not
   // draw every row again.
-  const { id, kind, isMember, canMentionChannel, withEcho } = channel
+  const { id, kind, isMember, canMentionChannel, withEcho, guestIds } = channel
   const rowChannel = useMemo(
-    () => ({ id, kind, isMember, canMentionChannel, withEcho }),
-    [id, kind, isMember, canMentionChannel, withEcho]
+    () => ({ id, kind, isMember, canMentionChannel, withEcho, guestIds }),
+    [id, kind, isMember, canMentionChannel, withEcho, guestIds]
   )
 
   const myself = { id: me ?? '', name: user?.name ?? null, avatarUrl: user?.avatarUrl ?? null }
@@ -441,7 +444,13 @@ export function ConversationPane({
                   return (
                     <Fragment key={one.clientId}>
                       {newDay && <DayLine at={one.createdAt} />}
-                      <UnsentRow unsent={one} author={myself} grouped={grouped} onRetry={retry} />
+                      <UnsentRow
+                        unsent={one}
+                        author={myself}
+                        grouped={grouped}
+                        guest={guestIds?.includes(myself.id)}
+                        onRetry={retry}
+                      />
                     </Fragment>
                   )
                 })}
@@ -528,7 +537,12 @@ export function ConversationPane({
         />
       )}
       {who && (
-        <ReactionPeople channelId={channel.id} messageId={who} onClose={() => setWho(null)} />
+        <ReactionPeople
+          channelId={channel.id}
+          messageId={who}
+          guestIds={guestIds}
+          onClose={() => setWho(null)}
+        />
       )}
       {reporting && (
         <ReportModal

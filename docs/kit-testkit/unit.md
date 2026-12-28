@@ -233,6 +233,8 @@ Inherited from `PersonCtx` (`packages/kit-sdk/src/person.ts`):
   - `bypass: boolean` — Admin-level readers see every row in the tenant.
   - `domains?: readonly string[]` — The units whose COLLECTIONS this reader may read (`documents.domain` other than `core`).
   - `conversationFiles?: true | string` — App edit (Echo).
+  - `chatFacts?: true` — App edit (Echo).
+  - `forMembers?: true` — App edit (Echo).
 - `readonly groups: readonly GroupRef[]` — The reader's groups in this organisation, each with the name of the TYPE it belongs to.
 - `readonly visibility: RequestVisibility` — Read and write who may see one of this plugin's own rows — see `RequestVisibility`.
   - `resolve( input: { visibility?: ResourceVisibility; groupIds?: readonly string[] } | undefined ): Promise<SetResourceGroupsInput>` — Validate what a CLIENT asked for, against the caller's own groups.

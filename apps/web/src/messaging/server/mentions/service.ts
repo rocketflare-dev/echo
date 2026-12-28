@@ -12,6 +12,7 @@ import {
 import { requireWorkspaceMember } from '../access'
 import { hasBlocked, mentionNotBlocked } from '../blocking/rules'
 import { toMessages } from '../extras'
+import { readsChannel } from '../guests/rules'
 import { placesOf } from '../places'
 
 /** Someone outside the channel has rows that stay hidden until they are in it. */
@@ -19,6 +20,11 @@ const present = and(
   eq(messagingChannelMembers.tenantId, messagingMentions.tenantId),
   eq(messagingChannelMembers.channelId, messagingMentions.channelId),
   eq(messagingChannelMembers.userId, messagingMentions.userId)
+)
+
+const ofMention = and(
+  eq(messagingChannels.tenantId, messagingMentions.tenantId),
+  eq(messagingChannels.id, messagingMentions.channelId)
 )
 
 /** For the navigation badge: reads the unread ones alone. */
@@ -29,10 +35,12 @@ export async function countUnreadMentions(ctx: RequestCtx): Promise<number> {
     .select({ unread: count() })
     .from(n)
     .innerJoin(messagingChannelMembers, present)
+    .innerJoin(messagingChannels, ofMention)
     .where(
       and(
         eq(n.tenantId, ctx.tenantId),
         eq(n.userId, ctx.userId),
+        readsChannel(ctx),
         isNull(n.readAt),
         mentionNotBlocked(ctx.db, ctx.tenantId)
       )
@@ -64,13 +72,16 @@ export async function listMentions(
         m,
         and(eq(m.tenantId, n.tenantId), eq(m.channelId, n.channelId), eq(m.id, n.messageId))
       )
-      .innerJoin(
-        messagingChannels,
-        and(eq(messagingChannels.tenantId, n.tenantId), eq(messagingChannels.id, n.channelId))
-      )
+      .innerJoin(messagingChannels, ofMention)
       .leftJoin(users, eq(users.id, m.authorUserId))
       // The message is in hand here: its author is asked about without reading it again.
-      .where(and(mine, not(hasBlocked(ctx.db, ctx.tenantId, n.userId, m.authorUserId))))
+      .where(
+        and(
+          mine,
+          readsChannel(ctx),
+          not(hasBlocked(ctx.db, ctx.tenantId, n.userId, m.authorUserId))
+        )
+      )
       .orderBy(desc(n.createdAt), desc(n.messageId))
       .limit(limit)
       .offset(offset),
@@ -81,7 +92,8 @@ export async function listMentions(
       })
       .from(n)
       .innerJoin(messagingChannelMembers, present)
-      .where(and(mine, mentionNotBlocked(ctx.db, ctx.tenantId))),
+      .innerJoin(messagingChannels, ofMention)
+      .where(and(mine, readsChannel(ctx), mentionNotBlocked(ctx.db, ctx.tenantId))),
   ])
   const [messages, places] = await Promise.all([
     toMessages(ctx.db, ctx, found),

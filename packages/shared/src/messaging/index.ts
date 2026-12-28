@@ -2,7 +2,7 @@
  * The `messaging` domain, shared half (docs/design/boundaries.md). Its contracts are in
  * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search`,
  * `../notifications`, `../profiles`, `../typing`, `../at-echo`, `../echo-oversight`, `../policies`, `../reports`,
- * `../blocking`, `../delete-account`, `../pause-reading` and `../remember`.
+ * `../blocking`, `../delete-account`, `../pause-reading`, `../remember` and `../guests`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'

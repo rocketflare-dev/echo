@@ -46,6 +46,7 @@ import { accessScopeOf } from '../permissions/internal/access'
 import { assertCan, requireUuid } from '../permissions/internal/assert-can'
 import { tenantInstance } from '../permissions/internal/subjects'
 import { type CoreUnit, isGovernedUnit } from '../units/units'
+import { mayOpenScope } from './confined'
 import type { StorageService } from './internal/storage'
 import { type FileRow, files } from './internal/tables/files'
 import type { FileOwner } from './upload-targets'
@@ -108,6 +109,8 @@ function ownerOf(
   auth: AuthContext,
   scope: string
 ): FileOwner | null | 'unclaimed' | 'closed' {
+  // App edit (Echo): what a confined role may not reach is no file to it.
+  if (!mayOpenScope(units, auth, scope)) return 'closed'
   if (OWN_SCOPES.has(scope)) return null
   let found: { unit: CoreUnit; owner: FileOwner | undefined } | undefined
   for (const unit of units) {

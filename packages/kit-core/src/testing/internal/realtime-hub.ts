@@ -54,7 +54,8 @@ export class RecordingRealtimeHub implements RealtimeHub {
 
   async toTenant(tenantId: string, event: RealtimeEvent): Promise<BroadcastResult> {
     this.sends.push({ to: 'tenant', tenantId, event })
-    return this.deliver(c => c.member.tenantId === tenantId, event)
+    // App edit (Echo): as the real hub, a connection that hears by name alone is left out.
+    return this.deliver(c => c.member.tenantId === tenantId && !c.member.namedOnly, event)
   }
 
   async toUser(tenantId: string, userId: string, event: RealtimeEvent): Promise<BroadcastResult> {

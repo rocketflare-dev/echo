@@ -1,6 +1,9 @@
 import { ConfirmModal, Modal, SkeletonRows, useAuth } from '@rocketflare/kit-sdk/ui-kit'
 import { ADD_MEMBERS_MAX, type Channel, type Person } from '@rocketflare/shared/channels/index'
 import { useState } from 'react'
+import { GuestBadge } from '../guests/GuestBadge'
+import { GuestInvites } from '../guests/GuestInvites'
+import { useIsGuest } from '../guests/useIsGuest'
 import { PersonAvatar } from '../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../people/PersonButton'
 import { useAddMembers, useChannelMembers, useRemoveMember } from './hooks/useChannels'
@@ -16,7 +19,9 @@ export function MembersModal({ channel, onClose }: { channel: Channel; onClose: 
   const [chosen, setChosen] = useState<Person[]>([])
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<Person>()
-  const canAdd = channel.isMember && channel.kind !== 'dm'
+  const guest = useIsGuest()
+  const canAdd = !guest && channel.isMember && channel.kind !== 'dm'
+  const canInvite = canAdd && channel.kind === 'private'
   const items = members.data?.items ?? []
 
   return (
@@ -92,7 +97,8 @@ export function MembersModal({ channel, onClose }: { channel: Channel; onClose: 
                       {person.id === user?.id && <span className="text-muted"> (you)</span>}
                     </span>
                   </PersonButton>
-                  {channel.canRemoveMembers && person.id !== user?.id && (
+                  {channel.guestIds?.includes(person.id) && <GuestBadge />}
+                  {!guest && channel.canRemoveMembers && person.id !== user?.id && (
                     <button
                       type="button"
                       className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
@@ -106,6 +112,7 @@ export function MembersModal({ channel, onClose }: { channel: Channel; onClose: 
               ))}
             </ul>
           )}
+          {canInvite && <GuestInvites channelId={channel.id} />}
         </div>
       )}
       <ConfirmModal

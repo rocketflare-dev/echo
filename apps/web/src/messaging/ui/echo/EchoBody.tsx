@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { ChannelIcon } from '../channels/ChannelIcon'
 import { useChannelList } from '../channels/hooks/useChannels'
+import { useIsGuest } from '../guests/useIsGuest'
 import { MessageText } from '../mentions/MessageText'
 import { AskCard } from './AskCard'
 import { EchoSteps } from './EchoSteps'
@@ -29,6 +30,14 @@ function Sources({
 }) {
   // A private source is one the reader is in, so their own list knows it wants a lock.
   const mine = useChannelList().data?.items
+  const guest = useIsGuest()
+  // A guest opens only their own conversations, and no document.
+  if (guest) {
+    sources = sources.filter(
+      one => one.channelId === channel.id || mine?.some(held => held.id === one.channelId)
+    )
+    documents = []
+  }
   if (!sources.length && !documents.length) return null
   const known = (id: string) => (id === channel.id ? channel : mine?.find(one => one.id === id))
   const names = sources.map(source => source.channelName ?? 'Direct message')
@@ -112,6 +121,7 @@ export function EchoBody({
   const used = usedWords(message.echo?.services)
   // Only an answer that arrived while this was on screen is said aloud again.
   const [waited] = useState(thinking)
+  const guest = useIsGuest()
   return (
     <>
       <div role="status">
@@ -146,7 +156,8 @@ export function EchoBody({
         </div>
       )}
       {ask && <AskCard key={ask.id} message={message} ask={ask} />}
-      {state === 'answered' && <KeptLinks kept={message.echo?.kept ?? []} />}
+      {/* What was kept is corrected in the Knowledge base, which no guest opens. */}
+      {!guest && state === 'answered' && <KeptLinks kept={message.echo?.kept ?? []} />}
       {used && <p className="pt-1 pl-9 text-muted text-xs">{used}</p>}
       {state === 'answered' && (
         <Sources

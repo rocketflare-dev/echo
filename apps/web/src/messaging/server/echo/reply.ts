@@ -13,6 +13,7 @@ import { MESSAGE_BODY_MAX } from '@rocketflare/shared/messages/index'
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingChannels, messagingMessages } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
+import { hasGuest, readsPublicChannels } from '../guests/rules'
 import { type Nudger, nudgeMessages } from '../nudges'
 import { readableBy, type Searcher } from '../search/readable'
 import { type Db, inChannel } from '../store'
@@ -40,7 +41,10 @@ export interface Ended {
   state: 'answered' | 'failed' | 'limit'
 }
 
-/** The question, when it is still there and its asker may still read where it was asked. */
+/**
+ * The question, when it is still there and its asker may still read where it was asked. A guest's is
+ * never one: they do not ask Echo.
+ */
 export async function readableQuestion(
   db: Db,
   tenantId: string,
@@ -58,7 +62,12 @@ export async function readableQuestion(
     .select({ userId: tenantUsers.userId })
     .from(tenantUsers)
     .where(
-      and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, askerId), belongsToWorkspace)
+      and(
+        eq(tenantUsers.tenantId, tenantId),
+        eq(tenantUsers.userId, askerId),
+        belongsToWorkspace,
+        readsPublicChannels
+      )
     )
   if (!person) return null
   if (channel.kind === 'public') return { askerId }
@@ -82,13 +91,15 @@ export async function readableQuestion(
  * Those of the answer's sources still there and in the question's reach (`askedReach`), and not
  * Echo's own, with the Knowledge base documents still in its reach (`documentReach`). `lost`: a message is
  * still there and the asker can no longer read it. `closed`: a document is still there and out of reach.
+ * `alone`: the answer was made for a guest to read, from that conversation and no document.
  */
 async function keptSources(
   db: Db,
   asker: { tenantId: string; userId: string },
   channelId: string,
   own: boolean,
-  ids: string[]
+  ids: string[],
+  alone: boolean
 ) {
   if (!ids.length) return { kept: [], lost: false, closed: false }
   const reader = { db, ...asker } as Searcher
@@ -103,8 +114,10 @@ async function keptSources(
       )
       .where(and(eq(m.tenantId, asker.tenantId), inArray(m.id, ids), isNull(m.deletedAt), where))
   const [documents, inReach, readable] = await Promise.all([
-    openDocuments(db, await documentReach(reader, own, channelId), ids),
-    read(and(readableBy(reader), askedReach(reader, channelId), isNull(m.echoState))),
+    alone
+      ? { open: [], closed: false }
+      : openDocuments(db, await documentReach(reader, own, channelId), ids),
+    read(and(readableBy(reader), askedReach(reader, channelId, alone), isNull(m.echoState))),
     read(readableBy(reader)),
   ])
   const found = new Set([...inReach, ...documents.open].map(row => row.id))
@@ -179,13 +192,21 @@ export async function endReply(
       else if (!question) kind = 'unreadable'
       else {
         const { answer } = outcome
+        const alone = answer.withGuest === true
+        // Asked for under the channel's lock, which letting somebody in takes too. A guest who came
+        // while Echo thought must not read what it drew from elsewhere: the answer is the asker's.
+        const guestCame =
+          !alone &&
+          !isEchoConversation(channel) &&
+          (await hasGuest({ db: tx, tenantId }, channelId))
         const sources = answer.found
           ? await keptSources(
               tx,
               { tenantId, userId: question.askerId },
               channelId,
               isEchoConversation(channel),
-              answer.sourceIds
+              answer.sourceIds,
+              alone
             )
           : { kept: [], lost: false, closed: false }
         // Asked in their own conversation it may quote a private one they have since left.
@@ -196,7 +217,8 @@ export async function endReply(
           // Found again for each reader, as sources are: one that is gone or wrong is no longer named.
           sourceIds = [...sources.kept, ...(answer.keptIds ?? [])]
           services = answer.services
-          privateToUserId = answer.private && !isEchoConversation(channel) ? question.askerId : null
+          privateToUserId =
+            (answer.private || guestCame) && !isEchoConversation(channel) ? question.askerId : null
         }
       }
     }

@@ -22,6 +22,7 @@ import { aboutsOf } from './echo/about'
 import { openDocuments } from './echo/documents'
 import { keptFacts } from './facts/remember'
 import { filesOf } from './files/service'
+import { isGuest, knownTo } from './guests/rules'
 import { mentionsIn } from './mentions/parse'
 import { readableBy } from './search/readable'
 import type { Db, Found } from './store'
@@ -67,7 +68,8 @@ export async function namesOf(db: Db, ctx: RequestCtx, userIds: string[]) {
       and(
         eq(tenantUsers.tenantId, ctx.tenantId),
         inArray(tenantUsers.userId, userIds),
-        belongsToWorkspace
+        belongsToWorkspace,
+        knownTo({ ...ctx, db }, tenantUsers.userId)
       )
     )
   return new Map(rows.map(row => [row.id, row]))
@@ -208,7 +210,8 @@ async function stoppable(db: Db, ctx: RequestCtx, found: Found[]): Promise<Set<s
 
 /**
  * Echo's message as this reader gets it. The one place that decides who gets a private message's text:
- * for anyone but its person there is a line in its place, and nothing of where it came from.
+ * for anyone but its person there is a line in its place, and nothing of where it came from. A guest is
+ * given the words, and of what hangs under them only the messages they may read themselves.
  */
 function echoOf(
   { message }: Found,
@@ -216,7 +219,8 @@ function echoOf(
   sources: Map<string, Source>,
   documents: Map<string, { id: string; title: string }>,
   saved: Map<string, Kept>,
-  mayStop: boolean
+  mayStop: boolean,
+  guest: boolean
 ): { body: string; echo: Message['echo'] } {
   const { echoState: state, body, deletedAt } = message
   if (!state) return { body, echo: null }
@@ -236,8 +240,9 @@ function echoOf(
       ...(cited.length && { documents: cited }),
       ...(kept.length && { kept }),
       ...(privateTo && { privateTo }),
-      ...(message.echoServices?.length && { services: message.echoServices }),
-      ...(state === 'asking' && 'id' in ask && { ask }),
+      // What the workspace has connected, and what a tool is about to be given.
+      ...(!guest && message.echoServices?.length && { services: message.echoServices }),
+      ...(!guest && state === 'asking' && 'id' in ask && { ask }),
       ...(mayStop && { mayStop }),
     },
   }
@@ -245,6 +250,7 @@ function echoOf(
 
 export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promise<Message[]> {
   if (!found.length) return []
+  const guest = isGuest(ctx)
   const mentioned = found.map(({ message }) => mentionsIn(message.body).people)
   const threads = found.flatMap(f => (f.message.lastReplySeq > 0 ? [f.message] : []))
   const cited = [
@@ -277,8 +283,9 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
       ),
       repliersOf(db, ctx, threads),
       sourcesOf(db, ctx, cited),
-      openDocuments(db, { ...ctx.scope, conversationFiles: true }, cited),
-      keptFacts(db, ctx.tenantId, cited),
+      // The Knowledge base and what is kept are the workspace's own people's: asked for none of a guest's.
+      openDocuments(db, { ...ctx.scope, conversationFiles: true }, guest ? [] : cited),
+      keptFacts(db, ctx.tenantId, guest ? [] : cited),
       aboutsOf(db, ctx, [...new Set(asked)]),
       privatesOf(db, ctx, found),
       stoppable(db, ctx, found),
@@ -302,7 +309,8 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
         sources,
         opened,
         kept,
-        own.has(message.id)
+        own.has(message.id),
+        guest
       ),
       ...(about && { about }),
       createdAt: message.createdAt,

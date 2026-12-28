@@ -27,6 +27,7 @@ import {
 import { belongsToWorkspace } from '../access'
 import { hasBlocked } from '../blocking/rules'
 import { notEchoConversation } from '../echo/conversation'
+import { emailSeenBy, knownTo } from '../guests/rules'
 import { otherPeople } from '../places'
 import { findMessages } from './find-messages'
 import { nameRank } from './match'
@@ -141,7 +142,7 @@ async function searchPeople(ctx: Searcher, { q, limit }: SearchInput) {
   if (!text) return []
   const pattern = containsPattern(text)
   const found = await ctx.db
-    .select({ id: users.id, name: users.name, email: users.email })
+    .select({ id: users.id, name: users.name, email: emailSeenBy(ctx) })
     .from(tenantUsers)
     .innerJoin(users, eq(users.id, tenantUsers.userId))
     .where(
@@ -150,14 +151,16 @@ async function searchPeople(ctx: Searcher, { q, limit }: SearchInput) {
         belongsToWorkspace,
         ne(tenantUsers.userId, ctx.userId),
         searcherBelongs(ctx),
-        or(ilike(users.name, pattern), ilike(users.email, pattern))
+        knownTo(ctx, tenantUsers.userId),
+        // A guest is not told an address, so none of theirs finds anyone.
+        or(ilike(users.name, pattern), ilike(emailSeenBy(ctx), pattern))
       )
     )
     .orderBy(asc(nameRank(users.name, text)), asc(users.name), asc(users.email))
     .limit(limit)
   return found.map(person => ({
     title: (person.name || person.email).slice(0, TITLE_MAX),
-    detail: person.email,
+    detail: person.email || null,
     id: person.id,
     href: personHref(person.id),
   }))

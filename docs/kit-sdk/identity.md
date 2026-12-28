@@ -4,9 +4,9 @@
 
 `identityFor(c, pluginId)` — how a plugin signs a person in and provisions memberships without touching `user_sessions`, cookie flags, sign-up rules or `tenant_users` itself.
 
-**Functions:** [`accountDeletion`](#accountdeletion) · [`identityFor`](#identityfor) · [`provisionFor`](#provisionfor) · [`resolveOwnerTenant`](#resolveownertenant)
+**Functions:** [`accountDeletion`](#accountdeletion) · [`identityFor`](#identityfor) · [`memberInvitations`](#memberinvitations) · [`provisionFor`](#provisionfor) · [`resolveOwnerTenant`](#resolveownertenant)
 
-**Interfaces:** [`AccountDeletion`](#accountdeletion-1) · [`ExternalInvitation`](#externalinvitation) · [`ExternalRegistration`](#externalregistration) · [`InviteExternalInput`](#inviteexternalinput) · [`PluginDeprovisionResult`](#plugindeprovisionresult) · [`PluginIdentity`](#pluginidentity) · [`PluginIdentityUser`](#pluginidentityuser) · [`PluginLoginMethodDeclaration`](#pluginloginmethoddeclaration) · [`PluginMember`](#pluginmember) · [`PluginProvision`](#pluginprovision) · [`PluginSignInInput`](#pluginsignininput) · [`RegisterExternalInput`](#registerexternalinput) · [`SsoRequirement`](#ssorequirement)
+**Interfaces:** [`AccountDeletion`](#accountdeletion-1) · [`ExternalInvitation`](#externalinvitation) · [`ExternalRegistration`](#externalregistration) · [`InviteExternalInput`](#inviteexternalinput) · [`MemberInvitations`](#memberinvitations-1) · [`PluginDeprovisionResult`](#plugindeprovisionresult) · [`PluginIdentity`](#pluginidentity) · [`PluginIdentityUser`](#pluginidentityuser) · [`PluginLoginMethodDeclaration`](#pluginloginmethoddeclaration) · [`PluginMember`](#pluginmember) · [`PluginProvision`](#pluginprovision) · [`PluginSignInInput`](#pluginsignininput) · [`RegisterExternalInput`](#registerexternalinput) · [`SsoRequirement`](#ssorequirement)
 
 **Types:** [`IdpAppRole`](#idpapprole)
 
@@ -97,6 +97,30 @@ interface InviteExternalInput
 - `host: string` — The public site host they will sign in on, which must be bound to the caller's organisation.
 - `redirectTo?: string | null`
 - `description?: string | null` — What the invitation is for, in a few words.
+
+## memberInvitations
+
+function.
+
+App edit (Echo).
+
+```ts
+function memberInvitations(ctx: PersonCtx): MemberInvitations
+```
+
+## MemberInvitations
+
+interface.
+
+App edit (Echo).
+
+```ts
+interface MemberInvitations
+```
+
+- `invite(input: { email: string role: TenantRole keep: (tx: PluginContext['db'], invitationId: string) => Promise<void> }): Promise<{ id: string }>` — Invite `email` to `role`, one the app declares with `membersInvite`.
+- `resend(id: string): Promise<void>` — Send it again; the earlier link stops working.
+- `revoke(id: string): Promise<void>` — Withdraw one not accepted yet.
 
 ## PluginDeprovisionResult
 

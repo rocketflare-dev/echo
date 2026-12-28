@@ -196,7 +196,13 @@ async function resolveCookie(
   }
   // Shut by default: a confined role's session resolves only on its own paths and the plumbing.
   const { pathname } = new URL(c.req.url)
-  if (!UPLOAD_CONFIRM_RE.test(pathname)) {
+  // App edit (Echo): nor is the socket fenced here for a role that hears by name alone
+  // (`hearsByNameOnly`): `ws-router.ts` judges the organisation the socket is asked for.
+  const ownSocket =
+    SOCKET_RE.test(pathname) &&
+    membership !== null &&
+    hearsByNameOnly(units, membership.role, user.isGlobalAdmin)
+  if (!UPLOAD_CONFIRM_RE.test(pathname) && !ownSocket) {
     refuseConfinedRole(units, membership?.role ?? null, user.isGlobalAdmin, pathname)
   }
   // A role with no path of its own can use no feature and open no unit here, so it is told of none.
@@ -507,6 +513,9 @@ function reportUnknownRole(
  */
 const UPLOAD_CONFIRM_RE = /^\/api\/uploads\/[^/]+\/confirm\/?$/
 
+/** App edit (Echo): `GET /ws`. */
+const SOCKET_RE = /^\/ws\/?$/
+
 /**
  * The paths `role` is confined to, or null for one that is not. A role the app does not declare is
  * confined to none: nothing says what it may do, and it may have been an outside person's.
@@ -539,6 +548,18 @@ export function refuseConfinedRole(
     'This account can only use what was shared with it',
     ERROR_CODES.roleConfined
   )
+}
+
+/**
+ * App edit (Echo). A confined role that has paths of its own: its socket is opened, and hears no
+ * organisation-wide event. An external role, and one the app does not declare, still gets no socket.
+ */
+export function hearsByNameOnly(
+  units: readonly CoreUnit[],
+  role: string,
+  isGlobalAdmin: boolean
+): boolean {
+  return !isGlobalAdmin && Boolean(confinementOf(units, role)?.length)
 }
 
 export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {

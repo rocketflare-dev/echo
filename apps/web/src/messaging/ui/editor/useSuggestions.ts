@@ -9,7 +9,10 @@ import { useChannelMembers, usePeople } from '../channels/hooks/useChannels'
 import { readyEmoji } from './schema'
 
 /** What of a channel decides who can be named in it. */
-export type MentionChannel = Pick<Channel, 'id' | 'kind' | 'canMentionChannel' | 'withEcho'>
+export type MentionChannel = Pick<
+  Channel,
+  'id' | 'kind' | 'canMentionChannel' | 'withEcho' | 'guestIds'
+>
 
 /** The words the caret is at the end of, and where their `@` or `:` is. */
 export interface Query {
@@ -36,6 +39,9 @@ export function queryAt({ selection, schema }: EditorState): Query | null {
 }
 
 const EMOJI_SHOWN = 8
+
+const withGuest = (detail: string | null, guest?: boolean) =>
+  guest ? [detail, 'Guest'].filter(Boolean).join(', ') : detail
 
 /** `loading`: the answer is for fewer letters than were typed. */
 export function useSuggestions(
@@ -76,7 +82,16 @@ export function useSuggestions(
     echo,
   })
   return {
-    options: options.map(option => ({ kind: 'mention', id: option.target, ...option })),
+    options: options.map(option => ({
+      kind: 'mention',
+      id: option.target,
+      ...option,
+      // With no address told (to a guest), nothing is left before the comma.
+      detail: withGuest(
+        option.detail?.replace(/^, /, '') || null,
+        channel.guestIds?.includes(option.target)
+      ),
+    })),
     loading: members.isFetching || found.isFetching,
   }
 }

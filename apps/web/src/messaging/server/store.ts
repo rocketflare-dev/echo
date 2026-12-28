@@ -5,6 +5,7 @@
 import { rows } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
+import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import type { MessagePageQuery } from '@rocketflare/shared/messages/index'
 import { and, asc, desc, eq, gt, gte, lt, lte, type SQL, sql } from 'drizzle-orm'
 import {
@@ -67,6 +68,11 @@ export async function workspaceRole(db: Db, ctx: RequestCtx): Promise<string | u
   return person?.role
 }
 
+/** The caller is a guest here: asked in the statement that holds the channel, for no round trip more. */
+const callerIsGuest = (ctx: RequestCtx) =>
+  sql<boolean>`exists (select 1 from tenant_users g where g.tenant_id = ${ctx.tenantId}::uuid
+    and g.user_id = ${ctx.userId}::uuid and g.role = ${GUEST_ROLE})`
+
 /**
  * Lock the channel until the transaction ends, then read the caller's place in it (locked too, so a
  * removal waits). A private channel or direct message they have left is the 404 an absent one gives.
@@ -79,6 +85,7 @@ export async function lockChannel(tx: Db, ctx: RequestCtx, channelId: string) {
       kind: messagingChannels.kind,
       createdByUserId: messagingChannels.createdByUserId,
       dmKey: messagingChannels.dmKey,
+      guest: callerIsGuest(ctx),
     })
     .from(messagingChannels)
     .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channelId)))
@@ -89,8 +96,9 @@ export async function lockChannel(tx: Db, ctx: RequestCtx, channelId: string) {
     .from(messagingChannelMembers)
     .where(ownMembership(ctx.tenantId, ctx, channelId))
     .for('no key update')
-  if (!member && channel.kind !== 'public') ctx.notFound('Channel not found')
-  return { ...channel, isMember: Boolean(member) }
+  const { guest, ...found } = channel
+  if (found.kind === 'public' ? guest : !member) ctx.notFound('Channel not found')
+  return { ...found, isMember: Boolean(member) }
 }
 
 /**
@@ -114,6 +122,7 @@ export async function lockAndTake(
     rev: string
     isMember: boolean
     unreadFacts: number | null
+    isGuest: boolean
   }>(
     await tx.execute(sql`
       with c as (
@@ -135,10 +144,12 @@ export async function lockAndTake(
       )
       select c.kind, c.created_by_user_id as "createdByUserId", c.dm_key as "dmKey", c.last_seq as seq,
         c.last_rev as rev, m.user_id is not null as "isMember",
-        f.unread as "unreadFacts"
+        f.unread as "unreadFacts",
+        case when c.kind = 'public' then ${callerIsGuest(ctx)} else false end as "isGuest"
       from c left join m on true left join f on true`)
   )
-  if (!taken || (!taken.isMember && taken.kind !== 'public')) ctx.notFound('Channel not found')
+  if (!taken || (taken.kind === 'public' ? taken.isGuest : !taken.isMember))
+    ctx.notFound('Channel not found')
   if (!taken.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
   return {
     channel: {

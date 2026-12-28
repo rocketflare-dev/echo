@@ -70,6 +70,7 @@ export function cloudflareRealtime(
             [HUB_HEADERS.tenantId]: member.tenantId,
             [HUB_HEADERS.userId]: member.userId,
             [HUB_HEADERS.sessionId]: member.sessionId,
+            ...(member.namedOnly && { [HUB_HEADERS.namedOnly]: '1' }),
           },
         })
       ),

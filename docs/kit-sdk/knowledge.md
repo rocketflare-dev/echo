@@ -91,6 +91,8 @@ Inherited from `EntityTypeDeclaration` (`packages/kit-contracts/src/ai/knowledge
 - `label: string` — Shown to people.
 - `facts: F`
 - `refs?: Partial<Record<keyof F['shape'] & string, string>>` — Keys whose value NAMES an entity of another registered type — `{ account_manager: 'sales.person' }`.
+- `linksTo?: Partial<Record<keyof F['shape'] & string, readonly string[]>>` — App edit (Echo).
+- `askedOnly?: boolean` — App edit (Echo).
 
 ## ingestDocument
 

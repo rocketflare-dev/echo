@@ -19,6 +19,7 @@ import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
 import type { MentionChannel } from '../../editor/useSuggestions'
 import { MessageFiles } from '../../files/MessageFiles'
+import { GuestBadge } from '../../guests/GuestBadge'
 import { MessageText } from '../../mentions/MessageText'
 import { PersonAvatar } from '../../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../../people/PersonButton'
@@ -37,11 +38,14 @@ function Frame({
   echo = null,
   at,
   grouped,
+  guest = false,
 }: {
   author: Author | null
   echo?: object | null
   at: Date
   grouped: boolean
+  /** The author is a guest in this conversation. */
+  guest?: boolean
 }) {
   if (grouped) return null
   const name = authorName({ author, echo })
@@ -63,6 +67,7 @@ function Frame({
         <span className={PERSON_NAME}>{name}</span>
       </PersonButton>
       {echo && <AssistantLabel />}
+      {guest && <GuestBadge />}
       <time className="text-muted text-xs tabular-nums" dateTime={at.toISOString()}>
         {formatDateTime(at)}
       </time>
@@ -215,6 +220,7 @@ export const MessageRow = memo(function MessageRow({
         echo={message.echo}
         at={message.createdAt}
         grouped={grouped && !blocked}
+        guest={!message.echo && channel.guestIds?.includes(message.author?.id ?? '')}
       />
       {!deleted && message.about && (
         <AboutLink about={message.about} channelId={message.channelId} threadId={message.rootId} />
@@ -333,16 +339,18 @@ export const UnsentRow = memo(function UnsentRow({
   unsent,
   author,
   grouped,
+  guest = false,
   onRetry,
 }: {
   unsent: Unsent
   author: Author
   grouped: boolean
+  guest?: boolean
   onRetry: (unsent: Unsent) => void
 }) {
   return (
     <li data-row={unsent.clientId} className="px-3 py-0.5">
-      <Frame author={author} at={unsent.createdAt} grouped={grouped} />
+      <Frame author={author} at={unsent.createdAt} grouped={grouped} guest={guest} />
       {unsent.about && (
         <p className="truncate pl-9 text-muted text-xs">{aboutWords(unsent.about)}</p>
       )}

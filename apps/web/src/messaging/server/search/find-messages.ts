@@ -220,7 +220,8 @@ export async function findMessages(
   const asText = await plainText(
     ctx.db,
     ctx.tenantId,
-    ranked.map(({ row }) => row.body)
+    ranked.map(({ row }) => row.body),
+    ctx
   )
   return {
     semantic,

@@ -8,8 +8,8 @@
  *   route and a kit route alike — while a member of the same organisation is answered;
  * - its own prefix and the session paths (`CONFINED_ROLE_SESSION_PATHS`) answer;
  * - an API key and an MCP token held in the role never resolve, even on its own prefix;
- * - `/ws` is refused, both for the organisation it is confined in and when the socket asked for is
- *   that organisation's while the session is another's.
+ * - `/ws` is opened, to hear what is sent to them by name alone (App edit (Echo); what it then hears
+ *   is the app's `guest-socket.test.ts`).
  *
  * The role's declaration checks are `tests/config/added-role-refusals.test.ts`; a group's domain
  * grant never raising it, `tests/config/domain-roles.test.ts`.
@@ -168,22 +168,22 @@ describe('a confined role is shut by default', () => {
     ).rejects.toMatchObject({ statusCode: 403, code: ERROR_CODES.roleConfined })
   })
 
-  it('is refused the WebSocket of the organisation it is confined in', async () => {
+  // App edit (Echo): one with paths of its own gets a socket, which hears by name alone.
+  it('opens the WebSocket of the organisation it is confined in, to hear by name alone', async () => {
     const UPGRADE = { Upgrade: 'websocket', Connection: 'Upgrade' }
     const o = await outsider()
-    await refused(
-      await call(`/ws?tenantId=${o.tenant.id}`, { headers: { ...o.cookie, ...UPGRADE } }),
-      'its session'
-    )
+    // The test hub answers 501: reaching it is being let in.
+    const its = await call(`/ws?tenantId=${o.tenant.id}`, { headers: { ...o.cookie, ...UPGRADE } })
+    expect(its.status, 'its session').toBe(501)
 
     // A member elsewhere, signed in there: the socket asked for is the confined organisation's.
     const home = await createTestTenant(db)
     await linkUserToTenant(db, o.user.id, home.id, 'member')
     const homeCookie = sessionCookieHeader(await createTestSession(db, o.user.id, home.id))
-    await refused(
-      await call(`/ws?tenantId=${o.tenant.id}`, { headers: { ...homeCookie, ...UPGRADE } }),
-      'the requested organisation'
-    )
+    const asked = await call(`/ws?tenantId=${o.tenant.id}`, {
+      headers: { ...homeCookie, ...UPGRADE },
+    })
+    expect(asked.status, 'the requested organisation').toBe(501)
     // Their own organisation's socket is theirs: the request reaches the hub.
     const own = await call(`/ws?tenantId=${home.id}`, { headers: { ...homeCookie, ...UPGRADE } })
     expect(own.status).not.toBe(403)

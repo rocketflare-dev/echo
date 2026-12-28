@@ -1,9 +1,11 @@
 import { ChatBubbleLeftIcon, FlagIcon, PencilIcon } from '@heroicons/react/24/outline'
 import { EmptyState, SkeletonRows, useAuth, useRoleLabel } from '@rocketflare/kit-sdk/ui-kit'
+import { isGuestRole } from '@rocketflare/shared/guests/index'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BlockButton } from '../blocking/BlockButton'
 import { avatarOf, personName } from '../channels/names'
+import { GuestBadge } from '../guests/GuestBadge'
 import { ReportModal } from '../reports/ReportModal'
 import { PersonAvatar } from './PersonAvatar'
 import { useProfile } from './useProfile'
@@ -42,7 +44,10 @@ export function ProfileCard({ userId }: { userId: string }) {
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
       <PersonAvatar person={avatarOf(person)} size="lg" />
-      <h3 className="break-words font-semibold text-xl">{personName(person)}</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="min-w-0 break-words font-semibold text-xl">{personName(person)}</h3>
+        {isGuestRole(person.role) && <GuestBadge />}
+      </div>
       {person.id === user?.id ? (
         <Link to="/profile" className={ACTION}>
           <PencilIcon aria-hidden="true" className="size-4" />
@@ -56,17 +61,20 @@ export function ProfileCard({ userId }: { userId: string }) {
         </Link>
       )}
       <dl className="space-y-3 text-sm">
-        <div>
-          <dt className="text-muted">Email</dt>
-          <dd>
-            <a
-              href={`mailto:${person.email}`}
-              className="break-all text-link underline-offset-2 hover:underline"
-            >
-              {person.email}
-            </a>
-          </dd>
-        </div>
+        {/* A guest is told nobody's address. */}
+        {person.email && (
+          <div>
+            <dt className="text-muted">Email</dt>
+            <dd>
+              <a
+                href={`mailto:${person.email}`}
+                className="break-all text-link underline-offset-2 hover:underline"
+              >
+                {person.email}
+              </a>
+            </dd>
+          </div>
+        )}
         <div>
           <dt className="text-muted">Role</dt>
           <dd>{roleLabel(person.role)}</dd>

@@ -22,6 +22,7 @@ import {
 } from '../../db/schema'
 import { requireWorkspaceMember } from '../access'
 import { hasBlocked } from '../blocking/rules'
+import { readsChannel } from '../guests/rules'
 import { plainText } from '../search/text'
 import { pushPayload } from './content'
 import { isQuietAt } from './quiet'
@@ -89,6 +90,7 @@ export async function recentNotifications(
       and(
         eq(m.tenantId, tenantId),
         inArray(m.channelId, channels),
+        readsChannel(ctx),
         gt(m.rev, sql`${c.lastRev} - ${CHANGES}`),
         sql`${saidAt} > now() - make_interval(secs => ${WINDOW_SECONDS})`,
         isNull(m.deletedAt),
@@ -138,7 +140,8 @@ export async function recentNotifications(
   const asText = await plainText(
     ctx.db,
     tenantId,
-    due.map(said => said.body)
+    due.map(said => said.body),
+    ctx
   )
   return {
     items: due.map(said =>

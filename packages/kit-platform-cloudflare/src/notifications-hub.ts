@@ -26,6 +26,8 @@ interface HubAttachment {
   userId: string
   sessionId: string
   connectedAt: string
+  /** App edit (Echo): left out of `broadcast` (`RealtimeMember.namedOnly`). */
+  namedOnly?: boolean
 }
 
 /** The close code for a socket whose membership or session has ended. */
@@ -70,7 +72,12 @@ export function createNotificationsHub<Env = unknown>() {
       const [client, server] = Object.values(pair) as [WebSocket, WebSocket]
       // Tags are immutable after accept and indexed by the runtime — `getWebSockets(tag)` is O(match).
       this.ctx.acceptWebSocket(server, [`tenant:${tenantId}`, `user:${userId}`])
-      const attachment: HubAttachment = { userId, sessionId, connectedAt: new Date().toISOString() }
+      const attachment: HubAttachment = {
+        userId,
+        sessionId,
+        connectedAt: new Date().toISOString(),
+        ...(request.headers.get(HUB_HEADERS.namedOnly) && { namedOnly: true }),
+      }
       server.serializeAttachment(attachment)
 
       return new Response(null, { status: 101, webSocket: client })
@@ -78,9 +85,12 @@ export function createNotificationsHub<Env = unknown>() {
 
     // ---- RPC ---------------------------------------------------------------------------------
 
-    /** Every socket in this tenant's hub. */
+    /** Every socket in this tenant's hub but those that hear by name alone. */
     async broadcast(event: RealtimeEvent): Promise<BroadcastResult> {
-      return this.deliver(this.ctx.getWebSockets(), event)
+      const sockets = this.ctx
+        .getWebSockets()
+        .filter(ws => !(ws.deserializeAttachment() as HubAttachment | null)?.namedOnly)
+      return this.deliver(sockets, event)
     }
 
     async broadcastToUser(userId: string, event: RealtimeEvent): Promise<BroadcastResult> {

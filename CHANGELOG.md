@@ -5,6 +5,13 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Guests: any member of a private channel can invite someone from outside to it (the channel's member list → Invite someone from outside).
+  They read all of that channel, share files, react, and send direct messages to people they share a channel with. They
+  see nothing else of the workspace. A conversation with a guest in it says so, and guests carry a badge
+- Asked where a guest reads the answer, @echo uses that conversation alone. An answer that used a connected service is shown only to
+  the person who asked, until they share it
+- Guests use Echo in the browser. The phone and desktop apps are for members
+
 ## 0.17.0 (2026-12-28)
 
 - Search shows what it found under headings: channels, people, messages, files, records, facts and documents. Members find documents too.

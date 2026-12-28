@@ -21,12 +21,14 @@ import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import { messagingChannels, messagingFiles } from '../../db/schema'
 import { ensureAccessGroup } from '../access-group'
 import { openDocuments } from '../echo/documents'
+import { refuseGuest } from '../guests/rules'
 import type { Db } from '../store'
 import { messageFileOwner } from './access'
 
 /** The file, for someone who may read it, once it is in a message; else the 404 an absent one gives. */
 async function sentFile(ctx: RequestCtx) {
   ctx.guard('read', MESSAGING_CHANNEL_SUBJECT)
+  refuseGuest(ctx, 'The Knowledge base belongs to the workspace’s own people')
   const id = ctx.uuid('id')
   const [allowed, [file]] = await Promise.all([
     messageFileOwner.canRead(ctx.db, ctx.scope, id),

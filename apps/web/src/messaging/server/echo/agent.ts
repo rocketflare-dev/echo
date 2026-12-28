@@ -38,6 +38,7 @@ import {
   savedIn,
 } from '../facts/remember'
 import { saidIn } from '../facts/source'
+import { hasGuest } from '../guests/rules'
 import { allowAlways } from './always'
 import { showAsk } from './ask-person'
 import {
@@ -53,6 +54,7 @@ import { endReply } from './reply'
 import { SEARCH_TOOL, searcherFor, searchReach, searchTool } from './search'
 import {
   askerOf,
+  calledBeyond,
   peopleTool,
   SERVICES_PROMPT,
   servicesOf,
@@ -194,9 +196,15 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
       .join('\n')
       .replace(/@echo\b/gi, ' ')
       .slice(0, FIRST_QUERY_MAX)
+    // A guest reads the answer, so it is made from this conversation alone. Decided once, at the start;
+    // one who joins later is caught as the answer is posted (`endReply`).
+    const withGuest = await agentCtx(ctx).once(
+      'with-guest',
+      async () => !question.own && (await hasGuest(searcher, ctx.input.channelId))
+    )
     // Recorded, so a resumed run checks its sources against what it really gave the model.
     const first = await agentCtx(ctx).once('first-search', () =>
-      searchReach(searcher, ctx.input, words, ctx.signal)
+      searchReach(searcher, ctx.input, words, ctx.signal, withGuest)
     )
     const resume = await ctx.checkpoint.load()
     const services = serviceTools(ctx.tools)
@@ -204,15 +212,21 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     const asker = services.length
       ? await agentCtx(ctx).once('asker', () => askerOf(searcher, ctx.input.timeZone))
       : null
-    const reach = await documentReach(searcher, question.own, ctx.input.channelId)
+    // With a guest there are no documents, no facts and nothing to remember.
+    const reach = withGuest
+      ? null
+      : await documentReach(searcher, question.own, ctx.input.channelId)
     // Recorded, so a resumed run has the tools its earlier turns used.
-    const reads = await agentCtx(ctx).once('documents', () => hasDocuments(ctx.db, reach))
-    const documents = reads ? await documentTools(ctx, reach) : []
+    const reads =
+      reach && (await agentCtx(ctx).once('documents', () => hasDocuments(ctx.db, reach)))
+    const documents = reach && reads ? await documentTools(ctx, reach) : []
     // Recorded, so a resumed run saves from the messages its asker was shown.
-    const toRemember = await agentCtx(ctx).once('to-remember', () => readToRemember(ctx, searcher))
+    const toRemember = withGuest
+      ? null
+      : await agentCtx(ctx).once('to-remember', () => readToRemember(ctx, searcher))
     const deadline = AbortSignal.timeout(ANSWER_DEADLINE_MS)
     const signal = AbortSignal.any([ctx.signal, deadline])
-    const search = searchTool(searcher, ctx.input, signal, question.own)
+    const search = searchTool(searcher, ctx.input, signal, question.own, withGuest)
     const context = replyContext(ctx)
     const steps = await stepTeller(context, ctx.input, userId, ctx.logger)
     const looping = agentCtx(ctx).toolLoop({
@@ -260,7 +274,9 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
           search,
           ...documents,
           ...(toRemember ? [rememberTool(ctx, userId, toRemember)] : []),
-          ...(asker ? [peopleTool(searcher), ...services] : []),
+          ...(asker
+            ? [peopleTool(searcher, withGuest ? ctx.input.channelId : undefined), ...services]
+            : []),
         ].map(steps.watched),
         submitTool as Tool,
       ],
@@ -296,6 +312,17 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     // A reply is a message: nothing in it may mention anybody, or ask Echo again.
     const text = toMarks(answer.data.text).replaceAll('<@', '@').trim().slice(0, ANSWER_MAX_CHARS)
     const keptIds = savedIn(loop.messages)
+    // Whether it used more than everyone there may read. A guest may read the thread and this
+    // conversation, so any other call, a shared service's or a look-up of addresses too, is beyond them.
+    const beyond = withGuest
+      ? calledBeyond(loop.messages, new Set([SEARCH_TOOL, SUBMIT_TOOL, REMEMBER_TOOL]))
+      : !(await sharedWithAll(
+          { db: ctx.db, tenantId: ctx.tenantId, runId: ctx.runId },
+          services,
+          loop.messages,
+          // The documents' reach is already the whole workspace's where others read the answer.
+          new Set([SEARCH_TOOL, SUBMIT_TOOL, REMEMBER_TOOL, ...DOCUMENT_TOOLS])
+        ))
     const output = {
       // It did what was asked, whatever the model makes of `found`.
       found: found || keptIds.length > 0,
@@ -305,16 +332,8 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
       services: servicesOf(services, loop.messages),
       // Decided here and not by the model: what everyone there can read is its search, its documents, the
       // thread, and what the whole workspace shares.
-      private:
-        !question.own &&
-        (question.private ||
-          !(await sharedWithAll(
-            { db: ctx.db, tenantId: ctx.tenantId, runId: ctx.runId },
-            services,
-            loop.messages,
-            // The documents' reach is already the whole workspace's where others read the answer.
-            new Set([SEARCH_TOOL, SUBMIT_TOOL, REMEMBER_TOOL, ...DOCUMENT_TOOLS])
-          ))),
+      private: !question.own && (question.private || beyond),
+      ...(withGuest && { withGuest }),
     }
     await ctx.checkCancelled()
     await agentCtx(ctx).once('post-answer', () => post(ctx, output))

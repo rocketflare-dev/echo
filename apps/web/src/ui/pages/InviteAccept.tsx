@@ -13,6 +13,7 @@ import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useAcceptInvitation, useInvitationDetails } from '@rocketflare/kit-ui/hooks/useInvitations'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { loginUrl } from '@rocketflare/kit-ui/navigation/navigation'
+import { isGuestRole } from '@rocketflare/shared/guests/index'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 
@@ -143,6 +144,13 @@ export default function InviteAccept() {
           <dd>{formatDate(invitation.expiresAt)}</dd>
         </dl>
       </div>
+
+      {isGuestRole(invitation.role) && (
+        <p className="mb-4 text-sm">
+          As a guest you can read and write in the channels you are invited to, and nothing else in{' '}
+          {invitation.tenant.name}. You use Echo in the browser.
+        </p>
+      )}
 
       {mismatch ? (
         <div className="alert alert-warning text-sm mb-4" role="alert">

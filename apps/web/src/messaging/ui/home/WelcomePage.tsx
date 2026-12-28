@@ -6,9 +6,15 @@
 import { PencilSquareIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '@rocketflare/kit-sdk/ui-kit'
 import { Link } from 'react-router'
+import { GuestHome } from '../guests/GuestHome'
+import { useIsGuest } from '../guests/useIsGuest'
 import { PublicChannels } from './PublicChannels'
 
 export default function WelcomePage() {
+  return useIsGuest() ? <GuestHome /> : <Welcome />
+}
+
+function Welcome() {
   const { tenant } = useAuth()
 
   return (

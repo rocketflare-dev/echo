@@ -14,7 +14,7 @@
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { and, eq } from 'drizzle-orm'
 import { ApiError, ForbiddenError, UnauthorizedError } from '../http/errors'
-import { refuseConfinedRole, resolveCookieAuth } from '../http/middleware/auth'
+import { hearsByNameOnly, refuseConfinedRole, resolveCookieAuth } from '../http/middleware/auth'
 import { allowedOrigins } from '../http/middleware/cors'
 import { isAllowedOrigin } from '../http/middleware/csrf'
 import { platformOf } from '../http/middleware/platform'
@@ -52,7 +52,9 @@ wsRouter.get('/', async c => {
   if (!membership) throw new ForbiddenError('Not a member of this organisation')
   // `resolveCookieAuth` judged the session's own organisation; the socket is for the REQUESTED
   // one, whose tenant-wide nudges a confined role there must not hear, whatever it is elsewhere.
-  refuseConfinedRole(unitsOf(c), membership.role, auth.isGlobalAdmin)
+  // App edit (Echo): one confined to a unit's paths is let in to hear what is sent to them by name alone.
+  const namedOnly = hearsByNameOnly(unitsOf(c), membership.role, auth.isGlobalAdmin)
+  if (!namedOnly) refuseConfinedRole(unitsOf(c), membership.role, auth.isGlobalAdmin)
   if (membership.status === 'suspended') {
     throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
   }
@@ -64,5 +66,6 @@ wsRouter.get('/', async c => {
     tenantId: membership.tenantId,
     userId: auth.user.id,
     sessionId: auth.session.id,
+    ...(namedOnly && { namedOnly }),
   })
 })

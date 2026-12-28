@@ -4,6 +4,7 @@ import { lazyHandler } from '@rocketflare/kit-sdk/units'
 import { ASK_ECHO_JOB, ECHO_AGENT, ECHO_PROMPT } from '@rocketflare/shared/at-echo/index'
 import { DELETE_ACCOUNT_JOB } from '@rocketflare/shared/delete-account/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
+import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import {
   DELETE_FILES_JOB,
   INDEX_THREAD_JOB,
@@ -109,5 +110,7 @@ export const messaging = defineDomain({
       can('manage', CHAT_FACTS_SUBJECT)
     },
     member: can => can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT),
+    // What they may not do in it is the services' to say: `server/guests/rules.ts`.
+    [GUEST_ROLE]: can => can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT),
   },
 })

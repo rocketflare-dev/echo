@@ -5,6 +5,7 @@ import type { Profile } from '@rocketflare/shared/profiles/index'
 import { and, eq } from 'drizzle-orm'
 import { belongsToWorkspace, requireWorkspaceMember } from '../access'
 import { personColumns } from '../channels/service'
+import { knownTo } from '../guests/rules'
 
 /**
  * Found through their membership of the caller's workspace, never by their id alone. So someone of
@@ -14,14 +15,15 @@ import { personColumns } from '../channels/service'
 export async function getProfile(ctx: RequestCtx, userId: string): Promise<Profile> {
   await requireWorkspaceMember(ctx)
   const [person] = await ctx.db
-    .select({ ...personColumns, role: tenantUsers.role })
+    .select({ ...personColumns(ctx), role: tenantUsers.role })
     .from(tenantUsers)
     .innerJoin(users, eq(users.id, tenantUsers.userId))
     .where(
       and(
         eq(tenantUsers.tenantId, ctx.tenantId),
         eq(tenantUsers.userId, userId),
-        belongsToWorkspace
+        belongsToWorkspace,
+        knownTo(ctx, tenantUsers.userId)
       )
     )
     .limit(1)

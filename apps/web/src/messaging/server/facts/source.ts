@@ -7,9 +7,11 @@ import type { ChatFactSource } from '@rocketflare/shared/pause-reading/index'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { messagingFactStretches, messagingMessages } from '../../db/schema'
 import { readableChannel } from '../access'
+import { refuseGuest } from '../guests/rules'
 import type { Db } from '../store'
 
 export async function chatFactSource(ctx: RequestCtx): Promise<ChatFactSource> {
+  refuseGuest(ctx, 'What Echo keeps belongs to the workspace’s own people')
   const s = messagingFactStretches
   const { knowledgeFacts: facts } = allTables(ctx.db)
   const [found] = await ctx.db

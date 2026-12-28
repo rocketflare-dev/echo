@@ -1,3 +1,4 @@
+import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
 import { channelKeys } from '@rocketflare/shared/messaging/query-keys'
 import { MESSAGING_CHAT_FACTS_ENTITY } from '@rocketflare/shared/pause-reading/index'
 import { MESSAGING_REPORTS_ENTITY } from '@rocketflare/shared/reports/index'
@@ -46,4 +47,10 @@ export const reportKeys = {
   all: [MESSAGING_REPORTS_ENTITY] as const,
   list: (scope: string, status: string, page: number) =>
     [MESSAGING_REPORTS_ENTITY, scope, status, page] as const,
+}
+
+/** Invitations to people outside. The root is the entity a change to them nudges. */
+export const guestKeys = {
+  all: [MESSAGING_GUESTS_ENTITY] as const,
+  waiting: (channelId: string) => [MESSAGING_GUESTS_ENTITY, channelId] as const,
 }

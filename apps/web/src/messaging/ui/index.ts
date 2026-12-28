@@ -9,6 +9,7 @@ import {
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
+import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
 import { unreadMentionsResponseSchema } from '@rocketflare/shared/mentions/index'
 import {
   MESSAGING_CHANNEL_SUBJECT,
@@ -35,7 +36,7 @@ import { messagingPanel } from './panel'
 import { AgreementGate } from './policies/AgreementGate'
 import { AgreementSetting } from './policies/AgreementSetting'
 import { PoliciesSection, SignInPolicyLinks } from './policies/PolicyLinks'
-import { chatFactsKeys, mentionKeys, messagingQueryKeys, reportKeys } from './query-keys'
+import { chatFactsKeys, guestKeys, mentionKeys, messagingQueryKeys, reportKeys } from './query-keys'
 import { AdminReportsSection } from './reports/AdminReports'
 import { PasswordInstead } from './reviewer/PasswordInstead'
 import { messagingCommands } from './search/commands'
@@ -188,6 +189,7 @@ export const messagingUi = defineDomainUi({
     ...messagingQueryKeys,
     [MESSAGING_REPORTS_ENTITY]: reportKeys,
     [MESSAGING_CHAT_FACTS_ENTITY]: chatFactsKeys,
+    [MESSAGING_GUESTS_ENTITY]: guestKeys,
   },
   extensions: {
     // Mounted by `App.tsx` on every page, signed in or not.

@@ -78,6 +78,8 @@ import Login from '@/ui/pages/Login'
 import NotFound from '@/ui/pages/NotFound'
 import { AGENTS_PAGE_GUARD } from '@/ui/pages/settings/tabs'
 import { EchoPanel } from '@/ui/shell/EchoPanel'
+import { GuestGate } from '@/ui/shell/GuestGate'
+import { useIsGuest } from '@/ui/useIsGuest'
 
 // Every lazy page is a `lazyPage`, which keeps its loader: `RoutePreloadProvider` finds it in its route.
 // Public / no-tenant pages
@@ -209,13 +211,15 @@ function TenantFooter() {
  */
 function ShellRoutes() {
   const workspace = isWorkspacePath(useLocation().pathname)
+  // Search and the invitations waiting are both refused to a guest, so neither is mounted.
+  const guest = useIsGuest()
   return (
     <Layout
       workspace={workspace}
       headerStart={<OrgSwitcher />}
       headerCenter={
         <>
-          <SearchTrigger />
+          {!guest && <SearchTrigger />}
           <PluginHeaderSlot plugins={kitUi.units} placement="center" />
         </>
       }
@@ -230,10 +234,12 @@ function ShellRoutes() {
       navPanel={drawer => <EchoPanel drawer={drawer} footer={<TenantFooter />} />}
     >
       <ConnectionBanner className={workspace ? 'rounded-none' : 'mb-4'} />
-      <PendingInvitationsBanner className={workspace ? 'rounded-none' : 'mb-6'} />
-      <Suspense fallback={<LoadingIndicator fullPage />}>
-        <Routes>{SHELL_ROUTES}</Routes>
-      </Suspense>
+      {!guest && <PendingInvitationsBanner className={workspace ? 'rounded-none' : 'mb-6'} />}
+      <GuestGate>
+        <Suspense fallback={<LoadingIndicator fullPage />}>
+          <Routes>{SHELL_ROUTES}</Routes>
+        </Suspense>
+      </GuestGate>
     </Layout>
   )
 }

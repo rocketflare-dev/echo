@@ -49,6 +49,7 @@ import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { hardNavigate } from '@rocketflare/kit-ui/navigation/navigation'
 import { type ComponentType, Suspense, useEffect, useRef, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
+import { useIsGuest } from '@/ui/useIsGuest'
 import { MY_CONNECTIONS_GUARD } from './integrations-guards'
 import { useConnectionTabs } from './MyConnections'
 import { squarePhoto } from './square-photo'
@@ -63,13 +64,27 @@ interface AccountSection {
   panels: ComponentType[]
 }
 
+/** Where the phone and desktop apps would be: they are the team's. */
+function GuestInBrowser() {
+  const { tenant } = useAuth()
+  if (!useIsGuest()) return null
+  return (
+    <SectionPanel title="Using Echo">
+      <p className="text-sm">
+        You are a guest in {tenant?.name}. Guests use Echo in the browser, not in the phone or
+        desktop app.
+      </p>
+    </SectionPanel>
+  )
+}
+
 const OWN: AccountSection[] = [
   {
     id: 'profile',
     label: 'Profile',
     icon: UserCircleIcon,
     group: 'Account',
-    panels: [ProfileForm, YourGroups],
+    panels: [ProfileForm, YourGroups, GuestInBrowser],
   },
   {
     id: 'sign-in',
@@ -159,6 +174,11 @@ function Account({
  * does not use groups never sees it.
  */
 function YourGroups() {
+  // Refused to a guest, so not asked.
+  return useIsGuest() ? null : <Groups />
+}
+
+function Groups() {
   const { data, isLoading } = useMyGroups()
   const groups = data?.items ?? []
   if (isLoading || groups.length === 0) return null
@@ -186,6 +206,8 @@ function ProfileForm() {
   const update = useUpdateProfile()
   const [name, setName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
+  // The kit takes no picture from one.
+  const guest = useIsGuest()
   const [issues, setIssues] = useState<{ path: PropertyKey[]; message: string }[]>()
 
   useEffect(() => {
@@ -238,7 +260,7 @@ function ProfileForm() {
             </div>
           </div>
         </div>
-        <AvatarUpload hasAvatar={Boolean(user.avatarUrl)} />
+        {!guest && <AvatarUpload hasAvatar={Boolean(user.avatarUrl)} />}
         <div>
           <label htmlFor="profile-name" className="label flex text-sm">
             Name
@@ -251,20 +273,22 @@ function ProfileForm() {
           />
           <FieldError message={fieldErrorFor(issues, 'name')} />
         </div>
-        <div>
-          <label htmlFor="profile-avatar" className="label flex text-sm">
-            Avatar URL <span className="text-muted">(optional)</span>
-          </label>
-          <input
-            id="profile-avatar"
-            type="url"
-            className="input w-full max-w-md"
-            placeholder="https://…"
-            value={avatarUrl}
-            onChange={e => setAvatarUrl(e.target.value)}
-          />
-          <FieldError message={fieldErrorFor(issues, 'avatarUrl')} />
-        </div>
+        {!guest && (
+          <div>
+            <label htmlFor="profile-avatar" className="label flex text-sm">
+              Avatar URL <span className="text-muted">(optional)</span>
+            </label>
+            <input
+              id="profile-avatar"
+              type="url"
+              className="input w-full max-w-md"
+              placeholder="https://…"
+              value={avatarUrl}
+              onChange={e => setAvatarUrl(e.target.value)}
+            />
+            <FieldError message={fieldErrorFor(issues, 'avatarUrl')} />
+          </div>
+        )}
         <button
           type="submit"
           className="btn btn-primary btn-sm"
@@ -381,7 +405,12 @@ function AvatarUpload({ hasAvatar }: { hasAvatar: boolean }) {
   )
 }
 
+/** The linked providers are refused to a guest, who signs in by email link or Google. */
 function SignInMethods() {
+  return useIsGuest() ? null : <Methods />
+}
+
+function Methods() {
   const { data: methods } = useAuthMethods()
   const { data: linked, isLoading } = useLinkedProviders()
   const unlink = useUnlinkProvider()
@@ -457,6 +486,10 @@ function SignInMethods() {
  * Revoke. Shown only where the deployment ships MCP, and only once there is something to show.
  */
 function ConnectedApps() {
+  return useIsGuest() ? null : <Apps />
+}
+
+function Apps() {
   const shipped = useFeature('mcp')
   const words = useOrgWords()
   const { data } = useMyMcpConnections(shipped)

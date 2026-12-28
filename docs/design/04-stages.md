@@ -102,16 +102,20 @@ Smaller improvements, and ideas for later: [slack-parity.md](slack-parity.md).
 
 ## Stage 7: Guests
 
-**Goal**: someone outside a workspace's team can work in the channels they are invited to and see nothing else.
+**Goal**: someone outside a workspace's team can work in the private channels they are invited to and see nothing else.
 
 **Done when**:
 
-- An admin can invite an outside person to chosen channels.
-- The guest sees only those channels, and only the people in them.
-- Search, Ask Echo and @echo give the guest nothing from any other channel, public ones included.
-- A channel with a guest in it says so to everyone.
+- Any member of a private channel can invite an outside address to it, and is told first that the person will read everything already said there.
+- The guest signs in by email link or Google, accepts, and lands in that channel.
+- The guest sees only their own channels and direct messages, and only the people in them. Every other address in the app refuses them.
+- The guest gets live updates, browser notifications, files, threads and reactions, and can start a direct message with someone they share a channel with.
+- A guest cannot ask @echo, create, browse or join channels, or add or remove people.
+- A conversation with a guest in it says so to everyone, and guests carry a badge.
+- Asked by a member where a guest reads the answer, @echo uses that conversation alone.
+- A guest taken out of a channel loses it at once.
 
-**Fog to clear first**: how guests sign in; what guests may do.
+**Not in this stage**: public channels, search for guests, an end date on their access, the Android and desktop apps.
 
 ## Stage 8: One navigation panel
 
@@ -171,3 +175,22 @@ native screens, live; recent conversations saved, and unsent messages kept. It i
 - The team installs it from Google Play.
 
 **Not in this stage**: several servers at once, notifications on an iPhone, dark mode, an online indicator.
+
+## Stage 11: Echo from other apps
+
+**Goal**: a person uses Echo from another AI app, such as Claude, through the MCP server the kit brings. Asked for by the owner on
+2026-12-28.
+
+**Done when**:
+
+- From a connected app a person lists and reads their channels, creates a channel, posts to one and gets an answer from Echo.
+- A connection that may only read is offered nothing that writes.
+- Nobody reads through it what they cannot open in Echo.
+- It does not post where a guest reads.
+
+**Depends on**: Stage 7, for the last line.
+
+## Stage 12: Presence and richer messages
+
+**Goal**: links with their own words, a status and who is online, custom emoji, and previews of links. Chosen by the owner on
+2026-12-28. Designed when Stage 11 is live.

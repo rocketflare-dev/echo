@@ -8,6 +8,7 @@ import { splitMentions } from '@rocketflare/shared/mentions/index'
 import { and, desc, eq, gt, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { assertEchoOn } from '../../../ask-echo/public'
 import { messagingMessages } from '../../db/schema'
+import { isGuest } from '../guests/rules'
 import { mentionsIn } from '../mentions/parse'
 import { type Db, inChannel } from '../store'
 import { addThreadMembers } from '../threads/members'
@@ -75,13 +76,17 @@ async function isFollowUp(
   return question?.askerId === ctx.userId && !other
 }
 
-/** `rootId` and `seq` are the sent message's own: a reply in a thread, or in the channel itself. */
+/**
+ * `rootId` and `seq` are the sent message's own: a reply in a thread, or in the channel itself. A guest
+ * never asks: theirs is an ordinary message, whatever it names.
+ */
 export async function asksEcho(
   tx: Db,
   ctx: RequestCtx,
   channelId: string,
   { body, rootId, seq }: { body: string; rootId: string | null; seq: number }
 ): Promise<boolean> {
+  if (isGuest(ctx)) return false
   if (mentionsEcho(body)) return true
   if (!rootId || !mentionsNobody(body)) return false
   return isFollowUp(tx, ctx, channelId, rootId, seq)

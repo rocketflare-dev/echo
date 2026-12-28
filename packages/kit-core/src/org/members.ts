@@ -17,7 +17,7 @@
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { Member, MemberListQuery, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
-import { isExternalRoleIn } from '@rocketflare/kit-contracts/registry/roles'
+import { isExternalRoleIn, roleIn } from '@rocketflare/kit-contracts/registry/roles'
 import { and, asc, eq, inArray, isNull, not, or, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
 import type { KitDatabase } from '../db/client'
@@ -33,7 +33,7 @@ import { type Actor, actorOfAuth } from '../permissions/internal/actor'
 import { assertCan, requireUuid } from '../permissions/internal/assert-can'
 import { rosterFieldsOf } from '../permissions/internal/subjects'
 import { roleContractsOf, roleProperties } from '../permissions/roles'
-import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
+import { closeUserSockets, nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
 import { runBeforeMembershipEndedHooks, runMembershipEndedHooks } from '../units/unit-hooks'
 import type { AfterCommitContext, CoreUnit } from '../units/units'
 import { endMembership } from './end-membership'
@@ -230,6 +230,11 @@ export async function changeMemberRole(
     },
     input.actor.actor
   )
+  // App edit (Echo): what a socket hears was settled as it opened (`hearsByNameOnly`). It opens again.
+  const contracts = roleContractsOf(rolesOf(input.actor))
+  if (roleIn(contracts, target.role)?.confinedTo || roleIn(contracts, input.role)?.confinedTo) {
+    closeUserSockets(input.realtime, input.tenantId, targetUserId)
+  }
   nudge(input.realtime, realtimeEvent('member.changed', input.tenantId, { id: targetUserId }))
   if (revokedInvitations.length > 0) {
     nudge(input.realtime, realtimeEvent('invitation.changed', input.tenantId))

@@ -122,6 +122,7 @@ export function show({
   members = [] as (typeof SAM)[],
   routes = {} as RouteTable,
   session = {} as Parameters<typeof makeSession>[0],
+  role = 'member' as 'member' | 'guest',
 } = {}) {
   const server = { changed: [] as Message[] }
   const root = items[0]
@@ -145,7 +146,8 @@ export function show({
     ...routes,
   }
   const fetchMock = stubFetch(calls)
-  const base = makeSession(session)
+  const tenant = makeTenant({ role })
+  const base = makeSession({ tenant, ...session })
   const view = renderWithProviders(
     <>
       <ChannelList />
@@ -158,7 +160,7 @@ export function show({
       </Routes>
       <Location />
     </>,
-    { route, session: { ...base, tenant: makeTenant({ role: 'member' }) } }
+    { route, session: { ...base, tenant } }
   )
   const nudge = (...changed: Message[]) => {
     server.changed = changed

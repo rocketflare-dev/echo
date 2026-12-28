@@ -132,15 +132,19 @@ come along unless they do. Asked for by the owner on 2026-12-25.</li>
 </section>
 <section class="panel prose" aria-labelledby="stage-7-guests">
 <h2 id="stage-7-guests">Stage 7: Guests</h2>
-<p><strong>Goal</strong>: someone outside a workspace&#39;s team can work in the channels they are invited to and see nothing else.</p>
+<p><strong>Goal</strong>: someone outside a workspace&#39;s team can work in the private channels they are invited to and see nothing else.</p>
 <p><strong>Done when</strong>:</p>
 <ul>
-<li>An admin can invite an outside person to chosen channels.</li>
-<li>The guest sees only those channels, and only the people in them.</li>
-<li>Search, Ask Echo and @echo give the guest nothing from any other channel, public ones included.</li>
-<li>A channel with a guest in it says so to everyone.</li>
+<li>Any member of a private channel can invite an outside address to it, and is told first that the person will read everything already said there.</li>
+<li>The guest signs in by email link or Google, accepts, and lands in that channel.</li>
+<li>The guest sees only their own channels and direct messages, and only the people in them. Every other address in the app refuses them.</li>
+<li>The guest gets live updates, browser notifications, files, threads and reactions, and can start a direct message with someone they share a channel with.</li>
+<li>A guest cannot ask @echo, create, browse or join channels, or add or remove people.</li>
+<li>A conversation with a guest in it says so to everyone, and guests carry a badge.</li>
+<li>Asked by a member where a guest reads the answer, @echo uses that conversation alone.</li>
+<li>A guest taken out of a channel loses it at once.</li>
 </ul>
-<p><strong>Fog to clear first</strong>: how guests sign in; what guests may do.</p>
+<p><strong>Not in this stage</strong>: public channels, search for guests, an end date on their access, the Android and desktop apps.</p>
 </section>
 <section class="panel prose" aria-labelledby="stage-8-one-navigation-panel">
 <h2 id="stage-8-one-navigation-panel">Stage 8: One navigation panel</h2>
@@ -195,6 +199,24 @@ read and an active computer are respected.</li>
 <li>The team installs it from Google Play.</li>
 </ul>
 <p><strong>Not in this stage</strong>: several servers at once, notifications on an iPhone, dark mode, an online indicator.</p>
+</section>
+<section class="panel prose" aria-labelledby="stage-11-echo-from-other-apps">
+<h2 id="stage-11-echo-from-other-apps">Stage 11: Echo from other apps</h2>
+<p><strong>Goal</strong>: a person uses Echo from another AI app, such as Claude, through the MCP server the kit brings. Asked for by the owner on
+2026-12-28.</p>
+<p><strong>Done when</strong>:</p>
+<ul>
+<li>From a connected app a person lists and reads their channels, creates a channel, posts to one and gets an answer from Echo.</li>
+<li>A connection that may only read is offered nothing that writes.</li>
+<li>Nobody reads through it what they cannot open in Echo.</li>
+<li>It does not post where a guest reads.</li>
+</ul>
+<p><strong>Depends on</strong>: Stage 7, for the last line.</p>
+</section>
+<section class="panel prose" aria-labelledby="stage-12-presence-and-richer-messages">
+<h2 id="stage-12-presence-and-richer-messages">Stage 12: Presence and richer messages</h2>
+<p><strong>Goal</strong>: links with their own words, a status and who is online, custom emoji, and previews of links. Chosen by the owner on
+2026-12-28. Designed when Stage 11 is live.</p>
 </section>
 <nav class="next" aria-label="Previous and next page"><a href="03-glossary.html">← Glossary</a><a class="go" href="05-fog.html">Fog →</a></nav>
     </main>

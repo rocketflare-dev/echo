@@ -1,17 +1,23 @@
 /** Messages as plain text: no marks, and each person a message mentions by name instead of by id. */
+import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { CHANNEL_MENTION } from '@rocketflare/shared/mentions/index'
 import { plainWords } from '@rocketflare/shared/messages/format'
 import { and, eq, inArray } from 'drizzle-orm'
 import { belongsToWorkspace } from '../access'
+import { knownTo } from '../guests/rules'
 import { mentionsIn } from '../mentions/parse'
 import type { Db } from '../store'
 
-/** Answers a function giving a body's text. An id that is nobody in this workspace is left out. */
+/**
+ * Answers a function giving a body's text. An id that is nobody in this workspace is left out, and with a
+ * `reader` who is a guest, anyone they share no conversation with.
+ */
 export async function plainText(
   db: Db,
   tenantId: string,
-  bodies: string[]
+  bodies: string[],
+  reader?: Pick<RequestCtx, 'db' | 'tenantId' | 'userId'>
 ): Promise<(body: string) => string> {
   const ids = [...new Set(bodies.flatMap(body => mentionsIn(body).people))]
   const people = ids.length
@@ -23,7 +29,8 @@ export async function plainText(
           and(
             eq(tenantUsers.tenantId, tenantId),
             inArray(tenantUsers.userId, ids),
-            belongsToWorkspace
+            belongsToWorkspace,
+            reader ? knownTo(reader, tenantUsers.userId) : undefined
           )
         )
     : []

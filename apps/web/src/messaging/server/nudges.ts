@@ -6,6 +6,7 @@ import { nudge, nudgeUsers, realtimeEvent } from '@rocketflare/kit-sdk/events'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import type { EchoStepsHint } from '@rocketflare/shared/echo-steps/index'
+import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
 import { type Message, messageSchema } from '@rocketflare/shared/messages/index'
 import {
   type ChannelHint,
@@ -22,6 +23,7 @@ import type { TypingHint } from '@rocketflare/shared/typing/index'
 import { and, eq } from 'drizzle-orm'
 import { type MessagingChannelRow, messagingChannelMembers } from '../db/schema'
 import { belongsToWorkspace } from './access'
+import { readsPublicChannels } from './guests/rules'
 
 /** What a nudge needs: a request has it, and so does the job that fills in Echo's reply. */
 export type Nudger = Pick<RequestCtx, 'db' | 'tenantId' | 'realtime' | 'nudge'>
@@ -36,7 +38,10 @@ function nudgePeople(ctx: Nudger, userIds: string[], entity: string, hint?: Chan
 }
 
 /** The channel's people who belong to the workspace now, as reading it requires too. */
-async function memberIds(ctx: Nudger, channelId: string): Promise<string[]> {
+async function memberIds(
+  ctx: Nudger,
+  channel: Pick<MessagingChannelRow, 'id' | 'kind'>
+): Promise<string[]> {
   const rows = await ctx.db
     .select({ userId: messagingChannelMembers.userId })
     .from(messagingChannelMembers)
@@ -51,7 +56,9 @@ async function memberIds(ctx: Nudger, channelId: string): Promise<string[]> {
     .where(
       and(
         eq(messagingChannelMembers.tenantId, ctx.tenantId),
-        eq(messagingChannelMembers.channelId, channelId)
+        eq(messagingChannelMembers.channelId, channel.id),
+        // One made a guest since they joined is told nothing of a public channel.
+        channel.kind === 'public' ? readsPublicChannels : undefined
       )
     )
   return rows.map(row => row.userId)
@@ -64,7 +71,7 @@ export async function nudgeMessages(
   { list = false }: { list?: boolean } = {}
 ): Promise<void> {
   const changes = messagingChangesEntity(channel.id)
-  const people = list || channel.kind !== 'public' ? await memberIds(ctx, channel.id) : []
+  const people = list || channel.kind !== 'public' ? await memberIds(ctx, channel) : []
   // A public channel's readers need not have joined it.
   if (channel.kind === 'public') ctx.nudge(changes)
   else nudgePeople(ctx, people, changes)
@@ -91,7 +98,7 @@ export async function nudgeArrived(
   answer: Promise<Message>
 ): Promise<void> {
   const [people, message] = await Promise.all([
-    memberIds(ctx, channel.id),
+    memberIds(ctx, channel),
     answer.catch(() => undefined),
   ])
   const open = channel.kind === 'public'
@@ -115,9 +122,11 @@ export async function nudgeArrived(
 /** The caller is writing: the others in the channel, never the workspace. */
 export async function nudgeTyping(
   ctx: RequestCtx,
-  where: Pick<TypingHint, 'channelId' | 'rootId'>
+  where: Pick<TypingHint, 'channelId' | 'rootId'>,
+  kind: MessagingChannelRow['kind']
 ): Promise<void> {
-  const others = (await memberIds(ctx, where.channelId)).filter(id => id !== ctx.userId)
+  const channel = { id: where.channelId, kind }
+  const others = (await memberIds(ctx, channel)).filter(id => id !== ctx.userId)
   if (!others.length) return
   const hint: TypingHint = { ...where, person: { id: ctx.userId, name: ctx.user.name } }
   nudgeUsers(
@@ -154,9 +163,14 @@ export async function nudgeMembership(
   channel: MessagingChannelRow,
   alsoUserIds: string[] = []
 ): Promise<void> {
-  const people = [...new Set([...(await memberIds(ctx, channel.id)), ...alsoUserIds])]
+  const people = [...new Set([...(await memberIds(ctx, channel)), ...alsoUserIds])]
   nudgePeople(ctx, people, MESSAGING_CHANNELS_ENTITY)
   nudgePeople(ctx, people, messagingChangesEntity(channel.id))
+}
+
+/** The invitations waiting here changed: its people read them again, and nobody else is told. */
+export async function nudgeGuests(ctx: Nudger, channel: MessagingChannelRow): Promise<void> {
+  nudgePeople(ctx, await memberIds(ctx, channel), MESSAGING_GUESTS_ENTITY)
 }
 
 /** The caller's own tabs. `read`: how far they have now read a channel, and nothing else moved. */

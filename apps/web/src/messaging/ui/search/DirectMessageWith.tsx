@@ -7,6 +7,7 @@ import {
   DIRECT_MESSAGE_CLOSED,
   DIRECT_MESSAGE_CLOSED_WORDS,
 } from '@rocketflare/shared/blocking/index'
+import { GUEST_NOT_SHARED } from '@rocketflare/shared/guests/index'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ColumnHeader } from '../channels/ColumnHeader'
@@ -15,6 +16,7 @@ import { useStartDirectMessage } from '../channels/hooks/useChannels'
 /** The server's refusals, in the reader's words. */
 const GONE = 'That person is no longer in this workspace.'
 const SELF = 'That is you. Choose someone else to message.'
+const NOT_SHARED = 'A direct message with a guest needs a private channel you are both in.'
 
 export function DirectMessageWith({ userId }: { userId: string }) {
   const { user } = useAuth()
@@ -49,7 +51,16 @@ export function DirectMessageWith({ userId }: { userId: string }) {
 
   const refused = error instanceof ApiError && error.status === 400
   const closed = error instanceof ApiError && error.code === DIRECT_MESSAGE_CLOSED
-  const said = self ? SELF : refused ? GONE : closed ? DIRECT_MESSAGE_CLOSED_WORDS : error?.message
+  const notShared = error instanceof ApiError && error.code === GUEST_NOT_SHARED
+  const said = self
+    ? SELF
+    : refused
+      ? GONE
+      : closed
+        ? DIRECT_MESSAGE_CLOSED_WORDS
+        : notShared
+          ? NOT_SHARED
+          : error?.message
 
   return (
     <>
@@ -60,7 +71,7 @@ export function DirectMessageWith({ userId }: { userId: string }) {
         <div role="status" className="space-y-3 p-4 text-sm">
           <p>{said}</p>
           <div className="flex flex-wrap gap-2">
-            {error && !refused && !closed && (
+            {error && !refused && !closed && !notShared && (
               <button type="button" className="btn btn-sm pointer-coarse:min-h-11" onClick={open}>
                 Try again
               </button>

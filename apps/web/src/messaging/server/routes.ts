@@ -6,6 +6,7 @@ import { alwaysRouter } from './echo/always-routes'
 import { oversightRouter } from './echo/oversight-routes'
 import { chatFactsRouter } from './facts/routes'
 import { filesRouter } from './files/routes'
+import { guestsRouter } from './guests/routes'
 import { mentionsRouter } from './mentions/routes'
 import { messagesRouter } from './messages/routes'
 import { notificationsRouter } from './notifications/routes'
@@ -17,6 +18,7 @@ import { threadsRouter } from './threads/routes'
 
 export const messagingRouter = createRouter()
 messagingRouter.route('/', channelsRouter)
+messagingRouter.route('/', guestsRouter)
 messagingRouter.route('/', messagesRouter)
 messagingRouter.route('/', threadsRouter)
 messagingRouter.route('/', reactionsRouter)

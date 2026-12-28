@@ -1,8 +1,14 @@
 /** A person's own conversation with Echo: a direct message whose `dm_key` no set of people can have. */
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
-import { and, eq, exists, isNull, notLike, or, sql } from 'drizzle-orm'
+import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
+import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
+import { and, eq, exists, isNull, notExists, notLike, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import { type MessagingChannelRow, messagingChannels } from '../../db/schema'
+import {
+  type MessagingChannelRow,
+  messagingChannelMembers,
+  messagingChannels,
+} from '../../db/schema'
 
 const PREFIX = 'echo:'
 export const echoDmKey = (userId: string) => `${PREFIX}${userId}`
@@ -22,11 +28,30 @@ export const notEchoConversation = () =>
  * For a query with `messaging_channels` in its `from`, beside `readableBy`: how far a question asked
  * in `channelId` may look. Public channels and that conversation; everything the asker reads only
  * where the database says it is their own with Echo. No Echo conversation is ever part of it.
+ *
+ * With a guest in it, that conversation alone: the guest reads the answer. `alone` is what a run decided
+ * at its start. Left out, the database is asked by the query itself, so a guest who has just joined
+ * counts. `false` is for checking what an answer made before they joined drew on.
  */
 export function askedReach(
   { db, tenantId, userId }: { db: RequestCtx['db']; tenantId: string; userId: string },
-  channelId: string
+  channelId: string,
+  alone?: boolean
 ) {
+  if (alone) return and(notEchoConversation(), eq(messagingChannels.id, channelId))
+  const m = messagingChannelMembers
+  const noGuest = notExists(
+    db
+      .select({ one: sql`1` })
+      .from(m)
+      .innerJoin(
+        tenantUsers,
+        and(eq(tenantUsers.tenantId, m.tenantId), eq(tenantUsers.userId, m.userId))
+      )
+      .where(
+        and(eq(m.tenantId, tenantId), eq(m.channelId, channelId), eq(tenantUsers.role, GUEST_ROLE))
+      )
+  )
   const askedIn = alias(messagingChannels, 'asked_in')
   const theirOwn = exists(
     db
@@ -42,6 +67,10 @@ export function askedReach(
   )
   return and(
     notEchoConversation(),
-    or(eq(messagingChannels.kind, 'public'), eq(messagingChannels.id, channelId), theirOwn)
+    or(
+      and(eq(messagingChannels.kind, 'public'), alone === false ? undefined : noGuest),
+      eq(messagingChannels.id, channelId),
+      theirOwn
+    )
   )
 }

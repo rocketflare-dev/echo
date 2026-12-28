@@ -232,6 +232,8 @@ export interface RealtimeMember {
   tenantId: string
   userId: string
   sessionId: string
+  /** App edit (Echo). Their socket is left out of `toTenant`: they hear what is sent to them by name. */
+  namedOnly?: boolean
 }
 
 /** The socket side of realtime: accept an authenticated `/ws` upgrade for one tenant member. */

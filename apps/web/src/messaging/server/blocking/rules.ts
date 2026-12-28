@@ -15,10 +15,12 @@ import {
   messagingMessages,
 } from '../../db/schema'
 import { isEchoConversation } from '../echo/conversation'
+import { refuseUnsharedGuest } from '../guests/rules'
 import type { Db } from '../store'
 
 /**
- * 403 in the direct message of two people, one of whom blocks the other: the same words for both. Any
+ * 403 in the direct message of two people, one of whom blocks the other: the same words for both. And in
+ * one with a guest who no longer shares a private channel with somebody in it (`../guests/rules.ts`). Any
  * other channel is answered from the row in hand, with no query.
  */
 export async function refuseClosedDirectMessage(
@@ -29,8 +31,11 @@ export async function refuseClosedDirectMessage(
   unless?: () => Promise<void>
 ): Promise<void> {
   if (channel.kind !== 'dm' || isEchoConversation(channel)) return
-  const [one, two, more] = channel.dmKey?.split(',') ?? []
-  if (!one || !two || more) return
+  const people = channel.dmKey?.split(',') ?? []
+  const [one, two, more] = people
+  if (!one || !two) return
+  await refuseUnsharedGuest(db, ctx, people, unless)
+  if (more) return
   const b = messagingBlocks
   const [block] = await db
     .select({ userId: b.userId })

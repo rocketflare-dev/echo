@@ -13,6 +13,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useIsGuest } from '../guests/useIsGuest'
 import { isTouch } from '../touch'
 import { type Draft, toDoc, toDraft } from './body'
 import { SuggestionList } from './SuggestionList'
@@ -95,7 +96,8 @@ export function MessageInput({
   onPaste?: (event: ClipboardEvent) => boolean
 }) {
   // Off where the workspace has turned Ask Echo off (Settings, Domains).
-  const echoOn = useNavGuard()({ domain: ASK_ECHO_ID })
+  const guest = useIsGuest()
+  const echoOn = useNavGuard()({ domain: ASK_ECHO_ID }) && !guest
   const echo = asksEcho && echoOn && !channel.withEcho
   const listId = useId()
   const [query, setQuery] = useState<Query | null>(null)

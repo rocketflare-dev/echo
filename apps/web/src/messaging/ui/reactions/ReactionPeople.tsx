@@ -1,4 +1,5 @@
 import { Modal, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
+import { GuestBadge } from '../guests/GuestBadge'
 import { PersonAvatar } from '../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../people/PersonButton'
 import { useReactionPeople } from './useReactions'
@@ -7,10 +8,12 @@ import { useReactionPeople } from './useReactions'
 export function ReactionPeople({
   channelId,
   messageId,
+  guestIds,
   onClose,
 }: {
   channelId: string
   messageId: string
+  guestIds?: readonly string[]
   onClose: () => void
 }) {
   const reactions = useReactionPeople(channelId, messageId)
@@ -40,6 +43,7 @@ export function ReactionPeople({
                         size="sm"
                       />
                       <span className={PERSON_NAME}>{person.name ?? 'Unnamed'}</span>
+                      {guestIds?.includes(person.id) && <GuestBadge />}
                     </PersonButton>
                   </li>
                 ))}
