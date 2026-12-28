@@ -12,6 +12,7 @@
  * - It opens the demo workspace, as a member, and nothing else: an account that belongs anywhere else, or runs
  *   the server, is refused
  * - The demo workspace, its people and what they said are made at the sign-in, so a deleted account comes back
+ * - Each sign-in forgets what the account agreed to, so every reviewer is asked
  */
 import { z } from 'zod'
 

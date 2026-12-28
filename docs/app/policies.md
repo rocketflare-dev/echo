@@ -76,6 +76,7 @@ the header of `packages/shared/src/reviewer/index.ts`.
   another workspace, or is a platform admin's, is refused, so use an address nobody signs in with, and **never invite it anywhere**
 - Demo Kitchen is made at the first sign-in. A reviewer may delete the account: the next sign-in makes it again, after the few seconds the
   deletion takes
+- They are asked to agree at every sign-in with the password, since one account serves every reviewer
 - What a reviewer writes stays there for the next one. Reports from it reach `REPORTS_EMAIL` and Admin → Reports
 - **Set them on the live server:** in `apps/web`, `wrangler secret put REVIEWER_EMAIL`, then `wrangler secret put REVIEWER_PASSWORD`. Then give both to
   Google Play (App content → App access) and Apple (App Review Information). Keep them the same: each later update is reviewed too
