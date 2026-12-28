@@ -25,7 +25,7 @@ import { listAllReports, settleAnyReport } from './server/reports/admin'
 import { deleteOldReports } from './server/reports/sweep'
 import { isReviewer } from './server/reviewer/account'
 import { messagingRouter } from './server/routes'
-import { searchProviders } from './server/search/providers'
+import { peopleSearchList, searchLists } from './server/search/lists'
 import { indexDueThreads } from './server/search/sweep'
 
 export const messaging = defineDomain({
@@ -74,12 +74,14 @@ export const messaging = defineDomain({
     ],
   },
   eventHandlers: [echoRunSettled],
+  searchLists,
   extensions: {
-    'global-search.providers': searchProviders,
     // Read by the app's `/api/admin/reports`, which may not import a domain.
     // Read by `/auth/magic-link/request`: an address that gets no link.
     'sign-in.password': [isReviewer],
     'admin.reports': [{ list: listAllReports, settle: settleAnyReport }],
+    // Read by `src/kit.ts`: the search box's people.
+    'search.people': [peopleSearchList],
   },
   // A job names a channel, and the channel says which workspace: the one read before that is known.
   unscopedAllowlist: {

@@ -25,5 +25,4 @@
  * the `one()` side on its own table (that is where `fields`/`references` live); it is only the
  * `many()` back-reference that cannot be contributed. Re-measure before relaxing this.
  */
-export * from '@rocketflare/plugin-global-search/schema'
 export * from '@rocketflare/plugin-web-knowledge/schema'

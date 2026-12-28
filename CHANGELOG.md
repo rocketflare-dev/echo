@@ -5,6 +5,12 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Search shows what it found under headings: channels, people, messages, files, records, facts and documents. Members find documents too.
+  `/search` is one page over all of it. The Re-ranking settings are gone: search uses Cloudflare's re-ranker, or the one set in Settings → AI
+- Where Echo asks to use a tool, a warning from whoever made it shows beside Always allow
+- An admin can have the documents already in the Knowledge base read for facts (Settings → Facts)
+- The Rocketflare kit is 1.25.0
+
 ## 0.16.1 (2026-12-28)
 
 - An app store's reviewer is asked to agree to the terms each time they sign in with the password, not only the first time

@@ -73,11 +73,11 @@ describe('what the colours mean', () => {
 
     const css = readFileSync(resolve('src/ui/index.css'), 'utf8')
     expect(css).toMatch(/\.app-header \{\s*background: var\(--sidebar-surface\)/)
-    // The hooks the rules hang on are the kit's and the search plugin's: they must still be there.
+    // The hooks the rules hang on are the kit's: they must still be there.
     const source = (path: string) => readFileSync(resolve('../../packages', path), 'utf8')
     expect(source('kit-ui/src/components/shell/Layout.tsx')).toContain('className="app-header ')
     expect(source('kit-ui/src/components/shell/WebSocketStatus.tsx')).toContain('data-status=')
-    expect(source('plugin-global-search/src/ui/header/GlobalSearchTrigger.tsx')).toContain(
+    expect(source('kit-ui/src/components/search/SearchTrigger.tsx')).toContain(
       'aria-keyshortcuts="Meta+K '
     )
   })

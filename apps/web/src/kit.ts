@@ -21,12 +21,14 @@ import { platformWithContracts } from '@rocketflare/kit-core/jobs/validated-jobs
 import { kitRoles, type RoleMatrix, withAppRoles } from '@rocketflare/kit-core/permissions/roles'
 import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
+import type { SearchList } from '@rocketflare/kit-core/search/search'
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { checkedUnits } from '@rocketflare/kit-core/units/units'
 import { kitIntegrationsUnit } from '@rocketflare/kit-integrations/unit'
 import { kitMcpUnit } from '@rocketflare/kit-mcp/unit'
 import { cloudflareDatabase } from '@rocketflare/kit-platform-cloudflare/database'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { extensions } from '@rocketflare/kit-sdk/units'
 import { contracts } from '@rocketflare/shared/contracts'
 import { AGENT_PROMPTS, agentDirectory } from './api/services/agents/registry'
 import { appPrompts } from './app-prompts'
@@ -46,6 +48,12 @@ import { type AppUnit, serverUnits } from './units/server'
  */
 const roles = withAppRoles(kitRoles, contracts.roles)
 
+const kitCore = createKitCoreUnit(roles)
+const kitAgents = createKitAgentsUnit(agentDirectory, AGENT_PROMPTS)
+
+/** The agents' pages are in settings: a member would be shown a result they cannot open. */
+const ADMINS = { action: 'manage', subject: 'TenantMember' } as const
+
 /**
  * The kit's own units, lowest package first. Their tasks run before any plugin's or domain's. Chat
  * and knowledge are optional features: leaving one's line out (with its scaffold, `pnpm examples
@@ -55,11 +63,12 @@ const roles = withAppRoles(kitRoles, contracts.roles)
  * Echo: chat is off (`./chat-switch.ts`), its code and tables kept.
  */
 const kitUnits = [
-  createKitCoreUnit(roles),
+  // Echo's people list, for everyone, opens a direct message; the kit's opens Settings, for admins.
+  { ...kitCore, searchLists: extensions({ units: serverUnits }, 'search.people') as SearchList[] },
   createKitAiUnit(appPrompts),
   ...(CHAT_ON ? [kitChatUnit] : []),
   kitKnowledgeUnit,
-  createKitAgentsUnit(agentDirectory, AGENT_PROMPTS),
+  { ...kitAgents, searchLists: kitAgents.searchLists.map(list => ({ ...list, guard: ADMINS })) },
   kitIntegrationsUnit,
   kitMcpUnit,
 ] as const

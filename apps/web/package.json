@@ -78,7 +78,6 @@
     "@rocketflare/kit-sdk": "workspace:*",
     "@rocketflare/kit-ui": "workspace:*",
     "@rocketflare/plugin-desktop": "workspace:*",
-    "@rocketflare/plugin-global-search": "workspace:*",
     "@rocketflare/plugin-google": "workspace:*",
     "@rocketflare/plugin-mobile": "workspace:*",
     "@rocketflare/plugin-web-knowledge": "workspace:*",

@@ -15,10 +15,6 @@ import {
 } from '@rocketflare/kit-contracts/routes/contract'
 import { confirmUploadRoute, createUploadRoute } from '@rocketflare/kit-contracts/routes/uploads'
 import { createUploadRequestSchema } from '@rocketflare/kit-contracts/uploads'
-import {
-  globalSearchQuerySchema,
-  globalSearchResultSchema,
-} from '@rocketflare/plugin-global-search/contracts'
 import { blocksSchema } from '@rocketflare/shared/blocking/index'
 import {
   addChannelMembersSchema,
@@ -55,6 +51,7 @@ import {
   setReactionSchema,
 } from '@rocketflare/shared/reactions/index'
 import { createReportSchema, reportReceiptSchema } from '@rocketflare/shared/reports/index'
+import { phoneSearchQuerySchema, phoneSearchResultSchema } from '@rocketflare/shared/search/phone'
 import { threadPageSchema } from '@rocketflare/shared/threads/index'
 import { typingSchema } from '@rocketflare/shared/typing/index'
 import { z } from 'zod'
@@ -263,8 +260,8 @@ export const routes = {
     id: 'search',
     method: 'GET',
     path: '/api/global-search',
-    query: globalSearchQuerySchema,
-    response: globalSearchResultSchema,
+    query: phoneSearchQuerySchema,
+    response: phoneSearchResultSchema,
   }),
   /** The kit's, with what it takes and answers for a message's file. The ticket says where the bytes go. */
   upload: defineRoute({

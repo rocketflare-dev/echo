@@ -1,11 +1,12 @@
 /**
- * What ⌘K finds of Echo's: channels, people, files and messages. `global-search` reads these from
- * the domain's `extensions`; it is not imported, so their shape is checked when it reads them.
+ * What the search box finds of Echo's: channels, people, messages and files (`searchLists`, the kit's).
  *
  * Each asks `readable.ts` in its own query and answers an empty list to someone who may see nothing.
  * None of them throws over a channel, or says that something was left out.
  */
+import { SEARCH_KIND } from '@rocketflare/kit-contracts/search'
 import { containsPattern } from '@rocketflare/kit-sdk/db'
+import type { AnyServerDomain } from '@rocketflare/kit-sdk/plugin-types'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { BLOCKED_MESSAGE_WORDS } from '@rocketflare/shared/blocking/index'
 import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
@@ -14,8 +15,6 @@ import {
   messageHref,
   personHref,
   SEARCH_KINDS,
-  SEARCH_PROVIDERS,
-  THREAD_SOURCE_PREFIX,
 } from '@rocketflare/shared/search/index'
 import { and, asc, desc, eq, ilike, inArray, isNull, min, ne, or, sql } from 'drizzle-orm'
 import {
@@ -33,15 +32,10 @@ import { findMessages } from './find-messages'
 import { nameRank } from './match'
 import { readableBy, type Searcher, searcherBelongs } from './readable'
 
-interface SearchInput {
-  q: string
-  /** The most hits to answer. */
-  pool: number
-  signal: AbortSignal
-  reportSemantic?: (state: 'used' | 'unavailable') => void
-}
+type SearchList = NonNullable<AnyServerDomain['searchLists']>[number]
+type SearchInput = Parameters<SearchList['find']>[1]
 
-const guard = { action: 'read', subject: MESSAGING_CHANNEL_SUBJECT }
+const guard = { action: 'read', subject: MESSAGING_CHANNEL_SUBJECT } as const
 const TITLE_MAX = 200
 const SNIPPET_MAX = 240
 
@@ -64,7 +58,7 @@ function snippet(text: string, q: string): string {
   return `${from ? '…' : ''}${cut}${from + SNIPPET_MAX < flat.length ? '…' : ''}`
 }
 
-async function searchChannels(ctx: Searcher, { q, pool }: SearchInput) {
+async function searchChannels(ctx: Searcher, { q, limit }: SearchInput) {
   const name = q.replace(/^#/, '')
   const person = q.replace(/^@/, '')
   const mine = messagingChannelMembers
@@ -85,7 +79,7 @@ async function searchChannels(ctx: Searcher, { q, pool }: SearchInput) {
             )
           )
           .orderBy(asc(nameRank(messagingChannels.name, name)), asc(messagingChannels.name))
-          .limit(pool)
+          .limit(limit)
       : [],
     person
       ? ctx.db
@@ -115,7 +109,7 @@ async function searchChannels(ctx: Searcher, { q, pool }: SearchInput) {
             asc(sql`length(${messagingChannels.dmKey})`),
             asc(messagingChannels.id)
           )
-          .limit(pool)
+          .limit(limit)
       : [],
   ])
   const people = await otherPeople(
@@ -124,27 +118,25 @@ async function searchChannels(ctx: Searcher, { q, pool }: SearchInput) {
   )
   return [
     ...named.map(channel => ({
-      kind: SEARCH_KINDS.channel,
       title: place(channel),
-      snippet: channel.kind === 'private' ? 'Private channel' : null,
-      ref: channel.id,
+      detail: channel.kind === 'private' ? 'Private channel' : null,
+      id: channel.id,
       href: channelHref(channel.id),
     })),
     ...direct.map(({ id }) => ({
-      kind: SEARCH_KINDS.channel,
       title: (people.get(id) ?? [])
         .map(who => who.name || who.email)
         .join(', ')
         .slice(0, TITLE_MAX),
-      snippet: 'Direct message',
-      ref: id,
+      detail: 'Direct message',
+      id: id,
       href: channelHref(id),
     })),
-  ].slice(0, pool)
+  ].slice(0, limit)
 }
 
 /** Everyone in the workspace but the caller: the result opens a direct message with them. */
-async function searchPeople(ctx: Searcher, { q, pool }: SearchInput) {
+async function searchPeople(ctx: Searcher, { q, limit }: SearchInput) {
   const text = q.replace(/^@/, '')
   if (!text) return []
   const pattern = containsPattern(text)
@@ -162,12 +154,11 @@ async function searchPeople(ctx: Searcher, { q, pool }: SearchInput) {
       )
     )
     .orderBy(asc(nameRank(users.name, text)), asc(users.name), asc(users.email))
-    .limit(pool)
+    .limit(limit)
   return found.map(person => ({
-    kind: SEARCH_KINDS.person,
     title: (person.name || person.email).slice(0, TITLE_MAX),
-    snippet: person.email,
-    ref: person.id,
+    detail: person.email,
+    id: person.id,
     href: personHref(person.id),
   }))
 }
@@ -189,8 +180,8 @@ async function coveredOf(ctx: Searcher, ids: string[]): Promise<Set<string>> {
   return new Set(rows.map(row => row.id))
 }
 
-/** One hit per message, naming each of its files that matches: hits are told apart by their link. */
-async function searchFiles(ctx: Searcher, { q: asked, pool }: SearchInput) {
+/** One hit per message, naming each of its files that matches. */
+async function searchFiles(ctx: Searcher, { q: asked, limit }: SearchInput) {
   // An accent comes as one character or two: a Mac's file names have two.
   const q = asked.normalize('NFC')
   const name = sql`normalize(${messagingFiles.name}, NFC)`
@@ -231,77 +222,50 @@ async function searchFiles(ctx: Searcher, { q: asked, pool }: SearchInput) {
       desc(messagingMessages.createdAt),
       asc(messagingMessages.id)
     )
-    .limit(pool)
+    .limit(limit)
   const covered = await coveredOf(
     ctx,
     found.map(({ message }) => message.id)
   )
   return found.map(({ message, channel, author, names }) => ({
-    kind: SEARCH_KINDS.file,
     title: covered.has(message.id) ? BLOCKED_MESSAGE_WORDS : names.slice(0, TITLE_MAX),
-    snippet: saidIn(author, channel),
-    ref: message.id,
+    detail: saidIn(author, channel),
+    id: message.id,
     href: messageHref(message),
   }))
 }
 
 async function searchMessages(ctx: Searcher, input: SearchInput) {
-  const { found, semantic } = await findMessages(ctx, input)
-  input.reportSemantic?.(semantic)
+  const { found } = await findMessages(ctx, { q: input.q, pool: input.limit, signal: input.signal })
   const covered = await coveredOf(
     ctx,
     found.map(message => message.id)
   )
   return found.map(message => ({
-    kind: SEARCH_KINDS.message,
     title: saidIn(message.author, message.channel).slice(0, TITLE_MAX),
-    snippet: covered.has(message.id) ? BLOCKED_MESSAGE_WORDS : snippet(message.text, input.q),
-    ref: message.id,
+    detail: covered.has(message.id) ? BLOCKED_MESSAGE_WORDS : snippet(message.text, input.q),
+    id: message.id,
     href: messageHref(message),
-    // Found by meaning alone: half a vote, as the palette's own document results count one.
-    // No `halves`: the palette would tag each message "keyword" or "meaning".
-    ...(!message.byWords && { weight: 0.5 }),
   }))
 }
 
-/**
- * Files before messages, in this list and by `order`: a message found by its text and by its file's
- * name is one result, and those two say which name and kind it takes.
- */
-export const searchProviders = [
-  {
-    id: SEARCH_PROVIDERS.channels,
-    label: 'Channels',
-    kinds: [
-      { kind: SEARCH_KINDS.channel, label: 'Channels', badge: 'channel', tone: 'accent', order: 1 },
-    ],
-    guard,
-    search: searchChannels,
-  },
-  {
-    id: SEARCH_PROVIDERS.people,
-    label: 'People',
-    kinds: [
-      { kind: SEARCH_KINDS.person, label: 'People', badge: 'person', tone: 'success', order: 2 },
-    ],
-    guard,
-    search: searchPeople,
-  },
-  {
-    id: SEARCH_PROVIDERS.files,
-    label: 'Files',
-    kinds: [{ kind: SEARCH_KINDS.file, label: 'Files', badge: 'file', tone: 'warning', order: 3 }],
-    guard,
-    search: searchFiles,
-  },
-  {
-    id: SEARCH_PROVIDERS.messages,
-    label: 'Messages',
-    kinds: [
-      { kind: SEARCH_KINDS.message, label: 'Messages', badge: 'message', tone: 'info', order: 4 },
-    ],
-    guard,
-    claimsSources: [THREAD_SOURCE_PREFIX],
-    search: searchMessages,
-  },
+type Find = (ctx: Searcher, input: SearchInput) => ReturnType<SearchList['find']>
+
+const list = (kind: string, label: string, order: number, find: Find): SearchList => ({
+  kind,
+  label,
+  order,
+  guard,
+  find: ({ cfg, auth, ...ctx }, input) =>
+    find({ ...ctx, config: cfg, actor: auth.actor ?? { kind: 'public' } }, input),
+})
+
+/** Before the kit's own, which start at 10. */
+export const searchLists = [
+  list(SEARCH_KINDS.channel, 'Channels', 1, searchChannels),
+  list(SEARCH_KINDS.message, 'Messages', 3, searchMessages),
+  list(SEARCH_KINDS.file, 'Files', 4, searchFiles),
 ]
+
+/** Answers the kit's own kind, `person`, so `src/kit.ts` puts it in the place of the kit's list. */
+export const peopleSearchList = list(SEARCH_KIND.person, 'People', 2, searchPeople)

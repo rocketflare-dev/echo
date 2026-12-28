@@ -1,11 +1,14 @@
 /** What the palette and the search page draw the same way: a match marked, a thing's icon, a day. */
 import {
   ArrowRightIcon,
+  ChatBubbleLeftIcon,
   ChatBubbleLeftRightIcon,
   CpuChipIcon,
   CubeIcon,
   DocumentTextIcon,
+  HashtagIcon,
   LightBulbIcon,
+  PaperClipIcon,
   UserIcon,
 } from '@heroicons/react/24/outline'
 import { SEARCH_KIND, type SearchFind } from '@rocketflare/kit-contracts/search'
@@ -25,6 +28,10 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   [SEARCH_KIND.agent]: CpuChipIcon,
   [SEARCH_KIND.chat]: ChatBubbleLeftRightIcon,
   page: ArrowRightIcon,
+  // App edit (Echo): what messaging finds.
+  'messaging.channel': HashtagIcon,
+  'messaging.message': ChatBubbleLeftIcon,
+  'messaging.file': PaperClipIcon,
 }
 
 /** A unit's own kind is a record of its own. */

@@ -64,8 +64,10 @@ rules for the screens (`DESIGN.md`). Read it before building.
     reads no facts from them.
   - kit-agents `runs/internal/visibility.ts` and `evals/evals.ts`: a run in `messaging` is its requester's alone, and only
     the asker may export an assistant answer
-- `packages/plugin-global-search` is edited: a claimed source ending in `:` matches as a prefix, so threads are found as
-  messages and never as documents. Pinned in `apps/web/tests/messaging/api/search.test.ts`
+- **Search** is the kit's (`/api/search`, ⌘K and `/search`). Messaging's lists are `messaging/server/search/lists.ts`; `src/kit.ts` puts its
+  people in the place of the kit's and keeps agents for admins. Threads are found as messages, never as documents. Installed phones ask
+  `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons in
+  `search-parts.tsx`. Pinned in `apps/web/tests/messaging/{api,ui}/search.test.ts*`
 - `Layout`'s `navPanel` draws Echo's one navigation panel (`apps/web/src/ui/shell/EchoPanel.tsx`) in place of the kit's
   side nav. Pinned in `apps/web/tests/ui/shell/panel.test.tsx`
 - **Echo, the assistant** (`docs/app/at-echo.md`) is an agent of `messaging` that replies in the thread. Ask Echo is a

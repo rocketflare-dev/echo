@@ -1,6 +1,6 @@
 /**
- * The palette's commands for messaging, declared under `extensions['global-search.commands']`.
- * Mentions needs none: it is a nav item, so the palette's "Go to" has it.
+ * The search box's commands for messaging, declared under `extensions['search.commands']`.
+ * Mentions needs none: it is a nav item, so "Go to" has it.
  * Plain data: this ships in the main bundle.
  */
 import type { NavGuard } from '@rocketflare/kit-sdk/ui-wiring'

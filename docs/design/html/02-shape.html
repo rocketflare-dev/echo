@@ -105,6 +105,9 @@ owner turns that on. It is off by default, members are told, only what is asked 
 it. It is a separate record, so the rule above stands for every channel, every other direct message, search and AI answers. An answer
 may quote a private conversation the asker is in: accepted by the owner. Admins and platform admins get nothing
 (<code>docs/app/at-echo.md</code>).</p>
+<p><strong>Changed on 2026-12-28, for the app stores:</strong> someone who can read a message may report it, and the workspace&#39;s owners and admins, and
+platform admins, then read a copy of that one message. The person reporting chooses to send it, as they could by forwarding it. It opens
+nothing else, and they may delete that message by the report alone (<code>docs/app/policies.md</code>).</p>
 <p>Whoever runs the database or the Cloudflare account can still read everything. Messages are not end-to-end
 encrypted.</p>
 </section>
@@ -206,12 +209,12 @@ is public. Decided by the owner on 2026-12-25, replacing &quot;all rights reserv
 <div class="table-wrap"><table>
 <thead><tr><th scope="col">Need</th><th scope="col">How</th><th scope="col">Stage</th></tr></thead>
 <tbody>
-<tr><td>One search box</td><td><code>global-search</code> plugin (4.1.0, free)</td><td>3</td></tr>
+<tr><td>One search box</td><td>built into the kit since 1.25.0. It was the <code>global-search</code> plugin until 2026-12-28</td><td>3</td></tr>
 <tr><td>Google sign-in</td><td>built into the kit</td><td>2</td></tr>
 <tr><td>Email</td><td>Resend, as the kit does</td><td>2</td></tr>
 <tr><td>Browser push</td><td>built here: the kit has none. Alternative: email for missed mentions, which the kit can send now but is slower and noisier</td><td>4</td></tr>
 <tr><td>Large files</td><td>direct uploads to R2, which need a key pair made in the Cloudflare dashboard. Without it a file stops at 10 MB</td><td>3</td></tr>
-<tr><td>People in ⌘K</td><td>Echo&#39;s own results: the plugin shows people only to admins</td><td>3</td></tr>
+<tr><td>People in ⌘K</td><td>Echo&#39;s own results: the kit shows people only to admins</td><td>3</td></tr>
 <tr><td>Incoming webhooks</td><td>built here, accepting Slack&#39;s simple text format</td><td>6</td></tr>
 <tr><td>Slack import</td><td>built here, from a Slack export file. Public channels only (default). The file is readable only by the import and deleted afterwards</td><td>6</td></tr>
 </tbody>

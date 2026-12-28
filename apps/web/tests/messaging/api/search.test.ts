@@ -1,9 +1,10 @@
 /**
- * ⌘K over channels, people, messages and files, through `GET /api/global-search`, as each role. The
+ * The search box over channels, people, messages and files, through `GET /api/search`, as each role. The
  * rules are asked twice: with threads indexed and an embeddings provider, and with neither, where
  * messages are found by their words alone. The index itself, and the hourly sweep that fills it, are
  * at the end.
  */
+import type { SearchEverythingResponse } from '@rocketflare/kit-contracts/search'
 import { documents, files } from '@rocketflare/kit-sdk/schema-symbols'
 import {
   createExecutionContext,
@@ -14,7 +15,6 @@ import {
   stubs,
 } from '@rocketflare/kit-testkit/integration'
 import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
-import type { GlobalSearchResult } from '@rocketflare/plugin-global-search/contracts'
 import { INDEX_THREAD_JOB, MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import {
   channelHref,
@@ -23,6 +23,7 @@ import {
   SEARCH_KINDS,
   threadSource,
 } from '@rocketflare/shared/search/index'
+import { phoneSearchResultSchema } from '@rocketflare/shared/search/phone'
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { messagingFiles, messagingMessages } from '@/messaging/db/schema'
@@ -37,12 +38,12 @@ type Env = ReturnType<typeof createTestEnv>
 const word = () => `zq${crypto.randomUUID().replaceAll('-', '').replace(/\d/g, 'x')}`
 
 async function ask(who: Person, q: string, env: Env, kind?: keyof typeof SEARCH_KINDS) {
-  const query = new URLSearchParams({ q, limit: '50', ...(kind && { kinds: SEARCH_KINDS[kind] }) })
-  const res = await call(who, 'GET', `/api/global-search?${query}`, undefined, env)
+  const query = new URLSearchParams({ q, limit: '20', ...(kind && { kinds: SEARCH_KINDS[kind] }) })
+  const res = await call(who, 'GET', `/api/search?${query}`, undefined, env)
   expect(res.status, await res.clone().text()).toBe(200)
-  const answer = (await res.json()) as GlobalSearchResult
-  expect(answer.degraded).toEqual([])
-  return answer.items
+  const answer = (await res.json()) as SearchEverythingResponse
+  expect(answer.unanswered).toEqual([])
+  return answer.groups.flatMap(({ kind, items }) => items.map(item => ({ kind, ...item })))
 }
 
 const hrefs = async (...asked: Parameters<typeof ask>) => (await ask(...asked)).map(hit => hit.href)
@@ -145,8 +146,8 @@ describe.each([
       ])
     expect(await hrefs(ben, `zoë ${q}`, env, 'file')).toEqual([messageHref(fromMac)])
     const [message] = await ask(ben, q, env, 'message')
-    expect(message).toMatchObject({ href: messageHref(reply), ref: reply.id })
-    expect(message?.snippet).toBe(`the ${q} is ready`)
+    expect(message).toMatchObject({ href: messageHref(reply), id: reply.id })
+    expect(message?.detail).toBe(`the ${q} is ready`)
     // All four at once.
     expect(new Set((await ask(ben, q, env)).map(hit => hit.kind))).toEqual(
       new Set(Object.values(SEARCH_KINDS))
@@ -162,7 +163,7 @@ describe.each([
     const sent = await send(ann, channelId, `<@${ben.id}> can you look`, undefined, env)
     await index(env)
     const [hit] = await ask(cat, q, env, 'message')
-    expect(hit).toMatchObject({ href: messageHref(sent), snippet: `@${q} can you look` })
+    expect(hit).toMatchObject({ href: messageHref(sent), detail: `@${q} can you look` })
   })
 
   it('finds a formatted message by its words, and shows it without its marks', async () => {
@@ -173,7 +174,7 @@ describe.each([
     const sent = await send(ann, channelId, `*${q}* is _due_ on a_b \\*soon\\*`, undefined, env)
     await index(env)
     const [hit] = await ask(cat, q, env, 'message')
-    expect(hit).toMatchObject({ href: messageHref(sent), snippet: `${q} is due on a_b *soon*` })
+    expect(hit).toMatchObject({ href: messageHref(sent), detail: `${q} is due on a_b *soon*` })
   })
 
   it.each([
@@ -208,8 +209,7 @@ describe.each([
       }
       const mine = await ask(ann, q, env)
       expect(mine.map(hit => hit.kind).sort()).toEqual(
-        // One row for a message whose text and file both match.
-        ['channel', 'channel', 'file', 'file', 'person']
+        ['channel', 'channel', 'file', 'file', 'message', 'message', 'person']
           .map(kind => SEARCH_KINDS[kind as keyof typeof SEARCH_KINDS])
           .sort()
       )
@@ -244,7 +244,7 @@ describe.each([
     const reply = await send(ann, channelId, `${kept} instead`, root.id, env)
     await attach(ann, tenantId, channelId, root.id, `${q}.pdf`)
     await index(env)
-    expect(await hrefs(ben, q, env)).toEqual([messageHref(root)])
+    expect(new Set(await hrefs(ben, q, env))).toEqual(new Set([messageHref(root)]))
     await call(ann, 'DELETE', url(channelId, `messages/${root.id}`), undefined, env)
 
     const none = async () => {
@@ -466,7 +466,6 @@ describe('the index', () => {
         : answer(model, inputs)
     const found = await ask(ben, 'payment', env, 'message')
     expect(found.map(hit => hit.href)).toEqual([messageHref(reply)])
-    expect(found[0]?.scoring?.sources[0]).not.toHaveProperty('dense')
 
     // A reranker that fails leaves nothing to judge by, so nothing is shown on a guess.
     ai.respond = (model, inputs) => {
@@ -490,15 +489,20 @@ describe('the index', () => {
     const shared = await send(ann, other, 'here it is', undefined, env)
     await attach(ann, tenantId, other, shared.id, `notes ${q}.pdf`)
     await index(env)
-    const query = new URLSearchParams({ q, limit: '10' })
-    const res = await call(ben, 'GET', `/api/global-search?${query}`, undefined, env)
-    const top = ((await res.json()) as GlobalSearchResult).items
-    expect(new Set(top.slice(0, 4).map(hit => hit.kind))).toEqual(
+    expect(new Set((await ask(ben, q, env)).map(hit => hit.kind))).toEqual(
       new Set(Object.values(SEARCH_KINDS))
     )
+    // On the phone, where it is one list, the best of each comes first.
+    const query = new URLSearchParams({ q, limit: '30' })
+    const res = await call(ben, 'GET', `/api/global-search?${query}`, undefined, env)
+    const { items } = phoneSearchResultSchema.parse(await res.json())
+    expect(new Set(items.slice(0, 4).map(hit => hit.kind))).toEqual(
+      new Set(Object.values(SEARCH_KINDS))
+    )
+    expect(new Set(items.map(hit => hit.href)).size).toBe(items.length)
   })
 
-  it('leaves threads out of the palette’s documents, and shows an admin each person once', async () => {
+  it('leaves threads out of the documents found, and shows an admin each person once', async () => {
     const env = createTestEnv()
     const { tenantId, admin, ann } = await workspace()
     const q = word()
@@ -517,7 +521,7 @@ describe('the index', () => {
       text: `${'A long page about other things. '.repeat(20)} ${q}`,
     })
     const found = await ask(admin, q, env)
-    expect(found.filter(hit => hit.kind === 'document').map(hit => hit.ref)).toEqual([documentId])
-    expect(found.filter(hit => hit.ref === ann.id)).toHaveLength(1)
+    expect(found.filter(hit => hit.kind === 'document').map(hit => hit.id)).toEqual([documentId])
+    expect(found.filter(hit => hit.id === ann.id)).toHaveLength(1)
   })
 })

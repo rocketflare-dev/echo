@@ -10,12 +10,15 @@ import {
   renderWithProviders,
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
+import {
+  KIT_SEARCH_COMMANDS,
+  pageDestinations,
+} from '@rocketflare/kit-ui/components/search/destinations'
 import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { useNavigationEntries } from '@rocketflare/kit-ui/hooks/useNavigationEntries'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { globalSearchUi } from '@/plugins/global-search/ui'
 import App from '@/ui/App'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -98,7 +101,8 @@ describe('the settings menu', () => {
       'Usage',
       'Ask Echo',
     ])
-    expect(names('Knowledge')).toEqual(['Re-ranking'])
+    // Facts, once their flag is on, is all it holds.
+    expect(within(nav).queryByRole('tablist', { name: 'Knowledge' })).toBeNull()
     expect(names('Integrations')).toEqual(expect.arrayContaining(['API keys', 'Web search']))
   })
 })
@@ -124,11 +128,9 @@ describe('who is offered them', () => {
 
   function Offered() {
     const canAccess = useNavGuard()
-    const commands = globalSearchUi.extensions['global-search.commands']
-      .filter(command => canAccess(command.guard))
-      .map(command => command.to)
-    const pages = useNavigationEntries().map(entry => entry.to)
-    return <output>{JSON.stringify([...pages, ...commands])}</output>
+    const pages = pageDestinations(useNavigationEntries())
+    const commands = KIT_SEARCH_COMMANDS.filter(command => canAccess(command.guard))
+    return <output>{JSON.stringify([...pages, ...commands].map(({ to }) => to))}</output>
   }
 
   const offered = (role: Role): string[] => {
@@ -139,13 +141,13 @@ describe('who is offered them', () => {
   }
   const theirs = /^\/(agents|settings\?tab=agents)/
 
-  it('R1: the command palette offers a member the Knowledge base, and none of the settings', () => {
+  it('R1: the search box offers a member the Knowledge base, and none of the settings', () => {
     const list = offered('member')
     expect(list).toContain('/documents')
     expect(list.filter(to => theirs.test(to))).toEqual([])
   })
 
-  it.each(['owner', 'admin'] as const)('R7: the command palette offers the %s both', role => {
+  it.each(['owner', 'admin'] as const)('R7: the search box offers the %s both', role => {
     expect(offered(role)).toEqual(expect.arrayContaining(['/settings?tab=agents', '/documents']))
   })
 })

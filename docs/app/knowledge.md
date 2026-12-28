@@ -1,6 +1,6 @@
 # Documents and facts
 
-The Knowledge base is the kit's. It is in the main panel, for every member; Re-ranking alone stays in Settings. This is what Echo does with it: `apps/web/src/messaging/server/echo/documents.ts`,
+The Knowledge base is the kit's. It is in the main panel, for every member. This is what Echo does with it: `apps/web/src/messaging/server/echo/documents.ts`,
 pinned in `apps/web/tests/messaging/api/echo-documents.test.ts`.
 
 ## Whose documents

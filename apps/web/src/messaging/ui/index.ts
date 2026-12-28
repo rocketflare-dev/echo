@@ -197,7 +197,7 @@ export const messagingUi = defineDomainUi({
         panels: [DeleteAccountSection],
       },
     ],
-    'global-search.commands': messagingCommands(MESSAGING_GUARD),
+    'search.commands': messagingCommands(MESSAGING_GUARD),
     'shell.panel': [{ ...messagingPanel, guard: MESSAGING_GUARD }],
   },
 })

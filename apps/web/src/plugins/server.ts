@@ -17,13 +17,11 @@
 import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import { googleServer } from '@rocketflare/plugin-google/server'
 import { desktopServer } from './desktop/server'
-import { globalSearchServer } from './global-search/server'
 import { mobileServer } from './mobile/server'
 import { webKnowledgeServer } from './web-knowledge/server'
 
 export const SERVER_PLUGINS = [
   desktopServer,
-  globalSearchServer,
   googleServer,
   mobileServer,
   webKnowledgeServer,

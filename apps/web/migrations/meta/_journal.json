@@ -687,6 +687,13 @@
       "when": 1798453484607,
       "tag": "0097_share-existing-accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798454121621,
+      "tag": "0098_plugin-global-search-remove",
+      "breakpoints": true
     }
   ]
 }

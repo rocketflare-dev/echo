@@ -1,6 +1,6 @@
 /**
- * Search: contracts. Results are served by the `global-search` plugin (`GET /api/global-search`), from
- * the providers the `messaging` domain declares under `extensions['global-search.providers']`.
+ * Search: contracts. Results are served by the kit (`GET /api/search`), from the `searchLists` the
+ * `messaging` domain declares. The phone app asks `GET /api/global-search` (`./phone.ts`).
  *
  * | Kind      | Matched on                                              | Opens                      |
  * |-----------|---------------------------------------------------------|----------------------------|
@@ -10,7 +10,7 @@
  * | `file`    | name                                                    | the message it is in       |
  *
  * - Nothing from a private channel or direct message reaches someone who is not in it now, whatever
- *   their role: not a result, a count, a name or a `degraded` note
+ *   their role: not a result, a count or a name
  * - Each thread (an original message and its replies) is one document of the index, `domain: 'messaging'`,
  *   with no owner: `source` `threadSource(channelId)`, `externalId` the original's id. A public channel's
  *   is `visibility: 'tenant'`; any other's is `'groups'`, with the channel's own group
@@ -21,22 +21,15 @@
  */
 /** The domain's id, written out: a contract outside a domain's folder does not import the domain. */
 const MESSAGING_ID = 'messaging'
-/** What every thread's `source` starts with: the palette's document results leave these out. */
+/** What every thread's `source` starts with: document results leave these out. */
 export const THREAD_SOURCE_PREFIX = `${MESSAGING_ID}:`
 
-export const SEARCH_PROVIDERS = {
-  channels: `${MESSAGING_ID}:channels`,
-  people: `${MESSAGING_ID}:people`,
-  messages: `${MESSAGING_ID}:messages`,
-  files: `${MESSAGING_ID}:files`,
-} as const
-
-/** A plugin's kinds are one namespace, and `global-search` has its own `person`. */
+/** `person` is the kit's own kind, answered by Echo (`src/kit.ts`). */
 export const SEARCH_KINDS = {
-  channel: 'messaging-channel',
-  person: 'messaging-person',
-  message: 'messaging-message',
-  file: 'messaging-file',
+  channel: `${MESSAGING_ID}.channel`,
+  person: 'person',
+  message: `${MESSAGING_ID}.message`,
+  file: `${MESSAGING_ID}.file`,
 } as const
 
 /** A channel's id begins with one of these. The files of private conversations are under the prefix too (`files/knowledge.ts`). */

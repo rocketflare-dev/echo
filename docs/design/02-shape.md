@@ -173,12 +173,12 @@ is public. Decided by the owner on 2026-12-25, replacing "all rights reserved".
 
 | Need | How | Stage |
 |---|---|---|
-| One search box | `global-search` plugin (4.1.0, free) | 3 |
+| One search box | built into the kit since 1.25.0. It was the `global-search` plugin until 2026-12-28 | 3 |
 | Google sign-in | built into the kit | 2 |
 | Email | Resend, as the kit does | 2 |
 | Browser push | built here: the kit has none. Alternative: email for missed mentions, which the kit can send now but is slower and noisier | 4 |
 | Large files | direct uploads to R2, which need a key pair made in the Cloudflare dashboard. Without it a file stops at 10 MB | 3 |
-| People in ⌘K | Echo's own results: the plugin shows people only to admins | 3 |
+| People in ⌘K | Echo's own results: the kit shows people only to admins | 3 |
 | Incoming webhooks | built here, accepting Slack's simple text format | 6 |
 | Slack import | built here, from a Slack export file. Public channels only (default). The file is readable only by the import and deleted afterwards | 6 |
 

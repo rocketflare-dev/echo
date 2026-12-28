@@ -62,7 +62,13 @@ const TAB_KINDS: Partial<Record<SearchTab, readonly string[]>> = {
   people: [SEARCH_KIND.person],
 }
 
-export function SearchView() {
+export function SearchView({
+  tabNames: renamed,
+}: {
+  /** App edit (Echo): what the tabs are called; its "Records" are mostly messages. */
+  tabNames?: Partial<Record<SearchTab, string>>
+} = {}) {
+  const tabNames = { ...SEARCH_TABS, ...renamed }
   const [params, setParams] = useSearchParams()
   const canAccess = useNavGuard()
   // An old link's `?source=` is dropped: nothing here would show it, or clear it.
@@ -310,7 +316,7 @@ export function SearchView() {
       case 'records':
         return only(
           groups.filter(g => isRecordKind(g.kind)),
-          'records'
+          tabNames.records.toLowerCase()
         )
       case 'people':
         return only(
@@ -336,7 +342,7 @@ export function SearchView() {
               className={`tab px-3 pointer-coarse:min-h-11 ${tab === id ? 'tab-active font-semibold' : ''}`}
               onClick={() => toTab(id)}
             >
-              {SEARCH_TABS[id]}
+              {tabNames[id]}
             </button>
           ))}
         </div>
@@ -346,7 +352,7 @@ export function SearchView() {
           </div>
         )}
       </div>
-      <div role="tabpanel" aria-label={SEARCH_TABS[tab]}>
+      <div role="tabpanel" aria-label={tabNames[tab]}>
         {query ? (
           results()
         ) : (

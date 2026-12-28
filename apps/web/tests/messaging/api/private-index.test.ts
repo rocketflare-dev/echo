@@ -157,7 +157,8 @@ async function finds(who: Person, docs: string[]): Promise<string[]> {
     // Facts are off; were they on, they are read through the same rule.
     expect((await get(who, `/api/knowledge/documents/${id}/facts`)).status).toBe(404)
   }
-  const palette = await (await get(who, `/api/global-search?q=${WORD}`)).text()
+  const palette = `${await (await get(who, `/api/search?q=${WORD}`)).text()}
+    ${await (await get(who, `/api/global-search?q=${WORD}`)).text()}`
   for (const id of docs) if (!seen.includes(id)) expect(palette).not.toContain(id)
   if (!seen.length) expect(palette).not.toContain('conversation')
   return seen.sort()
