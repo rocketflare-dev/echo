@@ -1,8 +1,10 @@
 import { ArrowDownTrayIcon, DocumentIcon, PaperClipIcon } from '@heroicons/react/24/outline'
-import { formatBytes, Modal } from '@rocketflare/kit-sdk/ui-kit'
+import { formatBytes, Modal, usePermissions } from '@rocketflare/kit-sdk/ui-kit'
 import { fileUrl, isShownImage, type MessageFile, shownUrl } from '@rocketflare/shared/files/index'
+import { isKnowledgeFile } from '@rocketflare/shared/files/knowledge'
 import { arranged, imageBox, stripBox, typeName } from '@rocketflare/shared/files/show'
 import { useRef, useState } from 'react'
+import { FileKnowledge } from './FileKnowledge'
 
 export { imageBox, stripBox }
 
@@ -81,30 +83,37 @@ function Image({ file, strip = false }: { file: MessageFile; strip?: boolean }) 
   )
 }
 
-function Row({ file }: { file: MessageFile }) {
+/** The card downloads the file; the button at its end, a sibling of the link, adds it to the Knowledge base. */
+function Row({ file, addable }: { file: MessageFile; addable: boolean }) {
   return (
-    <a
-      href={fileUrl(file.id)}
-      download={file.name}
-      className="surface-inset flex w-full max-w-sm items-center gap-2 rounded-md px-2 py-1 pointer-coarse:min-h-11"
-    >
-      <DocumentIcon aria-hidden="true" className="size-6 shrink-0" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium text-link" title={file.name}>
-          {file.name}
+    <div className="surface-inset flex w-full max-w-sm items-center rounded-md">
+      <a
+        href={fileUrl(file.id)}
+        download={file.name}
+        title={`Download ${file.name}`}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 pointer-coarse:min-h-11"
+      >
+        <DocumentIcon aria-hidden="true" className="size-6 shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium text-link">{file.name}</span>
+          <span className="block text-muted text-xs tabular-nums">
+            {typeName(file)}, {formatBytes(file.sizeBytes)}
+          </span>
         </span>
-        <span className="block text-muted text-xs tabular-nums">
-          {typeName(file)}, {formatBytes(file.sizeBytes)}
-        </span>
-      </span>
-      <ArrowDownTrayIcon aria-hidden="true" className="size-4 shrink-0" />
-      <span className="sr-only">Download</span>
-    </a>
+        <ArrowDownTrayIcon aria-hidden="true" className="size-4 shrink-0" />
+        <span className="sr-only">Download</span>
+      </a>
+      {addable && <FileKnowledge file={file} />}
+    </div>
   )
 }
 
-/** A message's files, in the order they were attached: several pictures in one row, then the rest. */
-export function MessageFiles({ files }: { files: MessageFile[] }) {
+/**
+ * A message's files, in the order they were attached: several pictures in one row, then the rest.
+ * `sent`: the message is saved, so its documents can be added to the Knowledge base.
+ */
+export function MessageFiles({ files, sent = false }: { files: MessageFile[]; sent?: boolean }) {
+  const { can } = usePermissions()
   if (files.length === 0) return null
   const { strip, listed } = arranged(files)
   return (
@@ -122,7 +131,14 @@ export function MessageFiles({ files }: { files: MessageFile[] }) {
         <ul aria-label="Files" className="flex w-full flex-col items-start gap-1">
           {listed.map(file => (
             <li key={file.id} className="flex w-full max-w-full">
-              {isShownImage(file) ? <Image file={file} /> : <Row file={file} />}
+              {isShownImage(file) ? (
+                <Image file={file} />
+              ) : (
+                <Row
+                  file={file}
+                  addable={sent && isKnowledgeFile(file) && can('create', 'Document')}
+                />
+              )}
             </li>
           ))}
         </ul>

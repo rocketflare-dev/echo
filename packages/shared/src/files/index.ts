@@ -14,7 +14,7 @@
  * - Deleting the message deletes its files for good: rows and bytes. An upload never attached is
  *   deleted after `UNSENT_FILE_HOURS`
  * - A deleted file's link stops working at once, in a browser that has opened it before too
- * - Files are found by name. The text inside them is not indexed
+ * - Files are found by name. The text inside one is indexed once a person adds it to the Knowledge base (`knowledge.ts`)
  */
 import { z } from 'zod'
 

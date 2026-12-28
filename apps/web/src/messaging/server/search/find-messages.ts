@@ -10,7 +10,7 @@
 import { rows } from '@rocketflare/kit-sdk/db'
 import { type SearchKnowledgeHit, searchKnowledge } from '@rocketflare/kit-sdk/knowledge'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
-import { THREAD_SOURCE_PREFIX, threadSource } from '@rocketflare/shared/search/index'
+import { THREAD_SOURCE_PREFIXES, threadSource } from '@rocketflare/shared/search/index'
 import { and, eq, type SQL, sql } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
@@ -179,7 +179,7 @@ export async function findMessages(
     {
       query: q,
       limit: PASSAGES,
-      filters: { sourcePrefixes: [THREAD_SOURCE_PREFIX], ...(sources && { sources }) },
+      filters: { sourcePrefixes: THREAD_SOURCE_PREFIXES, ...(sources && { sources }) },
       signal,
     }
   )

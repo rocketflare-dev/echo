@@ -17,7 +17,7 @@ import { z } from 'zod'
 import { belongsToWorkspace } from '../access'
 import type { Searcher } from '../search/readable'
 
-/** The kit's search of documents and facts. `search_messages` finds messages, and knows who reads the answer. */
+/** The kit's search of documents and facts, which knows nothing of who reads the answer: `documents.ts` builds it so that it does. */
 const LEFT_OUT = new Set<string>(Object.values(KNOWLEDGE_TOOLS))
 export const PEOPLE_TOOL = 'find_people'
 const PEOPLE_MAX = 10

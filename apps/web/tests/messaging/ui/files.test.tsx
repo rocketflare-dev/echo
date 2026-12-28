@@ -15,7 +15,19 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { imageBox, stripBox } from '@/messaging/ui/files/MessageFiles'
 import { pastedFiles } from '@/messaging/ui/files/paste'
-import { BASE, body, message, mine, rootWith, said, show, thread, uuid, write } from './harness'
+import {
+  API,
+  BASE,
+  body,
+  message,
+  mine,
+  rootWith,
+  said,
+  show,
+  thread,
+  uuid,
+  write,
+} from './harness'
 
 const MB = 1024 * 1024
 
@@ -103,6 +115,65 @@ const attach = (files: File[], at = 0) =>
   fireEvent.change(screen.getAllByTestId('file-input')[at] as HTMLElement, { target: { files } })
 const sendButton = () => screen.getByRole('button', { name: 'Send message' })
 const ready = () => screen.findByText('Ready to send')
+
+describe('Add to Knowledge base', () => {
+  const answers = (state: object) => {
+    const path = `${API}/files/${uuid(700_001)}/knowledge`
+    const now = { readers: 'conversation', documentId: null, mayRemove: false, ...state }
+    return { [`GET ${path}`]: now, [`POST ${path}`]: { ...now, added: true } }
+  }
+  const offered = (name = 'report.pdf') => `Add ${name} to Knowledge base`
+
+  it('R2: is offered on each document sent, and never on a picture or a file nothing can read', async () => {
+    show({
+      items: [
+        message(1, {
+          files: [
+            shared(1),
+            picture(2),
+            shared(3, { name: 'a.zip', contentType: 'application/zip' }),
+          ],
+        }),
+      ],
+    })
+    expect(await screen.findByRole('button', { name: offered() })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /to Knowledge base$/ })).toHaveLength(1)
+  })
+
+  it('R3: says who will find it, and adds it', async () => {
+    const { user } = show({
+      items: [message(1, { files: [shared(1)] })],
+      routes: answers({ added: false }),
+    })
+    await user.click(await screen.findByRole('button', { name: offered() }))
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      await within(dialog).findByText(/^Only the people in this conversation/)
+    ).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('R2: opens the one already there', async () => {
+    const { user } = show({
+      items: [message(1, { files: [shared(1)] })],
+      routes: answers({ added: true, documentId: uuid(5) }),
+    })
+    await user.click(await screen.findByRole('button', { name: offered() }))
+    expect(await screen.findByRole('link', { name: 'Open' })).toHaveAttribute(
+      'href',
+      `/documents/${uuid(5)}`
+    )
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
+  })
+
+  it('R4: says what is too large, and how large it may be', async () => {
+    const { user } = show({ items: [message(1, { files: [shared(1, { sizeBytes: 26 * MB })] })] })
+    await user.click(await screen.findByRole('button', { name: offered() }))
+    expect(await screen.findByText(/takes files up to 25/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
+  })
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()

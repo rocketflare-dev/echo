@@ -70,6 +70,7 @@ export const WORKERS_AI_TOOL_CHOICE_MODELS = [
   '@cf/google/gemma-4-26b-a4b-it',
   '@cf/zai-org/glm-5.3-flash',
   '@cf/deepseek-ai/deepseek-v4-flash-0731',
+  '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
   '@cf/qwen/qwen3.8-27b',
   '@cf/nvidia/nemotron-3-120b-a12b',
   '@cf/moonshotai/kimi-k2.6',
@@ -88,6 +89,7 @@ export const WORKERS_AI_TOOL_CHOICE_MODELS = [
 const WORKERS_AI_PICKER_MODELS: readonly string[] = [
   WORKERS_AI_CHAT_MODEL,
   '@cf/deepseek-ai/deepseek-v4-flash-0731',
+  '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
   '@cf/moonshotai/kimi-k2.6',
   '@cf/moonshotai/kimi-k2.7-code',
   '@cf/deepseek-ai/deepseek-v4-pro-0813',

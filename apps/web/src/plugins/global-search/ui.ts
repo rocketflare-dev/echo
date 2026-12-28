@@ -50,24 +50,16 @@ export const globalSearchSettingsTabs: NonNullable<UiPlugin['settingsTabs']> = (
       ]
     : []
 
-/** The settings page's own guard (`SETTINGS_GUARD`), written out: a plugin imports no kit UI. */
-const SETTINGS_GUARD = 'admin' as const
-
 /**
- * Without its "New chat" command while the kit's Chat is off (`docs/app/chat.md`). "Upload a
- * document" is for owners and admins, whose settings hold the knowledge base.
+ * Without its "New chat" command while the kit's Chat is off (`docs/app/chat.md`).
  */
 const engine = {
   ...globalSearchUiEngine,
   extensions: {
     ...globalSearchUiEngine.extensions,
-    'global-search.commands': globalSearchUiEngine.extensions['global-search.commands']
-      .filter(command => command.id !== 'global-search:new-chat')
-      .map(command =>
-        command.id === 'global-search:upload-document'
-          ? { ...command, guard: SETTINGS_GUARD }
-          : command
-      ),
+    'global-search.commands': globalSearchUiEngine.extensions['global-search.commands'].filter(
+      command => command.id !== 'global-search:new-chat'
+    ),
   },
 }
 

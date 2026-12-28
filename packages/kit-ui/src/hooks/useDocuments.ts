@@ -9,6 +9,7 @@
  * the vectors never reach the browser; only the sanitised `documents` row does.
  */
 import {
+  DOCUMENT_UPLOAD_MAX_BYTES,
   type ContextualizeBackfillResponse,
   DOCUMENT_WINDOW_CHARS,
   type DocumentCard,
@@ -25,7 +26,6 @@ import {
   validateDocumentFile,
   windowStart,
 } from '@rocketflare/kit-contracts/ai/embeddings'
-import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
 import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import {
   contextualizeDocumentsRoute,
@@ -180,7 +180,7 @@ export function useIngestText() {
 
 /** Client-side mirror of the upload route's 415/413/400 — a message, or null when acceptable. */
 export function validateDocumentUpload(file: File): string | null {
-  return validateDocumentFile(file, MAX_UPLOAD_BYTES)
+  return validateDocumentFile(file, DOCUMENT_UPLOAD_MAX_BYTES)
 }
 
 export interface UploadDocumentInput extends UploadDocumentFields {

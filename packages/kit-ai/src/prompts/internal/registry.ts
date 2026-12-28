@@ -247,8 +247,19 @@ export interface PromptUnit extends CoreUnit {
 }
 
 /**
+ * App edit (Echo). A core prompt's own model at the platform tier. The default, GLM 4.7 Flash, read
+ * facts unreliably: often none, or no answer within a minute (`docs/app/knowledge.md`).
+ */
+const CORE_PLATFORM_MODELS: Readonly<Record<string, UnitPromptDefinition['platformModel']>> = {
+  'knowledge-extract': {
+    provider: 'workers_ai',
+    model: '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
+  },
+}
+
+/**
  * The model a unit's prompt runs on at the platform tier, when the unit declared one
- * (`UnitPromptDefinition.platformModel`); `undefined` for a kit prompt or none declared. Callers
+ * (`UnitPromptDefinition.platformModel`) or `CORE_PLATFORM_MODELS` does; else `undefined`. Callers
  * hand it to `resolveChat` as `platformModel`, which uses it only there (F87).
  */
 export function promptPlatformModel(
@@ -260,7 +271,7 @@ export function promptPlatformModel(
     const entry = unit.prompts && Object.hasOwn(unit.prompts, key) ? unit.prompts[key] : undefined
     if (entry?.platformModel) return entry.platformModel
   }
-  return undefined
+  return Object.hasOwn(CORE_PLATFORM_MODELS, key) ? CORE_PLATFORM_MODELS[key] : undefined
 }
 
 /** The app's prompt text, carried by the `kit:ai` unit; none when the app hands it nothing. */

@@ -11,6 +11,7 @@ import { useAppInfo } from '@rocketflare/kit-ui/hooks/useAppInfo'
 import { useNavBadges } from '@rocketflare/kit-ui/hooks/useNavBadges'
 import { type NavGuard, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { useKitUi } from '@rocketflare/kit-ui/kit-ui'
+import { KIT_NAV } from '@rocketflare/kit-ui/navigation/kit-nav'
 import {
   activeNavTarget,
   filterNavConfig,
@@ -121,7 +122,10 @@ export function EchoPanel({ drawer, footer }: EchoPanelProps) {
   // One assembly for the app's life, so the hook is the same on every render.
   const openRow = (parts?.useCurrentRow ?? noRow)()
   const activeTo = openRow ?? activeNavTarget(location, groups.flat())
-  const [top = [], ...rest] = groups
+  const [first = [], ...rest] = groups
+  // The units' items join the group behind Knowledge, which belongs after them.
+  const isKnowledge = (item: NavItem) => item.to === KIT_NAV.knowledge.to
+  const top = [...first.filter(item => !isKnowledge(item)), ...first.filter(isKnowledge)]
   const rows = (items: typeof top) => (
     <ul>
       {items.map(item => (

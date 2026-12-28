@@ -114,6 +114,7 @@ export const MODEL_PRICES: Partial<Record<AiProvider, Record<string, ModelPrice>
     '@cf/zai-org/glm-5.3': { input: 1.4, output: 4.4, cacheRead: 0.26 },
     '@cf/google/gemma-4-26b-a4b-it': { input: 0.1, output: 0.3 },
     '@cf/deepseek-ai/deepseek-v4-flash-0731': { input: 0.44, output: 1.32, cacheRead: 0.014 },
+    '@cf/deepseek-ai/deepseek-v4.1-flash-1214': { input: 0.3, output: 1.2, cacheRead: 0.006 },
     '@cf/deepseek-ai/deepseek-v4-pro-0813': { input: 1.32, output: 3.96, cacheRead: 0.044 },
     '@cf/qwen/qwen3.8-27b': { input: 0.45, output: 3.2, cacheRead: 0.05 },
     '@cf/nvidia/nemotron-3-120b-a12b': { input: 0.5, output: 1.5 },

@@ -26,6 +26,8 @@
  *
  * Either way:
  *
+ * - It also reads the Knowledge base's documents and the facts kept from them: in Ask Echo those the asker may
+ *   open, anywhere else only those open to the whole workspace, whoever asks
  * - The reply is saved at once, `thinking`, and filled in later: one per question
  * - Its own messages are never searched, indexed or given as a source
  * - Only the asker may open the run behind an answer, sees its steps as they are taken (`../echo-steps`), and may
@@ -73,7 +75,7 @@ export const echoOutputSchema = z.object({
   /** `false`: nothing it may read answers this, and `text` says so. */
   found: z.boolean(),
   text: z.string().min(1),
-  /** The messages the answer came from; empty when `found` is false. */
+  /** The messages and Knowledge base documents the answer came from; empty when `found` is false. */
   sourceIds: z.array(z.uuid()).max(ECHO_SOURCES_MAX),
   /** The connected services it used (`../echo-tools`). */
   services: z.array(z.string()).max(ECHO_SERVICES_MAX).default([]),
@@ -103,6 +105,8 @@ export const echoReplySchema = z.object({
       seq: z.number().int(),
     })
   ),
+  /** The Knowledge base documents it came from, as `sources`: only what the reader may open. */
+  documents: z.array(z.object({ id: z.uuid(), title: z.string() })).optional(),
   /** Set when only the asker may read it (`../echo-tools`). */
   privateTo: privateToSchema.optional(),
   /** The connected services the answer used. */

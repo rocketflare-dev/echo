@@ -77,6 +77,12 @@ rules for the screens (`DESIGN.md`). Read it before building.
   Approve card (`docs/app/at-echo.md`), pinned in `apps/web/tests/messaging/api/echo-google.test.ts`
 - A person chooses for the tools of their own connection, looser than the admin too, but never over Off. Always allow on Echo's card
   is saved as the same choice (`alwaysAllowOwnTool`)
+- **Echo reads the Knowledge base** and the facts kept from its documents, only what is open to the whole workspace where others
+  read the answer: `docs/app/knowledge.md`. What facts are kept about is `apps/web/src/ask-echo/server/facts.ts`; never from messages. The model that reads them is a kit edit (`CORE_PLATFORM_MODELS`).
+  Pinned in `apps/web/tests/messaging/api/echo-documents.test.ts`
+- **A document sent in a message** can be added to the Knowledge base. From a private conversation it is its members' alone, by the
+  rule that guards threads (kit edit `AccessScope.conversationFiles`): `docs/app/knowledge.md`, pinned in
+  `apps/web/tests/messaging/api/file-knowledge.test.ts`
 - **Web search** is the plugin `packages/plugin-web-knowledge`: Settings → Web search says for each tool Always allow, Needs approval or Off
 
 The kit's guidance is `KIT.md`, imported above; an agent that does not follow `@` imports reads

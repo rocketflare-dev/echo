@@ -6,12 +6,12 @@
  * URL, expiry, the key rule — is `@rocketflare/kit-core/files/uploads`.
  */
 import {
+  DOCUMENT_UPLOAD_MAX_BYTES,
   type DocumentUploadType,
   type IngestDocumentResponse,
   resolveDocumentUploadType,
   uploadDocumentFieldsSchema,
 } from '@rocketflare/kit-contracts/ai/embeddings'
-import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import { buildStorageKey } from '@rocketflare/kit-core/files/internal/storage'
@@ -94,7 +94,7 @@ export const documentsUploadTarget: UploadTarget = {
   owner: documentFileOwner,
   binding: FILES_BINDING,
   bucketName: filesBucketName,
-  maxBytes: MAX_UPLOAD_BYTES,
+  maxBytes: DOCUMENT_UPLOAD_MAX_BYTES,
   async prepare(c, input) {
     const { db, cfg, auth } = withAuthAndDb(c)
     guardPermission(c, 'create', 'Document')

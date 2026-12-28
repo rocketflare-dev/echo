@@ -196,6 +196,22 @@ describe("Echo's messages", () => {
     )
   })
 
+  it('R1: link to the documents they came from, beside the messages', async () => {
+    const documents = [{ id: uuid(800), title: 'Pricing 2027' }]
+    openThread([
+      echoed(2, 'answered', { echo: { state: 'answered', sources: [source(3)], documents } }),
+      echoed(4, 'answered', { echo: { state: 'answered', sources: [], documents } }),
+    ])
+    const lists = await within(await thread()).findAllByRole('list', { name: 'Sources' })
+    const links = lists.map(list =>
+      within(list)
+        .getAllByRole('link')
+        .map(a => [a.textContent, a.getAttribute('href')])
+    )
+    const document = ['Pricing 2027', `/documents/${uuid(800)}`]
+    expect(links).toEqual([[['general', `/channels/${CHANNEL}?message=3`], document], [document]])
+  })
+
   it('R10 say plainly that the limit was reached, or that it failed, with no sources', async () => {
     openThread([
       echoed(2, 'limit', { body: 'Echo has reached its limit for today.' }, [source(3)]),

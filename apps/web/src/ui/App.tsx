@@ -46,6 +46,7 @@ import {
   ACTIVITY_GUARD,
   ADMIN_GUARD,
   CHAT_GUARD,
+  KNOWLEDGE_GUARD,
   SETTINGS_GUARD,
 } from '@rocketflare/kit-ui/navigation/kit-nav'
 import { NavigationBridge } from '@rocketflare/kit-ui/navigation/navigation'
@@ -74,7 +75,7 @@ import {
 } from '@/ui/pages/integrations-guards'
 import Login from '@/ui/pages/Login'
 import NotFound from '@/ui/pages/NotFound'
-import { AGENTS_PAGE_GUARD, KNOWLEDGE_PAGE_GUARD } from '@/ui/pages/settings/tabs'
+import { AGENTS_PAGE_GUARD } from '@/ui/pages/settings/tabs'
 import { EchoPanel } from '@/ui/shell/EchoPanel'
 
 // Every lazy page is a `lazyPage`, which keeps its loader: `RoutePreloadProvider` finds it in its route.
@@ -287,8 +288,7 @@ const SHELL_ROUTES = (
         }
       />
     )}
-    {/* Agents, the Knowledge base and Document search: settings sections that keep their own
-        addresses, for owners and admins. */}
+    {/* Agents: a settings section that keeps its own address, for owners and admins. */}
     <Route
       element={
         <RequireGuard guard={SETTINGS_GUARD}>
@@ -332,43 +332,44 @@ const SHELL_ROUTES = (
           </RequireGuard>
         }
       />
-      <Route
-        path="/documents"
-        element={
-          <RequireGuard guard={KNOWLEDGE_PAGE_GUARD}>
-            <DocumentsPage />
-          </RequireGuard>
-        }
-      />
-      {/*
-        React Router ranks a static segment above a dynamic sibling, so `/documents` wins over
-        `/documents/:documentId` whatever the order here.
-      */}
-      <Route
-        path="/documents/:documentId"
-        element={
-          <RequireGuard guard={KNOWLEDGE_PAGE_GUARD}>
-            <DocumentViewPage />
-          </RequireGuard>
-        }
-      />
-      <Route
-        path="/knowledge/entities/:type/:id"
-        element={
-          <RequireGuard guard={[SETTINGS_GUARD, KNOWLEDGE_FACTS_GUARD]}>
-            <EntityPage />
-          </RequireGuard>
-        }
-      />
-      <Route
-        path="/search"
-        element={
-          <RequireGuard guard={KNOWLEDGE_PAGE_GUARD}>
-            <SearchPage />
-          </RequireGuard>
-        }
-      />
     </Route>
+    {/* The Knowledge base: in the main panel, for everyone who may read documents. */}
+    <Route
+      path="/documents"
+      element={
+        <RequireGuard guard={KNOWLEDGE_GUARD}>
+          <DocumentsPage />
+        </RequireGuard>
+      }
+    />
+    {/*
+      React Router ranks a static segment above a dynamic sibling, so `/documents` wins over
+      `/documents/:documentId` whatever the order here.
+    */}
+    <Route
+      path="/documents/:documentId"
+      element={
+        <RequireGuard guard={KNOWLEDGE_GUARD}>
+          <DocumentViewPage />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/knowledge/entities/:type/:id"
+      element={
+        <RequireGuard guard={KNOWLEDGE_FACTS_GUARD}>
+          <EntityPage />
+        </RequireGuard>
+      }
+    />
+    <Route
+      path="/search"
+      element={
+        <RequireGuard guard={KNOWLEDGE_GUARD}>
+          <SearchPage />
+        </RequireGuard>
+      }
+    />
     <Route
       path="/activity"
       element={

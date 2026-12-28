@@ -123,8 +123,9 @@ stage adds something to the navigation.
 
 - There is one left-hand panel, not a rail of icons beside a list: mentions, channels, direct messages and
   settings are all in it, with their names and unread counts.
-- The kit's Chat, Knowledge base, Agents and document Search pages are not in the navigation.
-- Agents, the Knowledge base and its document search are reached from the settings pages.
+- The kit's Chat, Agents and document Search pages are not in the navigation.
+- Agents are reached from the settings pages. The Knowledge base was too, until the owner moved it into the panel for every
+  member on 2026-12-27; its search opens from it.
 - Home welcomes someone new to the workspace and shows its public channels to join. It shows none of the kit's
   default content.
 - On a phone the same panel opens from the menu button.

@@ -107,6 +107,7 @@ describe('one panel', () => {
       'Home',
       'Mentions3 unread',
       'Ask Echo',
+      'Knowledge',
       'Browse channels',
       'Create channel',
       expect.stringContaining('gamma'),
@@ -131,11 +132,17 @@ describe('one panel', () => {
     expect(nav().getByRole('link', { current: 'page' })).toHaveTextContent('Mentions')
   })
 
-  it("R2 names none of the kit's Knowledge, Agents and Search, even to an owner", async () => {
+  it('R1: has Knowledge, for a member too', async () => {
+    show({ role: 'member' })
+    await section('Channels')
+    expect(nav().getByRole('link', { name: 'Knowledge' })).toHaveAttribute('href', '/documents')
+  })
+
+  it("R2 names none of the kit's Agents and Search, even to an owner", async () => {
     show({ admin: true })
     await section('Channels')
     expect(nav().getByRole('link', { name: 'Admin' })).toBeInTheDocument()
-    for (const path of ['/agents', '/documents', '/search'])
+    for (const path of ['/agents', '/search'])
       expect(document.querySelector(`nav a[href="${path}"]`)).toBeNull()
   })
 })

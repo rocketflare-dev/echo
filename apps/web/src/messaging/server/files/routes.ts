@@ -1,5 +1,6 @@
 /** `/api/messaging`, files: the path in `@rocketflare/shared/files/index`. Originals are the kit's `/api/files`. */
 import { createRouter, requestCtx } from '@rocketflare/kit-sdk/http'
+import { addFileKnowledge, readFileKnowledge, removeFileKnowledge } from './knowledge'
 import { openThumbnail } from './thumbnail'
 
 export const filesRouter = createRouter()
@@ -18,3 +19,11 @@ filesRouter.get('/files/:id/thumbnail', async c => {
     'Content-Disposition': 'inline',
   })
 })
+
+filesRouter.get('/files/:id/knowledge', async c => c.json(await readFileKnowledge(requestCtx(c))))
+filesRouter.post('/files/:id/knowledge', async c =>
+  c.json(await addFileKnowledge(requestCtx(c)), 201)
+)
+filesRouter.delete('/files/:id/knowledge', async c =>
+  c.json(await removeFileKnowledge(requestCtx(c)))
+)

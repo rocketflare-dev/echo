@@ -39,6 +39,11 @@ export const SEARCH_KINDS = {
   file: 'messaging-file',
 } as const
 
+/** A channel's id begins with one of these. The files of private conversations are under the prefix too (`files/knowledge.ts`). */
+export const THREAD_SOURCE_PREFIXES = [...'0123456789abcdef'].map(
+  digit => `${THREAD_SOURCE_PREFIX}${digit}`
+)
+
 export const threadSource = (channelId: string) => `${THREAD_SOURCE_PREFIX}${channelId}`
 
 export const channelHref = (channelId: string) => `/channels/${channelId}`

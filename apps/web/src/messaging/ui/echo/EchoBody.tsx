@@ -1,4 +1,4 @@
-import { LockClosedIcon } from '@heroicons/react/24/outline'
+import { DocumentTextIcon, LockClosedIcon } from '@heroicons/react/24/outline'
 import { ECHO_NAME, type EchoReply } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { PRIVATE_NOTE } from '@rocketflare/shared/echo-tools/index'
@@ -16,17 +16,19 @@ import { EchoWorking } from './EchoWorking'
 import { ShowButton } from './ShowButton'
 import { StopButton } from './StopButton'
 
-/** Links to the messages an answer came from. Two from one place are numbered apart. */
+/** Links to the messages and documents an answer came from. Two messages from one place are numbered apart. */
 function Sources({
   sources,
+  documents,
   channel,
 }: {
   sources: EchoReply['sources']
+  documents: NonNullable<EchoReply['documents']>
   channel: Pick<Channel, 'id' | 'kind' | 'pictureUrl'>
 }) {
   // A private source is one the reader is in, so their own list knows it wants a lock.
   const mine = useChannelList().data?.items
-  if (!sources.length) return null
+  if (!sources.length && !documents.length) return null
   const known = (id: string) => (id === channel.id ? channel : mine?.find(one => one.id === id))
   const names = sources.map(source => source.channelName ?? 'Direct message')
   return (
@@ -55,6 +57,17 @@ function Sources({
             </li>
           )
         })}
+        {documents.map(({ id, title }) => (
+          <li key={id} className="min-w-0">
+            <Link
+              to={`/documents/${id}`}
+              className="inline-flex max-w-full items-center gap-1 text-link underline-offset-2 hover:underline pointer-coarse:min-h-11"
+            >
+              <DocumentTextIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="truncate">{title}</span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </div>
   )
@@ -110,7 +123,13 @@ export function EchoBody({
       )}
       {ask && <AskCard key={ask.id} message={message} ask={ask} />}
       {used && <p className="pt-1 pl-9 text-muted text-xs">{used}</p>}
-      {state === 'answered' && <Sources sources={message.echo?.sources ?? []} channel={channel} />}
+      {state === 'answered' && (
+        <Sources
+          sources={message.echo?.sources ?? []}
+          documents={message.echo?.documents ?? []}
+          channel={channel}
+        />
+      )}
     </>
   )
 }

@@ -1,8 +1,8 @@
 import {
   DOCUMENT_UPLOAD_ACCEPT,
+  DOCUMENT_UPLOAD_MAX_BYTES,
   uploadDocumentFieldsSchema,
 } from '@rocketflare/kit-contracts/ai/embeddings'
-import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
 import type { ResourceVisibility } from '@rocketflare/kit-contracts/org/groups'
 import { type FormEvent, useRef, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
@@ -13,7 +13,7 @@ import { showToast } from '../shared/Toast'
 
 type Issue = { path: PropertyKey[]; message: string }
 
-const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024))
+const MAX_UPLOAD_MB = Math.round(DOCUMENT_UPLOAD_MAX_BYTES / (1024 * 1024))
 
 /**
  * Upload a document. The file is checked against the shared allowlist/limit before any

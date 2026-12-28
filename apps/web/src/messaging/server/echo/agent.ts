@@ -30,6 +30,14 @@ import {
 import { z } from 'zod'
 import { allowAlways } from './always'
 import { showAsk } from './ask-person'
+import {
+  DOCUMENT_TOOLS,
+  DOCUMENTS_PROMPT,
+  documentReach,
+  documentsReturned,
+  documentTools,
+  hasDocuments,
+} from './documents'
 import { toMarks } from './marks'
 import { endReply } from './reply'
 import { SEARCH_TOOL, searcherFor, searchReach, searchTool } from './search'
@@ -67,7 +75,10 @@ export const ANSWER_DEADLINE_MS = 9.5 * 60_000
 const answerSchema = z.object({
   found: z.boolean().describe('False when nothing you may read answers the question.'),
   text: z.string().min(1).describe('The reply, with the marks you were told of.'),
-  sourceIds: z.array(z.string()).default([]).describe('Ids of the search results it came from.'),
+  sourceIds: z
+    .array(z.string())
+    .default([])
+    .describe('Ids of the messages, and `documentId`s of the documents, it came from.'),
 })
 
 const submitTool: Tool<z.infer<typeof answerSchema>> = {
@@ -183,6 +194,10 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     const asker = services.length
       ? await agentCtx(ctx).once('asker', () => askerOf(searcher, ctx.input.timeZone))
       : null
+    const reach = await documentReach(searcher, question.own, ctx.input.channelId)
+    // Recorded, so a resumed run has the tools its earlier turns used.
+    const reads = await agentCtx(ctx).once('documents', () => hasDocuments(ctx.db, reach))
+    const documents = reads ? await documentTools(ctx, reach) : []
     const deadline = AbortSignal.timeout(ANSWER_DEADLINE_MS)
     const signal = AbortSignal.any([ctx.signal, deadline])
     const search = searchTool(searcher, ctx.input, signal, question.own)
@@ -191,7 +206,11 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     const looping = agentCtx(ctx).toolLoop({
       maxTurns: ctx.cfg.AGENT_MAX_TURNS,
       maxTokens: TURN_MAX_TOKENS,
-      system: asker ? `${await ctx.prompt()}\n\n${SERVICES_PROMPT}` : await ctx.prompt(),
+      system: [
+        await ctx.prompt(),
+        ...(documents.length ? [DOCUMENTS_PROMPT] : []),
+        ...(asker ? [SERVICES_PROMPT] : []),
+      ].join('\n\n'),
       messages: [
         {
           role: 'user',
@@ -224,7 +243,9 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
         },
       ],
       tools: [
-        ...[search, ...(asker ? [peopleTool(searcher), ...services] : [])].map(steps.watched),
+        ...[search, ...documents, ...(asker ? [peopleTool(searcher), ...services] : [])].map(
+          steps.watched
+        ),
         submitTool as Tool,
       ],
       policy: echoAgent.meta.policy,
@@ -249,6 +270,7 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     const { found } = answer.data
     const seen = returned(loop.messages)
     for (const { id } of first) seen.add(id)
+    for (const id of documentsReturned(loop.messages)) seen.add(id)
     const sourceIds = found
       ? [...new Set(answer.data.sourceIds)].filter(id => seen.has(id)).slice(0, ECHO_SOURCES_MAX)
       : []
@@ -259,8 +281,8 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
       text,
       sourceIds,
       services: servicesOf(services, loop.messages),
-      // Decided here and not by the model: what everyone there can read is its search, the thread, and
-      // what the whole workspace shares.
+      // Decided here and not by the model: what everyone there can read is its search, its documents, the
+      // thread, and what the whole workspace shares.
       private:
         !question.own &&
         (question.private ||
@@ -268,7 +290,8 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
             { db: ctx.db, tenantId: ctx.tenantId, runId: ctx.runId },
             services,
             loop.messages,
-            new Set([SEARCH_TOOL, SUBMIT_TOOL])
+            // The documents' reach is already the whole workspace's where others read the answer.
+            new Set([SEARCH_TOOL, SUBMIT_TOOL, ...DOCUMENT_TOOLS])
           ))),
     }
     await ctx.checkCancelled()
