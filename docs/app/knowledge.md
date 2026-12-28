@@ -48,11 +48,15 @@ types in `apps/web/src/ask-echo/server/facts.ts`: customers, partners, projects,
 - **A fact is as private as its document**: every read goes through the document's own access
 - **Never from messages, nor from a private conversation's files**: `facts/internal/extract.ts` in kit-ai refuses them
   (`docs/design/02-shape.md`). Showing facts from a private channel to its members only is not built. It needs names first seen there hidden too, admins' review lists included
-- A document from before the flag was on gives none until its text changes
+- The kit's lists, counts, search box and Settings → Facts leave conversations out too: `libraryScope` (kit-ai's
+  `documents/document-visibility.ts`) and `readable` (`facts/unread.ts`), pinned in `private-index.test.ts`
+- A document from before the flag was on is read when an admin asks, in Settings → Facts. So is one read by another model or with
+  other types
+- A document has a day it was written, and its facts are dated by it. One that follows a conversation keeps its own
 - A type's name is stored with its facts. Renaming one leaves them behind
 - **Read by DeepSeek V4.1 Flash with the least thinking**, unless the workspace has its own provider or picks a model for "Extract
-  knowledge facts" in Settings, Agent models (kit edit `CORE_PLATFORM_MODELS`, `prompts/internal/registry.ts`). On one real 11 KB
+  knowledge facts" in Settings, Agent models (the kit's own choice since 1.25.0). On one real 11 KB
   file, 2026-12-27: 7 and 9 facts, all quoted right, in 12 and 16 s. With no thinking, 1 to 5 s, but it missed people and took
-  where a person comes from for where they work. The kit's default, GLM 4.7 Flash, found none, or did not answer in a minute. GLM
+  where a person comes from for where they work. The chat default, GLM 4.7 Flash, found none, or did not answer in a minute. GLM
   5.3 on low made the same mistake about places, at about four times the price. Cloudflare retires models: check the id
 - `KNOWLEDGE_TENANT_DAILY_COST_USD` caps a workspace's day. What is left goes on the next day

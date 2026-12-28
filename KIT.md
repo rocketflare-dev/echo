@@ -60,7 +60,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |events:{nudge,nudgeEntity,nudgeUsers,realtimeEvent,recordActivityAs}
 |http:{AppRouter,cookieJar,createRouter,pageWindow,PersonCtx,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{accountDeletion,AccountDeletion,identityFor,provisionFor,resolveOwnerTenant}
-|integrations:{alwaysAllowOwnTool,defineIntegration,IntegrationAccount,integrationWebhookRouter,McpIntegrationServer,McpIntegrationTool,oauth2Auth,OwnChoice,standardWebhooks}
+|integrations:{alwaysAllowOwnTool,apiKeyAuth,defineIntegration,IntegrationAccount,integrationWebhookRouter,McpIntegrationServer,McpIntegrationTool,oauth2Auth,OwnChoice}
 |jobs:{backgroundMethods,cronCtx,jobCtx,JobCtx,JobHandler,perTenantTask,ScheduledTask,TenantCronCtx}
 |knowledge:{deleteIngestedDocument,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge,SearchKnowledgeHit}
 |observability:{traceStep}

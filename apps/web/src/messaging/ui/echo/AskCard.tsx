@@ -68,6 +68,7 @@ export function AskCard({ message, ask }: { message: Message; ask: EchoAsk }) {
           {ask.decline ?? 'Cancel'}
         </button>
       </div>
+      {ask.alwaysWarning && <p className="mt-2 text-sm text-warning">{ask.alwaysWarning}</p>}
       {ask.always && (
         <p className="mt-2 text-muted text-xs">
           Always allow: Echo does this for you from now on without asking. You can change it{' '}

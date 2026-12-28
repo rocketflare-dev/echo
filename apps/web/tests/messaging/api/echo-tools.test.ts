@@ -625,6 +625,7 @@ describe('a service both a person and the workspace may connect', () => {
         url: 'https://tracker.example.com/mcp',
         auth: { kind: 'none' },
         ownership: 'both',
+        shareOrganisationAccount: true,
         tools: [tool],
         toolsFetchedAt: new Date(),
       } as never)

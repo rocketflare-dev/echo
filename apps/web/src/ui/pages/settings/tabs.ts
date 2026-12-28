@@ -7,6 +7,7 @@
  */
 import {
   AdjustmentsHorizontalIcon,
+  BookOpenIcon,
   ChartBarIcon,
   Cog6ToothIcon,
   CpuChipIcon,
@@ -40,6 +41,7 @@ export type CoreSettingsTabId =
   | 'agent-models'
   | 'usage'
   | 'mcp'
+  | 'knowledge'
   | PageSettingsTabId
 
 /** Who may open the page at all: the route's own guard (`App.tsx`), and the nav item's. */
@@ -129,6 +131,16 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     icon: ChartBarIcon,
     guard: { action: 'manage', subject: 'AiConfig' },
     keywords: ['cost', 'tokens', 'spend'],
+  },
+  {
+    // A group of its own, which a unit's tab may join by name (`group: 'Knowledge'`).
+    id: 'knowledge',
+    group: 'Knowledge',
+    label: 'Facts',
+    icon: BookOpenIcon,
+    // Off in Admin, there is nothing here to decide.
+    guard: [{ featureOffered: 'knowledge-facts' }, { action: 'manage', subject: 'AiConfig' }],
+    keywords: ['knowledge', 'documents', 'extraction', 'cost'],
   },
   {
     id: 'mcp',

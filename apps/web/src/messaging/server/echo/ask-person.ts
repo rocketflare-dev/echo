@@ -47,6 +47,7 @@ export function askOf({ key, spec }: InterruptRequest, facts: AskFacts): StoredA
     ...(always && {
       always: always.own ? ('connection' as const) : ('account' as const),
       tool: always,
+      ...(always.own?.warning && { alwaysWarning: always.own.warning }),
     }),
     ...(service && {
       choices: service.options.map(({ value, label }) => ({ value, label })),

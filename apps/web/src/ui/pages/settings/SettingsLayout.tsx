@@ -9,8 +9,7 @@
  * `groups` and `domains` are `manage Group` only and hidden otherwise — a picker that 403s on save is worse
  * than no tab.
  *
- * Agents, the Knowledge base and Document search are sections too, but pages with addresses of
- * their own (`PAGE_TAB_PATHS`): choosing one goes to its address, where `SettingsFrame` renders
+ * Agents is a section too, but a page with addresses of its own (`PAGE_TAB_PATHS`): choosing it goes to its address, where `SettingsFrame` renders
  * this layout around the page (`framed`). There the choice is read from `?section=`, because
  * `?tab=` and the rest of the query belong to the page.
  */
@@ -28,6 +27,7 @@ import { MCP_TITLE } from '@rocketflare/kit-ui/display/mcp'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useManageableIntegrations } from '@rocketflare/kit-ui/hooks/useManageableIntegrations'
 import { useManageableMcpServers } from '@rocketflare/kit-ui/hooks/useManageableMcpServers'
+import { useNavBadges } from '@rocketflare/kit-ui/hooks/useNavBadges'
 import { type NavGuard, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { type KitUiUnit, useKitUi, useOrgWords } from '@rocketflare/kit-ui/kit-ui'
@@ -47,6 +47,7 @@ import DomainAccessSettings from './DomainAccess'
 import General from './General'
 import GroupsSettings from './Groups'
 import IntegrationPage from './Integrations'
+import KnowledgeSettings from './Knowledge'
 import McpSettings from './Mcp'
 import McpServerPage from './McpServerPage'
 import People from './People'
@@ -72,6 +73,7 @@ const CONTENT: Record<CoreSettingsTabId, () => ReactElement> = {
   'agent-models': () => <AgentModelsSettings />,
   usage: () => <UsageSettings />,
   mcp: () => <McpSettings />,
+  knowledge: () => <KnowledgeSettings />,
   agents: () => <Navigate to={PAGE_TAB_PATHS.agents} replace />,
 }
 
@@ -94,6 +96,7 @@ export default function SettingsLayout({
   const { can } = usePermissions()
   const single = tenancyMode === 'single'
   const canAccess = useNavGuard()
+  const { agentsAwaiting } = useNavBadges()
   // The core tabs are data (`./tabs`), shared with `useNavigationEntries`; a guarded tab is hidden.
   const coreTabs: (TabConfig & { group?: string })[] = CORE_SETTINGS_TABS.filter(t =>
     canAccess(t.guard)
@@ -102,6 +105,13 @@ export default function SettingsLayout({
     label: t.label,
     icon: <t.icon className="w-4 h-4" />,
     content: framed?.tab === t.id ? framed.children : CONTENT[t.id](),
+    badge:
+      t.id === 'agents' && agentsAwaiting ? (
+        <span className="badge badge-sm badge-warning">
+          {agentsAwaiting}
+          <span className="sr-only"> waiting for you</span>
+        </span>
+      ) : undefined,
     group: t.group,
   }))
   // Installed plugins add their tabs LAST, so the core order never moves under a reader.
@@ -163,11 +173,14 @@ export default function SettingsLayout({
         ) : undefined,
         content: (
           <IntegrationPage integrationId={id}>
-            {own.map(t => (
-              <section key={t.id} aria-label={t.label}>
-                {t.content}
-              </section>
-            ))}
+            {/* A tab with no content is there only so its old address still leads here. */}
+            {own
+              .filter(t => t.content != null)
+              .map(t => (
+                <section key={t.id} aria-label={t.label}>
+                  {t.content}
+                </section>
+              ))}
           </IntegrationPage>
         ),
         group: 'Integrations',

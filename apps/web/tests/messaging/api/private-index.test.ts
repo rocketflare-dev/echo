@@ -38,7 +38,7 @@ import { ECHO_AGENT } from '@rocketflare/shared/at-echo/index'
 import { channelSchema } from '@rocketflare/shared/channels/index'
 import { MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import { threadSource } from '@rocketflare/shared/search/index'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNotNull } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { messagingChannels } from '@/messaging/db/schema'
@@ -107,14 +107,15 @@ async function thread(tenantId: string, channelId: string, kind: 'public' | 'pri
 /** The Documents and Search pages show no conversation to anyone, in a list, a source or a count. */
 async function libraryIsEmpty(who: Person) {
   const env = createTestEnv()
-  type Listed = { items: unknown[]; pagination: { total: number } }
-  for (const query of ['?pageSize=100', '?status=indexed']) {
+  type Listed = { items: unknown[]; pagination: { total: number }; progress: unknown }
+  for (const query of ['?pageSize=100', '?status=indexed', `?q=${WORD}`, '?owner=none']) {
     const listed = await body<Listed>(get(who, `${DOCS}${query}`))
     expect([listed.items, listed.pagination.total]).toEqual([[], 0])
+    expect(listed.progress).toEqual({ indexing: 0, reading: 0 })
   }
   for (const filters of [undefined, { sourcePrefixes: [`${MESSAGING_ID}:`] }]) {
     const search = await call(who, 'POST', `${DOCS}/search`, { query: WORD, limit: 20, filters })
-    if (search.status === 200) expect(await json(search)).toMatchObject({ hits: [] })
+    if (search.status === 200) expect(await json(search)).toMatchObject({ hits: [], documents: [] })
     else expect([search.status, filters === undefined]).toEqual([400, false])
   }
   expect(await body(get(who, `${DOCS}/facets`))).toMatchObject({
@@ -123,7 +124,10 @@ async function libraryIsEmpty(who: Person) {
     contentTypes: [],
     oldest: null,
     staleEmbeddings: 0,
+    list: { owners: [], unowned: 0, contentTypes: [] },
   })
+  const found = await body<{ groups: { kind: string }[] }>(get(who, `/api/search?q=${WORD}`))
+  expect(found.groups.map(group => group.kind)).not.toContain('document')
   // Upkeep, for admins only: the threads here have no embedding model, so all of them are stale.
   const none = { staleEmbeddings: 0, staleChunks: 0 }
   const [health, reembed] = [
@@ -396,6 +400,9 @@ describe("the kit's screens", () => {
           (await call(who, 'PUT', `${path}/visibility`, { visibility: 'tenant' })).status
         ).toBe(403)
         expect((await call(who, 'DELETE', path)).status).toBe(403)
+        expect(
+          (await call(who, 'PUT', `${path}/written`, { writtenOn: '2020-01-01' })).status
+        ).toBe(403)
       }
     expect((await call(w.owner, 'DELETE', `${DOCS}/${w.docs.secret}`)).status).toBe(404)
     expect(await finds(w.ben, w.all)).toEqual([w.docs.open])
@@ -561,5 +568,15 @@ describe('an agent run that read conversations', () => {
     }
     expect(await isRead()).toBe(true)
     expect(await isRead(MESSAGING_ID)).toBe(false)
+    // Nor is one offered for reading, counted, or claimed: Settings speaks of the other document alone.
+    const stored = async () =>
+      (await body<{ facts: { documents: object } }>(get(w.admin, '/api/ai/knowledge'))).facts
+    expect(await stored()).toMatchObject({ documents: { total: 1 } })
+    await body(call(w.admin, 'POST', '/api/ai/knowledge/facts/read', { again: true }, env))
+    const claimed = await db
+      .select({ domain: documents.domain })
+      .from(documents)
+      .where(and(eq(documents.tenantId, w.tenantId), isNotNull(documents.factsQueuedAt)))
+    expect(claimed.map(doc => doc.domain)).not.toContain(MESSAGING_ID)
   })
 })

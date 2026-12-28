@@ -76,6 +76,7 @@ export function AskCard({ message, ask }: { message: Message; ask: EchoAsk }) {
         {ask.always ? button('Always allow', { approve: true, always: true }) : null}
         {button(ask.decline ?? 'Cancel', { approve: false })}
       </View>
+      {ask.alwaysWarning ? <Text style={{ fontSize: 14 }}>{ask.alwaysWarning}</Text> : null}
       {ask.always ? (
         <Text style={{ fontSize: 13, color: c.muted }}>
           Always allow: Echo does this for you from now on without asking. You can change it in a

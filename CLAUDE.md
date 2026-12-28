@@ -84,7 +84,7 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - A person chooses for the tools of their own connection, looser than the admin too, but never over Off. Always allow on Echo's card
   is saved as the same choice (`alwaysAllowOwnTool`)
 - **Echo reads the Knowledge base** and the facts kept from its documents, only what is open to the whole workspace where others
-  read the answer: `docs/app/knowledge.md`. What facts are kept about is `apps/web/src/ask-echo/server/facts.ts`; never from messages. The model that reads them is a kit edit (`CORE_PLATFORM_MODELS`).
+  read the answer: `docs/app/knowledge.md`. What facts are kept about is `apps/web/src/ask-echo/server/facts.ts`; never from messages. The kit's new document reads leave conversations out by `libraryScope` and `readable` in kit-ai (kit edits).
   Pinned in `apps/web/tests/messaging/api/echo-documents.test.ts`
 - **A document sent in a message** can be added to the Knowledge base. From a private conversation it is its members' alone, by the
   rule that guards threads (kit edit `AccessScope.conversationFiles`): `docs/app/knowledge.md`, pinned in

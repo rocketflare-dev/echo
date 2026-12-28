@@ -71,8 +71,10 @@ export function visibleDocuments(scope: AccessScope): SQL | undefined {
  * conversations stay in, for those in the conversation. One opened by its id, the tools and
  * `searchKnowledge` take the reader's whole scope.
  */
-export function libraryScopeOf(auth: AuthContext): AccessScope {
-  const scope = accessScopeOf(auth)
+export const libraryScopeOf = (auth: AuthContext): AccessScope => libraryScope(accessScopeOf(auth))
+
+/** {@link libraryScopeOf} for a caller handed the scope. */
+export function libraryScope(scope: AccessScope): AccessScope {
   const domains = scope.domains ?? []
   const listed = domains.filter(id => !isMembersOnlyDomain(id))
   return {
