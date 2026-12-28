@@ -25,6 +25,7 @@ import {
   users,
 } from '@rocketflare/kit-sdk/schema-symbols'
 import type { EchoAsk } from '@rocketflare/shared/echo-tools/index'
+import { HOME_KINDS } from '@rocketflare/shared/home/index'
 import type { Report, ReportReason } from '@rocketflare/shared/reports/index'
 import { sql } from 'drizzle-orm'
 import {
@@ -837,5 +838,213 @@ export const messagingFactStretches = pgTable(
       .on(table.tenantId, table.id)
       .where(sql`${table.dueRev} is not null`),
     tenantIsolation('messaging_fact_stretches'),
+  ]
+)
+
+/** What Echo notices for a workspace (`@rocketflare/shared/signals-reading`). No row: all of it. */
+export const messagingNoticing = pgTable(
+  'messaging_noticing',
+  {
+    tenantId: tenantRef(tenants).primaryKey(),
+    decisions: boolean('decisions').notNull().default(true),
+    earlierAnswers: boolean('earlier_answers').notNull().default(true),
+    changedByUserId: uuid('changed_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps(),
+  },
+  () => [tenantIsolation('messaging_noticing')]
+)
+
+/** A person's own choices. No row: all on. */
+export const messagingOwnNoticing = pgTable(
+  'messaging_own_noticing',
+  {
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    home: boolean('home').notNull().default(true),
+    earlierAnswers: boolean('earlier_answers').notNull().default(true),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.userId] }),
+    foreignKey({
+      name: 'messaging_own_noticing_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_own_noticing'),
+  ]
+)
+
+/** As `messaging_fact_reading`, for what is noticed: in every conversation but those with Echo. */
+export const messagingNoticeReading = pgTable(
+  'messaging_notice_reading',
+  {
+    tenantId: tenantRef(tenants),
+    channelId: uuid('channel_id').notNull(),
+    /** The thread's original message, or the channel's own id for what is outside threads. */
+    placeId: uuid('place_id').notNull(),
+    readSeq: bigint('read_seq', { mode: 'number' }).notNull().default(0),
+    unread: integer('unread').notNull().default(0),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.channelId, table.placeId] }),
+    foreignKey({
+      name: 'messaging_notice_reading_channel_fk',
+      columns: [table.tenantId, table.channelId],
+      foreignColumns: [messagingChannels.tenantId, messagingChannels.id],
+    }).onDelete('cascade'),
+    index('messaging_notice_reading_due_idx')
+      .on(table.tenantId, table.lastMessageAt)
+      .where(sql`${table.unread} > 0`),
+    tenantIsolation('messaging_notice_reading'),
+  ]
+)
+
+export const messagingHomeKind = pgEnum('messaging_home_kind', HOME_KINDS)
+
+/**
+ * One line of one person's Home, and nobody else's: which message, never what it says. `mention` and `direct` are asked of
+ * the messages themselves, so they have a row only once the person is done with one.
+ */
+export const messagingHomeItems = pgTable(
+  'messaging_home_items',
+  {
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    kind: messagingHomeKind('kind').notNull(),
+    channelId: uuid('channel_id').notNull(),
+    messageId: uuid('message_id').notNull(),
+    /** The person is done with it. Reading never opens it again. */
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    /** A later reading found it answered, or done. */
+    settledAt: timestamp('settled_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.userId, table.messageId, table.kind] }),
+    foreignKey({
+      name: 'messaging_home_items_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'messaging_home_items_message_fk',
+      columns: [table.tenantId, table.channelId, table.messageId],
+      foreignColumns: [
+        messagingMessages.tenantId,
+        messagingMessages.channelId,
+        messagingMessages.id,
+      ],
+    }).onDelete('cascade'),
+    index('messaging_home_items_message_idx').on(table.tenantId, table.channelId, table.messageId),
+    tenantIsolation('messaging_home_items'),
+  ]
+)
+
+export const messagingDecisionState = pgEnum('messaging_decision_state', [
+  'suggested',
+  'recorded',
+  'dismissed',
+])
+
+/** A message in which something was settled (`@rocketflare/shared/decisions`). */
+export const messagingDecisions = pgTable(
+  'messaging_decisions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    channelId: uuid('channel_id').notNull(),
+    messageId: uuid('message_id').notNull(),
+    state: messagingDecisionState('state').notNull(),
+    /** The message's own time, which the list is in the order of. */
+    decidedAt: timestamp('decided_at', { withTimezone: true }).notNull(),
+    /** A person's own words for it. */
+    words: text('words'),
+    recordedByUserId: uuid('recorded_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** The earlier decision it takes the place of. No key: a read joins it by tenant and channel. */
+    replacesId: uuid('replaces_id'),
+    ...timestamps(),
+  },
+  table => [
+    unique('messaging_decisions_message_key').on(table.tenantId, table.channelId, table.messageId),
+    foreignKey({
+      name: 'messaging_decisions_message_fk',
+      columns: [table.tenantId, table.channelId, table.messageId],
+      foreignColumns: [
+        messagingMessages.tenantId,
+        messagingMessages.channelId,
+        messagingMessages.id,
+      ],
+    }).onDelete('cascade'),
+    index('messaging_decisions_list_idx').on(
+      table.tenantId,
+      table.channelId,
+      table.state,
+      table.decidedAt
+    ),
+    index('messaging_decisions_recorded_by_idx').on(table.recordedByUserId),
+    tenantIsolation('messaging_decisions'),
+  ]
+)
+
+export const messagingAnswerState = pgEnum('messaging_answer_state', [
+  'shown',
+  'helped',
+  'not_helpful',
+  'closed',
+])
+
+/** An earlier answer shown to the author of a question alone (`@rocketflare/shared/answered-before`). */
+export const messagingEarlierAnswers = pgTable(
+  'messaging_earlier_answers',
+  {
+    tenantId: tenantRef(tenants),
+    channelId: uuid('channel_id').notNull(),
+    /** The question. */
+    messageId: uuid('message_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    answerChannelId: uuid('answer_channel_id').notNull(),
+    answerMessageId: uuid('answer_message_id').notNull(),
+    state: messagingAnswerState('state').notNull().default('shown'),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.messageId] }),
+    foreignKey({
+      name: 'messaging_earlier_answers_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'messaging_earlier_answers_question_fk',
+      columns: [table.tenantId, table.channelId, table.messageId],
+      foreignColumns: [
+        messagingMessages.tenantId,
+        messagingMessages.channelId,
+        messagingMessages.id,
+      ],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'messaging_earlier_answers_answer_fk',
+      columns: [table.tenantId, table.answerChannelId, table.answerMessageId],
+      foreignColumns: [
+        messagingMessages.tenantId,
+        messagingMessages.channelId,
+        messagingMessages.id,
+      ],
+    }).onDelete('cascade'),
+    index('messaging_earlier_answers_user_idx').on(table.tenantId, table.userId, table.createdAt),
+    index('messaging_earlier_answers_answer_idx').on(
+      table.tenantId,
+      table.answerChannelId,
+      table.answerMessageId
+    ),
+    tenantIsolation('messaging_earlier_answers'),
   ]
 )

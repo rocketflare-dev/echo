@@ -2,6 +2,7 @@
 import { toolCtx } from '@rocketflare/kit-sdk/ai'
 import { defineDomain } from '@rocketflare/kit-sdk/domain'
 import { lazyHandler } from '@rocketflare/kit-sdk/units'
+import { EARLIER_ANSWER_JOB } from '@rocketflare/shared/answered-before/index'
 import { ASK_ECHO_JOB, ECHO_AGENT, ECHO_PROMPT } from '@rocketflare/shared/at-echo/index'
 import { DELETE_ACCOUNT_JOB } from '@rocketflare/shared/delete-account/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
@@ -16,6 +17,7 @@ import {
   PUSH_TEST_JOB,
 } from '@rocketflare/shared/messaging/index'
 import { CHAT_FACTS_SUBJECT, READ_CHAT_JOB } from '@rocketflare/shared/pause-reading/index'
+import { NOTICE_JOB, NOTICING_SUBJECT } from '@rocketflare/shared/signals-reading/index'
 import { channelPictureTarget } from './server/channels/picture'
 import { finishAccountDeletions } from './server/delete-account/sweep'
 import { echoAgent } from './server/echo/agent'
@@ -70,6 +72,11 @@ export const messaging = defineDomain({
       'handlePushMessage'
     ),
     [READ_CHAT_JOB]: lazyHandler(() => import('./server/facts/read-chat'), 'handleReadChat'),
+    [NOTICE_JOB]: lazyHandler(() => import('./server/noticing/job'), 'handleNotice'),
+    [EARLIER_ANSWER_JOB]: lazyHandler(
+      () => import('./server/earlier-answers/job'),
+      'handleEarlierAnswer'
+    ),
     [PUSH_TEST_JOB]: lazyHandler(() => import('./server/notifications/job'), 'handlePushTest'),
   },
   // Hourly, with the kit's own hourly run.
@@ -110,10 +117,12 @@ export const messaging = defineDomain({
       can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT)
       can('manage', ECHO_OVERSIGHT_SUBJECT)
       can('manage', CHAT_FACTS_SUBJECT)
+      can('manage', NOTICING_SUBJECT)
     },
     admin: can => {
       can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT)
       can('manage', CHAT_FACTS_SUBJECT)
+      can('manage', NOTICING_SUBJECT)
     },
     member: can => can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT),
     // What they may not do in it is the services' to say: `server/guests/rules.ts`.

@@ -2,10 +2,12 @@
  * The `messaging` domain, shared half (docs/design/boundaries.md). Its contracts are in
  * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search`,
  * `../notifications`, `../profiles`, `../typing`, `../at-echo`, `../echo-oversight`, `../policies`, `../reports`,
- * `../blocking`, `../delete-account`, `../pause-reading`, `../remember`, `../presence` and `../guests`.
+ * `../blocking`, `../delete-account`, `../pause-reading`, `../remember`, `../presence`, `../signals-reading`, `../home`,
+ * `../decisions`, `../answered-before` and `../guests`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
+import { EARLIER_ANSWER_JOB, earlierAnswerPayloadSchema } from '../answered-before/index'
 import { ASK_ECHO_JOB, askEchoPayloadSchema, ECHO_AGENT, ECHO_PROMPT } from '../at-echo/index'
 import { DELETE_ACCOUNT_JOB, deleteAccountPayloadSchema } from '../delete-account/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '../echo-oversight/index'
@@ -14,6 +16,7 @@ import { CHAT_FACTS_SUBJECT, READ_CHAT_JOB, readChatPayloadSchema } from '../pau
 import { policiesConfigShape } from '../policies/index'
 import { reportsConfigShape } from '../reports/index'
 import { reviewerConfigShape } from '../reviewer/index'
+import { NOTICE_JOB, NOTICING_SUBJECT, noticePayloadSchema } from '../signals-reading/index'
 
 export const MESSAGING_ID = 'messaging'
 
@@ -129,7 +132,12 @@ export type PushTestPayload = z.infer<typeof pushTestPayloadSchema>
 export const messagingShared = {
   id: MESSAGING_ID,
   label: 'Messaging',
-  subjects: [MESSAGING_CHANNEL_SUBJECT, ECHO_OVERSIGHT_SUBJECT, CHAT_FACTS_SUBJECT],
+  subjects: [
+    MESSAGING_CHANNEL_SUBJECT,
+    ECHO_OVERSIGHT_SUBJECT,
+    CHAT_FACTS_SUBJECT,
+    NOTICING_SUBJECT,
+  ],
   config: messagingConfigShape,
   agentKeys: [ECHO_AGENT],
   promptKeys: [ECHO_PROMPT],
@@ -141,5 +149,7 @@ export const messagingShared = {
     z.object({ type: z.literal(ASK_ECHO_JOB), payload: askEchoPayloadSchema }),
     z.object({ type: z.literal(DELETE_ACCOUNT_JOB), payload: deleteAccountPayloadSchema }),
     z.object({ type: z.literal(READ_CHAT_JOB), payload: readChatPayloadSchema }),
+    z.object({ type: z.literal(NOTICE_JOB), payload: noticePayloadSchema }),
+    z.object({ type: z.literal(EARLIER_ANSWER_JOB), payload: earlierAnswerPayloadSchema }),
   ],
 } as const satisfies SharedDomain
