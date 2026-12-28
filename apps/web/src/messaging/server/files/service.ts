@@ -1,5 +1,5 @@
 /** A message's files: attached when it is sent, read with it, removed when it is deleted. */
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { files } from '@rocketflare/kit-sdk/schema-symbols'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { DELETE_FILES_JOB } from '@rocketflare/shared/messaging/index'
@@ -15,7 +15,7 @@ import { deleteStored } from './thumbnail'
  */
 export async function attachFiles(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   messageId: string,
   fileIds: string[]
@@ -59,7 +59,7 @@ export async function attachFiles(
 /** The files of these messages, in one query. */
 export async function filesOf(
   db: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   messageIds: string[]
 ): Promise<Map<string, MessageFile[]>> {
   const rows = await db

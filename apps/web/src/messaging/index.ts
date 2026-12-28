@@ -1,4 +1,5 @@
 /** Echo's own domain: channels, direct messages and what is said in them (docs/design/). */
+import { toolCtx } from '@rocketflare/kit-sdk/ai'
 import { defineDomain } from '@rocketflare/kit-sdk/domain'
 import { lazyHandler } from '@rocketflare/kit-sdk/units'
 import { ASK_ECHO_JOB, ECHO_AGENT, ECHO_PROMPT } from '@rocketflare/shared/at-echo/index'
@@ -48,6 +49,11 @@ export const messaging = defineDomain({
   uploadTargets: [messageFileTarget, channelPictureTarget],
   agents: { [ECHO_AGENT]: echoAgent },
   prompts: { [ECHO_PROMPT]: echoPrompt },
+  // For other AI apps alone, and loaded when one connects (docs/app/mcp.md).
+  tools: async ctx =>
+    (await import('./server/connected-apps/tools')).connectedAppTools(toolCtx(ctx)),
+  mcpInstructions:
+    'Conversations: start with messaging_list_channels for the ids the other messaging tools take. Questions about what the workspace knows go to messaging_ask_echo.',
   jobHandlers: {
     [ASK_ECHO_JOB]: lazyHandler(() => import('./server/echo/job'), 'handleAskEcho'),
     [DELETE_ACCOUNT_JOB]: lazyHandler(

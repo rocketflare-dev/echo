@@ -1,5 +1,5 @@
 /** What a guest who has just accepted is put in: the channels their invitation was for. */
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { teamInvitations } from '@rocketflare/kit-sdk/schema-symbols'
 import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
@@ -15,8 +15,8 @@ import {
  * never opens what they had the first time. An invitation not accepted is never trusted.
  */
 export async function takeInvitedChannels(
-  tx: RequestCtx['db'],
-  { tenantId, user }: RequestCtx
+  tx: PersonCtx['db'],
+  { tenantId, user }: PersonCtx
 ): Promise<MessagingChannelRow[]> {
   const i = teamInvitations
   const accepted = await tx

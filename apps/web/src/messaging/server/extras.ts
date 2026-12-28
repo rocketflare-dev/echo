@@ -4,7 +4,7 @@
  * thread, a source, a message asked about, an answer in the making) is not sent.
  */
 import { rows } from '@rocketflare/kit-sdk/db'
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { type PrivateTo, privateLine } from '@rocketflare/shared/echo-tools/index'
 import type { Message } from '@rocketflare/shared/messages/index'
@@ -27,7 +27,7 @@ import { mentionsIn } from './mentions/parse'
 import { readableBy } from './search/readable'
 import type { Db, Found } from './store'
 
-async function reactionsOf(db: Db, ctx: RequestCtx, messageIds: string[]) {
+async function reactionsOf(db: Db, ctx: PersonCtx, messageIds: string[]) {
   const r = messagingReactions
   // `offset 0` has these messages' reactions read first, and no others. Joined directly, Postgres may start
   // from the people instead, whose policy it takes to be costly, and read every reaction they ever made.
@@ -58,7 +58,7 @@ async function reactionsOf(db: Db, ctx: RequestCtx, messageIds: string[]) {
 }
 
 /** Names of this workspace's members only: an id from elsewhere stays an id. */
-export async function namesOf(db: Db, ctx: RequestCtx, userIds: string[]) {
+export async function namesOf(db: Db, ctx: PersonCtx, userIds: string[]) {
   if (!userIds.length) return new Map<string, { id: string; name: string | null }>()
   const rows = await db
     .select({ id: users.id, name: users.name })
@@ -76,7 +76,7 @@ export async function namesOf(db: Db, ctx: RequestCtx, userIds: string[]) {
 }
 
 /** How far the caller has read in each of these threads they are in. */
-async function threadReads(db: Db, ctx: RequestCtx, rootIds: string[]) {
+async function threadReads(db: Db, ctx: PersonCtx, rootIds: string[]) {
   if (!rootIds.length) return new Map<string, number>()
   const t = messagingThreadMembers
   const rows = await db
@@ -97,7 +97,7 @@ interface Faces {
 }
 
 /** Who replied last in each of these threads, Echo included. A long thread costs what a short one does. */
-async function repliersOf(db: Db, ctx: RequestCtx, roots: { id: string; channelId: string }[]) {
+async function repliersOf(db: Db, ctx: PersonCtx, roots: { id: string; channelId: string }[]) {
   const byRoot = new Map<string, Faces>()
   if (!roots.length) return byRoot
   const m = messagingMessages
@@ -141,7 +141,7 @@ async function repliersOf(db: Db, ctx: RequestCtx, roots: { id: string; channelI
 type Source = NonNullable<Message['echo']>['sources'][number]
 
 /** Those of these sources that are still there and that the caller may read now. */
-async function sourcesOf(db: Db, ctx: RequestCtx, ids: string[]) {
+async function sourcesOf(db: Db, ctx: PersonCtx, ids: string[]) {
   const byId = new Map<string, Source>()
   if (!ids.length) return byId
   const m = messagingMessages
@@ -171,7 +171,7 @@ async function sourcesOf(db: Db, ctx: RequestCtx, ids: string[]) {
 }
 
 /** Whose private messages these are, by message. A person who has left keeps theirs, unnamed. */
-async function privatesOf(db: Db, ctx: RequestCtx, found: Found[]) {
+async function privatesOf(db: Db, ctx: PersonCtx, found: Found[]) {
   const whose = found.flatMap(({ message: { id, privateToUserId } }) =>
     privateToUserId ? [{ id, userId: privateToUserId }] : []
   )
@@ -185,7 +185,7 @@ async function privatesOf(db: Db, ctx: RequestCtx, found: Found[]) {
 }
 
 /** Echo's messages still in the making that answer the caller, who may stop them. */
-async function stoppable(db: Db, ctx: RequestCtx, found: Found[]): Promise<Set<string>> {
+async function stoppable(db: Db, ctx: PersonCtx, found: Found[]): Promise<Set<string>> {
   const working = found.flatMap(({ message: { id, echoState, echoQuestionId, deletedAt } }) =>
     echoState === 'thinking' && echoQuestionId && !deletedAt ? [{ id, echoQuestionId }] : []
   )
@@ -248,7 +248,7 @@ function echoOf(
   }
 }
 
-export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promise<Message[]> {
+export async function toMessages(db: Db, ctx: PersonCtx, found: Found[]): Promise<Message[]> {
   if (!found.length) return []
   const guest = isGuest(ctx)
   const mentioned = found.map(({ message }) => mentionsIn(message.body).people)
@@ -334,7 +334,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
   })
 }
 
-export async function toMessage(db: Db, ctx: RequestCtx, found: Found): Promise<Message> {
+export async function toMessage(db: Db, ctx: PersonCtx, found: Found): Promise<Message> {
   const [message] = await toMessages(db, ctx, [found])
   if (!message) throw new Error('toMessage: nothing to answer')
   return message

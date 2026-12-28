@@ -30,6 +30,8 @@ export const isGuestRole = (role: string | null | undefined): boolean => role ==
 export const GUESTS_CANNOT = 'guests_cannot'
 export const GUEST_NOT_SHARED = 'guest_not_shared'
 export const GUESTS_IN_PRIVATE_CHANNELS = 'guests_in_private_channels'
+/** Another app may not write for a person where a guest reads (docs/app/mcp.md). */
+export const GUEST_READS = 'guest_reads'
 
 /** Query-key root, and the entity nudged to a channel's members when its waiting invitations change. */
 export const MESSAGING_GUESTS_ENTITY = 'messaging:guests'

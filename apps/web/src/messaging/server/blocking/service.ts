@@ -1,6 +1,6 @@
 /** The people the caller has blocked in this workspace (`@rocketflare/shared/blocking/index`). */
 import { nudgeUsers, realtimeEvent } from '@rocketflare/kit-sdk/events'
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { MESSAGING_BLOCKS_ENTITY } from '@rocketflare/shared/blocking/index'
 import type { Person } from '@rocketflare/shared/channels/index'
@@ -11,7 +11,7 @@ import { personColumns } from '../channels/service'
 import { knownTo } from '../guests/rules'
 import { nudgeMentioned } from '../nudges'
 
-export async function listBlocks(ctx: RequestCtx): Promise<Person[]> {
+export async function listBlocks(ctx: PersonCtx): Promise<Person[]> {
   await requireWorkspaceMember(ctx)
   const b = messagingBlocks
   return ctx.db

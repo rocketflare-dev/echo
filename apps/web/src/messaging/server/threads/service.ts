@@ -1,5 +1,5 @@
 /** A thread's page, and how far the caller has read it. */
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import type { MessagePageQuery } from '@rocketflare/shared/messages/index'
 import type { ThreadPage } from '@rocketflare/shared/threads/index'
 import { and, eq, lt } from 'drizzle-orm'
@@ -10,11 +10,15 @@ import { readMentions } from '../mentions/write'
 import { nudgeMentioned, nudgeThreadRead } from '../nudges'
 import { cutPage, findRoot } from '../store'
 
-export async function readThread(ctx: RequestCtx, query: MessagePageQuery): Promise<ThreadPage> {
-  const channelId = ctx.uuid('id')
+export async function readThread(
+  ctx: PersonCtx,
+  channelId: string,
+  rootId: string,
+  query: MessagePageQuery
+): Promise<ThreadPage> {
   // Its `lastRev` is read before the messages, so asking from it misses nothing.
   const { channel } = await readableChannel(ctx, channelId)
-  const root = await findRoot(ctx.db, ctx, channelId, ctx.uuid('messageId'))
+  const root = await findRoot(ctx.db, ctx, channelId, rootId)
   const page = await cutPage(ctx, channelId, eq(messagingMessages.rootId, root.message.id), query)
   const [first, ...items] = await toMessages(ctx.db, ctx, [root, ...page.found])
   if (!first) ctx.notFound('Message not found')

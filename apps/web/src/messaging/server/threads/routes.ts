@@ -14,7 +14,8 @@ const PATH = '/channels/:id/messages/:messageId/thread'
 
 threadsRouter.get(PATH, validate('query', messagePageQuerySchema), async c => {
   const ctx: RequestCtx = requestCtx(c)
-  return c.json(await readThread(ctx, ctx.valid<MessagePageQuery>('query')))
+  const query = ctx.valid<MessagePageQuery>('query')
+  return c.json(await readThread(ctx, ctx.uuid('id'), ctx.uuid('messageId'), query))
 })
 
 threadsRouter.post(`${PATH}/read`, validate('json', markReadSchema), async c => {

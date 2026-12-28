@@ -4,7 +4,7 @@
  * people returned here are only ever people in the channel, so a nudge to them tells nobody else.
  */
 import { rows } from '@rocketflare/kit-sdk/db'
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { SentMessage } from '@rocketflare/shared/messages/index'
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
@@ -35,7 +35,7 @@ const list = (ids: string[]) =>
 /** Which of these are in the channel. */
 export async function inChannelAmong(
   db: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   userIds: string[]
 ): Promise<string[]> {
@@ -71,7 +71,7 @@ async function insertRows(
 }
 
 /** By name: members of this workspace only, so any other id reaches nobody. */
-const insertNamed = (tx: Db, ctx: RequestCtx, target: MentionTarget, userIds: string[]) =>
+const insertNamed = (tx: Db, ctx: PersonCtx, target: MentionTarget, userIds: string[]) =>
   userIds.length
     ? insertRows(
         tx,
@@ -83,7 +83,7 @@ const insertNamed = (tx: Db, ctx: RequestCtx, target: MentionTarget, userIds: st
       )
     : Promise.resolve([])
 
-const insertChannel = (tx: Db, ctx: RequestCtx, target: MentionTarget) =>
+const insertChannel = (tx: Db, ctx: PersonCtx, target: MentionTarget) =>
   insertRows(
     tx,
     target,
@@ -92,10 +92,10 @@ const insertChannel = (tx: Db, ctx: RequestCtx, target: MentionTarget) =>
       and p.channel_id = ${target.channel.id} and p.user_id <> ${ctx.userId}`
   )
 
-const others = (ctx: RequestCtx, userIds: string[]) => userIds.filter(id => id !== ctx.userId)
+const others = (ctx: PersonCtx, userIds: string[]) => userIds.filter(id => id !== ctx.userId)
 
 /** A new message. Refused `@channel` throws, and the transaction saves nothing. */
-export async function addMentions(tx: Db, ctx: RequestCtx, target: MentionTarget, body: string) {
+export async function addMentions(tx: Db, ctx: PersonCtx, target: MentionTarget, body: string) {
   const wanted = mentionsIn(body)
   if (wanted.channel) await requireChannelMention(tx, ctx, target.channel)
   const people = others(ctx, wanted.people)
@@ -208,7 +208,7 @@ export async function readMentions(
 /** For the author alone: the workspace's people the text names who are not in the channel. */
 export async function notInChannel(
   db: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   body: string
 ): Promise<SentMessage['notInChannel']> {

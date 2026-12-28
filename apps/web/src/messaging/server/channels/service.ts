@@ -5,7 +5,7 @@
  * either case as the same person, so the code here must too.
  */
 import { containsPattern } from '@rocketflare/kit-sdk/db'
-import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
+import { type PersonCtx, pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { channelPictureUrl } from '@rocketflare/shared/channel-settings/index'
 import type {
@@ -63,7 +63,7 @@ import { joinWaitingThreads } from '../threads/members'
 const PEOPLE_LIMIT = 50
 
 /** A person as this reader gets them. */
-export const personColumns = (ctx: RequestCtx) => ({
+export const personColumns = (ctx: PersonCtx) => ({
   id: users.id,
   name: users.name,
   email: emailSeenBy(ctx),
@@ -71,7 +71,7 @@ export const personColumns = (ctx: RequestCtx) => ({
 })
 
 function toChannel(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channel: MessagingChannelRow,
   membership: MessagingMemberRow | null,
   {
@@ -115,7 +115,7 @@ function toChannel(
 }
 
 /** A guest is in no public channel, so only the others are asked about. */
-const guestsOf = (ctx: RequestCtx, channels: MessagingChannelRow[]) =>
+const guestsOf = (ctx: PersonCtx, channels: MessagingChannelRow[]) =>
   guestsIn(
     ctx,
     channels.filter(c => c.kind !== 'public').map(c => c.id)
@@ -133,7 +133,7 @@ const notGuest = and(
  * has been in it longest, and never a guest. The members are read only for a channel its creator has left.
  */
 export async function removersOf(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channels: MessagingChannelRow[]
 ): Promise<Map<string, string>> {
   const ids = channels.filter(channel => channel.kind === 'private').map(channel => channel.id)
@@ -179,7 +179,7 @@ export async function removersOf(
 }
 
 /** Unread mentions of the caller in each of these channels, in one query. */
-async function unreadMentionsIn(ctx: RequestCtx, channelIds: string[]) {
+async function unreadMentionsIn(ctx: PersonCtx, channelIds: string[]) {
   if (!channelIds.length) return new Map<string, number>()
   const m = messagingMentions
   const rows = await ctx.db
@@ -199,7 +199,7 @@ async function unreadMentionsIn(ctx: RequestCtx, channelIds: string[]) {
 }
 
 export async function channelView(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channel: MessagingChannelRow,
   membership: MessagingMemberRow | null
 ): Promise<Channel> {
@@ -231,7 +231,7 @@ export async function channelView(
  * 400 unless every id is a member of this workspace the caller may know of: one query. Answers which of
  * them are guests.
  */
-async function requirePeople(ctx: RequestCtx, userIds: string[]): Promise<string[]> {
+async function requirePeople(ctx: PersonCtx, userIds: string[]): Promise<string[]> {
   if (!userIds.length) return []
   const rows = await ctx.db
     .select({ userId: tenantUsers.userId, role: tenantUsers.role })
@@ -249,13 +249,13 @@ async function requirePeople(ctx: RequestCtx, userIds: string[]): Promise<string
   return rows.filter(row => isGuestRole(row.role)).map(row => row.userId)
 }
 
-function refuseGuestInPublic(ctx: RequestCtx, kind: string, guests: string[]): void {
+function refuseGuestInPublic(ctx: PersonCtx, kind: string, guests: string[]): void {
   if (kind === 'public' && guests.length)
     ctx.forbidden('A guest can only be in private channels', GUESTS_IN_PRIVATE_CHANNELS)
 }
 
 /** The ids once each, lower-cased, without the caller's own. */
-function otherIds(ctx: RequestCtx, userIds: string[]): string[] {
+function otherIds(ctx: PersonCtx, userIds: string[]): string[] {
   return [...new Set(userIds.map(id => id.toLowerCase()))].filter(id => id !== ctx.userId)
 }
 
@@ -275,7 +275,7 @@ function memberRows(tenantId: string, channel: MessagingChannelRow, userIds: str
  */
 async function admit(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channel: MessagingChannelRow,
   userIds: string[]
 ): Promise<string[]> {
@@ -330,7 +330,7 @@ export function refuseDirectMessage(ctx: RequestCtx, channel: MessagingChannelRo
  * There is no one place that every way of joining passes through, so it is done when they first ask for their
  * channels. Leaving the workspace forgets that it was done.
  */
-async function placeNewcomer(ctx: RequestCtx): Promise<void> {
+async function placeNewcomer(ctx: PersonCtx): Promise<void> {
   const joined = await ctx.db.transaction(async tx => {
     // Two first requests at once: the second waits here, then finds it done.
     const [first] = await tx
@@ -364,8 +364,18 @@ async function placeNewcomer(ctx: RequestCtx): Promise<void> {
   }
 }
 
-export async function listChannels(ctx: RequestCtx): Promise<Channel[]> {
+export async function listChannels(ctx: PersonCtx): Promise<Channel[]> {
   if (!(await requireWorkspaceMember(ctx)).placed) await placeNewcomer(ctx)
+  return ownChannels(ctx)
+}
+
+/** As `listChannels`, writing nothing: someone new, not placed yet, is in none. */
+export async function joinedChannels(ctx: PersonCtx): Promise<Channel[]> {
+  await requireWorkspaceMember(ctx)
+  return ownChannels(ctx)
+}
+
+async function ownChannels(ctx: PersonCtx): Promise<Channel[]> {
   const rows = await ctx.db
     .select({ channel: messagingChannels, membership: messagingChannelMembers })
     .from(messagingChannelMembers)
@@ -412,7 +422,7 @@ export async function listChannels(ctx: RequestCtx): Promise<Channel[]> {
 }
 
 export async function browseChannels(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   query: BrowseChannelsQuery
 ): Promise<{ items: BrowseChannel[]; total: number }> {
   await requireWorkspaceMember(ctx)
@@ -469,7 +479,7 @@ export async function browseChannels(
   }
 }
 
-export async function createChannel(ctx: RequestCtx, input: CreateChannel): Promise<Channel> {
+export async function createChannel(ctx: PersonCtx, input: CreateChannel): Promise<Channel> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   await requireWorkspaceMember(ctx)
   refuseGuest(ctx, 'Guests cannot create channels')
@@ -562,7 +572,7 @@ export async function startDirectMessage(
 
 /** The caller's own conversation with Echo, made on first use. Nobody is ever added to it. */
 export async function openEchoConversation(
-  ctx: RequestCtx
+  ctx: PersonCtx
 ): Promise<{ channel: Channel; created: boolean }> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   await requireWorkspaceMember(ctx)

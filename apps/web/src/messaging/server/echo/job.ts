@@ -5,7 +5,7 @@
  */
 import { tenantDatabase } from '@rocketflare/kit-sdk/db'
 import { ApiError } from '@rocketflare/kit-sdk/errors'
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { type JobHandler, jobCtx } from '@rocketflare/kit-sdk/jobs'
 import { ASK_ECHO_JOB, type AskEchoPayload, ECHO_AGENT } from '@rocketflare/shared/at-echo/index'
 import { and, eq, isNull } from 'drizzle-orm'
@@ -30,7 +30,7 @@ const runOf = ({ channelId, messageId, rootId, timeZone }: AskEchoPayload) => ({
 })
 
 /** Call after the send's commit, from `ctx.defer`: the person does not wait for it. */
-export async function startEcho(ctx: RequestCtx, asked: AskEchoPayload): Promise<void> {
+export async function startEcho(ctx: PersonCtx, asked: AskEchoPayload): Promise<void> {
   const { channelId, messageId } = asked
   // `asksEcho` saves no reply for a guest. Their own conversation with Echo does not ask it.
   if (isGuest(ctx)) return void (await endReply(ctx, channelId, messageId, { kind: 'unreadable' }))

@@ -1,5 +1,5 @@
 /** Who is in a thread. Only people in the channel ever get a row, and leaving it removes theirs. */
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { and, eq, sql } from 'drizzle-orm'
 import {
   type MessagingMessageRow,
@@ -18,7 +18,7 @@ const list = (ids: string[]) =>
 /** An existing row is left as it is, so nobody's reading goes back. */
 export async function addThreadMembers(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   rootId: string,
   userIds: string[],
@@ -40,7 +40,7 @@ export async function addThreadMembers(
 /** The caller replied at `seq`. The first reply also brings in the original's people, unread. */
 export async function joinAsReplier(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   root: MessagingMessageRow,
   seq: number
 ): Promise<void> {
@@ -74,7 +74,7 @@ export async function joinAsReplier(
 /** People just added to the channel join the threads where they were named while outside it. */
 export async function joinWaitingThreads(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   userIds: string[]
 ): Promise<void> {

@@ -3,7 +3,7 @@
  * at once, `thinking`. All of it runs in the send's transaction, under the channel's lock.
  */
 import { DomainUnavailableError } from '@rocketflare/kit-sdk/auth'
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
 import { and, desc, eq, gt, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { assertEchoOn } from '../../../ask-echo/public'
@@ -40,7 +40,7 @@ export const mayAskEcho = (body: string, rootId: string | undefined) =>
  */
 async function isFollowUp(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   rootId: string,
   seq: number
@@ -82,7 +82,7 @@ async function isFollowUp(
  */
 export async function asksEcho(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   { body, rootId, seq }: { body: string; rootId: string | null; seq: number }
 ): Promise<boolean> {
@@ -95,7 +95,7 @@ export async function asksEcho(
 /** `place` is the reply's, already taken in the thread. The asker is in the thread, to be told. */
 export async function postThinking(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   { rootId, questionId, named }: { rootId: string; questionId: string; named: string[] },
   place: { seq: number; rev: number }

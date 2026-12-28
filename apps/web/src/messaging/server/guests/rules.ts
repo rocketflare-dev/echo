@@ -3,7 +3,7 @@
  * conversations. It imports none of them, so any of them may import it.
  */
 import { rows } from '@rocketflare/kit-sdk/db'
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import {
   GUEST_NOT_SHARED,
@@ -97,7 +97,7 @@ export const emailSeenBy = (ctx: Reader) =>
  */
 export async function refuseUnsharedGuest(
   db: Reading['db'],
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   userIds: string[],
   unless?: () => Promise<void>
 ): Promise<void> {
@@ -129,7 +129,7 @@ export async function refuseUnsharedGuest(
   )
 }
 
-export function refuseGuest(ctx: RequestCtx, words: string): void {
+export function refuseGuest(ctx: PersonCtx, words: string): void {
   if (isGuest(ctx)) ctx.forbidden(words, GUESTS_CANNOT)
 }
 

@@ -7,7 +7,7 @@
  * nothing, public channels included: the kit gives them no `tenant_users` row, or one whose role is
  * `support`, which it gives to nobody else.
  */
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import { isGuestRole } from '@rocketflare/shared/guests/index'
 import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
@@ -31,7 +31,7 @@ export interface ChannelAccess {
 }
 
 /** The channel, when the caller may read it; else the 404 an absent one gives. */
-export async function readableChannel(ctx: RequestCtx, channelId: string): Promise<ChannelAccess> {
+export async function readableChannel(ctx: PersonCtx, channelId: string): Promise<ChannelAccess> {
   ctx.guard('read', MESSAGING_CHANNEL_SUBJECT)
   const [row] = await ctx.db
     .select({
@@ -66,7 +66,7 @@ export async function readableChannel(ctx: RequestCtx, channelId: string): Promi
 
 /** As `readableChannel`, for what only people in the channel may do: 403 until they join. */
 export async function joinedChannel(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string
 ): Promise<{ channel: MessagingChannelRow; membership: MessagingMemberRow }> {
   const { channel, membership } = await readableChannel(ctx, channelId)
@@ -78,7 +78,7 @@ export async function joinedChannel(
  * 403 for someone with no membership of this workspace: a visiting platform admin. `placed`: they have been
  * put in its starting channels, asked here because every list of channels makes this query anyway.
  */
-export async function requireWorkspaceMember(ctx: RequestCtx): Promise<{ placed: boolean }> {
+export async function requireWorkspaceMember(ctx: PersonCtx): Promise<{ placed: boolean }> {
   ctx.guard('read', MESSAGING_CHANNEL_SUBJECT)
   const [row] = await ctx.db
     .select({ placed: messagingPlacedMembers.userId })

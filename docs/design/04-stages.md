@@ -179,7 +179,7 @@ native screens, live; recent conversations saved, and unsent messages kept. It i
 ## Stage 11: Echo from other apps
 
 **Goal**: a person uses Echo from another AI app, such as Claude, through the MCP server the kit brings. Asked for by the owner on
-2026-12-28.
+2026-12-28. Built 2026-12-28: `docs/app/mcp.md`.
 
 **Done when**:
 

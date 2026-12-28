@@ -2,7 +2,7 @@
  * What a block changes, for the services that write and read messages. It imports none of them, so any of
  * them may import it (`@rocketflare/shared/blocking/index`).
  */
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import {
   DIRECT_MESSAGE_CLOSED,
   DIRECT_MESSAGE_CLOSED_WORDS,
@@ -25,7 +25,7 @@ import type { Db } from '../store'
  */
 export async function refuseClosedDirectMessage(
   db: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channel: Pick<MessagingChannelRow, 'kind' | 'dmKey'>,
   /** Runs first when it is closed: a retry of what was saved before the block is not refused. */
   unless?: () => Promise<void>

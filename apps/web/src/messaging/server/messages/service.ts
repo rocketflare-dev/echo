@@ -8,7 +8,8 @@
  */
 
 import { transaction } from '@rocketflare/kit-sdk/db'
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
+import { GUEST_READS } from '@rocketflare/shared/guests/index'
 import {
   type EditMessage,
   MESSAGE_CHANGES_MAX,
@@ -50,7 +51,7 @@ import {
   readingDue,
 } from '../facts/note'
 import { attachFiles, deleteBytes, removeFiles } from '../files/service'
-import { isGuest, refuseGuest } from '../guests/rules'
+import { hasGuest, isGuest, refuseGuest } from '../guests/rules'
 import {
   addMentions,
   editMentions,
@@ -75,7 +76,7 @@ import {
 } from '../store'
 import { addThreadMembers, joinAsReplier } from '../threads/members'
 
-async function sentMessage(db: Db, ctx: RequestCtx, channelId: string, id: string, own = false) {
+async function sentMessage(db: Db, ctx: PersonCtx, channelId: string, id: string, own = false) {
   const found = await findMessage(db, ctx, channelId, id)
   const [message, outside] = await Promise.all([
     toMessage(db, ctx, found),
@@ -90,7 +91,7 @@ async function sentMessage(db: Db, ctx: RequestCtx, channelId: string, id: strin
  */
 async function takeReply(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   rootId: string,
   { rev, due }: { rev: number; due: boolean }
@@ -119,7 +120,7 @@ async function takeReply(
 }
 
 /** Why `takeReply` found nothing to reply to. */
-async function refuseReply(tx: Db, ctx: RequestCtx, channelId: string, rootId: string) {
+async function refuseReply(tx: Db, ctx: PersonCtx, channelId: string, rootId: string) {
   const { message } = await findMessage(tx, ctx, channelId, rootId)
   if (message.rootId) ctx.conflict('A reply has no thread of its own', 'not_a_thread')
   ctx.conflict('This message was deleted', 'message_deleted')
@@ -129,7 +130,7 @@ async function refuseReply(tx: Db, ctx: RequestCtx, channelId: string, rootId: s
 class AlreadySent extends Error {}
 
 /** What an earlier try of the same send saved. */
-async function savedMessage(db: Db, ctx: RequestCtx, channelId: string, clientId: string) {
+async function savedMessage(db: Db, ctx: PersonCtx, channelId: string, clientId: string) {
   const [saved] = await selectMessages(
     db,
     ctx.tenantId,
@@ -143,28 +144,39 @@ async function savedMessage(db: Db, ctx: RequestCtx, channelId: string, clientId
 }
 
 /** A few seconds on, so what is read at once notifies nobody. A failure is logged, not the sender's. */
-function queuePush(ctx: RequestCtx, channelId: string, messageId: string): void {
+function queuePush(ctx: PersonCtx, channelId: string, messageId: string): void {
   if (!pushKey(ctx.config)) return
   ctx.defer(() =>
     ctx.enqueue({ type: PUSH_MESSAGE_JOB, payload: { channelId, messageId } }, { delaySeconds: 4 })
   )
 }
 
+interface SendOptions {
+  /**
+   * Another app writes it for the person (`../connected-apps/`): it asks Echo nothing, and is refused
+   * where a guest reads.
+   */
+  fromApp?: boolean
+}
+
 /** `created: false`: a retry, answered with the message the first try saved. */
 export async function sendMessage(
-  ctx: RequestCtx,
-  { clientId, body, rootId, aboutId, fileIds, timeZone }: SendMessage
+  ctx: PersonCtx,
+  channelId: string,
+  { clientId, body, rootId, aboutId, fileIds, timeZone }: SendMessage,
+  { fromApp = false }: SendOptions = {}
 ): Promise<{ message: SentMessage; created: boolean }> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
-  const channelId = ctx.uuid('id')
   const own = isEchoConversation((await joinedChannel(ctx, channelId)).channel)
   // In the person's own conversation with Echo everything asks, and nothing is sent while it is off.
   // A guest asks nothing: their @echo is only words.
   if (own) {
+    if (fromApp) ctx.badRequest('Everything here asks Echo, so ask it instead', 'ask_echo_instead')
     refuseGuest(ctx, 'Guests cannot ask Echo')
     await assertEchoOn(ctx)
   }
-  const echoOn = own || (!isGuest(ctx) && mayAskEcho(body, rootId) && (await echoIsOn(ctx)))
+  const echoOn =
+    own || (!fromApp && !isGuest(ctx) && mayAskEcho(body, rootId) && (await echoIsOn(ctx)))
 
   // As short as it can be: everyone else writing in the channel waits for it.
   const sent = await transaction(ctx.db, async tx => {
@@ -177,6 +189,12 @@ export async function sendMessage(
     await refuseClosedDirectMessage(tx, ctx, channel, async () => {
       if (await savedMessage(tx, ctx, channelId, clientId)) throw new AlreadySent()
     })
+    // Under the lock everyone who joins waits for, so no guest slips in before it is saved.
+    if (fromApp && (await hasGuest({ db: tx, tenantId: ctx.tenantId }, channelId)))
+      ctx.forbidden(
+        'A guest from outside the workspace reads this conversation, so write there yourself',
+        GUEST_READS
+      )
     const root = rootId ? await takeReply(tx, ctx, channelId, rootId, { rev, due: !own }) : null
     if (rootId && !root) {
       if (await savedMessage(tx, ctx, channelId, clientId)) throw new AlreadySent()
@@ -483,8 +501,11 @@ export async function eraseReportedMessage(
 }
 
 /** A page of the channel's own messages: replies are read with their thread. */
-export async function readMessages(ctx: RequestCtx, query: MessagePageQuery): Promise<MessagePage> {
-  const channelId = ctx.uuid('id')
+export async function readMessages(
+  ctx: PersonCtx,
+  channelId: string,
+  query: MessagePageQuery
+): Promise<MessagePage> {
   // Its `lastRev` is read before the messages, so asking from it misses nothing.
   const { channel } = await readableChannel(ctx, channelId)
   const page = await cutPage(ctx, channelId, isNull(messagingMessages.rootId), query)

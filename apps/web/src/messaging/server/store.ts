@@ -3,7 +3,7 @@
  * with its author, and a page cut by `seq`.
  */
 import { rows } from '@rocketflare/kit-sdk/db'
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import type { MessagePageQuery } from '@rocketflare/shared/messages/index'
@@ -42,7 +42,7 @@ export function selectMessages(db: Db, tenantId: string, where: SQL | undefined)
 export type Found = Awaited<ReturnType<typeof selectMessages>>[number]
 
 /** A message of this channel, else 404. */
-export async function findMessage(db: Db, ctx: RequestCtx, channelId: string, id: string) {
+export async function findMessage(db: Db, ctx: PersonCtx, channelId: string, id: string) {
   const [found] = await selectMessages(
     db,
     ctx.tenantId,
@@ -53,14 +53,14 @@ export async function findMessage(db: Db, ctx: RequestCtx, channelId: string, id
 }
 
 /** As `findMessage`, for the original of a thread: a reply has none of its own. */
-export async function findRoot(db: Db, ctx: RequestCtx, channelId: string, id: string) {
+export async function findRoot(db: Db, ctx: PersonCtx, channelId: string, id: string) {
   const found = await findMessage(db, ctx, channelId, id)
   if (found.message.rootId) ctx.conflict('A reply has no thread of its own', 'not_a_thread')
   return found
 }
 
 /** The caller's role in this workspace: a platform admin has no membership, so no say. */
-export async function workspaceRole(db: Db, ctx: RequestCtx): Promise<string | undefined> {
+export async function workspaceRole(db: Db, ctx: PersonCtx): Promise<string | undefined> {
   const [person] = await db
     .select({ role: tenantUsers.role })
     .from(tenantUsers)
@@ -69,7 +69,7 @@ export async function workspaceRole(db: Db, ctx: RequestCtx): Promise<string | u
 }
 
 /** The caller is a guest here: asked in the statement that holds the channel, for no round trip more. */
-const callerIsGuest = (ctx: RequestCtx) =>
+const callerIsGuest = (ctx: PersonCtx) =>
   sql<boolean>`exists (select 1 from tenant_users g where g.tenant_id = ${ctx.tenantId}::uuid
     and g.user_id = ${ctx.userId}::uuid and g.role = ${GUEST_ROLE})`
 
@@ -110,7 +110,7 @@ export async function lockChannel(tx: Db, ctx: RequestCtx, channelId: string) {
  */
 export async function lockAndTake(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   what: 'send' | 'change'
 ) {
@@ -178,7 +178,7 @@ const countUnread = (tenantId: string, channelId: string) => sql`
   returning r.unread`
 
 /** The channel's next `rev`. */
-export async function takeNext(tx: Db, ctx: RequestCtx, channelId: string) {
+export async function takeNext(tx: Db, ctx: PersonCtx, channelId: string) {
   const [next] = await tx
     .update(messagingChannels)
     .set({ lastRev: sql`${messagingChannels.lastRev} + 1` })
@@ -193,7 +193,7 @@ export async function takeNext(tx: Db, ctx: RequestCtx, channelId: string) {
  * `limit + 1` rows of the index at most.
  */
 export async function cutPage(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   scope: SQL,
   { before, after, around, limit }: MessagePageQuery

@@ -11,6 +11,9 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - Asked where a guest reads the answer, @echo uses that conversation alone. An answer that used a connected service is shown only to
   the person who asked, until they share it
 - Guests use Echo in the browser. The phone and desktop apps are for members
+- Echo from other AI apps, such as Claude: an owner or admin turns it on in Settings → MCP server, and each person connects their own
+  app. It lists and reads the channels they can open, and, where the admin allows more than reading, creates channels, posts in their
+  name and asks Echo. It does not post where a guest reads
 
 ## 0.17.0 (2026-12-28)
 

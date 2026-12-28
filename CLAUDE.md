@@ -71,6 +71,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
   public channel never, so a check of `kind === 'public'` also asks `messaging/server/guests/rules.ts`. Where a guest reads the answer Echo uses that
   conversation alone. Kit edits, listed there: live updates, files and member-sent invitations for a confined role. Pinned in
   `apps/web/tests/messaging/api/{guests,guest-kit,echo-guests}.test.ts`
+- **Echo from other apps**, over the kit's MCP server (`docs/app/mcp.md`): messaging's tools call the services the pages call, which take a
+  `PersonCtx` and ids as arguments for that. A post from an app is refused where a guest reads and never asks Echo (`fromApp`). Pinned in
+  `apps/web/tests/messaging/api/mcp.test.ts`
 - **Search** is the kit's (`/api/search`, ⌘K and `/search`). Messaging's lists are `messaging/server/search/lists.ts`; `src/kit.ts` puts its
   people in the place of the kit's and keeps agents for admins. Threads are found as messages, never as documents. Installed phones ask
   `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons in

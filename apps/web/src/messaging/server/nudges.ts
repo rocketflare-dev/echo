@@ -3,7 +3,7 @@
  * commits. A private channel or direct message is never named to anyone outside it.
  */
 import { nudge, nudgeUsers, realtimeEvent } from '@rocketflare/kit-sdk/events'
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import type { EchoStepsHint } from '@rocketflare/shared/echo-steps/index'
 import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
@@ -150,7 +150,7 @@ export function nudgeSteps(
 }
 
 /** A mention newly reaches these people, stops reaching them, or they have just read it. */
-export function nudgeMentioned(ctx: RequestCtx, userIds: string[]): void {
+export function nudgeMentioned(ctx: PersonCtx, userIds: string[]): void {
   nudgePeople(ctx, userIds, MESSAGING_MENTIONS_ENTITY)
   nudgePeople(ctx, userIds, MESSAGING_CHANNELS_ENTITY)
 }
@@ -159,7 +159,7 @@ export function nudgeMentioned(ctx: RequestCtx, userIds: string[]): void {
  * Who is in the channel changed. `alsoUserIds` are people no longer in it, whose tabs must close it.
  */
 export async function nudgeMembership(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channel: MessagingChannelRow,
   alsoUserIds: string[] = []
 ): Promise<void> {
