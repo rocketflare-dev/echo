@@ -13,6 +13,7 @@ import {
   reviewerSignInSchema,
 } from '@rocketflare/shared/reviewer/index'
 import { and, eq, ne } from 'drizzle-orm'
+import { messagingAgreements } from '../../db/schema'
 import { isReviewer, isReviewersPassword } from './account'
 import { DEMO_TENANT_ID, makeDemoWorkspace } from './demo'
 
@@ -23,8 +24,11 @@ reviewerRouter.post('/reviewer', validate('json', reviewerAskSchema), c => {
   return c.json({ password: isReviewer(publicCtx(c).config, email) })
 })
 
-/** The secret may name an address somebody already uses: a password must never open that person's account. */
-async function requireOnlyReviewer(ctx: PublicCtx, email: string): Promise<void> {
+/**
+ * The secret may name an address somebody already uses: a password must never open that person's account.
+ * One account serves every reviewer, so what the last one agreed to is forgotten and each is asked.
+ */
+async function readyForReviewer(ctx: PublicCtx, email: string): Promise<void> {
   await asDatabaseOwner(ctx.db, async owner => {
     const [account] = await owner.select().from(users).where(eq(users.email, email))
     if (!account) return
@@ -41,6 +45,14 @@ async function requireOnlyReviewer(ctx: PublicCtx, email: string): Promise<void>
       .limit(1)
     if (account.isGlobalAdmin || elsewhere)
       ctx.forbidden('This account cannot sign in with a password', 'reviewer_refused')
+    await owner
+      .delete(messagingAgreements)
+      .where(
+        and(
+          eq(messagingAgreements.tenantId, DEMO_TENANT_ID),
+          eq(messagingAgreements.userId, account.id)
+        )
+      )
   })
 }
 
@@ -53,7 +65,7 @@ reviewerRouter.post(
     const input = c.req.valid('json') as ReviewerSignIn
     if (!(await isReviewersPassword(ctx.config, input)))
       throw new ApiError(401, 'That password is not right', 'wrong_password')
-    await requireOnlyReviewer(ctx, input.email)
+    await readyForReviewer(ctx, input.email)
     await asDatabaseOwner(ctx.db, makeDemoWorkspace)
     const answer = await identityFor(c, MESSAGING_ID).signIn({
       subject: `reviewer|${input.email}`,

@@ -5,6 +5,10 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.16.1 (2026-12-28)
+
+- An app store's reviewer is asked to agree to the terms each time they sign in with the password, not only the first time
+
 ## 0.16.0 (2026-12-28)
 
 - Knowledge is in the main panel, for every member, and no longer in Settings. Its search opens from there

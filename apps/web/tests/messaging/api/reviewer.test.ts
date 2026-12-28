@@ -17,6 +17,7 @@ import {
 import { channelSchema } from '@rocketflare/shared/channels/index'
 import { DELETE_ACCOUNT_JOB } from '@rocketflare/shared/delete-account/index'
 import { messagePageSchema } from '@rocketflare/shared/messages/index'
+import { agreementSchema } from '@rocketflare/shared/policies/index'
 import { eq, inArray } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -146,6 +147,25 @@ describe('signing in with the password', () => {
     expect(await landing('/auth/native?state=x')).toEqual({ location: '/auth/native?state=x' })
     expect(await landing('https://elsewhere.test/')).toEqual({ location: '/' })
     expect((await signIn()).headers.get('Location')).toBeNull()
+  })
+
+  it('R1 asks for the agreement at each sign-in, whatever the last reviewer agreed to', async () => {
+    env = makeEnv({ TERMS_URL: 'https://policies.example.test/terms', TERMS_VERSION: '2026-12-28' })
+    const path = '/api/messaging/agreement'
+    const first = await signedIn()
+    const asked = await read(path, first, agreementSchema)
+    expect(asked.needed).toBe(true)
+    const { termsVersion, aiCompany } = asked
+    const agreed = await request(
+      path,
+      { method: 'PUT', headers: first },
+      { env, json: { termsVersion, aiCompany, terms: true, ai: true } }
+    )
+    expect(agreed.status).toBe(200)
+    expect((await read(path, first, agreementSchema)).needed).toBe(false)
+    expect((await signIn({ password: `${PASSWORD}.` })).status).toBe(401)
+    expect((await read(path, first, agreementSchema)).needed).toBe(false)
+    expect((await read(path, await signedIn(), agreementSchema)).needed).toBe(true)
   })
 
   it('makes the demo workspace once', async () => {
