@@ -18,6 +18,7 @@
     "./chat/schema": "./src/chat/schema.ts",
     "./chat/unit": "./src/chat/unit.ts",
     "./config": "./src/config.ts",
+    "./decisions/clef-only": "./src/decisions/clef-only.ts",
     "./decisions/internal/ask-each": "./src/decisions/internal/ask-each.ts",
     "./decisions/internal/llm": "./src/decisions/internal/llm.ts",
     "./internal/database": "./src/internal/database.ts",
