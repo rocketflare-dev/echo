@@ -30,7 +30,7 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 |---|---|
 | Guests: outside people in the private channels they are invited to | Stage 7 |
 | Echo from other AI apps, over MCP: create and read channels, post, ask Echo | Stage 11, built 2026-12-28 |
-| Links with words of their own | Stage 12. `[words](address)` or Slack's paste-over-a-selection |
+| Links with words of their own | Stage 12, built 2026-12-28. `docs/app/formatting.md` |
 | A status, and who is online | Stage 12. Profiles hold neither today |
 | Custom emoji | Stage 12 |
 | Previews of links | Stage 12. The server would fetch the page, so it needs care |

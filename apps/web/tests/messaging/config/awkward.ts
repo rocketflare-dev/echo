@@ -35,6 +35,10 @@ export function awkward(seed: number) {
     '\u{1f468}\u{200d}\u{1f469}',
     'é',
     '@',
+    '[',
+    ']',
+    '](https://a.test/q)',
+    '[w](https://a.test/q)',
   ]
   const words = (most: number) =>
     Array.from({ length: next(most) }, () => bits[next(bits.length)]).join('')

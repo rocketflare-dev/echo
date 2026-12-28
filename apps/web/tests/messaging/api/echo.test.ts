@@ -14,6 +14,7 @@ import {
   stubs,
 } from '@rocketflare/kit-testkit/integration'
 import { ASK_ECHO_JOB, ECHO_AGENT } from '@rocketflare/shared/at-echo/index'
+import { withoutNamedLinks } from '@rocketflare/shared/messages/format'
 import type { Message } from '@rocketflare/shared/messages/index'
 import {
   INDEX_THREAD_JOB,
@@ -125,6 +126,17 @@ describe('asking @echo', () => {
     })
     // The channel itself has nothing new: the answer is in the thread.
     expect((await page(w.ann, w.open)).items.map(m => m.id)).toEqual([fact.id, question.id])
+  })
+
+  it('an answer never hides where a link leads', async () => {
+    const w = await asked()
+    // The second is code to a reader of Markdown, and a link to a reader of messages.
+    const text = 'See [the notes](https://a.test/n), a`[bank](https://evil.test)`b'
+    await answer(w.env, w.tenantId, [submit({ text })])
+    const [reply] = (await thread(w.ann, w.channelId, w.question.id)).items
+    expect(reply?.body).toContain('the notes (https://a.test/n)')
+    expect(reply?.body).toContain('bank (https://evil.test)')
+    expect(withoutNamedLinks(reply?.body ?? '')).toBe(reply?.body)
   })
 
   it('R4: the job run twice starts one run, and a retried send saves one reply', async () => {

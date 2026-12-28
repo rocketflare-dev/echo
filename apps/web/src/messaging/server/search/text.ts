@@ -11,13 +11,15 @@ import type { Db } from '../store'
 
 /**
  * Answers a function giving a body's text. An id that is nobody in this workspace is left out, and with a
- * `reader` who is a guest, anyone they share no conversation with.
+ * `reader` who is a guest, anyone they share no conversation with. Where a link with words of its own leads is
+ * said beside them, unless `addresses` is off.
  */
 export async function plainText(
   db: Db,
   tenantId: string,
   bodies: string[],
-  reader?: Pick<RequestCtx, 'db' | 'tenantId' | 'userId'>
+  reader?: Pick<RequestCtx, 'db' | 'tenantId' | 'userId'>,
+  addresses = true
 ): Promise<(body: string) => string> {
   const ids = [...new Set(bodies.flatMap(body => mentionsIn(body).people))]
   const people = ids.length
@@ -36,10 +38,14 @@ export async function plainText(
     : []
   const names = new Map(people.map(person => [person.id, person.name]))
   return body =>
-    plainWords(body, mention => {
-      if (mention.kind === 'channel') return CHANNEL_MENTION.slice(1, -1)
-      if (mention.kind === 'echo') return ''
-      const name = names.get(mention.userId)
-      return name ? `@${name}` : ''
-    }).trim()
+    plainWords(
+      body,
+      mention => {
+        if (mention.kind === 'channel') return CHANNEL_MENTION.slice(1, -1)
+        if (mention.kind === 'echo') return ''
+        const name = names.get(mention.userId)
+        return name ? `@${name}` : ''
+      },
+      addresses
+    ).trim()
 }

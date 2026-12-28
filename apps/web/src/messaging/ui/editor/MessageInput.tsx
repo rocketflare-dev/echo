@@ -16,6 +16,7 @@ import {
 import { useIsGuest } from '../guests/useIsGuest'
 import { isTouch } from '../touch'
 import { type Draft, toDoc, toDraft } from './body'
+import { pasteOver } from './link'
 import { SuggestionList } from './SuggestionList'
 import { extensions, readyEmoji } from './schema'
 import { SelectionToolbar } from './Toolbar'
@@ -73,6 +74,7 @@ export function MessageInput({
   asksEcho = false,
   placeholder,
   onEditor,
+  onLink,
   onEnter,
   onKey,
   onPaste,
@@ -87,6 +89,8 @@ export function MessageInput({
   asksEcho?: boolean
   /** Told the editor, for its formatting buttons (`Toolbar`) wherever they stand. */
   onEditor?: (editor: Editor) => void
+  /** A link is asked for: `LinkModal`, which is a form of its own, so not drawn in here. */
+  onLink: () => void
   /** Shown while the box is empty. */
   placeholder?: ReactNode
   onEnter: () => void
@@ -162,12 +166,13 @@ export function MessageInput({
   }
 
   // The editor is made once: it asks here for what is true now.
-  const now = useRef({ echo, dismissed, keyDown, onPaste })
-  now.current = { echo, dismissed, keyDown, onPaste }
+  const now = useRef({ echo, dismissed, keyDown, onPaste, onLink })
+  now.current = { echo, dismissed, keyDown, onPaste, onLink }
 
   const editor = useEditor({
     extensions: extensions({
       asksEcho: from => now.current.echo && now.current.dismissed !== from,
+      onLink: () => now.current.onLink(),
     }),
     content: toDoc(draft.body, draft.names),
     coreExtensionOptions: { clipboardTextSerializer: { blockSeparator: '\n' } },
@@ -182,7 +187,8 @@ export function MessageInput({
         class: className,
       },
       handleKeyDown: (_view, event) => now.current.keyDown(event),
-      handlePaste: (_view, event) => now.current.onPaste?.(event) ?? false,
+      handlePaste: (view, event) =>
+        (now.current.onPaste?.(event) ?? false) || pasteOver(view, event),
       // Every line, an empty one too.
       clipboardTextParser: (text, _context, _plain, view) => {
         const { paragraph } = view.state.schema.nodes
@@ -262,7 +268,7 @@ export function MessageInput({
           </span>
         )}
         <EditorContent editor={editor} />
-        {!isTouch() && <SelectionToolbar editor={editor} />}
+        {!isTouch() && <SelectionToolbar editor={editor} onLink={onLink} />}
       </div>
       {open && <SuggestionList id={listId} options={options} at={at} onPick={pick} />}
     </div>

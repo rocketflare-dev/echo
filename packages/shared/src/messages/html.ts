@@ -51,16 +51,27 @@ const escaped = (text: string) =>
 interface Run {
   marks: Mark[]
   source: string
+  /** Has a link with words of its own, which the box holds as it is written: so all of it is. */
+  written?: boolean
 }
 function runsOf(content: readonly Inline[]): Run[] {
-  const runs: Run[] = []
+  const runs: Inline[][] = []
   for (const part of content) {
-    const source = part.kind === 'text' ? part.text : tokenOf(mentionOf(part))
     const last = runs.at(-1)
-    if (last && sameMarks(last.marks, part.marks)) last.source += source
-    else runs.push({ marks: [...part.marks], source })
+    if (last?.[0] && sameMarks(last[0].marks, part.marks)) last.push(part)
+    else runs.push([part])
   }
-  return runs
+  return runs.map(parts => {
+    const marks = [...(parts[0]?.marks ?? [])]
+    if (parts.some(part => part.kind === 'text' && part.named))
+      return {
+        marks,
+        source: writeLine(parts.map(part => ({ ...part, marks: [] }))),
+        written: true,
+      }
+    const source = parts.map(part => (part.kind === 'text' ? part.text : tokenOf(mentionOf(part))))
+    return { marks, source: source.join('') }
+  })
 }
 
 const isCode = (run: Run | undefined) => run?.marks.includes('code') ?? false
@@ -68,11 +79,14 @@ const isCode = (run: Run | undefined) => run?.marks.includes('code') ?? false
 /** Reads back as these very words. */
 const isPlain = (source: string) =>
   !source.startsWith('```') &&
-  parseLine(source).every(part => part.marks.length === 0) &&
+  parseLine(source).every(
+    part => part.marks.length === 0 && !(part.kind === 'text' && part.named)
+  ) &&
   runsOf(parseLine(source)).every(run => run.source === source)
 
 /** The words of a run as they must stand in the box to mean only themselves. */
-function shown({ source }: Run): string {
+function shown({ source, written }: Run): string {
+  if (written) return source
   if (isPlain(source)) return source
   return writeLine(
     splitMentions(source).map(

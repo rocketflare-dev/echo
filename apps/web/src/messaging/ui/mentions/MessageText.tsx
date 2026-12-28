@@ -61,7 +61,9 @@ export function MessageText({
             href={part.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-link break-all underline-offset-2 hover:underline"
+            // Where words of its own lead is not said by them.
+            title={part.named ? part.href : undefined}
+            className={`text-link underline-offset-2 hover:underline ${part.named ? 'break-words underline' : 'break-all'}`}
           >
             {part.text}
           </a>

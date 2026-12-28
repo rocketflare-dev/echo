@@ -183,7 +183,7 @@ Range.prototype.getClientRects = () => [] as unknown as DOMRectList
 Range.prototype.getBoundingClientRect = () => new DOMRect()
 document.elementFromPoint = () => null
 
-const editorOf = (field: HTMLElement) => (field as HTMLElement & { editor: Editor }).editor
+export const editorOf = (field: HTMLElement) => (field as HTMLElement & { editor: Editor }).editor
 
 /** What the message box says, a line each. */
 export const said = (field: HTMLElement) => editorOf(field).getText({ blockSeparator: '\n' })

@@ -27,6 +27,7 @@ import {
   echoInputSchema,
   echoOutputSchema,
 } from '@rocketflare/shared/at-echo/index'
+import { withoutNamedLinks } from '@rocketflare/shared/messages/format'
 import { REMEMBER_TOOL } from '@rocketflare/shared/remember/index'
 import { z } from 'zod'
 import {
@@ -310,7 +311,10 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
       ? [...new Set(cited.flatMap(id => said.get(id) ?? [id]))].slice(0, ECHO_SOURCES_MAX)
       : []
     // A reply is a message: nothing in it may mention anybody, or ask Echo again.
-    const text = toMarks(answer.data.text).replaceAll('<@', '@').trim().slice(0, ANSWER_MAX_CHARS)
+    // Nor may its words hide where a link leads: what it read could have it write one.
+    const text = withoutNamedLinks(toMarks(answer.data.text).replaceAll('<@', '@'))
+      .trim()
+      .slice(0, ANSWER_MAX_CHARS)
     const keptIds = savedIn(loop.messages)
     // Whether it used more than everyone there may read. A guest may read the thread and this
     // conversation, so any other call, a shared service's or a look-up of addresses too, is beyond them.

@@ -14,6 +14,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - Echo from other AI apps, such as Claude: an owner or admin turns it on in Settings → MCP server, and each person connects their own
   app. It lists and reads the channels they can open, and, where the admin allows more than reading, creates channels, posts in their
   name and asks Echo. It does not post where a guest reads
+- Links with words of their own: select some words and paste an address over them, or press the Link button (Ctrl/⌘+Shift+U). The next
+  Android app shows them too; the one installed now shows the words and the address
 
 ## 0.17.0 (2026-12-28)
 

@@ -14,6 +14,7 @@ import { Paragraph } from '@tiptap/extension-paragraph'
 import { Strike } from '@tiptap/extension-strike'
 import { Text } from '@tiptap/extension-text'
 import { UndoRedo } from '@tiptap/extensions'
+import { Link } from './link'
 
 /** `sign`words`sign` just closed, at the edge of a word. */
 const closed = (sign: string, times = 1) => {
@@ -92,13 +93,21 @@ const Typed = Extension.create<{ asksEcho: (from: number) => boolean }>({
   },
 })
 
-export const extensions = (options: { asksEcho: (from: number) => boolean }) => [
+export const extensions = ({
+  onLink,
+  ...options
+}: {
+  asksEcho: (from: number) => boolean
+  /** The keys for a link were pressed. */
+  onLink: () => void
+}) => [
   Document,
   Paragraph,
   Text,
   UndoRedo,
   MentionChip,
   Typed.configure(options),
+  Link.configure({ onAsk: onLink }),
   // Only ever pasted: Shift+Enter starts a new line of its own, so `- ` works on each.
   HardBreak.extend({ addKeyboardShortcuts: () => ({}) }),
   Bold.extend({

@@ -141,7 +141,8 @@ export async function recentNotifications(
     ctx.db,
     tenantId,
     due.map(said => said.body),
-    ctx
+    ctx,
+    false
   )
   return {
     items: due.map(said =>

@@ -13,6 +13,7 @@ import {
   type RefObject,
   useState,
 } from 'react'
+import { LinkModal } from '../../editor/LinkModal'
 import { type MessageBox, MessageInput } from '../../editor/MessageInput'
 import { Toolbar } from '../../editor/Toolbar'
 import { EmojiPicker } from '../../reactions/EmojiPicker'
@@ -34,7 +35,10 @@ export function BoxFrame({
   problem,
   boxRef,
   ...input
-}: Omit<ComponentProps<typeof MessageInput>, 'boxRef' | 'className' | 'onEditor' | 'onEnter'> & {
+}: Omit<
+  ComponentProps<typeof MessageInput>,
+  'boxRef' | 'className' | 'onEditor' | 'onEnter' | 'onLink'
+> & {
   boxRef: RefObject<MessageBox | null>
   /** What this message is about, over the words, with a button that ends it. */
   banner?: { says: string; stop: string; onStop: () => void } | null
@@ -50,6 +54,7 @@ export function BoxFrame({
   problem: string | null
 }) {
   const [choosing, setChoosing] = useState(false)
+  const [linking, setLinking] = useState(false)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [formatting, setFormatting] = useState(
     () => (recall(FORMATTING) ?? (isTouch() ? 'off' : 'on')) === 'on'
@@ -83,6 +88,7 @@ export function BoxFrame({
               {...input}
               boxRef={boxRef}
               onEditor={setEditor}
+              onLink={() => setLinking(true)}
               onEnter={onSubmit}
               className="message-text block max-h-60 min-h-6 w-full overflow-y-auto text-sm outline-none"
             />
@@ -133,7 +139,7 @@ export function BoxFrame({
                 <ChevronRightIcon aria-hidden="true" className="size-3" />
               )}
             </button>
-            {formatting && editor && <Toolbar editor={editor} />}
+            {formatting && editor && <Toolbar editor={editor} onLink={() => setLinking(true)} />}
             <button
               type="submit"
               className="composer-send btn btn-primary btn-sm btn-square ml-auto shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
@@ -151,7 +157,8 @@ export function BoxFrame({
           </p>
         )}
       </form>
-      {/* A form of its own, so not inside this one. */}
+      {/* Forms of their own, so not inside this one. */}
+      {linking && editor && <LinkModal editor={editor} onClose={() => setLinking(false)} />}
       {choosing && (
         <EmojiPicker
           title="Add an emoji"

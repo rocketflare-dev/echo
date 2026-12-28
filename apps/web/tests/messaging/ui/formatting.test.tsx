@@ -1,9 +1,21 @@
 /** The rich message box, and messages drawn as they were formatted. */
 import { jsonResponse } from '@rocketflare/kit-testkit/integration'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { TextSelection } from '@tiptap/pm/state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toDoc, toDraft } from '@/messaging/ui/editor/body'
-import { BASE, body, message, messages, mine, pressEnter, said, show, typeIn } from './harness'
+import {
+  BASE,
+  body,
+  editorOf,
+  message,
+  messages,
+  mine,
+  pressEnter,
+  said,
+  show,
+  typeIn,
+} from './harness'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.unstubAllGlobals())
@@ -91,6 +103,95 @@ describe('writing', () => {
   })
 })
 
+describe('a link with words of its own', () => {
+  const select = (field: HTMLElement, from: number, to: number) =>
+    act(() => {
+      const { view } = editorOf(field)
+      const at = view.state.selection.constructor as typeof TextSelection
+      view.dispatch(view.state.tr.setSelection(at.create(view.state.doc, from + 1, to + 1)))
+    })
+  const paste = (field: HTMLElement, text: string, html = '') =>
+    fireEvent.paste(field, {
+      clipboardData: {
+        files: [],
+        types: html ? ['text/plain', 'text/html'] : ['text/plain'],
+        getData: (type: string) =>
+          type === 'text/plain' ? text : type === 'text/html' ? html : '',
+      },
+    })
+  const bodySent = async (sent: ReturnType<typeof show>['sent']) => {
+    await waitFor(() => expect(sent('POST', `${BASE}/messages`)).toHaveLength(1))
+    return body(sent('POST', `${BASE}/messages`)[0]?.[1]).body
+  }
+
+  it('an address pasted over words is where they lead', async () => {
+    const { sent } = show({ routes })
+    const field = await box()
+    typeIn(field, 'read the notes')
+    select(field, 5, 14)
+    paste(field, 'https://a.test/x_y')
+    expect(field.querySelector('a')).toHaveTextContent('the notes')
+    pressEnter(field)
+    expect(await bodySent(sent)).toBe('read [the notes](https://a.test/x_y)')
+  })
+
+  it('is asked for by its button, changed and removed', async () => {
+    const { user, sent } = show({ routes })
+    const field = await box()
+    typeIn(field, 'see ')
+    await user.click(screen.getByRole('button', { name: 'Link' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Add a link' })
+    await waitFor(() => expect(within(dialog).getByLabelText('Words')).toHaveFocus())
+    await user.type(within(dialog).getByLabelText('Words'), 'the plan')
+    await user.type(within(dialog).getByLabelText('Address'), 'javascript:x')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Write a web address')
+    await user.clear(within(dialog).getByLabelText('Address'))
+    await user.type(within(dialog).getByLabelText('Address'), 'a.test/plan{Enter}')
+    expect(field.querySelector('a')).toHaveAttribute('href', 'https://a.test/plan')
+    expect(sent('POST', `${BASE}/messages`)).toHaveLength(0)
+
+    await waitFor(() => expect(field).toHaveFocus())
+    select(field, 6, 6)
+    await user.click(screen.getByRole('button', { name: 'Link' }))
+    dialog = await screen.findByRole('dialog', { name: 'Change link' })
+    await waitFor(() => expect(within(dialog).getByLabelText('Address')).toHaveFocus())
+    expect(within(dialog).getByLabelText('Address')).toHaveValue('https://a.test/plan')
+    await user.click(within(dialog).getByRole('button', { name: 'Remove link' }))
+    expect(field.querySelector('a')).toBeNull()
+    expect(said(field)).toBe('see the plan')
+  })
+
+  it('is made as its marks are typed; what follows is not in it', async () => {
+    const { sent } = show({ routes })
+    const field = await box()
+    typeIn(field, '[plan](https://a.test) ok [https://bank.test](https://evil.test)')
+    expect(field.querySelectorAll('a')).toHaveLength(1)
+    pressEnter(field)
+    expect(await bodySent(sent)).toMatch(/^\[plan\]\(https:\/\/a\.test\) ok /)
+  })
+
+  it('comes with text pasted from a page, where it leads to the web', async () => {
+    const { sent } = show({ routes })
+    const field = await box()
+    paste(
+      field,
+      'x',
+      '<p><a href="https://a.test/n">notes</a> <a href="javascript:x">bad</a> <a href="https://evil.test">https://bank.test</a></p>'
+    )
+    pressEnter(field)
+    expect(await bodySent(sent)).toBe('[notes](https://a.test/n) bad https://bank.test')
+  })
+
+  it('is drawn as its words, and says where it leads', async () => {
+    show({ items: [message(1, { body: 'see [the notes](https://a.test/n)' })] })
+    const link = within(await messages()).getByRole('link', { name: 'the notes' })
+    expect(link).toHaveAttribute('href', 'https://a.test/n')
+    expect(link).toHaveAttribute('title', 'https://a.test/n')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+})
+
 describe('emoji by name', () => {
   it('R2 two letters offer some; Enter picks and does not send', async () => {
     const { sent } = show({ routes })
@@ -163,6 +264,7 @@ it('the box holds any message and gives it back', () => {
     '- a\n- *b*\n\n3. c\n> q\n> r',
     '```\na\n\nb\n```',
     '`a` _b *c*_ <@echo>',
+    'see *[the _n_](https://a.test/A_(b))*, [x](http://b.test)',
   ]
   for (const one of bodies) expect(toDraft(toDoc(one, [])).body).toBe(one)
 })
