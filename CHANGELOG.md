@@ -29,6 +29,7 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - Ask something in a public channel that was answered before, and Echo shows you that answer, and nobody else. Turn it off for yourself in your
   account, or for everyone in Settings
 - Where a workspace uses an AI company other than Cloudflare, people are asked again to agree, as Cloudflare is now named too
+- In a busy channel, each open tab reports what was read every 3 seconds, no longer after every message
 
 ## 0.17.0 (2026-12-28)
 
