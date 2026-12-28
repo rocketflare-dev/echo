@@ -178,7 +178,7 @@ async function mentioned(ctx: RequestCtx, since: Date): Promise<Found[]> {
             .where(and(byMe, isNull(n.rootId), isNull(mine.rootId), gt(mine.seq, n.seq)))
         ),
         notDone(ctx, n.messageId),
-        mentionNotBlocked(ctx.db, ctx.tenantId),
+        mentionNotBlocked(ctx.db, ctx.tenantId, ctx.userId),
         mayBeShown(ctx)
       )
     )

@@ -42,7 +42,7 @@ export async function countUnreadMentions(ctx: RequestCtx): Promise<number> {
         eq(n.userId, ctx.userId),
         readsChannel(ctx),
         isNull(n.readAt),
-        mentionNotBlocked(ctx.db, ctx.tenantId)
+        mentionNotBlocked(ctx.db, ctx.tenantId, ctx.userId)
       )
     )
   return found?.unread ?? 0
@@ -93,7 +93,7 @@ export async function listMentions(
       .from(n)
       .innerJoin(messagingChannelMembers, present)
       .innerJoin(messagingChannels, ofMention)
-      .where(and(mine, readsChannel(ctx), mentionNotBlocked(ctx.db, ctx.tenantId))),
+      .where(and(mine, readsChannel(ctx), mentionNotBlocked(ctx.db, ctx.tenantId, ctx.userId))),
   ])
   const [messages, places] = await Promise.all([
     toMessages(ctx.db, ctx, found),

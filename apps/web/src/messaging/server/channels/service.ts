@@ -193,7 +193,7 @@ async function unreadMentionsIn(ctx: PersonCtx, channelIds: string[]) {
         eq(m.userId, ctx.userId),
         inArray(m.channelId, channelIds),
         isNull(m.readAt),
-        mentionNotBlocked(ctx.db, ctx.tenantId)
+        mentionNotBlocked(ctx.db, ctx.tenantId, ctx.userId)
       )
     )
     .groupBy(m.channelId)
