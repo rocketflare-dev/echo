@@ -72,27 +72,27 @@ export function hasBlocked(
 }
 
 /**
- * For a query with `messaging_mentions` in its `from`: not one written by someone its person has
+ * For a query of `reader`'s own mentions, `messaging_mentions` in its `from`: not one written by someone they have
  * blocked. Asked on each read, so the mention is back if they unblock.
+ *
+ * Whether they block anybody is asked first, once, and names no column of the mentions. Without it Postgres may start
+ * from the messages, and read one for each mention of a person who blocks nobody.
  */
-export function mentionNotBlocked(db: Db, tenantId: string) {
+export function mentionNotBlocked(db: Db, tenantId: string, reader: string) {
   const n = messagingMentions
   const m = messagingMessages
   const b = messagingBlocks
-  return not(
-    exists(
-      db
-        .select({ one: sql`1` })
-        .from(b)
-        .innerJoin(m, and(eq(m.tenantId, b.tenantId), eq(m.authorUserId, b.blockedUserId)))
-        .where(
-          and(
-            eq(b.tenantId, tenantId),
-            eq(b.userId, n.userId),
-            eq(m.channelId, n.channelId),
-            eq(m.id, n.messageId)
-          )
-        )
+  const theirs = and(eq(b.tenantId, tenantId), eq(b.userId, reader))
+  return or(
+    not(exists(db.select({ one: sql`1` }).from(b).where(theirs))),
+    not(
+      exists(
+        db
+          .select({ one: sql`1` })
+          .from(b)
+          .innerJoin(m, and(eq(m.tenantId, b.tenantId), eq(m.authorUserId, b.blockedUserId)))
+          .where(and(theirs, eq(m.channelId, n.channelId), eq(m.id, n.messageId)))
+      )
     )
   )
 }
