@@ -12,8 +12,13 @@ import {
   useMutation,
   useSession,
 } from '@rocketflare/plugin-mobile/native'
+import { router } from 'expo-router'
+import { useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { BlockedPeople } from '../../blocking/BlockedPeople'
+import { useBlocks } from '../../blocking/useBlocks'
+import { openPolicy, usePolicyLinks } from '../../policies/usePolicyLinks'
 
 export default function More() {
   const insets = useSafeAreaInsets()
@@ -24,6 +29,9 @@ export default function More() {
   const change = useMutation({ mutationFn: selectTenant })
   const others = tenants.filter(t => t.id !== tenant?.id)
   const error = leave.error ?? change.error
+  const policies = usePolicyLinks()
+  const { people: blocked } = useBlocks()
+  const [showsBlocked, setShowsBlocked] = useState(false)
   return (
     <ScrollView
       style={{ backgroundColor: c.background }}
@@ -49,6 +57,13 @@ export default function More() {
       <View style={{ paddingHorizontal: 20 }}>
         <LockSetting />
       </View>
+      {blocked.length > 0 ? (
+        <Row label="People I have blocked" onPress={() => setShowsBlocked(true)} />
+      ) : null}
+      {policies.length > 0 ? <Heading title="Policies" /> : null}
+      {policies.map(({ label, url }) => (
+        <Row key={label} link label={label} onPress={() => openPolicy(url)} />
+      ))}
       <Heading title="Account" />
       <View style={{ paddingHorizontal: 20, gap: 16 }}>
         <Text style={{ fontSize: 16, lineHeight: 23, color: c.text }}>
@@ -58,6 +73,9 @@ export default function More() {
         {error ? <ErrorText>{messageOf(error)}</ErrorText> : null}
         <Button quiet label="Sign out" busy={leave.isPending} onPress={() => leave.mutate()} />
       </View>
+      <View style={{ height: 16 }} />
+      <Row label="Delete my account" onPress={() => router.push('/delete-account')} />
+      {showsBlocked ? <BlockedPeople onClose={() => setShowsBlocked(false)} /> : null}
     </ScrollView>
   )
 }
@@ -84,16 +102,19 @@ function Heading({ title }: { title: string }) {
 function Row({
   label,
   disabled,
+  link,
   onPress,
 }: {
   label: string
   disabled?: boolean
+  /** It opens the phone's browser. */
+  link?: boolean
   onPress: () => void
 }) {
   const c = useColors()
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={link ? 'link' : 'button'}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

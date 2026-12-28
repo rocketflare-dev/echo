@@ -48,7 +48,7 @@ Public is what `package.json` `exports` lists; every other module is private.
 
 | From `./native` | Use it to |
 |---|---|
-| `MobileRoot`, `MobileConfig` | wrap the navigation: update gate, sign-in, then your screens |
+| `MobileRoot`, `MobileConfig` | wrap the navigation: update gate, sign-in, then your screens. `underSignIn` (App edit, Echo) draws under the Sign in button: links to policies |
 | `WebScreen` | show a page of the web app; `tab` when nothing is above it |
 | `InboxScreen`, `ApprovalScreen`, `ConversationsScreen`, `ChatScreen` | the native screens |
 | `openWeb`, `openDecision`, `openConversation`, `openLink` | go to one |

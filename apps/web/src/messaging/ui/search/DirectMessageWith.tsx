@@ -3,6 +3,10 @@
  * started if there is none. Its own address replaces this one, so Back does not open it again.
  */
 import { ApiError, SkeletonRows, useAuth } from '@rocketflare/kit-sdk/ui-kit'
+import {
+  DIRECT_MESSAGE_CLOSED,
+  DIRECT_MESSAGE_CLOSED_WORDS,
+} from '@rocketflare/shared/blocking/index'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ColumnHeader } from '../channels/ColumnHeader'
@@ -44,7 +48,8 @@ export function DirectMessageWith({ userId }: { userId: string }) {
   }, [self, open])
 
   const refused = error instanceof ApiError && error.status === 400
-  const said = self ? SELF : refused ? GONE : error?.message
+  const closed = error instanceof ApiError && error.code === DIRECT_MESSAGE_CLOSED
+  const said = self ? SELF : refused ? GONE : closed ? DIRECT_MESSAGE_CLOSED_WORDS : error?.message
 
   return (
     <>
@@ -55,7 +60,7 @@ export function DirectMessageWith({ userId }: { userId: string }) {
         <div role="status" className="space-y-3 p-4 text-sm">
           <p>{said}</p>
           <div className="flex flex-wrap gap-2">
-            {error && !refused && (
+            {error && !refused && !closed && (
               <button type="button" className="btn btn-sm pointer-coarse:min-h-11" onClick={open}>
                 Try again
               </button>

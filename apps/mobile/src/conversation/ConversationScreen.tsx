@@ -13,6 +13,7 @@ import { router } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 import { Linking, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useBlocks } from '../blocking/useBlocks'
 import { useFiles } from '../files/FilesProvider'
 import { UPDATE } from '../server/read'
 import { Conversation } from './Conversation'
@@ -38,6 +39,7 @@ export function ConversationScreen({
   const { left, right } = useSafeAreaInsets()
   const queries = useQueryClient()
   const { id, channel, confirmed, gone, error, retry, setGone, change } = useConversation(asked.id)
+  const blocks = useBlocks()
   const { shown } = useFiles()
   const { updateUrl } = useMobile().config
   // Some of the pictures on the phone are from here, and are not theirs to see any more.
@@ -83,8 +85,9 @@ export function ConversationScreen({
           key={channel.id}
           channel={channel}
           rootId={rootId}
-          // A private one is not drawn until the server says it is still open to this person.
-          hidden={channel.kind === 'private' && !confirmed}
+          // A private one is not drawn until the server says it is still open to this person, and none
+          // until it is known, or cannot be, whose messages to cover.
+          hidden={(channel.kind === 'private' && !confirmed) || !blocks.settled}
           visit={visit}
           onGone={rootId ? onLost : setGone}
           change={change}

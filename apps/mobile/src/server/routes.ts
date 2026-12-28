@@ -19,6 +19,7 @@ import {
   globalSearchQuerySchema,
   globalSearchResultSchema,
 } from '@rocketflare/plugin-global-search/contracts'
+import { blocksSchema } from '@rocketflare/shared/blocking/index'
 import {
   addChannelMembersSchema,
   channelListResponseSchema,
@@ -27,6 +28,10 @@ import {
   peopleQuerySchema,
   peopleResponseSchema,
 } from '@rocketflare/shared/channels/index'
+import {
+  accountDeletionSchema,
+  deleteAccountSchema,
+} from '@rocketflare/shared/delete-account/index'
 import { answerAskSchema } from '@rocketflare/shared/echo-tools/index'
 import {
   MESSAGE_FILE_TARGET,
@@ -44,10 +49,12 @@ import {
   sendMessageSchema,
   sentMessageSchema,
 } from '@rocketflare/shared/messages/index'
+import { agreementSchema, agreeSchema, policiesSchema } from '@rocketflare/shared/policies/index'
 import {
   reactionPeopleResponseSchema,
   setReactionSchema,
 } from '@rocketflare/shared/reactions/index'
+import { createReportSchema, reportReceiptSchema } from '@rocketflare/shared/reports/index'
 import { threadPageSchema } from '@rocketflare/shared/threads/index'
 import { typingSchema } from '@rocketflare/shared/typing/index'
 import { z } from 'zod'
@@ -188,6 +195,69 @@ export const routes = {
     body: typingSchema,
     response: null,
     status: [204],
+  }),
+  /** Signed out too. */
+  policies: defineRoute({
+    id: 'policies',
+    method: 'GET',
+    path: '/api/policies',
+    response: policiesSchema,
+  }),
+  agreement: defineRoute({
+    id: 'agreement',
+    method: 'GET',
+    path: `${MESSAGING}/agreement`,
+    response: agreementSchema,
+  }),
+  agree: defineRoute({
+    id: 'agreement.agree',
+    method: 'PUT',
+    path: `${MESSAGING}/agreement`,
+    body: agreeSchema,
+    response: agreementSchema,
+  }),
+  report: defineRoute({
+    id: 'report.create',
+    method: 'POST',
+    path: `${MESSAGING}/reports`,
+    body: createReportSchema,
+    response: reportReceiptSchema,
+    status: [200, 201],
+  }),
+  blocks: defineRoute({
+    id: 'blocks',
+    method: 'GET',
+    path: `${MESSAGING}/blocks`,
+    response: blocksSchema,
+  }),
+  block: defineRoute({
+    id: 'block.set',
+    method: 'PUT',
+    path: `${MESSAGING}/blocks/:userId`,
+    response: null,
+    status: [204],
+  }),
+  unblock: defineRoute({
+    id: 'block.delete',
+    method: 'DELETE',
+    path: `${MESSAGING}/blocks/:userId`,
+    response: null,
+    status: [204],
+  }),
+  /** What deleting the account would do. */
+  deletion: defineRoute({
+    id: 'account.deletion',
+    method: 'GET',
+    path: '/api/me/deletion',
+    response: accountDeletionSchema,
+  }),
+  deleteAccount: defineRoute({
+    id: 'account.delete',
+    method: 'DELETE',
+    path: '/api/me',
+    body: deleteAccountSchema,
+    response: null,
+    status: [202],
   }),
   search: defineRoute({
     id: 'search',

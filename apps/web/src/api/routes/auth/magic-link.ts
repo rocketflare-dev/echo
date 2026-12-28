@@ -20,9 +20,12 @@ import {
   requestEmailSignIn,
   verifyMagicLinkSignIn,
 } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
+import { extensions } from '@rocketflare/kit-sdk/units'
 import { ssoDecisionFor } from '../../../units/sso'
 
 export const magicLinkRouter = createRouter()
+
+type PasswordSignIn = (config: MagicLinkDeps['config'], email: string) => boolean
 
 function magicLinkDeps(c: AppContext): MagicLinkDeps {
   const db = c.get('db')
@@ -39,9 +42,13 @@ function magicLinkDeps(c: AppContext): MagicLinkDeps {
 
 magicLinkRouter.post('/request', validate('json', magicLinkRequestSchema), async c => {
   const platform = platformOf(c)
+  const input = c.req.valid('json')
+  // An address a unit signs in with a password gets no link (extension `sign-in.password`).
+  const hasPassword = extensions(hostOf(c), 'sign-in.password') as PasswordSignIn[]
+  if (hasPassword.some(has => has(c.get('config'), input.email))) return c.json({ ok: true }, 202)
   await requestEmailSignIn(
     { ...magicLinkDeps(c), rateLimiter: platform.rateLimiter, mailer: platform.mailer },
-    c.req.valid('json')
+    input
   )
   return c.json({ ok: true }, 202)
 })

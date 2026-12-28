@@ -6,6 +6,7 @@ import { authorName } from '@rocketflare/shared/messages/words'
 import { messageHref } from '@rocketflare/shared/search/index'
 import { useState } from 'react'
 import { ScrollView, Text } from 'react-native'
+import { reportTitle } from '../reports/words'
 import { Choice } from './Choice'
 import { copy } from './clipboard'
 import { EmojiPicker } from './EmojiPicker'
@@ -20,6 +21,8 @@ export function MessageMenu({
   onAsk,
   onEdit,
   onDelete,
+  onReport,
+  block,
   onClose,
 }: {
   message: Message
@@ -30,6 +33,10 @@ export function MessageMenu({
   onAsk?: (message: Message) => void
   onEdit: (message: Message) => void
   onDelete: (message: Message) => void
+  /** Absent for one's own. */
+  onReport?: (message: Message) => void
+  /** Of the person who wrote it. Absent for Echo, for someone who left and for oneself. */
+  block?: { label: string; onPress: () => void }
   onClose: () => void
 }) {
   const c = useColors()
@@ -100,6 +107,20 @@ export function MessageMenu({
           label="Edit"
           icon={{ android: 'edit', ios: 'pencil' }}
           onPress={then(() => onEdit(message))}
+        />
+      ) : null}
+      {onReport ? (
+        <Choice
+          label={reportTitle(message)}
+          icon={{ android: 'flag', ios: 'flag' }}
+          onPress={then(() => onReport(message))}
+        />
+      ) : null}
+      {block ? (
+        <Choice
+          label={block.label}
+          icon={{ android: 'block', ios: 'nosign' }}
+          onPress={then(block.onPress)}
         />
       ) : null}
       {may.delete ? (

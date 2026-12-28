@@ -90,6 +90,7 @@
     "./identity/api-keys/api-key-admin": "./src/identity/api-keys/api-key-admin.ts",
     "./identity/api-keys/internal/api-key-session": "./src/identity/api-keys/internal/api-key-session.ts",
     "./identity/api-keys/internal/api-keys": "./src/identity/api-keys/internal/api-keys.ts",
+    "./identity/delete-own-account": "./src/identity/delete-own-account.ts",
     "./identity/idp/identity-events-router": "./src/identity/idp/identity-events-router.ts",
     "./identity/idp/internal/idp-tenancy": "./src/identity/idp/internal/idp-tenancy.ts",
     "./identity/idp/internal/standard-webhooks": "./src/identity/idp/internal/standard-webhooks.ts",

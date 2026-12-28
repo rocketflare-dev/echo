@@ -23,6 +23,7 @@ import {
   users,
 } from '@rocketflare/kit-sdk/schema-symbols'
 import type { EchoAsk } from '@rocketflare/shared/echo-tools/index'
+import type { Report, ReportReason } from '@rocketflare/shared/reports/index'
 import { sql } from 'drizzle-orm'
 import {
   bigint,
@@ -52,6 +53,11 @@ export interface AlwaysTool {
 }
 /** `tool`: what Always allow would remember. Never sent. */
 export type StoredAsk = EchoAsk & { tool?: AlwaysTool }
+
+/** The copy a report keeps. Never whether it can still be removed: that is asked when it is read. */
+export type ReportedMessage = Omit<NonNullable<Report['message']>, 'removable' | 'sentAt'> & {
+  sentAt: string
+}
 
 export const messagingChannelKind = pgEnum('messaging_channel_kind', ['public', 'private', 'dm'])
 
@@ -563,6 +569,120 @@ export const messagingEchoAlways = pgTable(
       foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
     }).onDelete('cascade'),
     tenantIsolation('messaging_echo_always'),
+  ]
+)
+
+/**
+ * What a person agreed to here: the terms of that version, and what they write being sent to that AI company
+ * (`../server/policies/`). One row for each thing they were shown.
+ */
+export const messagingAgreements = pgTable(
+  'messaging_agreements',
+  {
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    termsVersion: text('terms_version').notNull(),
+    aiCompany: text('ai_company').notNull(),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.userId, table.termsVersion, table.aiCompany] }),
+    foreignKey({
+      name: 'messaging_agreements_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_agreements'),
+  ]
+)
+
+/** A workspace's own policy links, and whether its people are asked to agree: only where there is a terms link, this or the deployment's (`../server/policies/`). */
+export const messagingAgreementSettings = pgTable(
+  'messaging_agreement_settings',
+  {
+    tenantId: tenantRef(tenants).primaryKey(),
+    asks: boolean('asks').notNull().default(true),
+    privacyUrl: text('privacy_url'),
+    termsUrl: text('terms_url'),
+    /** When the terms link was last changed: another one asks everyone again. */
+    termsVersion: text('terms_version').notNull().default(''),
+    ...timestamps(),
+  },
+  () => [tenantIsolation('messaging_agreement_settings')]
+)
+
+/** `user_id` has blocked `blocked_user_id` in this workspace (`../server/blocking/`). */
+export const messagingBlocks = pgTable(
+  'messaging_blocks',
+  {
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    blockedUserId: uuid('blocked_user_id').notNull(),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.userId, table.blockedUserId] }),
+    index('messaging_blocks_blocked_idx').on(table.tenantId, table.blockedUserId),
+    check('messaging_blocks_not_self', sql`${table.userId} <> ${table.blockedUserId}`),
+    foreignKey({
+      name: 'messaging_blocks_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'messaging_blocks_blocked_fk',
+      columns: [table.tenantId, table.blockedUserId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_blocks'),
+  ]
+)
+
+export const messagingReportKind = pgEnum('messaging_report_kind', ['message', 'echo', 'person'])
+
+/**
+ * What someone reported (`../server/reports/`). It holds its own copy of the message, so whoever settles it
+ * opens no conversation. `channel_id` and `message_id` say what to remove, refer to nothing, and are never sent.
+ */
+export const messagingReports = pgTable(
+  'messaging_reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    kind: messagingReportKind('kind').notNull(),
+    reason: text('reason').$type<ReportReason>().notNull(),
+    note: text('note').notNull().default(''),
+    reporterUserId: uuid('reporter_user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Whom it is about. Null for Echo. */
+    aboutUserId: uuid('about_user_id').references(() => users.id, { onDelete: 'set null' }),
+    channelId: uuid('channel_id'),
+    messageId: uuid('message_id'),
+    message: jsonb('message').$type<ReportedMessage>(),
+    outcome: text('outcome').$type<NonNullable<Report['settled']>['outcome']>(),
+    settledAt: timestamp('settled_at', { withTimezone: true }),
+    settledByUserId: uuid('settled_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps(),
+  },
+  table => [
+    index('messaging_reports_list_idx').on(table.tenantId, table.settledAt, table.createdAt),
+    // One at a time from one person about one thing.
+    uniqueIndex('messaging_reports_message_key')
+      .on(table.tenantId, table.reporterUserId, table.messageId)
+      .where(sql`${table.settledAt} is null and ${table.messageId} is not null`),
+    uniqueIndex('messaging_reports_person_key')
+      .on(table.tenantId, table.reporterUserId, table.aboutUserId)
+      .where(sql`${table.settledAt} is null and ${table.kind} = 'person'`),
+    check(
+      'messaging_reports_message_fields',
+      sql`(${table.kind} = 'person') = (${table.message} is null)`
+    ),
+    check(
+      'messaging_reports_settled',
+      sql`(${table.outcome} is null) = (${table.settledAt} is null)`
+    ),
+    tenantIsolation('messaging_reports'),
   ]
 )
 

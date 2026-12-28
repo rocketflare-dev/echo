@@ -1,4 +1,10 @@
-import { AtSymbolIcon } from '@heroicons/react/24/outline'
+import {
+  AtSymbolIcon,
+  BellIcon,
+  FlagIcon,
+  ShieldCheckIcon,
+  TrashIcon,
+} from '@heroicons/react/24/outline'
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
@@ -8,8 +14,11 @@ import {
   MESSAGING_ID,
   messagingShared,
 } from '@rocketflare/shared/messaging/index'
+import { MESSAGING_REPORTS_ENTITY } from '@rocketflare/shared/reports/index'
 import { createElement, lazy, Suspense } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
+import { DeleteAccountSection } from './account/DeleteAccountSection'
+import { BlockedPeople } from './blocking/BlockedPeople'
 import { takeChannelHint } from './channels/live'
 import { AlwaysAllowed } from './echo/AlwaysAllowed'
 import { takeSteps } from './echo/steps'
@@ -17,9 +26,13 @@ import { takeMessage } from './messages/live'
 import { DesktopBadge } from './notifications/DesktopBadge'
 import { noteForDesktop } from './notifications/desktop'
 import { NotificationsKeeper } from './notifications/NotificationsKeeper'
-import { NotificationsLink } from './notifications/NotificationsLink'
 import { messagingPanel } from './panel'
-import { mentionKeys, messagingQueryKeys } from './query-keys'
+import { AgreementGate } from './policies/AgreementGate'
+import { AgreementSetting } from './policies/AgreementSetting'
+import { PoliciesSection, SignInPolicyLinks } from './policies/PolicyLinks'
+import { mentionKeys, messagingQueryKeys, reportKeys } from './query-keys'
+import { AdminReportsSection } from './reports/AdminReports'
+import { PasswordInstead } from './reviewer/PasswordInstead'
 import { messagingCommands } from './search/commands'
 import { takeTyping } from './typing/typing'
 
@@ -30,12 +43,22 @@ const loadChannels = () => import('./channels/ChannelsPage')
 // A settings tab takes a node, not a `load`, so its chunk is lazy by hand.
 const OversightSection = lazy(() => import('./oversight/OversightSection'))
 
+const NotificationSettings = lazy(() => import('./notifications/NotificationSettings'))
+
+const ReportsSection = lazy(() => import('./reports/ReportsSection'))
+
 const MENTIONS_BADGE = 'messaging:mentions'
 
 export const messagingUi = defineDomainUi({
   id: MESSAGING_ID,
   shared: messagingShared,
   routes: [
+    // Said after an account is deleted, to someone with no session.
+    {
+      path: '/account-deleted',
+      tier: 'public',
+      load: () => import('./account/AccountDeletedPage'),
+    },
     // `/` sends a person on to their last conversation, or to the welcome page at `/home`.
     { path: '/', load: () => import('./home/Landing'), guard: MESSAGING_GUARD },
     { path: '/home', load: () => import('./home/WelcomePage'), guard: MESSAGING_GUARD },
@@ -72,6 +95,12 @@ export const messagingUi = defineDomainUi({
       load: () => import('./notifications/NotificationSettingsPage'),
       guard: MESSAGING_GUARD,
     },
+    // Outside the shell too: deleting the account needs no workspace. The phone app and the website link here.
+    {
+      path: '/delete-account',
+      tier: 'noTenant',
+      load: () => import('./account/DeleteAccountPage'),
+    },
     // Where a notification leads. Outside the shell, so it also works with no workspace selected.
     {
       path: '/open/:tenantId',
@@ -104,8 +133,20 @@ export const messagingUi = defineDomainUi({
       guard: MESSAGING_GUARD,
     },
   },
-  settingsTabs: ({ can }) =>
-    can('manage', ECHO_OVERSIGHT_SUBJECT)
+  settingsTabs: ({ can }) => [
+    // Owners and admins: those who manage the workspace's people.
+    ...(can('manage', 'TenantMember')
+      ? [
+          {
+            id: 'reports',
+            label: 'Reports',
+            icon: createElement(FlagIcon, { className: 'w-4 h-4' }),
+            group: 'People and access',
+            content: createElement(Suspense, { fallback: null }, createElement(ReportsSection)),
+          },
+        ]
+      : []),
+    ...(can('manage', ECHO_OVERSIGHT_SUBJECT)
       ? [
           {
             id: 'ask-echo',
@@ -115,15 +156,47 @@ export const messagingUi = defineDomainUi({
             content: createElement(Suspense, { fallback: null }, createElement(OversightSection)),
           },
         ]
-      : [],
-  queryKeys: messagingQueryKeys,
+      : []),
+  ],
+  queryKeys: { ...messagingQueryKeys, [MESSAGING_REPORTS_ENTITY]: reportKeys },
   extensions: {
     // Mounted by `App.tsx` on every page, signed in or not.
-    'app.root': [NotificationsKeeper, DesktopBadge],
+    'app.root': [NotificationsKeeper, DesktopBadge, AgreementGate],
     // Asked first about every live update (`WebSocketProvider`).
     'realtime.handlers': [noteForDesktop, takeMessage, takeChannelHint, takeTyping, takeSteps],
+    // Under the sign-in options (`ui/pages/Login.tsx`).
+    'login.footer': [SignInPolicyLinks],
+    // In place of "Check your email", for a store's reviewer alone (the same page).
+    'login.sent': [PasswordInstead],
+    // Admin → Reports (`ui/pages/admin/Reports.tsx`).
+    'admin.reports': [AdminReportsSection],
+    // Under the workspace's preferences (`ui/pages/settings/General.tsx`).
+    'settings.general': [AgreementSetting],
     // Sections of the account page (`ui/pages/Profile.tsx`).
-    'account.sections': [NotificationsLink, AlwaysAllowed],
+    'account.sections': [
+      {
+        id: 'notifications',
+        label: 'Notifications',
+        icon: BellIcon,
+        group: 'Account',
+        guard: MESSAGING_GUARD,
+        panels: [NotificationSettings],
+      },
+      {
+        id: 'privacy',
+        label: 'Privacy',
+        icon: ShieldCheckIcon,
+        group: 'Your data',
+        panels: [BlockedPeople, AlwaysAllowed, PoliciesSection],
+      },
+      {
+        id: 'delete',
+        label: 'Delete account',
+        icon: TrashIcon,
+        group: 'Your data',
+        panels: [DeleteAccountSection],
+      },
+    ],
     'global-search.commands': messagingCommands(MESSAGING_GUARD),
     'shell.panel': [{ ...messagingPanel, guard: MESSAGING_GUARD }],
   },

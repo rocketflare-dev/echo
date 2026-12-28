@@ -67,6 +67,10 @@ it. It is a separate record, so the rule above stands for every channel, every o
 may quote a private conversation the asker is in: accepted by the owner. Admins and platform admins get nothing
 (`docs/app/at-echo.md`).
 
+**Changed on 2026-12-28, for the app stores:** someone who can read a message may report it, and the workspace's owners and admins, and
+platform admins, then read a copy of that one message. The person reporting chooses to send it, as they could by forwarding it. It opens
+nothing else, and they may delete that message by the report alone (`docs/app/policies.md`).
+
 Whoever runs the database or the Cloudflare account can still read everything. Messages are not end-to-end
 encrypted.
 

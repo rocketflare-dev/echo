@@ -8,6 +8,8 @@ import { ReactionsProvider } from '../conversation/ReactionsProvider'
 import { clearPicked } from '../files/device'
 import { FilesProvider } from '../files/FilesProvider'
 import { withFreshTop } from '../fresh-on-top'
+import { AgreementGate } from '../policies/AgreementGate'
+import { SignInPolicies } from '../policies/SignInPolicies'
 
 const { background, text } = mobile.colors
 
@@ -28,39 +30,46 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="dark" />
-      <MobileRoot config={mobile} logo={require('../../assets/icon.png')}>
-        <FilesProvider>
-          <OutboxProvider>
-            <ReactionsProvider>
-              <Stack
-                UNSTABLE_router={freshOnTop}
-                screenOptions={{
-                  headerStyle: { backgroundColor: background },
-                  headerShadowVisible: false,
-                  headerTintColor: text,
-                  // Without it an iPhone names the page behind, which is the tabs' folder.
-                  headerBackButtonDisplayMode: 'minimal',
-                  contentStyle: { backgroundColor: background },
-                }}
-              >
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                {/* One screen for each conversation: a link to one already open goes back to it. */}
-                <Stack.Screen
-                  name="conversation/[id]"
-                  dangerouslySingular
-                  options={{ title: ' ' }}
-                />
-                <Stack.Screen
-                  name="conversation/[id]/thread/[thread]"
-                  dangerouslySingular
-                  options={{ title: 'Thread' }}
-                />
-                <Stack.Screen name="approval/[run]" options={{ title: 'Request' }} />
-                <Stack.Screen name="web" options={{ title: '' }} />
-              </Stack>
-            </ReactionsProvider>
-          </OutboxProvider>
-        </FilesProvider>
+      <MobileRoot
+        config={mobile}
+        logo={require('../../assets/icon.png')}
+        underSignIn={<SignInPolicies />}
+      >
+        <AgreementGate>
+          <FilesProvider>
+            <OutboxProvider>
+              <ReactionsProvider>
+                <Stack
+                  UNSTABLE_router={freshOnTop}
+                  screenOptions={{
+                    headerStyle: { backgroundColor: background },
+                    headerShadowVisible: false,
+                    headerTintColor: text,
+                    // Without it an iPhone names the page behind, which is the tabs' folder.
+                    headerBackButtonDisplayMode: 'minimal',
+                    contentStyle: { backgroundColor: background },
+                  }}
+                >
+                  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                  {/* One screen for each conversation: a link to one already open goes back to it. */}
+                  <Stack.Screen
+                    name="conversation/[id]"
+                    dangerouslySingular
+                    options={{ title: ' ' }}
+                  />
+                  <Stack.Screen
+                    name="conversation/[id]/thread/[thread]"
+                    dangerouslySingular
+                    options={{ title: 'Thread' }}
+                  />
+                  <Stack.Screen name="approval/[run]" options={{ title: 'Request' }} />
+                  <Stack.Screen name="delete-account" options={{ title: 'Delete my account' }} />
+                  <Stack.Screen name="web" options={{ title: '' }} />
+                </Stack>
+              </ReactionsProvider>
+            </OutboxProvider>
+          </FilesProvider>
+        </AgreementGate>
       </MobileRoot>
     </>
   )

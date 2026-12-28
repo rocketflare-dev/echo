@@ -3,6 +3,7 @@
  * loaded if it is far away, scrolled to, marked for a moment and said to a screen reader. Choosing
  * the same result again is a new visit (the location's `key`), so it does all of that again.
  */
+import { BLOCKED_MESSAGE_WORDS } from '@rocketflare/shared/blocking/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { saysLinked } from '@rocketflare/shared/messages/words'
 import { useEffect, useRef, useState } from 'react'
@@ -16,12 +17,15 @@ export function useLinkedMessage({
   loaded,
   loadAt,
   toTarget,
+  blocked,
 }: {
   target: number | undefined
   messages: Message[]
   loaded: boolean
   loadAt: (param: { around: number }) => Promise<unknown>
   toTarget: () => void
+  /** Whose words are not to be read out. */
+  blocked: ReadonlySet<string>
 }) {
   const { key } = useLocation()
   const visit = target === undefined ? null : `${key}:${target}`
@@ -53,6 +57,12 @@ export function useLinkedMessage({
     return () => clearTimeout(timer)
   }, [visit, present])
 
-  const announcement = mark !== undefined && found ? saysLinked(found) : ''
+  const covered = found && !found.deletedAt && blocked.has(found.author?.id ?? '')
+  const announcement =
+    mark !== undefined && found
+      ? covered
+        ? `Linked message: ${BLOCKED_MESSAGE_WORDS}`
+        : saysLinked(found)
+      : ''
   return { mark, visit, announcement }
 }

@@ -6,6 +6,16 @@
 
 The contents are in [`@rocketflare/kit-testkit/unit`](unit.md).
 
+## makeJobCtx
+
+function.
+
+One queue message's context, through the kit's own `jobCtx` adapter.
+
+```ts
+function makeJobCtx(options: BackgroundCtxOptions): FakeJobCtx
+```
+
 ## makeRequestCtx
 
 function.

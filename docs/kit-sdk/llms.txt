@@ -4,12 +4,12 @@ Generated. Do not edit. A location is `<page>:<from>-<to>`: lines of `docs/kit-s
 Find a name, then read its lines: `grep -w <Name> docs/kit-sdk/llms.txt`, then `sed -n '<from>,<to>p' docs/kit-sdk/<page>.md`.
 The other references: `docs/kit-testkit/llms.txt` (`@rocketflare/kit-testkit`). Every package at once: `grep -w <Name> docs/kit-sdk/llms.txt docs/kit-testkit/llms.txt`.
 
-AccessScope access:11-24 interface
-ResourceGrantRow access:25-39 interface — One row of `grantsForResources`, before it is grouped by resource.
-rolesThatCan access:40-49 function — The roles of the app's matrix that may do `action` on `subject` in a tenant.
-SetResourceGroupsInput access:50-60 interface
-sharedWithMyGroups access:61-70 function — `exists (select 1 from <junction> j where j.<fk> = <resource>.id and j.group_id = any($ids))`.
-VisibilityResource access:71-87 interface — What it takes to be a resource a group can restrict.
+AccessScope access:11-25 interface
+ResourceGrantRow access:26-40 interface — One row of `grantsForResources`, before it is grouped by resource.
+rolesThatCan access:41-50 function — The roles of the app's matrix that may do `action` on `subject` in a tenant.
+SetResourceGroupsInput access:51-61 interface
+sharedWithMyGroups access:62-71 function — `exists (select 1 from <junction> j where j.<fk> = <resource>.id and j.group_id = any($ids))`.
+VisibilityResource access:72-88 interface — What it takes to be a resource a group can restrict.
 AgentRunSettler agent-runs:13-24 interface — What `settleAgentRun` is handed.
 agentRunStarter agent-runs:25-34 function — Build `startAgentRun` for one background context.
 eventBinding agent-runs:35-44 function — Declare an OPT-IN.
@@ -27,78 +27,80 @@ AgentInterruptAnswer ai:146-160 interface — The answer.
 AgentInterruptAsk ai:161-174 interface — What an agent asks a person through AgentContext.interrupt.
 AgentSummary ai:175-188 interface — One registered agent, as a catalogue lists it.
 AgentToolContext ai:189-217 type — What a unit's `tools(ctx)` builder is handed.
-AiError ai:218-227 class
-AiErrorCode ai:228-235 type
-AiNotConfiguredError ai:236-247 class — 503 `ai_not_configured`.
-anyTermTsquery ai:248-257 function — The lexical half's query.
-APPROVAL_CARD_LIMITS ai:258-267 const — What one card may hold, in characters unless it says otherwise.
-ApprovalCard ai:268-275 type
-ApprovalCardRow ai:276-283 type
-ApprovalCardState ai:284-293 type — Plain JSON, and dates.
-BindableAgent ai:294-301 type
-candidatePoolSize ai:302-311 function — "Retrieve wide, fuse narrow".
-ChatContextInput ai:312-332 interface — One kind of thing a chat may be about, as its unit writes it (`defineChatContext`).
-ChatContextTools ai:333-342 type — The tools a chat about something offers.
-ChatMessage ai:343-353 interface
-chatModelAvailable ai:354-363 function — Would a chat model resolve for this prompt key and tenant? Answers the same question `resolveChat` will, without building a client, so a plugin's route or UI can say "no model" up front instead of failing inside a run.
-ChatModelContext ai:364-375 type — What `chatModelAvailable` reads of its context.
-Decision ai:376-392 interface — What `ctx.decide(...)` resolves to.
-defineChatContext ai:393-402 function — One kind of thing a chat on a page may be about, for `chatContexts` on a domain or a plugin.
-DefinedTool ai:403-418 type — A tool as defineTool takes it.
-defineTool ai:419-428 function — Declare a tool.
-describeAiError ai:429-438 function — The actionable sentence for a person, derived from the code — never the vendor body.
-EgressGuard ai:439-451 interface — A source rule on an egress tool that requests a URL.
-fuseByRank ai:452-461 function — Reciprocal Rank Fusion of two ordered candidate lists (best first).
-FusedItem ai:462-475 interface
-ImageBlock ai:476-484 type — An image a person's turn carries, for a model that reads images.
-ImageMediaType ai-2:9-18 type — The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused.
-InterruptRequest ai-2:19-33 interface — One question the loop needs answered before it can go on.
-isolateName ai-2:34-43 function — `name` for the middle of a sentence on a card (its title, a label, a warning, how to undo it).
-isRetryableAiError ai-2:44-53 function — A provider failure that a later attempt may not meet.
-jobAi ai-2:54-63 function — `ctx.ai` for a job.
-JobAi ai-2:64-75 interface — `ctx.ai` in a job.
-listAgents ai-2:76-85 function — Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`, the same catalogue `GET /api/agents` serves, read from the context's units.
-listBindableAgents ai-2:86-95 function — The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker lists — read from the context's units.
-MapOptions ai-2:96-106 interface
-McpToolAnnotations ai-2:107-121 interface — MCP's tool annotations — hints a client shows its person; never a security boundary.
-McpToolScope ai-2:122-131 type — The OAuth scope an MCP call needs.
-ModelCallOptions ai-2:132-146 interface — Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
-ModelPrivacy ai-2:147-156 type — How private one model call is.
-OnceOptions ai-2:157-169 interface — How a replay treats one `ctx.once` — see AgentContext.once.
-PersonCtx ai-2:170-210 interface — The signed-in person, their organisation, and what a service does for them.
-PickOptions ai-2:211-227 interface
-PickResult ai-2:228-240 interface
-PluginAgent ai-2:241-279 type — A plugin's agent, as `ServerPlugin.agents` takes it.
-PluginStructuredOptions ai-2:280-304 type — `callStructuredTool` minus what the runtime supplies.
-PluginToolLoopOptions ai-2:305-338 type — `runToolLoop` minus what the runtime supplies.
-recordUsage ai-2:339-348 function — Returns the cost it froze onto the row (null when the model has no price).
-sameApprovalState ai-2:349-358 function — Is `now`, worked out in the handler, the state the person approved (`ToolCallInfo.approvedState`)? As JSON, whatever the order of its keys, a date being its ISO string.
-SiftOptions ai-2:359-375 interface
-SiftResult ai-2:376-387 interface
-StopReason ai-2:388-395 type
-StreamingToolCall ai-2:396-410 interface
-StructuredCallOptions ai-2:411-431 interface — What `ctx.ai.structured` takes.
-StructuredOutputError ai-2:432-441 class
-Tool ai-2:442-479 interface — A tool the model may call.
-ToolApproval ai-2:480-496 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-ToolApprovalCard ai-3:9-24 type — What Tool.approvalCard returns.
-ToolAuthorization ai-3:25-34 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
-ToolCallInfo ai-3:35-53 interface — What a handler is told about the call it is answering.
-ToolCallToAuthorize ai-3:54-68 interface — What RunToolLoopOptions.authorizeTool is asked about.
-toolCtx ai-3:69-78 function — Adapt the runtime's tool context.
-ToolCtx ai-3:79-107 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
-toolInputSchema ai-3:108-117 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
-ToolLoopCheckpoint ai-3:118-132 interface — Everything a later attempt needs to carry on where this one stopped.
-ToolLoopExhaustion ai-3:133-142 type — Why a loop under a AgentPolicy ran out of road.
-ToolLoopResult ai-3:143-159 interface
-ToolLoopStep ai-3:160-172 interface
-ToolMcpOptions ai-3:173-188 interface — A tool's MCP presentation; see Tool.mcp.
-ToolRequester ai-3:189-205 interface — Who is behind a tool call, as the caller already knows it.
-ToolSurface ai-3:206-213 type
-unitAi ai-3:214-223 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
-UnitAi ai-3:224-235 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
-UnitAiDeps ai-3:236-253 interface — What a context's `ai` is built from.
-UsageInput ai-3:254-271 interface
+AiDestination ai:218-230 interface — Who a model call goes to.
+aiDestinations ai:231-240 function — App edit (Echo).
+AiError ai:241-250 class
+AiErrorCode ai:251-258 type
+AiNotConfiguredError ai:259-270 class — 503 `ai_not_configured`.
+anyTermTsquery ai:271-280 function — The lexical half's query.
+APPROVAL_CARD_LIMITS ai:281-290 const — What one card may hold, in characters unless it says otherwise.
+ApprovalCard ai:291-298 type
+ApprovalCardRow ai:299-306 type
+ApprovalCardState ai:307-316 type — Plain JSON, and dates.
+BindableAgent ai:317-324 type
+candidatePoolSize ai:325-334 function — "Retrieve wide, fuse narrow".
+ChatContextInput ai:335-355 interface — One kind of thing a chat may be about, as its unit writes it (`defineChatContext`).
+ChatContextTools ai:356-365 type — The tools a chat about something offers.
+ChatMessage ai:366-376 interface
+chatModelAvailable ai:377-386 function — Would a chat model resolve for this prompt key and tenant? Answers the same question `resolveChat` will, without building a client, so a plugin's route or UI can say "no model" up front instead of failing inside a run.
+ChatModelContext ai:387-398 type — What `chatModelAvailable` reads of its context.
+Decision ai:399-415 interface — What `ctx.decide(...)` resolves to.
+defineChatContext ai:416-425 function — One kind of thing a chat on a page may be about, for `chatContexts` on a domain or a plugin.
+DefinedTool ai:426-441 type — A tool as defineTool takes it.
+defineTool ai:442-451 function — Declare a tool.
+describeAiError ai:452-461 function — The actionable sentence for a person, derived from the code — never the vendor body.
+EgressGuard ai:462-473 interface — A source rule on an egress tool that requests a URL.
+fuseByRank ai-2:9-18 function — Reciprocal Rank Fusion of two ordered candidate lists (best first).
+FusedItem ai-2:19-32 interface
+ImageBlock ai-2:33-42 type — An image a person's turn carries, for a model that reads images.
+ImageMediaType ai-2:43-52 type — The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused.
+InterruptRequest ai-2:53-67 interface — One question the loop needs answered before it can go on.
+isolateName ai-2:68-77 function — `name` for the middle of a sentence on a card (its title, a label, a warning, how to undo it).
+isRetryableAiError ai-2:78-87 function — A provider failure that a later attempt may not meet.
+jobAi ai-2:88-97 function — `ctx.ai` for a job.
+JobAi ai-2:98-109 interface — `ctx.ai` in a job.
+listAgents ai-2:110-119 function — Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`, the same catalogue `GET /api/agents` serves, read from the context's units.
+listBindableAgents ai-2:120-129 function — The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker lists — read from the context's units.
+MapOptions ai-2:130-140 interface
+McpToolAnnotations ai-2:141-155 interface — MCP's tool annotations — hints a client shows its person; never a security boundary.
+McpToolScope ai-2:156-165 type — The OAuth scope an MCP call needs.
+ModelCallOptions ai-2:166-180 interface — Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
+ModelPrivacy ai-2:181-190 type — How private one model call is.
+OnceOptions ai-2:191-203 interface — How a replay treats one `ctx.once` — see AgentContext.once.
+PersonCtx ai-2:204-244 interface — The signed-in person, their organisation, and what a service does for them.
+PickOptions ai-2:245-261 interface
+PickResult ai-2:262-274 interface
+PluginAgent ai-2:275-313 type — A plugin's agent, as `ServerPlugin.agents` takes it.
+PluginStructuredOptions ai-2:314-338 type — `callStructuredTool` minus what the runtime supplies.
+PluginToolLoopOptions ai-2:339-372 type — `runToolLoop` minus what the runtime supplies.
+recordUsage ai-2:373-382 function — Returns the cost it froze onto the row (null when the model has no price).
+sameApprovalState ai-2:383-392 function — Is `now`, worked out in the handler, the state the person approved (`ToolCallInfo.approvedState`)? As JSON, whatever the order of its keys, a date being its ISO string.
+SiftOptions ai-2:393-409 interface
+SiftResult ai-2:410-421 interface
+StopReason ai-2:422-429 type
+StreamingToolCall ai-2:430-444 interface
+StructuredCallOptions ai-2:445-465 interface — What `ctx.ai.structured` takes.
+StructuredOutputError ai-2:466-475 class
+Tool ai-2:476-512 interface — A tool the model may call.
+ToolApproval ai-3:9-26 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
+ToolApprovalCard ai-3:27-42 type — What Tool.approvalCard returns.
+ToolAuthorization ai-3:43-52 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
+ToolCallInfo ai-3:53-71 interface — What a handler is told about the call it is answering.
+ToolCallToAuthorize ai-3:72-86 interface — What RunToolLoopOptions.authorizeTool is asked about.
+toolCtx ai-3:87-96 function — Adapt the runtime's tool context.
+ToolCtx ai-3:97-125 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
+toolInputSchema ai-3:126-135 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
+ToolLoopCheckpoint ai-3:136-150 interface — Everything a later attempt needs to carry on where this one stopped.
+ToolLoopExhaustion ai-3:151-160 type — Why a loop under a AgentPolicy ran out of road.
+ToolLoopResult ai-3:161-177 interface
+ToolLoopStep ai-3:178-190 interface
+ToolMcpOptions ai-3:191-206 interface — A tool's MCP presentation; see Tool.mcp.
+ToolRequester ai-3:207-223 interface — Who is behind a tool call, as the caller already knows it.
+ToolSurface ai-3:224-231 type
+unitAi ai-3:232-241 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
+UnitAi ai-3:242-253 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
+UnitAiDeps ai-3:254-271 interface — What a context's `ai` is built from.
+UsageInput ai-3:272-289 interface
 PluginPages assembly:11-27 interface — What a plugin's UI assembly attaches to its engine's UI half.
 PluginRoutes assembly:28-42 interface — What a plugin's server assembly attaches to its engine.
 withPages assembly:43-52 function — The UI half of a plugin as installed.
@@ -240,22 +242,24 @@ setFlowCookie http:275-284 function — A unit's own in-flight auth flow (an OAu
 UnitCookieJar http:285-298 interface — A unit's own cookies, as cookieJar hands them out.
 UnitRateLimitOptions http:299-313 interface — A unit route's own rate limit.
 validate http:314-320 function
-ExternalInvitation identity:13-23 interface
-ExternalRegistration identity:24-35 interface — What `register` answers, the same whoever has the address.
-identityFor identity:36-45 function — Both halves, bound to this request and this plugin's namespace.
-IdpAppRole identity:46-55 type — An app role an issuer role may map to.
-InviteExternalInput identity:56-71 interface — `identityFor(c, id).invite(…)`.
-PluginDeprovisionResult identity:72-86 interface — What `provision.deprovision` did in the tenant.
-PluginIdentity identity:87-104 interface — `identityFor(c, pluginId)`.
-PluginIdentityUser identity:105-120 interface — A person as this module answers them.
-PluginLoginMethodDeclaration identity:121-136 interface — What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire.
-PluginMember identity:137-154 interface — One row of `listMembers`.
-PluginProvision identity:155-173 interface — Tenant-explicit user and membership writes with no session.
-PluginSignInInput identity:174-194 interface — What a plugin's IdP proved about the person, handed to `signIn`.
-provisionFor identity:195-204 function — The cookie-free half.
-RegisterExternalInput identity:205-219 interface — `identityFor(c, id).register(…)`.
-resolveOwnerTenant identity:220-230 function — The tenant that owns a public surface.
-SsoRequirement identity:231-245 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
+accountDeletion identity:13-22 function — App edit (Echo).
+AccountDeletion identity:23-41 interface — App edit (Echo).
+ExternalInvitation identity:42-52 interface
+ExternalRegistration identity:53-64 interface — What `register` answers, the same whoever has the address.
+identityFor identity:65-74 function — Both halves, bound to this request and this plugin's namespace.
+IdpAppRole identity:75-84 type — An app role an issuer role may map to.
+InviteExternalInput identity:85-100 interface — `identityFor(c, id).invite(…)`.
+PluginDeprovisionResult identity:101-115 interface — What `provision.deprovision` did in the tenant.
+PluginIdentity identity:116-133 interface — `identityFor(c, pluginId)`.
+PluginIdentityUser identity:134-149 interface — A person as this module answers them.
+PluginLoginMethodDeclaration identity:150-165 interface — What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire.
+PluginMember identity:166-183 interface — One row of `listMembers`.
+PluginProvision identity:184-202 interface — Tenant-explicit user and membership writes with no session.
+PluginSignInInput identity:203-223 interface — What a plugin's IdP proved about the person, handed to `signIn`.
+provisionFor identity:224-233 function — The cookie-free half.
+RegisterExternalInput identity:234-248 interface — `identityFor(c, id).register(…)`.
+resolveOwnerTenant identity:249-259 function — The tenant that owns a public surface.
+SsoRequirement identity:260-274 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
 alwaysAllowOwnTool integrations:17-26 function — The person always allows this tool of the account they connected.
 apiKeyAuth integrations:27-36 function — `apiKeyAuth({ fields, place })`.
 ApiKeyAuth integrations:37-52 interface — An API-key credential.

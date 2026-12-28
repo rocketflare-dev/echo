@@ -6,7 +6,7 @@ import { rolesThatCan } from '@rocketflare/kit-sdk/access'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { PluginContext } from '@rocketflare/kit-sdk/types'
 import { MESSAGING_CHANNEL_SUBJECT, MESSAGING_ID } from '@rocketflare/shared/messaging/index'
-import { and, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, ne, not, or, sql } from 'drizzle-orm'
 import {
   messagingChannelMembers,
   messagingChannels,
@@ -16,6 +16,7 @@ import {
   messagingPushDevices,
   messagingThreadMembers,
 } from '../../db/schema'
+import { hasBlocked } from '../blocking/rules'
 import type { Db } from '../store'
 
 export interface Target {
@@ -130,6 +131,8 @@ export async function recipientDevices(
         eq(d.tenantId, tenantId),
         deviceIds ? inArray(d.id, deviceIds) : undefined,
         authorId ? ne(d.userId, authorId) : undefined,
+        // Nothing from someone they have blocked, however it would reach them.
+        not(hasBlocked(ctx.db, tenantId, d.userId, m.authorUserId)),
         gt(d.lastSeenAt, seenSince),
         // In the workspace, not a visiting platform admin, not blocked, and messaging open to them.
         inArray(tenantUsers.role, mayRead as (typeof tenantUsers.$inferSelect.role)[]),

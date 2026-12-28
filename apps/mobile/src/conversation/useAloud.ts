@@ -15,6 +15,7 @@ export function useAloud({
   arrived,
   messages,
   pointed,
+  isCovered,
 }: {
   front: boolean
   me: string
@@ -22,13 +23,17 @@ export function useAloud({
   messages: readonly Message[]
   /** The message a link points at, while it is marked. */
   pointed: Message | undefined
+  /** From someone the reader has blocked: not said either. */
+  isCovered: (message: Message) => boolean
 }) {
-  const said = aloud(saysArrived(arrived.messages.filter(m => m.author?.id !== me)))
+  const said = aloud(
+    saysArrived(arrived.messages.filter(m => m.author?.id !== me && !isCovered(m)))
+  )
   useEffect(() => {
     if (front && said && arrived.seq) say(said)
   }, [front, said, arrived.seq])
 
-  const linked = pointed ? aloud(saysLinked(pointed)) : ''
+  const linked = pointed && !isCovered(pointed) ? aloud(saysLinked(pointed)) : ''
   useEffect(() => {
     if (front && linked) say(linked)
   }, [front, linked])

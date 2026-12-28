@@ -118,6 +118,7 @@ const UserList = lazyPage(() => import('@/ui/pages/admin/UserList'))
 const UserDetail = lazyPage(() => import('@/ui/pages/admin/UserDetail'))
 const FeatureFlags = lazyPage(() => import('@/ui/pages/admin/FeatureFlags'))
 const AdminIntegrations = lazyPage(() => import('@/ui/pages/admin/Integrations'))
+const AdminReports = lazyPage(() => import('@/ui/pages/admin/Reports'))
 const MyConnections = lazyPage(() => import('@/ui/pages/MyConnections'))
 
 // Dev-only TanStack Query devtools, off unless asked for: set `VITE_QUERY_DEVTOOLS=on` in
@@ -418,6 +419,7 @@ const SHELL_ROUTES = (
       <Route path="users" element={<UserList />} />
       <Route path="users/:id" element={<UserDetail />} />
       <Route path="feature-flags" element={<FeatureFlags />} />
+      <Route path="reports" element={<AdminReports />} />
       <Route
         path="integrations"
         element={

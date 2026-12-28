@@ -41,8 +41,18 @@ For emergencies only. Release the new app first, then set `MOBILE_MIN_APP_API_VE
 files. Older apps show only "Update Echo". An app two majors behind the server is stopped without it. A value that cannot be
 right is ignored and logged. `MOBILE_MIN_CLIENT_VERSION` does the same for the plugin's own routes.
 
-The Update button opens the GitHub releases page (`updateUrl` in `apps/mobile/mobile.config.ts`), so every release must carry the
-Android app. The app offers an update when the server's `api` is above its own.
+The app offers an update when the server's `api` is above its own. The Update button opens the app's Google Play page
+(`updateUrl` in `apps/mobile/mobile.config.ts`), since Google Play lets an app from it be updated from nowhere else. In 0.5.0 it opens
+the GitHub releases page, so until those phones have moved on every release carries the APK too.
+
+## Google Play
+
+- **Have the new version in Google Play before the server that needs it is released:** phones offer the update from that moment
+- Google Play must sign with our own key, given to it when the app was set up. Were it to sign with another, that key's SHA-256
+  would have to join `androidCertificates` in `mobile.config.ts` (`pnpm cli mobile links`, then deploy), or nobody who installs from
+  Google Play could sign in. A phone with an app signed by one key cannot update to one signed by another
+- It takes a bundle, not an APK: `./gradlew :app:bundleRelease` in place of the last line below, which leaves
+  `app/build/outputs/bundle/release/app-release.aab`. Each upload needs a higher `versionCode`
 
 ## Build an APK to install
 

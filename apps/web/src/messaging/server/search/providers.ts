@@ -7,6 +7,7 @@
  */
 import { containsPattern } from '@rocketflare/kit-sdk/db'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
+import { BLOCKED_MESSAGE_WORDS } from '@rocketflare/shared/blocking/index'
 import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
 import {
   channelHref,
@@ -16,7 +17,7 @@ import {
   SEARCH_PROVIDERS,
   THREAD_SOURCE_PREFIX,
 } from '@rocketflare/shared/search/index'
-import { and, asc, desc, eq, ilike, isNull, min, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, inArray, isNull, min, ne, or, sql } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
   messagingChannelMembers,
@@ -25,6 +26,7 @@ import {
   messagingMessages,
 } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
+import { hasBlocked } from '../blocking/rules'
 import { notEchoConversation } from '../echo/conversation'
 import { otherPeople } from '../places'
 import { findMessages } from './find-messages'
@@ -170,6 +172,23 @@ async function searchPeople(ctx: Searcher, { q, pool }: SearchInput) {
   }))
 }
 
+/** Which of these messages were written by someone the searcher has blocked: a result shows no words of theirs. */
+async function coveredOf(ctx: Searcher, ids: string[]): Promise<Set<string>> {
+  const m = messagingMessages
+  if (!ids.length) return new Set()
+  const rows = await ctx.db
+    .select({ id: m.id })
+    .from(m)
+    .where(
+      and(
+        eq(m.tenantId, ctx.tenantId),
+        inArray(m.id, ids),
+        hasBlocked(ctx.db, ctx.tenantId, ctx.userId, m.authorUserId)
+      )
+    )
+  return new Set(rows.map(row => row.id))
+}
+
 /** One hit per message, naming each of its files that matches: hits are told apart by their link. */
 async function searchFiles(ctx: Searcher, { q: asked, pool }: SearchInput) {
   // An accent comes as one character or two: a Mac's file names have two.
@@ -213,9 +232,13 @@ async function searchFiles(ctx: Searcher, { q: asked, pool }: SearchInput) {
       asc(messagingMessages.id)
     )
     .limit(pool)
+  const covered = await coveredOf(
+    ctx,
+    found.map(({ message }) => message.id)
+  )
   return found.map(({ message, channel, author, names }) => ({
     kind: SEARCH_KINDS.file,
-    title: names.slice(0, TITLE_MAX),
+    title: covered.has(message.id) ? BLOCKED_MESSAGE_WORDS : names.slice(0, TITLE_MAX),
     snippet: saidIn(author, channel),
     ref: message.id,
     href: messageHref(message),
@@ -225,10 +248,14 @@ async function searchFiles(ctx: Searcher, { q: asked, pool }: SearchInput) {
 async function searchMessages(ctx: Searcher, input: SearchInput) {
   const { found, semantic } = await findMessages(ctx, input)
   input.reportSemantic?.(semantic)
+  const covered = await coveredOf(
+    ctx,
+    found.map(message => message.id)
+  )
   return found.map(message => ({
     kind: SEARCH_KINDS.message,
     title: saidIn(message.author, message.channel).slice(0, TITLE_MAX),
-    snippet: snippet(message.text, input.q),
+    snippet: covered.has(message.id) ? BLOCKED_MESSAGE_WORDS : snippet(message.text, input.q),
     ref: message.id,
     href: messageHref(message),
     // Found by meaning alone: half a vote, as the palette's own document results count one.

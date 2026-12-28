@@ -1,4 +1,5 @@
 /** Where the web app and the phone app each hold what they were sent, in their query caches. */
+import { MESSAGING_BLOCKS_ENTITY } from '../blocking/index'
 import {
   MESSAGING_CHANNELS_ENTITY,
   MESSAGING_ECHO_STEPS_ENTITY,
@@ -57,7 +58,14 @@ export const notificationKeys = {
   device: () => [NOTIFICATIONS, 'device'] as const,
 }
 
+/** Whom the caller has blocked: the nudge of the same name reads it again. */
+export const blockKeys = {
+  all: [MESSAGING_BLOCKS_ENTITY] as const,
+  list: () => [MESSAGING_BLOCKS_ENTITY, 'list'] as const,
+}
+
 export const messagingQueryKeys = {
+  [MESSAGING_BLOCKS_ENTITY]: blockKeys,
   [NOTIFICATIONS]: notificationKeys,
   [MESSAGING_CHANNELS_ENTITY]: channelKeys,
   [MESSAGING_MESSAGES_ENTITY]: messageKeys,

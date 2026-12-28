@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "routes": {
     "channels": {
       "method": "GET",
@@ -681,6 +681,17 @@
                     "author": {
                       "type": "string"
                     },
+                    "authorId": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "deleted": {
                       "type": "boolean"
                     },
@@ -815,6 +826,22 @@
                           },
                           "required": ["id", "question", "details"],
                           "type": "object"
+                        },
+                        "documents": {
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["id", "title"],
+                            "type": "object"
+                          },
+                          "type": "array"
                         },
                         "mayStop": {
                           "type": "boolean"
@@ -1162,6 +1189,17 @@
                     "author": {
                       "type": "string"
                     },
+                    "authorId": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "deleted": {
                       "type": "boolean"
                     },
@@ -1296,6 +1334,22 @@
                           },
                           "required": ["id", "question", "details"],
                           "type": "object"
+                        },
+                        "documents": {
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["id", "title"],
+                            "type": "object"
+                          },
+                          "type": "array"
                         },
                         "mayStop": {
                           "type": "boolean"
@@ -1595,6 +1649,17 @@
                   "author": {
                     "type": "string"
                   },
+                  "authorId": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "deleted": {
                     "type": "boolean"
                   },
@@ -1729,6 +1794,22 @@
                         },
                         "required": ["id", "question", "details"],
                         "type": "object"
+                      },
+                      "documents": {
+                        "items": {
+                          "properties": {
+                            "id": {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["id", "title"],
+                          "type": "object"
+                        },
+                        "type": "array"
                       },
                       "mayStop": {
                         "type": "boolean"
@@ -2048,6 +2129,17 @@
                     "author": {
                       "type": "string"
                     },
+                    "authorId": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "deleted": {
                       "type": "boolean"
                     },
@@ -2182,6 +2274,22 @@
                           },
                           "required": ["id", "question", "details"],
                           "type": "object"
+                        },
+                        "documents": {
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["id", "title"],
+                            "type": "object"
+                          },
+                          "type": "array"
                         },
                         "mayStop": {
                           "type": "boolean"
@@ -2531,6 +2639,17 @@
               "author": {
                 "type": "string"
               },
+              "authorId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "deleted": {
                 "type": "boolean"
               },
@@ -2665,6 +2784,22 @@
                     },
                     "required": ["id", "question", "details"],
                     "type": "object"
+                  },
+                  "documents": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "title"],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "mayStop": {
                     "type": "boolean"
@@ -2993,6 +3128,17 @@
               "author": {
                 "type": "string"
               },
+              "authorId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "deleted": {
                 "type": "boolean"
               },
@@ -3127,6 +3273,22 @@
                     },
                     "required": ["id", "question", "details"],
                     "type": "object"
+                  },
+                  "documents": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "title"],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "mayStop": {
                     "type": "boolean"
@@ -3465,6 +3627,17 @@
               "author": {
                 "type": "string"
               },
+              "authorId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "deleted": {
                 "type": "boolean"
               },
@@ -3599,6 +3772,22 @@
                     },
                     "required": ["id", "question", "details"],
                     "type": "object"
+                  },
+                  "documents": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "title"],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "mayStop": {
                     "type": "boolean"
@@ -3901,6 +4090,17 @@
               "author": {
                 "type": "string"
               },
+              "authorId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "deleted": {
                 "type": "boolean"
               },
@@ -4035,6 +4235,22 @@
                     },
                     "required": ["id", "question", "details"],
                     "type": "object"
+                  },
+                  "documents": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "title"],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "mayStop": {
                     "type": "boolean"
@@ -4337,6 +4553,17 @@
               "author": {
                 "type": "string"
               },
+              "authorId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "deleted": {
                 "type": "boolean"
               },
@@ -4471,6 +4698,22 @@
                     },
                     "required": ["id", "question", "details"],
                     "type": "object"
+                  },
+                  "documents": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "title"],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "mayStop": {
                     "type": "boolean"
@@ -4785,6 +5028,17 @@
               "author": {
                 "type": "string"
               },
+              "authorId": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "deleted": {
                 "type": "boolean"
               },
@@ -4919,6 +5173,22 @@
                     },
                     "required": ["id", "question", "details"],
                     "type": "object"
+                  },
+                  "documents": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "title"],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "mayStop": {
                     "type": "boolean"
@@ -5317,6 +5587,389 @@
             "default": null
           }
         },
+        "type": "object"
+      },
+      "response": null,
+      "events": {}
+    },
+    "policies": {
+      "method": "GET",
+      "path": "/api/policies",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "deleteAccountUrl": {
+            "type": ["string", "null"]
+          },
+          "privacyUrl": {
+            "type": ["string", "null"]
+          },
+          "termsUrl": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["privacyUrl", "termsUrl", "deleteAccountUrl"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "agreement": {
+      "method": "GET",
+      "path": "/api/messaging/agreement",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "agreedBefore": {
+            "type": "boolean"
+          },
+          "aiCompany": {
+            "type": "string"
+          },
+          "needed": {
+            "type": "boolean"
+          },
+          "policies": {
+            "properties": {
+              "deleteAccountUrl": {
+                "type": ["string", "null"]
+              },
+              "privacyUrl": {
+                "type": ["string", "null"]
+              },
+              "termsUrl": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["privacyUrl", "termsUrl", "deleteAccountUrl"],
+            "type": "object"
+          },
+          "termsVersion": {
+            "type": "string"
+          }
+        },
+        "required": ["policies", "needed", "agreedBefore", "termsVersion", "aiCompany"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "agreement.agree": {
+      "method": "PUT",
+      "path": "/api/messaging/agreement",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "ai": {
+            "const": true,
+            "type": "boolean"
+          },
+          "aiCompany": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "terms": {
+            "const": true,
+            "type": "boolean"
+          },
+          "termsVersion": {
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": ["termsVersion", "aiCompany", "terms", "ai"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "agreedBefore": {
+            "type": "boolean"
+          },
+          "aiCompany": {
+            "type": "string"
+          },
+          "needed": {
+            "type": "boolean"
+          },
+          "policies": {
+            "properties": {
+              "deleteAccountUrl": {
+                "type": ["string", "null"]
+              },
+              "privacyUrl": {
+                "type": ["string", "null"]
+              },
+              "termsUrl": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["privacyUrl", "termsUrl", "deleteAccountUrl"],
+            "type": "object"
+          },
+          "termsVersion": {
+            "type": "string"
+          }
+        },
+        "required": ["policies", "needed", "agreedBefore", "termsVersion", "aiCompany"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "report.create": {
+      "method": "POST",
+      "path": "/api/messaging/reports",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "oneOf": [
+          {
+            "properties": {
+              "channelId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "const": "message",
+                "type": "string"
+              },
+              "messageId": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "note": {
+                "default": "",
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "reason": {
+                "enum": [
+                  "harassment",
+                  "hate",
+                  "sexual",
+                  "violence",
+                  "illegal",
+                  "private_information",
+                  "wrong_or_harmful_answer",
+                  "other"
+                ],
+                "type": "string"
+              }
+            },
+            "required": ["kind", "channelId", "messageId", "reason"],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "person",
+                "type": "string"
+              },
+              "note": {
+                "default": "",
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "reason": {
+                "enum": [
+                  "harassment",
+                  "hate",
+                  "sexual",
+                  "violence",
+                  "illegal",
+                  "private_information",
+                  "wrong_or_harmful_answer",
+                  "other"
+                ],
+                "type": "string"
+              },
+              "userId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": ["kind", "userId", "reason"],
+            "type": "object"
+          }
+        ]
+      },
+      "response": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": ["id"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "blocks": {
+      "method": "GET",
+      "path": "/api/messaging/blocks",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "avatarUrl": {
+                  "type": ["string", "null"]
+                },
+                "email": {
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "name", "email", "avatarUrl"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["items"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "block.set": {
+      "method": "PUT",
+      "path": "/api/messaging/blocks/:userId",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": null,
+      "events": {}
+    },
+    "block.delete": {
+      "method": "DELETE",
+      "path": "/api/messaging/blocks/:userId",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": null,
+      "events": {}
+    },
+    "account.deletion": {
+      "method": "GET",
+      "path": "/api/me/deletion",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "alone": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "handOver": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "leaves": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "enum": ["platform_admin", "hand_over_first"],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["refused", "handOver", "alone", "leaves"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "account.delete": {
+      "method": "DELETE",
+      "path": "/api/me",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "confirm": {
+            "const": "DELETE",
+            "type": "string"
+          },
+          "deleteMessages": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": ["confirm"],
         "type": "object"
       },
       "response": null,
@@ -5723,6 +6376,17 @@
                       "author": {
                         "type": "string"
                       },
+                      "authorId": {
+                        "anyOf": [
+                          {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "deleted": {
                         "type": "boolean"
                       },
@@ -5857,6 +6521,22 @@
                             },
                             "required": ["id", "question", "details"],
                             "type": "object"
+                          },
+                          "documents": {
+                            "items": {
+                              "properties": {
+                                "id": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["id", "title"],
+                              "type": "object"
+                            },
+                            "type": "array"
                           },
                           "mayStop": {
                             "type": "boolean"

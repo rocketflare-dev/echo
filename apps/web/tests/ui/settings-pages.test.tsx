@@ -83,7 +83,13 @@ describe('the settings menu', () => {
         .getAllByRole('tab')
         .map(tab => tab.textContent)
     expect(names('Workspace')).toEqual(['General'])
-    expect(names('People and access')).toEqual(['People', 'Joining', 'Groups', 'Domains'])
+    expect(names('People and access')).toEqual([
+      'People',
+      'Joining',
+      'Groups',
+      'Domains',
+      'Reports',
+    ])
     expect(names('AI')).toEqual([
       'Providers',
       'Agents',

@@ -112,6 +112,7 @@ import { mcpSettingsRouter } from './routes/mcp-settings'
 import { meRouter } from './routes/me'
 import { membersRouter } from './routes/members'
 import { notificationsRouter } from './routes/notifications'
+import { policiesRouter } from './routes/policies'
 import { tenantRouter } from './routes/tenant'
 import { tenantsRouter } from './routes/tenants'
 import { tracesRouter } from './routes/traces'
@@ -240,6 +241,8 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   //    (signed by the OIDC issuer). `/api/admin/*` is the only tenant-free cross-tenant path
   //    (globalAdminMiddleware); everything else is `authMiddleware`.
   app.route('/api', healthRouter)
+  // Where the deployment's policies are: public, from the settings alone.
+  app.route('/api', policiesRouter)
   app.route('/auth', authRouter)
   // The OIDC issuer's signed identity events; the signature is the authentication.
   app.route('/api/identity', identityEventsRouter)

@@ -27,6 +27,12 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
 - A message's body is plain text with Slack-like marks, read and written only by `packages/shared/src/messages/format.ts`:
   `docs/app/formatting.md`
+- **Policies, reports, blocking and deleting an account**, for the stores: `docs/app/policies.md`. The addresses are settings, blank for
+  a copy someone else runs. A report is the only way an admin reads anything of a private conversation: the one message its reporter
+  sent. Anything new that shows or notifies of a message must respect a block. Kit edits, marked `App edit (Echo)`: kit-core's
+  `identity/delete-own-account.ts` and what it needs, pinned in `apps/web/tests/messaging/api/delete-account.test.ts`; kit-sdk's
+  `aiDestinations` (`policies.test.ts` beside it); the mobile plugin's `underSignIn`. The extensions `login.footer`, `login.sent` and `admin.reports`
+  let the app's pages draw messaging's parts
 - The Android app is `apps/mobile`, on the `mobile` plugin: `docs/app/mobile.md`. A changed route or live event it uses must keep
   installed phones working; the gate checks it against `apps/mobile/contract.shapes.json`
 - The desktop app is `apps/desktop`, on the `desktop` plugin: `docs/app/desktop.md`. It shows the live site and has no browser push,

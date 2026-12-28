@@ -2,26 +2,33 @@ import { withReleaseBuild, withVerifiedReturn } from '@rocketflare/plugin-mobile
 import type { ExpoConfig } from 'expo/config'
 import { ids, mobile } from './mobile.config.ts'
 
-const { background } = mobile.colors
+/** Behind the icon, on the home screen and while the app opens: the olive of the app's top bar. */
+const iconBackground = '#32371a'
 const verified = mobile.verifiedOrigins?.includes(mobile.origin)
 
 const config: ExpoConfig = {
   name: mobile.name,
   slug: mobile.scheme,
   scheme: mobile.scheme,
-  version: '0.5.0',
+  version: '0.6.0',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
   android: {
     package: ids.android,
-    versionCode: 5,
-    adaptiveIcon: { foregroundImage: './assets/icon-foreground.png', backgroundColor: background },
+    versionCode: 6,
+    adaptiveIcon: {
+      foregroundImage: './assets/icon-foreground.png',
+      backgroundColor: iconBackground,
+    },
     // The session cookie stays on the phone.
     allowBackup: false,
     // Libraries ask for these; pictures and files are chosen in Android's own screens, which need none.
     blockedPermissions: [
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.READ_MEDIA_IMAGES',
+      // The development menu's.
+      'android.permission.SYSTEM_ALERT_WINDOW',
     ],
   },
   ios: { bundleIdentifier: ids.ios, buildNumber: '1' },
@@ -35,7 +42,10 @@ const config: ExpoConfig = {
     'expo-web-browser',
     ['expo-secure-store', { faceIDPermission: 'Unlock the app' }],
     ['expo-local-authentication', { faceIDPermission: 'Unlock the app' }],
-    ['expo-splash-screen', { image: './assets/icon-foreground.png', backgroundColor: background }],
+    [
+      'expo-splash-screen',
+      { image: './assets/icon-foreground.png', backgroundColor: iconBackground },
+    ],
     // The camera is asked for when somebody first takes a photo. Nothing records sound.
     [
       'expo-image-picker',

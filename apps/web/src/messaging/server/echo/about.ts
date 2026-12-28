@@ -69,6 +69,7 @@ export async function aboutsOf(
       echo: m.echoState,
       privateTo: m.privateToUserId,
       author: { name: users.name },
+      authorId: m.authorUserId,
     })
     .from(m)
     .leftJoin(users, eq(users.id, m.authorUserId))
@@ -79,13 +80,14 @@ export async function aboutsOf(
     found.map(row => row.body)
   )
   return new Map(
-    found.map(({ id, rootId, seq, body, deletedAt, echo, author, privateTo }) => [
+    found.map(({ id, rootId, seq, body, deletedAt, echo, author, privateTo, authorId }) => [
       id,
       {
         id,
         rootId,
         seq,
         author: authorName({ author, echo: echo ? {} : null }),
+        authorId,
         text:
           privateTo && privateTo !== ctx.userId
             ? PRIVATE_ELSEWHERE

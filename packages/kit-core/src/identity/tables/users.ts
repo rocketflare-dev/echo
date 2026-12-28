@@ -19,8 +19,15 @@ export type GlobalAdminSource = (typeof GLOBAL_ADMIN_SOURCES)[number]
  * provider deprovisioned the person in `TENANCY_MODE=single`, where the one tenant is the whole
  * deployment (`provisionFor(ctx, id).deprovision`). Only the SAME plugin's `setMembership` lifts a
  * `plugin:<id>` block; nothing but an admin lifts a `manual` one.
+ *
+ * App edit (Echo): `account_deletion…`, the person themselves, whose account is being deleted
+ * (`../internal/being-deleted.ts`). Nothing lifts it.
  */
-export type BlockedSource = 'manual' | `plugin:${string}`
+export type BlockedSource =
+  | 'manual'
+  | `plugin:${string}`
+  | 'account_deletion'
+  | 'account_deletion:messages'
 
 export const users = pgTable(
   'users',

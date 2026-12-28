@@ -64,6 +64,7 @@ export const aboutOf = (message: Message): About => ({
   rootId: message.rootId,
   seq: message.seq,
   author: authorName(message),
+  authorId: message.author?.id ?? null,
   text: plainText(message.body, message.mentions).slice(0, ABOUT_TEXT_MAX),
   deleted: false,
 })

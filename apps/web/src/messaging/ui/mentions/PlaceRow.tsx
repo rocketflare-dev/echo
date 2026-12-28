@@ -2,8 +2,9 @@ import { formatDateTime } from '@rocketflare/kit-sdk/ui-kit'
 import type { MessagePlace } from '@rocketflare/shared/mentions/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { authorName, echoSays } from '@rocketflare/shared/messages/words'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
+import { BLOCKED_TOGGLE, BlockedLine } from '../blocking/BlockedLine'
 import { ChannelIcon } from '../channels/ChannelIcon'
 import { personName } from '../channels/names'
 import { AssistantLabel } from '../echo/EchoIdentity'
@@ -17,17 +18,27 @@ export function PlaceRow({
   to,
   unread,
   note,
+  blocked = false,
 }: {
   channel: MessagePlace
   message: Message
   to: string
   unread: boolean
   note?: ReactNode
+  /** Its author is someone the reader blocked. */
+  blocked?: boolean
 }) {
+  const [shown, setShown] = useState(false)
   const where =
     channel.kind === 'dm'
       ? channel.people.map(personName).join(', ') || 'No one else'
       : channel.name
+  if (blocked && !shown && !message.deletedAt)
+    return (
+      <li className="py-2">
+        <BlockedLine onShow={() => setShown(true)} />
+      </li>
+    )
   return (
     <li>
       <Link
@@ -61,6 +72,11 @@ export function PlaceRow({
         <FileNames files={message.files} />
         {note && <span className="block text-muted text-xs">{note}</span>}
       </Link>
+      {blocked && !message.deletedAt && (
+        <button type="button" className={BLOCKED_TOGGLE} onClick={() => setShown(false)}>
+          Hide
+        </button>
+      )}
     </li>
   )
 }

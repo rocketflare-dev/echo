@@ -1,13 +1,14 @@
 /**
- * Your account: name/avatar (`updateProfileRequestSchema` → `PATCH /api/me`), an avatar
+ * Your account, with its sections in a left nav like Settings (`?tab=`). A unit adds sections with the
+ * extension `account.sections`. Name/avatar (`updateProfileRequestSchema` → `PATCH /api/me`), an avatar
  * upload (the `avatars` target of `/api/uploads` — type/size checked client-side first) and the
  * sign-in methods linked to it. Connecting a provider is a full-page OAuth round trip in LINK
- * mode (`?link=1&returnUrl=/profile`, so the identity attaches to THIS user instead of signing
+ * mode (`?link=1&returnUrl=/profile?tab=sign-in`, so the identity attaches to THIS user instead of signing
  * in as whoever it matches); disconnecting is refused when it would leave no way to sign in. Then
  * signing out everywhere, for a lost device.
  */
 
-import { LinkIcon } from '@heroicons/react/24/outline'
+import { KeyIcon, LinkIcon, UserCircleIcon } from '@heroicons/react/24/outline'
 import { updateProfileRequestSchema } from '@rocketflare/kit-contracts/identity/user-settings'
 import {
   PROVIDER_ICONS,
@@ -19,15 +20,20 @@ import {
   ConfirmModal,
   FieldError,
   fieldErrorFor,
+  groupTabs,
   PageHeader,
   SectionPanel,
+  SectionPanelSkeleton,
   SkeletonRows,
+  type TabConfig,
+  URLSectionNav,
 } from '@rocketflare/kit-ui/components/shared'
 import { formatDate, initials } from '@rocketflare/kit-ui/display/format'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useAuthMethods } from '@rocketflare/kit-ui/hooks/useAuthMethods'
 import { useMyGroups } from '@rocketflare/kit-ui/hooks/useGroups'
 import { useMyMcpConnections, useRevokeMcpConnection } from '@rocketflare/kit-ui/hooks/useMcp'
+import { type NavGuard, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { useFeature } from '@rocketflare/kit-ui/hooks/usePermissions'
 import {
   AVATAR_ACCEPT,
@@ -41,30 +47,109 @@ import {
 } from '@rocketflare/kit-ui/hooks/useProfile'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { hardNavigate } from '@rocketflare/kit-ui/navigation/navigation'
-import { type ComponentType, useEffect, useRef, useState } from 'react'
+import { type ComponentType, Suspense, useEffect, useRef, useState } from 'react'
+import { Navigate, useSearchParams } from 'react-router'
+import { MY_CONNECTIONS_GUARD } from './integrations-guards'
+import { useConnectionTabs } from './MyConnections'
 import { squarePhoto } from './square-photo'
 
-export default function Profile() {
-  return (
-    <div className="max-w-2xl space-y-4">
-      <PageHeader
-        title="Your account"
-        description="How you appear to others, and how you sign in."
-      />
-      <ProfileForm />
-      <YourGroups />
-      <UnitAccountSections />
-      <SignInMethods />
-      <ConnectedApps />
-      <SignOutEverywhere />
-    </div>
-  )
+/** What a unit adds (extension `account.sections`): an item in the nav, and the panels it opens. */
+interface AccountSection {
+  id: string
+  label: string
+  icon: ComponentType<{ className?: string }>
+  group: string
+  guard?: NavGuard
+  panels: ComponentType[]
 }
 
-/** What a unit adds to the account page (extension `account.sections`). */
-function UnitAccountSections() {
-  const sections = useUiExtensions('account.sections') as ComponentType[]
-  return sections.map(Section => <Section key={Section.name} />)
+const OWN: AccountSection[] = [
+  {
+    id: 'profile',
+    label: 'Profile',
+    icon: UserCircleIcon,
+    group: 'Account',
+    panels: [ProfileForm, YourGroups],
+  },
+  {
+    id: 'sign-in',
+    label: 'Sign-in and security',
+    icon: KeyIcon,
+    group: 'Account',
+    panels: [SignInMethods, ConnectedApps, SignOutEverywhere],
+  },
+]
+
+export default function Profile() {
+  const mayConnect = useNavGuard()(MY_CONNECTIONS_GUARD)
+  return mayConnect ? <WithConnections /> : <Account />
+}
+
+function WithConnections() {
+  const { tabs, isLoading } = useConnectionTabs()
+  return <Account connections={tabs} waiting={isLoading} />
+}
+
+function Account({
+  connections = [],
+  waiting = false,
+}: {
+  connections?: (TabConfig & { group: string })[]
+  /** The connections are not known yet. */
+  waiting?: boolean
+}) {
+  const added = useUiExtensions('account.sections') as AccountSection[]
+  const canAccess = useNavGuard()
+  const [params] = useSearchParams()
+  // `/profile?delete=1`, from the phone app and the website, opens a dialog in its section.
+  if (params.get('delete') === '1' && !params.has('tab'))
+    return <Navigate to="/profile?tab=delete&delete=1" replace />
+  const sections = [...OWN, ...added]
+    .filter(section => canAccess(section.guard))
+    .map(({ id, label, icon: Icon, group, panels }) => ({
+      id,
+      label,
+      group,
+      icon: <Icon className="w-4 h-4" />,
+      content: (
+        <Suspense fallback={<SkeletonRows rows={3} />}>
+          <div key={id} className="space-y-4">
+            {panels.map((Panel, i) => (
+              // The list never changes while the app runs, and a lazy panel has no name.
+              // biome-ignore lint/suspicious/noArrayIndexKey: see above
+              <Panel key={i} />
+            ))}
+          </div>
+        </Suspense>
+      ),
+    }))
+  const asked = params.get('tab')
+  const unknown = asked !== null && !sections.some(section => section.id === asked)
+  const inAccount = (tab: { group: string }) => tab.group === 'Account'
+  return (
+    <div>
+      <PageHeader
+        title="Your account"
+        description="How you appear to others, how you sign in, what you connect, and your data."
+      />
+      {waiting && unknown ? (
+        // Perhaps a connection: the nav would open the profile meanwhile.
+        <SectionPanelSkeleton rows={3} />
+      ) : (
+        <URLSectionNav
+          label="Account sections"
+          groups={groupTabs(
+            [
+              ...sections.filter(inAccount),
+              ...connections,
+              ...sections.filter(section => !inAccount(section)),
+            ],
+            'Account'
+          )}
+        />
+      )}
+    </div>
+  )
 }
 
 /**
@@ -348,7 +433,7 @@ function SignInMethods() {
                     className="btn btn-outline btn-xs"
                     onClick={() =>
                       hardNavigate(
-                        `/auth/${provider}?link=1&returnUrl=${encodeURIComponent('/profile')}`
+                        `/auth/${provider}?link=1&returnUrl=${encodeURIComponent('/profile?tab=sign-in')}`
                       )
                     }
                   >

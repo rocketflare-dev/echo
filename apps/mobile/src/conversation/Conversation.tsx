@@ -26,9 +26,13 @@ import { selectionAsync } from 'expo-haptics'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { authorToBlock, blockedIn, isFromBlocked, nameOf } from '../blocking/blocked'
+import { useBlocking, useBlocks } from '../blocking/useBlocks'
 import { useAsksEcho } from '../conversations/useAsksEcho'
 import type { SendingFile } from '../files/sending'
 import { Viewer } from '../files/Viewer'
+import { ReportSheet } from '../reports/ReportSheet'
+import { mayReport } from '../reports/words'
 import { EchoStart } from './EchoStart'
 import { heldMessage, isGone } from './feed'
 import { Below, CatchingUp, Line, Quiet } from './Lines'
@@ -131,6 +135,25 @@ export function Conversation({
   if (rows !== shown.rows)
     setShown({ rows, part: shown.part + (isReplaced(shown.rows, rows) ? 1 : 0) })
 
+  // Whom the reader has blocked.
+  const { ids: blockedIds } = useBlocks()
+  const { block, unblock } = useBlocking()
+  const blocked = blockedIn(channel, blockedIds)
+  const [uncovered, setUncovered] = useState<ReadonlySet<string>>(new Set())
+  const onShow = useCallback(
+    (message: Message) => setUncovered(shown => new Set(shown).add(message.id)),
+    []
+  )
+  /** In the direct message of just those two, what was said stays as it was. */
+  const isFrom = (message: Message) => !blocked && isFromBlocked(message, blockedIds)
+  const isCovered = (message: Message) => isFrom(message) && !uncovered.has(message.id)
+  const isAboutCovered = ({ about }: Message) =>
+    Boolean(about?.authorId) &&
+    !blocked &&
+    !about?.deleted &&
+    blockedIds.has(about?.authorId ?? '') &&
+    !uncovered.has(about?.id ?? '')
+
   // Reading.
   const lastSeq = rootId ? (root?.thread?.lastSeq ?? 0) : channel.lastSeq
   const [openedAt, setOpenedAt] = useState<number>()
@@ -176,6 +199,7 @@ export function Conversation({
     arrived,
     messages,
     pointed: linked.mark ? linked.message : undefined,
+    isCovered,
   })
 
   const onThread = useCallback((message: Message) => openThread(id, message.id), [id])
@@ -194,6 +218,7 @@ export function Conversation({
   const { edit, remove } = useMessageActs(id)
   const [held, setHeld] = useState<Message | null>(null)
   const [who, setWho] = useState<Message | null>(null)
+  const [reporting, setReporting] = useState<Message | null>(null)
   const [editing, setEditing] = useState<Message | null>(null)
   // Deleted elsewhere while it was being changed: there is nothing left to change.
   const isDeleted = ({ id }: Message) =>
@@ -224,6 +249,19 @@ export function Conversation({
   const onAbout = useCallback((about: About) => placeOf.current(about), [])
   const waitingBelow = !newestLoaded && waiting.some(one => one.failed)
 
+  const rights = (message: Message) => {
+    const may = rightsOver(message, channel, { id: user.id, role: tenant?.role })
+    // There is no box to change it in.
+    return { react: channel.isMember, ...may, edit: may.edit && !blocked }
+  }
+  const blockFor = (message: Message) => {
+    const person = authorToBlock(message, user.id)
+    if (!person) return undefined
+    return blockedIds.has(person.id)
+      ? { label: `Unblock ${nameOf(person)}`, onPress: () => void unblock(person) }
+      : { label: `Block ${nameOf(person)}`, onPress: () => block(person) }
+  }
+
   const renderRow = (row: Row) => {
     switch (row.kind) {
       case 'root':
@@ -231,14 +269,18 @@ export function Conversation({
         return (
           <MessageRow
             message={row.message}
-            grouped={row.kind === 'message' && row.grouped}
+            // One that was covered says who it is from.
+            grouped={row.kind === 'message' && row.grouped && !isFrom(row.message)}
             target={row.kind === 'message' && row.message.seq === linked.mark}
             canReact={channel.isMember}
+            covered={isCovered(row.message)}
+            aboutCovered={isAboutCovered(row.message)}
             onThread={rootId ? undefined : onThread}
             onPicture={onPicture}
             onMenu={onMenu}
             onWho={setWho}
             onAbout={onAbout}
+            onShow={onShow}
           />
         )
       case 'unsent':
@@ -336,6 +378,7 @@ export function Conversation({
           rootId={rootId}
           messages={messages}
           editing={editing}
+          blocked={blocked}
           onSend={onSend}
           onSave={edit}
           onEdited={() => setEditing(null)}
@@ -344,18 +387,18 @@ export function Conversation({
       {held ? (
         <MessageMenu
           message={held}
-          may={{
-            react: channel.isMember,
-            ...rightsOver(held, channel, { id: user.id, role: tenant?.role }),
-          }}
+          may={rights(held)}
           onReply={rootId || !channel.isMember ? undefined : onThread}
           onAsk={echoOn && channel.isMember && !channel.withEcho ? onAsk : undefined}
           onEdit={setEditing}
           onDelete={remove}
+          onReport={mayReport(held, user.id) ? setReporting : undefined}
+          block={blockFor(held)}
           onClose={() => setHeld(null)}
         />
       ) : null}
       {viewing ? <Viewer file={viewing.file} onClose={() => setViewing(null)} /> : null}
+      {reporting ? <ReportSheet message={reporting} onClose={() => setReporting(null)} /> : null}
       {who ? <WhoReacted message={who} onClose={() => setWho(null)} /> : null}
     </View>
   )

@@ -188,6 +188,11 @@ HOUSTON_API_KEY=
 # node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(k=>crypto.subtle.exportKey('jwk',k.privateKey)).then(j=>console.log(Buffer.from(JSON.stringify(j)).toString('base64url')))"
 WEB_PUSH_PRIVATE_KEY=
 
+# The one password sign-in, for an app store's reviewer (docs/app/policies.md): an address and a password of
+# 16 characters or more. Both blank = off. It opens a demo workspace only.
+REVIEWER_EMAIL=
+REVIEWER_PASSWORD=
+
 # --- RLS (docs/RLS.md): needs nothing here. Only for a connection of your own as the app role ---
 # App-role credential for packages/kit-tools/src/database/db-roles.ts; username must equal APP_ROLE in packages/kit-core/src/db/internal/rls.ts
 APP_DATABASE_URL=
