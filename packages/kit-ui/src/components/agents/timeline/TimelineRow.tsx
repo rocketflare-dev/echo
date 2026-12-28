@@ -138,7 +138,7 @@ function DecisionBody({ row }: { row: Extract<Row, { kind: 'decision' }> }) {
         <span className="font-mono text-xs">{row.key}</span>{' '}
         {row.method !== 'llm_self_report' ? (
           <span className="badge badge-ghost badge-sm">
-            {row.method === 'clef' ? 'Clef' : 'Jev'}
+            {row.provider === 'workers_ai' ? 'Clef' : 'Jev'}
           </span>
         ) : (
           <span

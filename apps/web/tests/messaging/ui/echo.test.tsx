@@ -196,6 +196,16 @@ describe("Echo's messages", () => {
     )
   })
 
+  it('R4: what was kept links to where it can be corrected', async () => {
+    const kept = [{ type: 'ask-echo.customer', id: uuid(810), name: 'Kestrel' }]
+    openThread([echoed(2, 'answered', { echo: { state: 'answered', sources: [], kept } })])
+    const list = await within(await thread()).findByRole('list', { name: /correct what was kept/ })
+    expect(within(list).getByRole('link', { name: 'Kestrel' })).toHaveAttribute(
+      'href',
+      `/knowledge/entities/ask-echo.customer/${uuid(810)}`
+    )
+  })
+
   it('R1: link to the documents they came from, beside the messages', async () => {
     const documents = [{ id: uuid(800), title: 'Pricing 2027' }]
     openThread([

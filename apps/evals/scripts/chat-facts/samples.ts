@@ -6,7 +6,7 @@
  * else a reading reports is wrong. `ask` is the message where somebody says "@echo remember this".
  */
 export interface Fact {
-  type: 'customer' | 'partner' | 'project' | 'person' | 'competitor' | 'decision'
+  type: 'customer' | 'partner' | 'project' | 'person' | 'competitor' | 'decision' | 'other' | RegExp
   /** Of the entity's name. */
   name: RegExp
   key: string | RegExp
@@ -25,13 +25,13 @@ export interface Sample {
   also?: Fact[]
   ask?: number
 }
-const f = (type: Fact['type'], name: RegExp, key: Fact['key'], value: RegExp): Fact => ({
+export const f = (type: Fact['type'], name: RegExp, key: Fact['key'], value: RegExp): Fact => ({
   type,
   name,
   key,
   value,
 })
-const ANY = /./
+export const ANY = /./
 
 export const SAMPLES: Sample[] = [
   {

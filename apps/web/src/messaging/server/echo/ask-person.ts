@@ -8,6 +8,7 @@ import { allTables, transaction } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { type AnswerAsk, OWN_ADDRESS_WHY } from '@rocketflare/shared/echo-tools/index'
 import type { Message } from '@rocketflare/shared/messages/index'
+import { REMEMBER_TOOL } from '@rocketflare/shared/remember/index'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import {
   type AlwaysTool,
@@ -17,6 +18,7 @@ import {
 } from '../../db/schema'
 import { readableChannel } from '../access'
 import { toMessage } from '../extras'
+import { factsToShow } from '../facts/remember'
 import { nudgeMessages } from '../nudges'
 import { type Db, findMessage, inChannel, lockChannel, takeNext } from '../store'
 import { type AskFacts, rememberAlways } from './always'
@@ -42,7 +44,10 @@ export function askOf({ key, spec }: InterruptRequest, facts: AskFacts): StoredA
       ? 'May Echo open this page?'
       : [...new Set([service?.title, spec.message])].filter(Boolean).join('\n') ||
         'May Echo do this?',
-    details: entries.slice(0, DETAILS_MAX).map(([name, value]) => ({ name, value: shown(value) })),
+    details:
+      approves === REMEMBER_TOOL
+        ? factsToShow(input)
+        : entries.slice(0, DETAILS_MAX).map(([name, value]) => ({ name, value: shown(value) })),
     ...(ownAddress && { why: OWN_ADDRESS_WHY }),
     ...(always && {
       always: always.own ? ('connection' as const) : ('account' as const),

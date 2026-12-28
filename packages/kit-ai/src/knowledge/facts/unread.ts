@@ -43,6 +43,8 @@ export async function readingWith(
   types: readonly EntityTypeDeclaration[]
 ): Promise<string> {
   const declared = types
+    // App edit (Echo): one no reading is told of changes no reading.
+    .filter(t => !t.askedOnly)
     .map(t => JSON.stringify([t.type, entityFactsJsonSchema(t), t.refs ?? {}]))
     .sort()
   return `${chat.provider}/${chat.model} ${(await hashToken(declared.join('\n'))).slice(0, 16)}`

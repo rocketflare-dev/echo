@@ -40,6 +40,7 @@ import {
   privateToSchema,
   timeZoneSchema,
 } from '../echo-tools/index'
+import { keptSchema, REMEMBER_FACTS_MAX } from '../remember/index'
 
 export const ECHO_MENTION = '<@echo>'
 export const ECHO_NAME = 'Echo'
@@ -77,6 +78,8 @@ export const echoOutputSchema = z.object({
   text: z.string().min(1),
   /** The messages and Knowledge base documents the answer came from; empty when `found` is false. */
   sourceIds: z.array(z.uuid()).max(ECHO_SOURCES_MAX),
+  /** The facts it saved when asked to remember something (`../remember`). */
+  keptIds: z.array(z.uuid()).max(REMEMBER_FACTS_MAX).optional(),
   /** The connected services it used (`../echo-tools`). */
   services: z.array(z.string()).max(ECHO_SERVICES_MAX).default([]),
   /** It used something not everyone in the conversation can read. */
@@ -107,6 +110,8 @@ export const echoReplySchema = z.object({
   ),
   /** The Knowledge base documents it came from, as `sources`: only what the reader may open. */
   documents: z.array(z.object({ id: z.uuid(), title: z.string() })).optional(),
+  /** What it kept facts about, when asked to remember something: only what is still kept. */
+  kept: z.array(keptSchema).optional(),
   /** Set when only the asker may read it (`../echo-tools`). */
   privateTo: privateToSchema.optional(),
   /** The connected services the answer used. */

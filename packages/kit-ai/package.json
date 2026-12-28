@@ -28,6 +28,7 @@
     "./knowledge/documents/internal/convert": "./src/knowledge/documents/internal/convert.ts",
     "./knowledge/documents/internal/platform-documents": "./src/knowledge/documents/internal/platform-documents.ts",
     "./knowledge/documents/internal/upload-target": "./src/knowledge/documents/internal/upload-target.ts",
+    "./knowledge/facts/given-facts": "./src/knowledge/facts/given-facts.ts",
     "./knowledge/facts/facts-admin": "./src/knowledge/facts/facts-admin.ts",
     "./knowledge/facts/internal/enqueue": "./src/knowledge/facts/internal/enqueue.ts",
     "./knowledge/facts/internal/extract": "./src/knowledge/facts/internal/extract.ts",

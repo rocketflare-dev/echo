@@ -14,6 +14,7 @@ import type { VisibilityResource } from '@rocketflare/kit-core/permissions/inter
 import {
   type AccessScope,
   accessScopeOf,
+  CHAT_FACTS_PREFIX,
   CONVERSATION_FILE_PREFIX,
   inMembersOnlyDomain,
   isListedGroupType,
@@ -45,8 +46,26 @@ export function visibleDocumentDomains(scope: AccessScope): SQL | undefined {
  * Who may read a document: its unit's collection first (`visibleDocumentDomains`, applied to
  * admins too), then `visibility` and its group grants (dropped for an admin-level `bypass`).
  * App edit (Echo): a members-only unit's documents (`openToMembers`) know neither bypass nor owner.
+ * Stretches of public chat are there for the readers of facts alone (`scope.chatFacts`).
  */
 export function visibleDocuments(scope: AccessScope): SQL | undefined {
+  const isChat = sql`coalesce(starts_with(${documents.source}, ${CHAT_FACTS_PREFIX}), false)`
+  if (!scope.chatFacts) return and(sql`not ${isChat}`, visibleOthers(scope))
+  const members = scope.userId
+    ? openToMembers(
+        scope,
+        'document_groups',
+        'document_id',
+        sql`${documents.id}`,
+        sql`${documents.visibility}`
+      )
+    : scope.forMembers
+      ? sql`${documents.visibility} = 'tenant'`
+      : sql`false`
+  return sql`(case when ${isChat} then ${members} else ${visibleOthers(scope) ?? sql`true`} end)`
+}
+
+function visibleOthers(scope: AccessScope): SQL | undefined {
   const membersOnly = inMembersOnlyDomain(sql`${documents.domain}`)
   const toMembers = openToMembers(
     scope,

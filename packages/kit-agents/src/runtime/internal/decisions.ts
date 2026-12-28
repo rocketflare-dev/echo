@@ -31,6 +31,7 @@ import {
   type DecisionRequest,
   decisionAnswerLabel,
   decisionRequestSchema,
+  sentMethod,
 } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { stableStringify } from '@rocketflare/kit-core/crypto/internal/stable-stringify'
@@ -437,7 +438,7 @@ export function toAgentRunDecision(row: AgentRunDecisionRow): AgentRunDecision {
     runId: row.runId,
     key: row.key,
     provider: row.provider,
-    method: row.method,
+    method: sentMethod(row.method),
     model: row.model,
     request: row.request,
     answers: row.answers,
@@ -472,7 +473,7 @@ function eventData(row: AgentRunDecisionRow, order: string[], answers: DecisionA
     decisionId: row.id,
     key: row.key,
     provider: row.provider,
-    method: row.method,
+    method: sentMethod(row.method),
     answers: order.flatMap(id => {
       const answer = answers[id]
       return answer

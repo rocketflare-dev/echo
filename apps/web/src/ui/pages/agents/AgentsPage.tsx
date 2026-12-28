@@ -2,14 +2,15 @@
  * `/agents`: every registered agent as one row — what it does, its newest run, and its last 30
  * days (runs, tokens, mean duration, cost) — with Run for a person who may start agents (an agent
  * only its own unit's code starts says so instead). Built to stay readable at fifty agents: one
- * row each, one request for every metric (`GET /api/agents/stats`), and an agent's runs on its own
- * page (`/agents/:agentKey`) rather than one table of everything beside the list. Every run, across
- * agents, is `/agents/runs` — where the "waiting on you" link points.
+ * row each, one request for every metric (`GET /api/agents/stats`). Under it the latest runs of them all, then what
+ * units add (extension `agents.sections`): messaging's background work. `/agents/runs` is the runs alone, where
+ * the "waiting on you" link points.
  *
  * Members see metrics over their own runs, admin+ over every run — the stats route decides, as the
  * runs list does. Lazy in `App.tsx`.
  */
 import { CpuChipIcon, PlayIcon } from '@heroicons/react/24/outline'
+import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
 import {
   formatAvgDuration,
   formatTokens,
@@ -18,7 +19,9 @@ import {
 } from '@rocketflare/kit-ui/components/agents/agentMetrics'
 import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentModal'
 import { RunStatusBadge } from '@rocketflare/kit-ui/components/agents/RunStatusBadge'
+import { RunsTable } from '@rocketflare/kit-ui/components/agents/RunsTable'
 import { ABOVE_ROW, LINK_ROW, ROW_LINK } from '@rocketflare/kit-ui/components/agents/rowLink'
+import { useUiExtensions } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 import {
   EmptyState,
   PageHeader,
@@ -43,21 +46,30 @@ import {
   STACK_TABLE,
 } from '@rocketflare/kit-ui/styles/stacked-table'
 import type { AgentInfo, AgentStats } from '@rocketflare/shared/ai/agents'
-import { useState } from 'react'
+import { type ComponentType, Suspense, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { formFor } from './forms'
 
 export const STATS_DAYS = 30
+
+interface AgentsSection {
+  guard: { action: Actions; subject: Subjects }
+  panel: ComponentType
+}
 
 export default function AgentsPage() {
   const navigate = useNavigate()
   const agents = useAgentList()
   const stats = useAgentStats(STATS_DAYS)
   const awaiting = useAwaitingInterruptCount()
-  const canRun = usePermissions().can('create', 'AgentRun')
+  const { can } = usePermissions()
+  const canRun = can('create', 'AgentRun')
+  // What a unit adds under the runs, for those who may do what its guard says.
+  const sections = useUiExtensions('agents.sections') as AgentsSection[]
   const [running, setRunning] = useState<AgentInfo | null>(null)
 
   const items = agents.data?.items ?? []
+  const titleOf = (key: string) => items.find(a => a.key === key)?.title ?? key
   const statsOf = (key: string) => stats.data?.items.find(s => s.agentKey === key)
   // A column of nothing but "—" says nothing: tokens and cost show once any agent has some
   // (a deployment whose model reports no usage, or prices no call, never grows them).
@@ -68,7 +80,7 @@ export default function AgentsPage() {
   }
 
   return (
-    <div>
+    <div className="space-y-4">
       <PageHeader
         title="Agents"
         description="Start an agent and watch it work. Every run is durable — come back to it any time."
@@ -128,6 +140,15 @@ export default function AgentsPage() {
           </div>
         )}
       </SectionPanel>
+
+      <RunsTable title="Recent runs" titleOf={titleOf} />
+      {sections.map(({ guard, panel: Panel }) =>
+        can(guard.action, guard.subject) ? (
+          <Suspense key={guard.subject} fallback={null}>
+            <Panel />
+          </Suspense>
+        ) : null
+      )}
 
       <RunAgentModal
         agent={running}

@@ -85,9 +85,8 @@ considered; it leaves platform admins with full sight, and hides unrelated docum
 <li>The same rule for @echo&#39;s runs (<code>canSeeRun</code> and <code>visibleRunsSql</code> in <code>packages/kit-agents/src/runs/internal/visibility.ts</code>):
 a run holds the passages it read, and admins can open every run by default.</li>
 <li>Nobody can change who sees an indexed thread on the Documents page, or a member could publish a private one.</li>
-<li>No facts are kept from messages, whatever the knowledge facts flag says (<code>docs/app/knowledge.md</code>). The owner chose on
-2026-12-28 to change this, public channels first (<a href="facts-from-chat.html">facts-from-chat.md</a>); it stands until that is built. And
-<code>OBSERVABILITY_CAPTURE_CONTENT</code> stays off: both would show content to admins.</li>
+<li>No facts are kept from a private conversation, whatever the knowledge facts flag says. Public channels give them
+(<a href="facts-from-chat.html">facts-from-chat.md</a>). And <code>OBSERVABILITY_CAPTURE_CONTENT</code> stays off: both would show private content to admins.</li>
 <li>A test that asks as every role, platform admin included, through search, the Documents page, Ask Echo, MCP and
 @echo&#39;s runs.</li>
 <li>One kit group behind each private channel and direct message. <strong>The channel&#39;s member list is the truth</strong> and

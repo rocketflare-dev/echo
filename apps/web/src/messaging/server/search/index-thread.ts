@@ -15,7 +15,7 @@ import { deleteIngestedDocument, ingestDocument } from '@rocketflare/kit-sdk/kno
 import { tenants } from '@rocketflare/kit-sdk/schema-symbols'
 import type { PluginContext } from '@rocketflare/kit-sdk/types'
 import {
-  type INDEX_THREAD_JOB,
+  INDEX_THREAD_JOB,
   type IndexThreadPayload,
   MESSAGING_ID,
 } from '@rocketflare/shared/messaging/index'
@@ -23,6 +23,7 @@ import { threadSource } from '@rocketflare/shared/search/index'
 import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { messagingChannels, messagingMessages } from '../../db/schema'
 import { ensureAccessGroup } from '../access-group'
+import { recordJob } from '../background/record'
 import { isEchoConversation } from '../echo/conversation'
 import { type Db, inChannel } from '../store'
 import { plainText } from './text'
@@ -183,5 +184,7 @@ export const handleIndexThread: JobHandler<typeof INDEX_THREAD_JOB> = async (job
     .where(eq(messagingChannels.id, job.payload.channelId))
   if (!channel) return
   const { tenantId } = channel
-  await indexThread({ ...ctx, db: tenantDatabase(ctx.db, tenantId) }, tenantId, job.payload)
+  await recordJob(raw, INDEX_THREAD_JOB, { tenantId, channelId: job.payload.channelId }, () =>
+    indexThread({ ...ctx, db: tenantDatabase(ctx.db, tenantId) }, tenantId, job.payload)
+  )
 }

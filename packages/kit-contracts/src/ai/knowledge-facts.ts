@@ -57,6 +57,16 @@ export interface EntityTypeDeclaration<F extends EntityFactsSchema = EntityFacts
    * once both resolve to one person, and two people with one first name do not.
    */
   refs?: Partial<Record<keyof F['shape'] & string, string>>
+  /**
+   * App edit (Echo): keys whose value may name an entity of any of several types, linked when exactly one has
+   * that name (kit-ai's `facts/links.ts`). No model is told, and none is made for it.
+   */
+  linksTo?: Partial<Record<keyof F['shape'] & string, readonly string[]>>
+  /**
+   * App edit (Echo): only for facts a person asked to have kept (kit-ai's `facts/given-facts.ts`). No model
+   * reading a document is told of it.
+   */
+  askedOnly?: boolean
 }
 
 /** The entity type a key's value names (`EntityTypeDeclaration.refs`), or undefined. */
@@ -179,12 +189,13 @@ export const ANSWERABLE_FACT_STATES = [
  * What kind of source a fact came from, STRONGEST FIRST: a person stating it, a person's upload,
  * an agent's output, an integration's sync. Integration facts are weaker evidence than a person's
  * own upload (decision 5).
+ * App edit (Echo): `chat`, what was said in a public channel, is weaker than any of them.
  */
-export const SOURCE_TRUST = ['person', 'upload', 'agent', 'integration'] as const
+export const SOURCE_TRUST = ['person', 'upload', 'agent', 'integration', 'chat'] as const
 const sourceKindSchema = z.enum(SOURCE_TRUST)
 export type SourceKind = z.infer<typeof sourceKindSchema>
 
-/** Higher is more trusted: `person` 4 … `integration` 1. Compare with `>=`. */
+/** Higher is more trusted: `person` 5 … `chat` 1. Compare with `>=`. */
 export function trustRank(kind: SourceKind): number {
   return SOURCE_TRUST.length - SOURCE_TRUST.indexOf(kind)
 }
@@ -920,12 +931,16 @@ const knowledgeEntitySummarySchema = z.object({
 })
 export type KnowledgeEntitySummary = z.infer<typeof knowledgeEntitySummarySchema>
 
+/** App edit (Echo): where a fact of the kind `chat` leads, its message rather than a document. */
+export const saidPath = (factId: string) => `/said/${factId}`
+
 /** How a fact's source kind reads in a filter. */
 export const SOURCE_KIND_LABELS: Record<SourceKind, string> = {
   person: 'Added by a person',
   upload: 'Uploaded documents',
   agent: 'Agent output',
   integration: 'Integrations',
+  chat: 'Public channel',
 }
 
 /** One filter value and how many entities carry it (over every visible current fact, unfiltered). */

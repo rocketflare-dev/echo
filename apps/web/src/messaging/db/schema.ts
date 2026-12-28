@@ -13,6 +13,7 @@
 
 import type { OwnChoice } from '@rocketflare/kit-sdk/integrations'
 import {
+  documents,
   files,
   groups,
   tenantIsolation,
@@ -689,3 +690,98 @@ export const messagingReports = pgTable(
 export type MessagingChannelRow = typeof messagingChannels.$inferSelect
 export type MessagingMemberRow = typeof messagingChannelMembers.$inferSelect
 export type MessagingMessageRow = typeof messagingMessages.$inferSelect
+
+/** Whether facts are kept from public channels (`@rocketflare/shared/pause-reading`). No row: they are. */
+export const messagingChatFacts = pgTable(
+  'messaging_chat_facts',
+  {
+    tenantId: tenantRef(tenants).primaryKey(),
+    on: boolean('on').notNull(),
+    changedByUserId: uuid('changed_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps(),
+  },
+  () => [tenantIsolation('messaging_chat_facts')]
+)
+
+/**
+ * What of a public channel is still to be read for facts: a row for each thread, and one for what is said
+ * outside them. Moved by the transaction that sends a message, and by the job that has read up to a point.
+ */
+export const messagingFactReading = pgTable(
+  'messaging_fact_reading',
+  {
+    tenantId: tenantRef(tenants),
+    channelId: uuid('channel_id').notNull(),
+    /** The thread's original message, or the channel's own id for what is outside threads. */
+    placeId: uuid('place_id').notNull(),
+    /** Read as far as this. */
+    readSeq: bigint('read_seq', { mode: 'number' }).notNull().default(0),
+    unread: integer('unread').notNull().default(0),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.channelId, table.placeId] }),
+    foreignKey({
+      name: 'messaging_fact_reading_channel_fk',
+      columns: [table.tenantId, table.channelId],
+      foreignColumns: [messagingChannels.tenantId, messagingChannels.id],
+    }).onDelete('cascade'),
+    // The hourly look for one whose job was lost.
+    index('messaging_fact_reading_due_idx')
+      .on(table.tenantId, table.lastMessageAt)
+      .where(sql`${table.unread} > 0`),
+    tenantIsolation('messaging_fact_reading'),
+  ]
+)
+
+/** Which characters of a stretch's text are which message: how a fact's quote leads to its message. */
+export interface StretchLine {
+  messageId: string
+  start: number
+  end: number
+}
+
+/**
+ * One stretch that was read, or that somebody asked Echo to remember, and the document its facts hang
+ * from. That document is in no list and no search: only facts are read through it.
+ */
+export const messagingFactStretches = pgTable(
+  'messaging_fact_stretches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    channelId: uuid('channel_id').notNull(),
+    placeId: uuid('place_id').notNull(),
+    firstSeq: bigint('first_seq', { mode: 'number' }).notNull(),
+    lastSeq: bigint('last_seq', { mode: 'number' }).notNull(),
+    /** Who asked Echo to remember it; null for one read after a pause. */
+    askedByUserId: uuid('asked_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    asked: boolean('asked').notNull().default(false),
+    documentId: uuid('document_id').references(() => documents.id, { onDelete: 'set null' }),
+    lines: jsonb('lines').$type<StretchLine[]>().notNull(),
+    /** The channel's `rev` at a change to one of its messages not read again yet; null when none is. */
+    dueRev: bigint('due_rev', { mode: 'number' }),
+    ...timestamps(),
+  },
+  table => [
+    foreignKey({
+      name: 'messaging_fact_stretches_channel_fk',
+      columns: [table.tenantId, table.channelId],
+      foreignColumns: [messagingChannels.tenantId, messagingChannels.id],
+    }).onDelete('cascade'),
+    index('messaging_fact_stretches_place_idx').on(
+      table.tenantId,
+      table.channelId,
+      table.placeId,
+      table.firstSeq
+    ),
+    index('messaging_fact_stretches_document_idx').on(table.tenantId, table.documentId),
+    index('messaging_fact_stretches_due_idx')
+      .on(table.tenantId, table.id)
+      .where(sql`${table.dueRev} is not null`),
+    tenantIsolation('messaging_fact_stretches'),
+  ]
+)

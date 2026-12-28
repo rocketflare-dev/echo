@@ -284,7 +284,7 @@ export function FactValue({ fact }: { fact: Fact }) {
 
 /** Where one fact was read: its document and date, then the passage; or who set it by hand. */
 export function FactEvidence({ fact, brief = false }: { fact: Fact; brief?: boolean }) {
-  const source = sourceFromFact(fact.source, formatDate(fact.observedAt))
+  const source = sourceFromFact(fact.source, formatDate(fact.observedAt), fact.id)
   if (fact.source.setBy) {
     return (
       <p className="text-sm text-secondary">

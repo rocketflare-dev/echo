@@ -193,7 +193,8 @@ export async function endReply(
         if (sources.closed || (sources.lost && isEchoConversation(channel))) kind = 'unreadable'
         else {
           text = answer.text.slice(0, MESSAGE_BODY_MAX)
-          sourceIds = sources.kept
+          // Found again for each reader, as sources are: one that is gone or wrong is no longer named.
+          sourceIds = [...sources.kept, ...(answer.keptIds ?? [])]
           services = answer.services
           privateToUserId = answer.private && !isEchoConversation(channel) ? question.askerId : null
         }

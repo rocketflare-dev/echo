@@ -24,6 +24,7 @@ import { ClosedBox } from '../blocking/ClosedBox'
 import { useBlockedIds } from '../blocking/useBlocks'
 import { EchoStart } from '../echo/EchoStart'
 import type { MessageBox } from '../editor/MessageInput'
+import { FactsNotice } from '../facts/FactsNotice'
 import { addFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
 import { OutsiderNotice } from '../mentions/OutsiderNotice'
@@ -485,6 +486,7 @@ export function ConversationPane({
       {channel.isMember && !closed && !channel.withEcho && (
         <TypingLine channelId={channel.id} rootId={rootId} messages={messages} />
       )}
+      {channel.isMember && !closed && !rootId && <FactsNotice kind={channel.kind} />}
       {channel.ownersRead && <p className="px-4 pb-1 text-muted text-xs">{OWNERS_READ}</p>}
       {channel.isMember && !closed && editing && (
         <EditComposer

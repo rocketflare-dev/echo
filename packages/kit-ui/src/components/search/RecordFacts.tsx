@@ -3,7 +3,7 @@
  * disagree every side stands, each with its words, its document and its day: this never picks one.
  */
 import { documentPath } from '@rocketflare/kit-contracts/ai/embeddings'
-import { entityPath, type FactHitGroup } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { saidPath, entityPath, type FactHitGroup } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { Link } from 'react-router'
 import { factLabel, factValueLabel } from '../knowledge/FactParts'
 import { SectionPanel } from '../shared'
@@ -95,7 +95,11 @@ function FactRow({ facts }: { facts: Fact[] }) {
           <p className="break-words text-xs text-secondary">
             “{fact.quote}”{' '}
             <Link
-              to={documentPath(fact.documentId, { q: fact.quote })}
+              to={
+                fact.sourceKind === 'chat'
+                  ? saidPath(fact.factId)
+                  : documentPath(fact.documentId, { q: fact.quote })
+              }
               className="text-muted hover:underline"
             >
               {fact.documentTitle}

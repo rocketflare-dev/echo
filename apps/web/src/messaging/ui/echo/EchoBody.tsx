@@ -1,4 +1,5 @@
-import { DocumentTextIcon, LockClosedIcon } from '@heroicons/react/24/outline'
+import { BookOpenIcon, DocumentTextIcon, LockClosedIcon } from '@heroicons/react/24/outline'
+import { entityPath } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { ECHO_NAME, type EchoReply } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { PRIVATE_NOTE } from '@rocketflare/shared/echo-tools/index'
@@ -73,6 +74,29 @@ function Sources({
   )
 }
 
+/** What it kept facts about, each a link to where they can be corrected. */
+function KeptLinks({ kept }: { kept: NonNullable<EchoReply['kept']> }) {
+  if (!kept.length) return null
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 pt-1 pl-9 text-xs">
+      <span className="text-muted">See or correct</span>
+      <ul aria-label="See or correct what was kept" className="contents">
+        {kept.map(({ type, id, name }) => (
+          <li key={id} className="min-w-0">
+            <Link
+              to={entityPath(type, id)}
+              className="inline-flex max-w-full items-center gap-1 text-link underline-offset-2 hover:underline pointer-coarse:min-h-11"
+            >
+              <BookOpenIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="truncate">{name}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** The words of one of Echo's messages: at work, answered with its sources, or why there is no answer. */
 export function EchoBody({
   message,
@@ -122,6 +146,7 @@ export function EchoBody({
         </div>
       )}
       {ask && <AskCard key={ask.id} message={message} ask={ask} />}
+      {state === 'answered' && <KeptLinks kept={message.echo?.kept ?? []} />}
       {used && <p className="pt-1 pl-9 text-muted text-xs">{used}</p>}
       {state === 'answered' && (
         <Sources

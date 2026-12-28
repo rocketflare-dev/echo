@@ -68,6 +68,26 @@ A direct message with one member, made on first use (`POST /api/messaging/direct
   `/changes` answers `reset` to a tab that last read before it (`clear.ts`). The agent runs, which
   only their requester can see, keep their input and output.
 
+## "@echo remember this"
+
+In a public channel, while facts are kept from chat (`docs/app/knowledge.md`). `messaging/server/facts/remember.ts`, pinned in
+`apps/web/tests/messaging/api/chat-facts.test.ts`.
+
+- **What it reads**: in a thread, the whole of it, or for a long one the first message and the latest 50. Outside one, back to the last gap
+  of 15 minutes, 50 messages at most. Asked with its own words, it saves those words, and uses the rest to see who or what is meant
+- **It saves at once and does not ask.** The reply lists what was kept, written by code from what was saved (`keptWords`), and links each
+  thing it is about to its page of facts. Everyone in the channel sees the list
+- **Correcting one**: whoever asked, an owner or an admin can change a fact there or say it is not right. The link goes once none of the
+  reply's facts about that thing is kept
+- **Whoever asks chooses what is kept**, a birthday or where the mugs are too. With no key for it, it gets one of its own, and what is no
+  customer, partner, project, person or competitor is kept as `ask-echo.other`, a type only this uses (`askedOnly`, kit edit)
+- Before saving, code checks each value against its key, and that its quote is in one of the messages read.
+  What a document contradicts is saved beside it as a disagreement, and the reply says so. It keeps only the messages the facts cite
+- A workspace set to have every tool ask first still gets the card, with each fact and the words it came from
+- `apps/evals/scripts/chat-facts/remember.ts` asks the real model about invented chats. Run it after changing the prompt
+- In a private channel, a direct message or Ask Echo, Echo says it cannot. Private facts cannot be kept apart yet
+- An answer from a fact kept from chat links to the message that said it
+
 ## Connected services, and private replies
 
 The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.ts` and `echo/ask-person.ts`.

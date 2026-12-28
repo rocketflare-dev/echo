@@ -56,7 +56,10 @@ const DECISION = {
     about: text('The customer, partner or project it is about, by name'),
   }),
 }
-const TYPES = [...factTypes, DECISION] as unknown as Parameters<typeof sectionMessage>[0]['types']
+const TYPES = [
+  ...factTypes.filter(one => !('askedOnly' in one)),
+  DECISION,
+] as unknown as Parameters<typeof sectionMessage>[0]['types']
 
 const CHAT_RULES = `
 

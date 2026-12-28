@@ -41,6 +41,14 @@ import { startEcho } from '../echo/job'
 import { keepRecord } from '../echo/oversight'
 import { endReply } from '../echo/reply'
 import { toMessage, toMessages } from '../extras'
+import {
+  countReply,
+  forgetMessage,
+  noteEdit,
+  queueReading,
+  queueRereading,
+  readingDue,
+} from '../facts/note'
 import { attachFiles, deleteBytes, removeFiles } from '../files/service'
 import {
   addMentions,
@@ -245,7 +253,10 @@ export async function sendMessage(
         { seq: place.lastReplySeq, rev: replyRev }
       )
     }
-    return { id: row.id, rootId: root?.id ?? null, seq, rev, channel, mentions, asked }
+    const reading = readingDue(
+      root ? await countReply(tx, ctx, channel, root.id, seq) : next.unreadFacts
+    )
+    return { id: row.id, rootId: root?.id ?? null, seq, rev, channel, mentions, asked, reading }
   }).catch(err => {
     if (err instanceof AlreadySent) return null
     throw err
@@ -261,6 +272,7 @@ export async function sendMessage(
   }
 
   const thread = sent.rootId ?? sent.id
+  queueReading(ctx, { channelId, rootId: sent.rootId }, sent.reading)
   if (!own) queueThread(ctx, channelId, thread)
   queuePush(ctx, channelId, sent.id)
   nudgeMentioned(ctx, sent.mentions.reached)
@@ -316,6 +328,7 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
         body,
       })
     await markThreadDue(tx, ctx, channelId, rootId ?? message.id, rev)
+    const reread = body !== message.body && (await noteEdit(tx, ctx, channel, message.id, rev))
     const mentions = isEchoConversation(channel)
       ? { reached: [], lost: [], named: [] }
       : await editMentions(
@@ -335,10 +348,11 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
         mentions.named,
         rootId ? seq - 1 : 0
       )
-    return { channel, mentions, rootId }
+    return { channel, mentions, rootId, reread }
   })
 
   queueThread(ctx, channelId, edited.rootId ?? messageId)
+  if (edited.reread) queueRereading(ctx, channelId, messageId, edited.rootId)
   ctx.defer(() => nudgeMessages(ctx, edited.channel))
   nudgeMentioned(ctx, [...edited.mentions.reached, ...edited.mentions.lost])
   return sentMessage(ctx.db, ctx, channelId, messageId, isEchoConversation(edited.channel))
@@ -418,9 +432,10 @@ async function eraseMessage(
       )
     )
   await markThreadDue(tx, ctx, channelId, message.rootId ?? message.id, rev)
+  const reread = await forgetMessage(tx, ctx, channel, message.id, rev)
   const lost = await removeMentions(tx, ctx, channelId, message.id)
   const keys = await removeFiles(tx, ctx, message.id)
-  return { channel, lost, keys, rootId: message.rootId, messageId: message.id }
+  return { channel, lost, keys, rootId: message.rootId, messageId: message.id, reread }
 }
 
 export type Erased = NonNullable<Awaited<ReturnType<typeof eraseMessage>>>
@@ -428,6 +443,10 @@ export type Erased = NonNullable<Awaited<ReturnType<typeof eraseMessage>>>
 /** After the commit: the index, the stored files and the open tabs. */
 export async function afterErase(ctx: RequestCtx, erased: Erased): Promise<void> {
   queueThread(ctx, erased.channel.id, erased.rootId ?? erased.messageId)
+  if (erased.reread) {
+    queueRereading(ctx, erased.channel.id, erased.messageId, erased.rootId)
+    ctx.nudge('knowledge')
+  }
   await deleteBytes(ctx, erased.keys)
   ctx.defer(() => nudgeMessages(ctx, erased.channel))
   nudgeMentioned(ctx, erased.lost)

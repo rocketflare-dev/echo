@@ -8,6 +8,7 @@ import { type ChannelSettings, ECHO_CONTEXT_MAX } from '@rocketflare/shared/chan
 import { CHANNEL_NAME_MAX, type Channel } from '@rocketflare/shared/channels/index'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { FactsLine } from '../facts/FactsNotice'
 import { ChannelPictureField } from './ChannelPictureField'
 import { ColumnHeader } from './ColumnHeader'
 import { useChannelSettings } from './hooks/useChannelSettings'
@@ -133,6 +134,7 @@ function Settings({ settings, kind }: { settings: ChannelSettings; kind: 'public
           </p>
         )}
       </form>
+      <FactsLine kind={kind} />
       <ChannelPictureField settings={settings} />
     </>
   )

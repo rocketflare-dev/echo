@@ -418,6 +418,7 @@ export async function recomputeKey(
         confidence: f.confirmedAt ? 1 : f.confidence,
         validFrom: f.validFrom,
         validTo: f.validTo,
+        chatAt: f.sourceKind === 'chat' ? f.observedAt : null,
       },
       held
         .filter(h => ANSWERABLE.includes(next.get(h.id)?.state ?? h.state))
@@ -454,6 +455,7 @@ export async function recomputeKey(
       valueKey: factCompareKey(f),
       validFrom: f.validFrom,
       validTo: f.validTo,
+      chatAt: f.sourceKind === 'chat' ? f.observedAt : null,
     })
   }
   for (const [id, n] of next) {

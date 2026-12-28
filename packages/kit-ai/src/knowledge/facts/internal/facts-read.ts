@@ -106,7 +106,10 @@ const personName = (id: SQL) =>
 
 /** The tenant predicate AND the document's visibility — the base of every fact read. */
 export function visibleFactsWhere(scope: AccessScope): SQL | undefined {
-  return and(eq(knowledgeFacts.tenantId, scope.tenantId), visibleDocuments(scope))
+  return and(
+    eq(knowledgeFacts.tenantId, scope.tenantId),
+    visibleDocuments({ ...scope, chatFacts: true })
+  )
 }
 
 /** The facts matching `where` that the reader may see, with what `toFact` needs. */

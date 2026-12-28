@@ -27,6 +27,7 @@ import {
 } from '@heroicons/react/24/outline'
 import type { DocumentCard, DocumentStatus } from '@rocketflare/kit-contracts/ai/embeddings'
 import { documentPath } from '@rocketflare/kit-contracts/ai/embeddings'
+import { saidPath } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import type { ComponentType, SVGProps } from 'react'
 import { Link } from 'react-router'
 
@@ -127,7 +128,10 @@ export function sourceFromCitation(citation: {
   }
 }
 
-/** The source of a knowledge fact: its document, linked at the passage, with the verbatim quote. */
+/**
+ * The source of a knowledge fact: its document, linked at the passage, with the verbatim quote.
+ * App edit (Echo): one said in chat has no document to open, and leads to its message by `factId`.
+ */
 export function sourceFromFact(
   source: {
     documentId: string
@@ -136,9 +140,19 @@ export function sourceFromFact(
     charStart: number | null
     charEnd: number | null
     quote: string
+    kind?: string
   },
-  meta?: string | null
+  meta?: string | null,
+  factId?: string
 ): ProvenanceSource {
+  if (source.kind === 'chat' && factId)
+    return {
+      id: source.documentId,
+      title: source.documentTitle,
+      to: saidPath(factId),
+      meta: meta ?? null,
+      quote: source.quote || null,
+    }
   const located = source.charStart !== null
   return {
     id: source.documentId,

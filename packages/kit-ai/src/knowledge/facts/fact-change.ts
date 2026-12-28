@@ -59,6 +59,7 @@ import {
   setAside,
 } from './internal/review'
 import { openToAllSql, removeFacts } from './remove'
+import { linkOf } from './links'
 import { coerceFactValue, factCompareKey, valueRefOf, valueText } from './values'
 
 type FactChange = Pick<FactReviewRequest, 'since' | 'valueEntity'> & {
@@ -160,6 +161,7 @@ export async function changeFact(
   const { schema, refType } = factKey(reg, fact.row)
   let value: unknown = null
   let named: Awaited<ReturnType<typeof namedEntity>> | null = null
+  let link: string | null = null
   if (given !== null) {
     const read = coerceFactValue(schema, given, new Date())
     if (!read.ok) throw invalidValue('That value does not fit: check it and try again')
@@ -168,9 +170,11 @@ export async function changeFact(
       named = await namedEntity(db, scope, units, refType, value, valueEntity)
       if ('ref' in named) value = named.name
     }
+    // App edit (Echo): `links.ts`.
+    if (!refType) link = await linkOf(db, tenantId, reg, key, value)
     const compare = factCompareKey({
       value,
-      valueRef: named && 'ref' in named ? valueRefOf(named.ref) : null,
+      valueRef: named && 'ref' in named ? valueRefOf(named.ref) : link,
     })
     if (current.some(f => factCompareKey(f.row) === compare)) {
       throw new BadRequestError('That is what it says already', ERROR_CODES.factValueUnchanged)
@@ -187,7 +191,7 @@ export async function changeFact(
     }
     let writtenId: string | null = null
     if (given !== null) {
-      let valueRef = named && 'ref' in named ? valueRefOf(named.ref) : null
+      let valueRef = named && 'ref' in named ? valueRefOf(named.ref) : link
       if (named && 'create' in named) {
         const created = await commitPlanned(
           { db: tx, tenantId, documentVisibility: 'groups', reviewerUserId: null },

@@ -34,7 +34,7 @@ export function restoredState(fact: {
 
 /** `"documents"."tenant_id" = $t AND <visibility>` — for a subquery whose FROM has `documents`. */
 function visibleDocumentIn(scope: AccessScope): SQL {
-  const visible = visibleDocuments(scope)
+  const visible = visibleDocuments({ ...scope, chatFacts: true })
   return visible
     ? sql`${documents.tenantId} = ${scope.tenantId} and ${visible}`
     : sql`${documents.tenantId} = ${scope.tenantId}`

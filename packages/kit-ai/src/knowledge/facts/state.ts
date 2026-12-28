@@ -20,6 +20,10 @@
  * a more specific form of the other — as neither agreement nor disagreement. `judged` answers for a
  * pair of `valueKey`s; without it, or for a pair it does not know, values compare literally.
  *
+ * **What was said in chat** (App edit, Echo; `chatAt`, when it was said) never replaces another
+ * source's value, whatever its dates: the two are `conflicting`, for a person to settle. Between two
+ * things said, the later one replaces the earlier. Agreeing with a doubtful reading does not settle it.
+ *
  * Which side of a conflict an answer leads with is NOT decided here and never stored: it is
  * `preferredFact` (`@rocketflare/kit-contracts/ai/knowledge-facts`) over the facts' document dates
  * and trust — newer and at least as trusted wins, else the older.
@@ -38,11 +42,13 @@ export interface HeldFact extends Validity {
   id: string
   state: FactState
   valueKey: string
+  chatAt?: Date | null
 }
 
 export interface CandidateFact extends Validity {
   valueKey: string
   confidence: number
+  chatAt?: Date | null
 }
 
 export interface StateDecision {
@@ -76,6 +82,13 @@ export function windowOrder(a: Validity, b: Validity): -1 | 0 | 1 {
 /** A stored verdict for two `valueKey`s (order-free), or undefined: compare them literally. */
 export type JudgedPair = (a: string, b: string) => 'same' | 'compatible' | undefined
 
+function orderOf(held: HeldFact, candidate: CandidateFact): -1 | 0 | 1 {
+  const order = windowOrder(held, candidate)
+  if (held.chatAt && candidate.chatAt) return order || (held.chatAt <= candidate.chatAt ? -1 : 1)
+  if ((order === -1 && candidate.chatAt) || (order === 1 && held.chatAt)) return 0
+  return order
+}
+
 export function decideFactState(
   candidate: CandidateFact,
   held: readonly HeldFact[],
@@ -94,11 +107,13 @@ export function decideFactState(
       fact.valueKey === candidate.valueKey ? 'same' : judged?.(fact.valueKey, candidate.valueKey)
     if (verdict === 'compatible') continue
     if (verdict === 'same') {
+      if (fact.chatAt && !candidate.chatAt) continue
       corroborated = true
+      if (candidate.chatAt && !fact.chatAt) continue
       if (fact.state === 'unconfirmed') decision.confirms.push(fact.id)
       continue
     }
-    const order = windowOrder(fact, candidate)
+    const order = orderOf(fact, candidate)
     if (order === -1) decision.supersedes.push(fact.id)
     else if (order === 1) decision.supersededBy ??= fact.id
     else decision.conflictsWith.push(fact.id)

@@ -44,6 +44,7 @@ import {
   entityFactsJsonSchema,
   type FactState,
   factRefType,
+  factKeySchema,
   factValueSchema,
   type SourceKind,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
@@ -107,6 +108,7 @@ import {
 import { entityVisibleSql } from '../facts-sql'
 import { judgedPairId, loadJudged, storeJudgements } from '../judgements'
 import { locateQuote } from '../quotes'
+import { CHAT_RULES, chatSection, isChatStretch } from '../chat'
 import { decidedSql, removeDocumentFacts, removeFacts } from '../remove'
 import {
   decideFactState,
@@ -116,6 +118,7 @@ import {
   windowOrder,
 } from '../state'
 import type { EntityTypeRegistration } from '../types'
+import { linkHeldFacts, linkOf } from '../links'
 import { isRead, markFactsReading, readingWith, releaseClaims } from '../unread'
 import { coerceFactValue, factCompareKey, valueKey, valueRefOf, valueText } from '../values'
 import {
@@ -198,6 +201,7 @@ const submitFactsSchema = z.object({
 export function documentSourceKind(
   doc: Pick<DocumentRow, 'origin' | 'source'>
 ): Exclude<SourceKind, 'person'> {
+  if (isChatStretch(doc)) return 'chat'
   if (doc.source?.startsWith('agent:')) return 'agent'
   if (doc.origin === 'integration') return 'integration'
   return 'upload'
@@ -336,7 +340,15 @@ function mentions(text: string, name: string): boolean {
  * against every fact the tenant holds, and the readers mask what they cannot see.
  */
 function promptScope(tenantId: string): AccessScope {
-  return { tenantId, userId: null, groupIds: [], bypass: false }
+  // App edit (Echo): what was said in public chat is every member's to read, as those are.
+  return {
+    tenantId,
+    userId: null,
+    groupIds: [],
+    bypass: false,
+    chatFacts: true,
+    forMembers: true,
+  }
 }
 
 /** `documents` joined to the outer `knowledge_facts` row, in the tenant. */
@@ -647,6 +659,8 @@ export interface ExtractInput {
   contentHash?: string
   /** Skip a document whose text was already read. */
   unreadOnly?: boolean
+  /** App edit (Echo). These, checked and written as a reading's are, and no model asked. */
+  given?: readonly FactCandidate[]
 }
 
 const emptyReport = (status: ExtractionReport['status'], reason?: ExtractionReport['reason']) =>
@@ -733,12 +747,17 @@ async function runExtraction(
   })
   if (!doc) return emptyReport('skipped', 'document_missing')
   // App edit (Echo): a fact outlives who may read its document, so a members-only one gives none.
-  if (isMembersOnlyDomain(doc.domain)) return emptyReport('skipped', 'not_indexed')
+  // Public chat is not one: every member may read it, for as long as it is there.
+  const chatted = isChatStretch(doc)
+  if (isMembersOnlyDomain(doc.domain) && !chatted) return emptyReport('skipped', 'not_indexed')
   if (doc.status !== 'indexed' || doc.content === null) return emptyReport('skipped', 'not_indexed')
   if (input.contentHash && doc.contentHash !== input.contentHash) {
     return emptyReport('skipped', 'content_changed')
   }
-  const types = deps.types ?? knowledgeEntityTypes(host.units)
+  // App edit (Echo): what is kept only when asked for is no model's to look for.
+  const types = (deps.types ?? knowledgeEntityTypes(host.units)).filter(
+    t => input.given || !t.askedOnly
+  )
   if (types.length === 0) return emptyReport('skipped', 'no_entity_types')
   const model = {
     promptKey: 'knowledge-extract' as const,
@@ -753,7 +772,8 @@ async function runExtraction(
   if (!(await tenantFeatures(db, cfg, host, tenantId)).includes(KNOWLEDGE_FACTS_FEATURE)) {
     return emptyReport('skipped', 'feature_off')
   }
-  if (!(await knowledgeExtractionAllowed(db, cfg, tenantId, now))) {
+  // Given candidates ask no model, so no limit on what models may cost holds them back.
+  if (!input.given && !(await knowledgeExtractionAllowed(db, cfg, tenantId, now))) {
     const delaySeconds = secondsUntilNextUtcDay(now)
     await enqueueJob(
       deps.jobs,
@@ -850,7 +870,7 @@ async function runExtraction(
     .from(chunks)
     .where(and(eq(chunks.tenantId, tenantId), eq(chunks.documentId, documentId)))
     .orderBy(asc(chunks.seq))
-  const sections = buildSections(doc.content, rows)
+  const sections = chatted ? chatSection(doc.content) : buildSections(doc.content, rows)
   report.sections = sections.length
   if (sections.length === 0) return finish()
 
@@ -858,10 +878,11 @@ async function runExtraction(
     columns: { name: true },
     where: eq(tenants.id, tenantId),
   })
-  const system = await resolvePrompt(db, host.units, tenantId, 'knowledge-extract', {
+  const prompt = await resolvePrompt(db, host.units, tenantId, 'knowledge-extract', {
     appName: cfg.APP_NAME,
     tenantName: tenant?.name ?? '',
   })
+  const system = chatted ? `${prompt.trimEnd()}\n\n${CHAT_RULES(tenant?.name ?? '')}` : prompt
   const typeByName = new Map(types.map(t => [t.type, t]))
   const documentDate = doc.writtenAt
   const sourceKind = documentSourceKind(doc)
@@ -870,7 +891,7 @@ async function runExtraction(
   // collection. A unit's collection is read only by who may open the unit, so it counts as
   // restricted, and its names never reach a shared entity (`ResolveContext.documentVisibility`).
   const visibility =
-    doc.visibility === 'tenant' && doc.domain === CORE_UNIT_ID ? 'tenant' : 'groups'
+    doc.visibility === 'tenant' && (doc.domain === CORE_UNIT_ID || chatted) ? 'tenant' : 'groups'
 
   const resolveCtx: ResolveContext = {
     db,
@@ -933,6 +954,7 @@ async function runExtraction(
           input: { chars: section.text.length },
         },
         async () => {
+          if (input.given) return [...input.given]
           const parent = activeSpan()
           const client = parent
             ? traceChatClient(chat.client, parent, { provider: chat.provider })
@@ -983,7 +1005,10 @@ async function runExtraction(
         continue
       }
       const key = candidate.key.trim()
-      const schema = factValueSchema(reg, key)
+      // App edit (Echo): a person who asks for something to be kept may need a key nobody declared.
+      const schema =
+        factValueSchema(reg, key) ??
+        (input.given && factKeySchema.safeParse(key).success ? z.string() : undefined)
       if (!schema) {
         drop('unknown_key')
         continue
@@ -1132,10 +1157,21 @@ async function runExtraction(
       if (entity.possibleMatch) report.possibleMatches += 1
     }
 
-    const prepared: PreparedFact[] = surviving.map(c => {
+    // App edit (Echo): facts held as text link to what has just become known, before anything is compared.
+    const linked = await linkHeldFacts(db, tenantId, types)
+    for (const one of decided) {
+      const ref = linked.get(one.id)
+      if (ref) one.valueKey = `e:${ref}`
+    }
+    const links = await Promise.all(
+      surviving.map(c => (c.refType ? null : linkOf(db, tenantId, c.reg, c.key, c.value)))
+    )
+    const prepared: PreparedFact[] = surviving.map((c, i) => {
       const named = c.refMentionKey ? (entityOf.get(c.refMentionKey) as ResolvedEntity) : undefined
       const valueRef =
-        named && c.refType ? valueRefOf({ kind: named.kind, type: c.refType, id: named.id }) : null
+        named && c.refType
+          ? valueRefOf({ kind: named.kind, type: c.refType, id: named.id })
+          : (links[i] ?? null)
       return {
         ...c,
         entity: entityOf.get(c.mentionKey) as ResolvedEntity,
@@ -1611,6 +1647,8 @@ async function writeFact(db: AiKnowledgeDatabase, fact: FactToWrite): Promise<st
         valueRef: knowledgeFacts.valueRef,
         validFrom: knowledgeFacts.validFrom,
         validTo: knowledgeFacts.validTo,
+        sourceKind: knowledgeFacts.sourceKind,
+        observedAt: knowledgeFacts.observedAt,
       })
       .from(knowledgeFacts)
       .where(
@@ -1629,6 +1667,7 @@ async function writeFact(db: AiKnowledgeDatabase, fact: FactToWrite): Promise<st
       valueKey: factCompareKey(r),
       validFrom: r.validFrom,
       validTo: r.validTo,
+      chatAt: r.sourceKind === 'chat' ? r.observedAt : null,
     }))
     const { judged } = await loadJudged(
       tx,
@@ -1642,6 +1681,7 @@ async function writeFact(db: AiKnowledgeDatabase, fact: FactToWrite): Promise<st
         confidence: fact.confidence,
         validFrom: fact.validFrom,
         validTo: fact.validTo,
+        chatAt: fact.sourceKind === 'chat' ? fact.observedAt : null,
       },
       held,
       judged

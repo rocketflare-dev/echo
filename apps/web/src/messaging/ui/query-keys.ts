@@ -1,4 +1,5 @@
 import { channelKeys } from '@rocketflare/shared/messaging/query-keys'
+import { MESSAGING_CHAT_FACTS_ENTITY } from '@rocketflare/shared/pause-reading/index'
 import { MESSAGING_REPORTS_ENTITY } from '@rocketflare/shared/reports/index'
 
 export {
@@ -23,6 +24,18 @@ export const oversightKeys = {
   setting: () => [...channelKeys.all, 'oversight'] as const,
   people: () => [...channelKeys.all, 'oversight-people'] as const,
   person: (userId: string) => [...channelKeys.all, 'oversight-people', userId] as const,
+}
+
+/** The root is the entity a change of the setting nudges. */
+export const chatFactsKeys = {
+  all: [MESSAGING_CHAT_FACTS_ENTITY] as const,
+  setting: () => [MESSAGING_CHAT_FACTS_ENTITY, 'setting'] as const,
+  source: (factId: string) => [MESSAGING_CHAT_FACTS_ENTITY, 'source', factId] as const,
+}
+
+export const backgroundKeys = {
+  all: ['messaging:background-work'] as const,
+  list: (page: number) => ['messaging:background-work', page] as const,
 }
 
 /** What deleting the reader's account would do. */

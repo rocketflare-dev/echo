@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.17.0 (2026-12-28)
+
 - Search shows what it found under headings: channels, people, messages, files, records, facts and documents. Members find documents too.
   `/search` is one page over all of it. The Re-ranking settings are gone: search uses Cloudflare's re-ranker, or the one set in Settings → AI
 - Where Echo asks to use a tool, a warning from whoever made it shows beside Always allow
@@ -12,6 +14,15 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - Web search is set up in Settings → Integrations → Web search. The key and choices saved before move there by themselves, and a key is
   checked when it is given
 - A warning shows before Always allow for the Google tools that reach other people, such as sending mail or sharing a file
+- With Knowledge facts on, Echo keeps facts from public channels too, such as who looks after a customer. A conversation is read once it has
+  been quiet for 15 minutes, and each fact opens its message. Editing a message has it read again, and deleting one removes what only it
+  said. Where chat and a document disagree, both are shown. Private channels and direct messages are never read for this
+- "@echo remember this" in a public channel: Echo keeps whatever you ask it to, lists what it kept, and links to where you can correct it
+- The Agents page lists Echo, the latest runs, and background work: what ran by itself, and which chats wait to be read. Each person
+  still sees only their own runs of Echo, and nothing private is named
+- Where a person works links to that customer, partner or competitor, whose page lists them
+- Owners and admins can have a waiting chat read at once: Read now, under Background work
+- Every member is told in each public channel. An owner or admin can turn it off in Settings → Facts from chat, which deletes what was kept
 - The Rocketflare kit is 1.25.0, with the plugins google 0.4.0 and web-knowledge 5.0.0
 
 ## 0.16.1 (2026-12-28)

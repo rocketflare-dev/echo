@@ -35,6 +35,7 @@ const factTypes = testHost.units.flatMap(
     ('knowledgeEntityTypes' in unit ? unit.knowledgeEntityTypes : []) as {
       type: string
       facts: { shape: object }
+      askedOnly?: boolean
     }[]
 )
 const { workspace, channel, call, send, thread } = conversation(db)
@@ -199,7 +200,11 @@ describe('whose documents', () => {
 
 describe('facts', () => {
   it('R3: are kept about customers, partners, projects, people and competitors', () => {
-    expect(factTypes.map(one => one.type)).toEqual(
+    const [read, asked] = [false, true].map(only =>
+      factTypes.filter(one => Boolean(one.askedOnly) === only).map(one => one.type)
+    )
+    expect(asked).toEqual(['ask-echo.other'])
+    expect(read).toEqual(
       ['customer', 'partner', 'project', 'person', 'competitor'].map(name => `ask-echo.${name}`)
     )
   })
@@ -247,7 +252,7 @@ describe('facts', () => {
     expect(own.said).toContain('SALESFACT')
   })
 
-  it('R3: are read from a document, and never from a message', async () => {
+  it('R3: are read from a document, and never from an indexed thread', async () => {
     const w = await workspace()
     const env = createTestEnv()
     await setTestFeature(db, 'knowledge-facts', w.tenantId, true, w.owner.id)
