@@ -1,8 +1,15 @@
 /** The kit's Chat is off (`src/chat-switch.ts`): an old link opens the not-found page. */
-import { makeSession, makeTenant, makeUser, stubFetch } from '@rocketflare/kit-testkit/integration'
+import {
+  makeSession,
+  makeTenant,
+  makeUser,
+  renderWithProviders,
+  stubFetch,
+} from '@rocketflare/kit-testkit/integration'
+import { SearchTrigger } from '@rocketflare/kit-ui/components/search/SearchTrigger'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
-import { globalSearchUi } from '@/plugins/global-search/ui'
 import App from '@/ui/App'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -32,8 +39,14 @@ it.each(['/chat', '/chat/00000000-0000-4000-8000-000000000001'])(
   }
 )
 
-it('R8: the command palette has no "New chat"', () => {
-  const commands = globalSearchUi.extensions['global-search.commands']
-  expect(commands.length).toBeGreaterThan(0)
-  expect(commands.map(c => c.to)).not.toContain('/chat')
+it('R8: the search box has no "New chat", and does not offer to ask in chat', async () => {
+  const tenant = makeTenant({ role: 'owner' })
+  stubFetch({ '/api/search': { query: '', groups: [], unanswered: [] } })
+  renderWithProviders(<SearchTrigger />, { session: makeSession({ tenant }) })
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Search' }))
+  await user.type(await screen.findByRole('combobox', { name: 'Search or ask' }), 'new')
+  const options = (await screen.findAllByRole('option')).map(option => option.textContent)
+  expect(options).toContain('New direct message')
+  expect(options.join()).not.toMatch(/New chat|in chat/)
 })

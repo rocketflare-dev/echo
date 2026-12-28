@@ -1,8 +1,10 @@
 import { createRouter } from '@rocketflare/kit-sdk/http'
+import { backgroundRouter } from './background/routes'
 import { blockingRouter } from './blocking/routes'
 import { channelsRouter } from './channels/routes'
 import { alwaysRouter } from './echo/always-routes'
 import { oversightRouter } from './echo/oversight-routes'
+import { chatFactsRouter } from './facts/routes'
 import { filesRouter } from './files/routes'
 import { mentionsRouter } from './mentions/routes'
 import { messagesRouter } from './messages/routes'
@@ -23,6 +25,8 @@ messagingRouter.route('/', profilesRouter)
 messagingRouter.route('/', notificationsRouter)
 messagingRouter.route('/', filesRouter)
 messagingRouter.route('/', oversightRouter)
+messagingRouter.route('/', chatFactsRouter)
+messagingRouter.route('/', backgroundRouter)
 messagingRouter.route('/', alwaysRouter)
 messagingRouter.route('/', blockingRouter)
 messagingRouter.route('/', policiesAgreementRouter)

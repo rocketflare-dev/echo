@@ -113,6 +113,7 @@ export async function lockAndTake(
     seq: string
     rev: string
     isMember: boolean
+    unreadFacts: number | null
   }>(
     await tx.execute(sql`
       with c as (
@@ -129,10 +130,13 @@ export async function lockAndTake(
         where p.tenant_id = ${ctx.tenantId}::uuid and p.channel_id = ${channelId}::uuid
           and p.user_id = ${ctx.userId}::uuid
         ${what === 'send' ? sql`returning p.user_id` : sql`for no key update of p`}
+      ), f as (
+        ${what === 'send' ? countUnread(ctx.tenantId, channelId) : sql`select null::int as unread`}
       )
       select c.kind, c.created_by_user_id as "createdByUserId", c.dm_key as "dmKey", c.last_seq as seq,
-        c.last_rev as rev, m.user_id is not null as "isMember"
-      from c left join m on true`)
+        c.last_rev as rev, m.user_id is not null as "isMember",
+        f.unread as "unreadFacts"
+      from c left join m on true left join f on true`)
   )
   if (!taken || (!taken.isMember && taken.kind !== 'public')) ctx.notFound('Channel not found')
   if (!taken.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
@@ -145,8 +149,22 @@ export async function lockAndTake(
     },
     seq: Number(taken.seq),
     rev: Number(taken.rev),
+    /** Of a public channel, outside threads: how many messages no facts were read from (`facts/note.ts`). */
+    unreadFacts: taken.unreadFacts,
   }
 }
+
+/**
+ * Counts the message being sent as one to read facts from, in the statement that holds the channel anyway.
+ * What was said before there was a row is never read by itself.
+ */
+const countUnread = (tenantId: string, channelId: string) => sql`
+  insert into messaging_fact_reading as r (tenant_id, channel_id, place_id, read_seq, unread)
+  select ${tenantId}::uuid, ${channelId}::uuid, ${channelId}::uuid, c.last_seq - 1, 1
+  from c where c.kind = 'public'
+  on conflict (tenant_id, channel_id, place_id)
+    do update set unread = r.unread + 1, last_message_at = now()
+  returning r.unread`
 
 /** The channel's next `rev`. */
 export async function takeNext(tx: Db, ctx: RequestCtx, channelId: string) {

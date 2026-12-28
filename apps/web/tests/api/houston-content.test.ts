@@ -187,7 +187,7 @@ beforeAll(async () => {
     )
   )
   await drainQueue()
-  await as('search', call(w.ann, 'GET', `/api/global-search?q=${MARK}%20noon`, undefined, env))
+  await as('search', call(w.ann, 'GET', `/api/search?q=${MARK}%20noon`, undefined, env))
 
   // @echo, whose model searches, makes up a tool, sends one the wrong input, and answers.
   await send(w.ann, room, `<@echo> when is ${MARK}?`, undefined, env)
@@ -265,7 +265,7 @@ describe('what houston is sent while people talk', () => {
     const names = new Set(spansPosted().map(s => s.name))
     for (const name of [
       'POST /api/messaging/channels/:id/messages',
-      'GET /api/global-search',
+      'GET /api/search',
       'GET /api/files/:id',
       'INSERT messaging_messages',
       'process echo-jobs',

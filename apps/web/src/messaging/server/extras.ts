@@ -9,6 +9,7 @@ import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { type PrivateTo, privateLine } from '@rocketflare/shared/echo-tools/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { REACTION_NAMES_MAX, type Reaction } from '@rocketflare/shared/reactions/index'
+import type { Kept } from '@rocketflare/shared/remember/index'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import {
   messagingChannels,
@@ -19,6 +20,7 @@ import {
 import { belongsToWorkspace } from './access'
 import { aboutsOf } from './echo/about'
 import { openDocuments } from './echo/documents'
+import { keptFacts } from './facts/remember'
 import { filesOf } from './files/service'
 import { mentionsIn } from './mentions/parse'
 import { readableBy } from './search/readable'
@@ -213,6 +215,7 @@ function echoOf(
   privateTo: PrivateTo | undefined,
   sources: Map<string, Source>,
   documents: Map<string, { id: string; title: string }>,
+  saved: Map<string, Kept>,
   mayStop: boolean
 ): { body: string; echo: Message['echo'] } {
   const { echoState: state, body, deletedAt } = message
@@ -222,6 +225,8 @@ function echoOf(
       ? { body: '', echo: { state, sources: [] } }
       : { body: privateLine(privateTo.name), echo: { state: 'answered', sources: [], privateTo } }
   const cited = (message.echoSourceIds ?? []).flatMap(id => documents.get(id) ?? [])
+  const about = (message.echoSourceIds ?? []).flatMap(id => saved.get(id) ?? [])
+  const kept = [...new Map(about.map(one => [one.id, one])).values()]
   const { tool: _kept, ...ask } = message.echoAsk?.asks[0] ?? { tool: undefined }
   return {
     body,
@@ -229,6 +234,7 @@ function echoOf(
       state,
       sources: (message.echoSourceIds ?? []).flatMap(id => sources.get(id) ?? []),
       ...(cited.length && { documents: cited }),
+      ...(kept.length && { kept }),
       ...(privateTo && { privateTo }),
       ...(message.echoServices?.length && { services: message.echoServices }),
       ...(state === 'asking' && 'id' in ask && { ask }),
@@ -251,7 +257,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
   const asked = found.flatMap(f =>
     f.message.echoAboutId && !f.message.deletedAt ? [f.message.echoAboutId] : []
   )
-  const [reactions, names, reads, files, faces, sources, documents, abouts, privates, own] =
+  const [reactions, names, reads, files, faces, sources, documents, saved, abouts, privates, own] =
     await Promise.all([
       reactionsOf(
         db,
@@ -272,11 +278,13 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
       repliersOf(db, ctx, threads),
       sourcesOf(db, ctx, cited),
       openDocuments(db, { ...ctx.scope, conversationFiles: true }, cited),
+      keptFacts(db, ctx.tenantId, cited),
       aboutsOf(db, ctx, [...new Set(asked)]),
       privatesOf(db, ctx, found),
       stoppable(db, ctx, found),
     ])
   const opened = new Map(documents.open.map(one => [one.id, one]))
+  const kept = new Map(saved.map(one => [one.id, one.entity]))
   return found.map(({ message, author }, i) => {
     const read = reads.get(message.id)
     const about = message.deletedAt ? undefined : abouts.get(message.echoAboutId ?? '')
@@ -293,6 +301,7 @@ export async function toMessages(db: Db, ctx: RequestCtx, found: Found[]): Promi
         privates.get(message.id),
         sources,
         opened,
+        kept,
         own.has(message.id)
       ),
       ...(about && { about }),

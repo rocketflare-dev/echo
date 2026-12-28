@@ -47,6 +47,8 @@ export const echoAskSchema = z.object({
   why: z.string().optional(),
   /** They may answer Always allow, and where they change it later: My connections, or their account page. */
   always: z.enum(['connection', 'account']).optional(),
+  /** What its maker says to read before answering Always allow. */
+  alwaysWarning: z.string().optional(),
 })
 export type EchoAsk = z.infer<typeof echoAskSchema>
 

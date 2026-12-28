@@ -13,27 +13,28 @@ import {
   PUSH_MESSAGE_JOB,
   PUSH_TEST_JOB,
 } from '@rocketflare/shared/messaging/index'
+import { CHAT_FACTS_SUBJECT, READ_CHAT_JOB } from '@rocketflare/shared/pause-reading/index'
 import { channelPictureTarget } from './server/channels/picture'
 import { finishAccountDeletions } from './server/delete-account/sweep'
 import { echoAgent } from './server/echo/agent'
 import { echoPrompt } from './server/echo/prompt'
 import { echoRunSettled } from './server/echo/settled'
 import { endStaleReplies } from './server/echo/settled-sweep'
+import { readDueChat } from './server/facts/sweep'
 import { messageFileTarget } from './server/files/target'
 import { deleteUnsentFiles } from './server/files/unsent'
 import { listAllReports, settleAnyReport } from './server/reports/admin'
 import { deleteOldReports } from './server/reports/sweep'
 import { isReviewer } from './server/reviewer/account'
 import { messagingRouter } from './server/routes'
-import { searchProviders } from './server/search/providers'
+import { peopleSearchList, searchLists } from './server/search/lists'
 import { indexDueThreads } from './server/search/sweep'
 
 export const messaging = defineDomain({
   id: MESSAGING_ID,
   shared: messagingShared,
   // `desktop`: its contract for speaking to the app around the page, in `ui/notifications/desktop.ts`.
-  // `web-knowledge`: the names of its tools, whose answers everyone may read (`echo/services.ts`).
-  dependsOn: ['ask-echo', 'desktop', 'web-knowledge'],
+  dependsOn: ['ask-echo', 'desktop'],
   mounts: [['/api/messaging', messagingRouter]],
   publicMounts: [
     [
@@ -61,6 +62,7 @@ export const messaging = defineDomain({
       () => import('./server/notifications/job'),
       'handlePushMessage'
     ),
+    [READ_CHAT_JOB]: lazyHandler(() => import('./server/facts/read-chat'), 'handleReadChat'),
     [PUSH_TEST_JOB]: lazyHandler(() => import('./server/notifications/job'), 'handlePushTest'),
   },
   // Hourly, with the kit's own hourly run.
@@ -68,24 +70,28 @@ export const messaging = defineDomain({
     '16 * * * *': [
       deleteUnsentFiles,
       indexDueThreads,
+      readDueChat,
       endStaleReplies,
       deleteOldReports,
       finishAccountDeletions,
     ],
   },
   eventHandlers: [echoRunSettled],
+  searchLists,
   extensions: {
-    'global-search.providers': searchProviders,
     // Read by the app's `/api/admin/reports`, which may not import a domain.
     // Read by `/auth/magic-link/request`: an address that gets no link.
     'sign-in.password': [isReviewer],
     'admin.reports': [{ list: listAllReports, settle: settleAnyReport }],
+    // Read by `src/kit.ts`: the search box's people.
+    'search.people': [peopleSearchList],
   },
   // A job names a channel, and the channel says which workspace: the one read before that is known.
   unscopedAllowlist: {
     'src/messaging/server/delete-account/places.ts':
       'finds every workspace an account being deleted left something in',
     'src/messaging/server/search/index-thread.ts': 'finds the workspace of a queued channel id',
+    'src/messaging/server/facts/read-chat.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/notifications/job.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/echo/job.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/reports/admin.ts':
@@ -96,8 +102,12 @@ export const messaging = defineDomain({
     owner: can => {
       can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT)
       can('manage', ECHO_OVERSIGHT_SUBJECT)
+      can('manage', CHAT_FACTS_SUBJECT)
     },
-    admin: can => can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT),
+    admin: can => {
+      can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT)
+      can('manage', CHAT_FACTS_SUBJECT)
+    },
     member: can => can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT),
   },
 })

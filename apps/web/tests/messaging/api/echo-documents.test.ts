@@ -6,6 +6,7 @@ import { allTables } from '@rocketflare/kit-sdk/db'
 import { ingestDocument } from '@rocketflare/kit-sdk/knowledge'
 import { groupMembers, groups, groupTypes } from '@rocketflare/kit-sdk/schema-symbols'
 import { setTestFeature } from '@rocketflare/kit-testkit/fixtures/auth'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import {
   seedDocument,
   seedEntity,
@@ -24,12 +25,19 @@ import { channelSchema } from '@rocketflare/shared/channels/index'
 import { INDEX_THREAD_JOB } from '@rocketflare/shared/messaging/index'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { factTypes } from '@/ask-echo/server/facts'
 import { ECHO_SAYS } from '@/messaging/server/echo/reply'
 import { conversation, type Person } from './conversation'
 import { echoRuns, submit } from './echo-runs'
 
 const db = setupTestDatabase()
+const factTypes = testHost.units.flatMap(
+  unit =>
+    ('knowledgeEntityTypes' in unit ? unit.knowledgeEntityTypes : []) as {
+      type: string
+      facts: { shape: object }
+      askedOnly?: boolean
+    }[]
+)
 const { workspace, channel, call, send, thread } = conversation(db)
 const { answer, startJobs, finishRuns } = echoRuns(db)
 
@@ -192,7 +200,11 @@ describe('whose documents', () => {
 
 describe('facts', () => {
   it('R3: are kept about customers, partners, projects, people and competitors', () => {
-    expect(factTypes.map(one => one.type)).toEqual(
+    const [read, asked] = [false, true].map(only =>
+      factTypes.filter(one => Boolean(one.askedOnly) === only).map(one => one.type)
+    )
+    expect(asked).toEqual(['ask-echo.other'])
+    expect(read).toEqual(
       ['customer', 'partner', 'project', 'person', 'competitor'].map(name => `ask-echo.${name}`)
     )
   })
@@ -240,7 +252,7 @@ describe('facts', () => {
     expect(own.said).toContain('SALESFACT')
   })
 
-  it('R3: are read from a document, and never from a message', async () => {
+  it('R3: are read from a document, and never from an indexed thread', async () => {
     const w = await workspace()
     const env = createTestEnv()
     await setTestFeature(db, 'knowledge-facts', w.tenantId, true, w.owner.id)

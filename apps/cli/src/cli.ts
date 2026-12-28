@@ -26,9 +26,15 @@ import {
   runGroupsList,
 } from '@rocketflare/kit-cli/commands/groups'
 import {
+  runIntegrationsProducts,
+  runIntegrationsShare,
+  runIntegrationsTools,
+} from '@rocketflare/kit-cli/commands/integration-choices'
+import {
   runIntegrationsConnect,
   runIntegrationsEndpoints,
   runIntegrationsList,
+  runIntegrationsSettings,
   runIntegrationsStatus,
   runIntegrationsTest,
 } from '@rocketflare/kit-cli/commands/integrations'
@@ -225,6 +231,14 @@ integrations
     )
   )
 integrations
+  .command('settings <integrationId> [changes...]')
+  .description("show an integration's settings, or change them: name=value, one or more")
+  .action(
+    action((ctx, cmd) =>
+      runIntegrationsSettings(ctx, String(cmd.args[0] ?? ''), cmd.args.slice(1).map(String))
+    )
+  )
+integrations
   .command('endpoints [integration]')
   .description(
     'the address each integration sends updates to (to give the vendor, or to tunnel locally)'
@@ -238,6 +252,29 @@ integrations
   .command('test <connectionId>')
   .description('check one connection now; exits 1 when it is not working')
   .action(action((ctx, cmd) => runIntegrationsTest(ctx, String(cmd.args[0] ?? ''))))
+integrations
+  .command('tools <id>')
+  .description("each tool of an integration and its choice; --mine for your own account's")
+  .option('--allow <tool...>', 'always allow these')
+  .option('--ask <tool...>', 'these need approval each time')
+  .option('--off <tool...>', 'turn these off')
+  .option('--default <tool...>', "with --mine: back to the organisation's choice")
+  .option('--mine', 'choose for the account you connected, not for the organisation')
+  .action(action((ctx, cmd) => runIntegrationsTools(ctx, String(cmd.args[0] ?? ''), cmd.opts())))
+integrations
+  .command('products <id>')
+  .description('the products of an integration that has several, each on or off')
+  .option('--on <product...>', 'turn these on')
+  .option('--off <product...>', 'turn these off')
+  .action(action((ctx, cmd) => runIntegrationsProducts(ctx, String(cmd.args[0] ?? ''), cmd.opts())))
+integrations
+  .command('share <id> <on|off>')
+  .description("whether agents use the organisation's account for people without their own")
+  .action(
+    action((ctx, cmd) =>
+      runIntegrationsShare(ctx, String(cmd.args[0] ?? ''), String(cmd.args[1] ?? ''))
+    )
+  )
 
 const keys = program.command('keys').description('API keys of the active tenant')
 keys.command('list').description('list API keys (prefixes only)').action(action(runKeysList))
@@ -375,6 +412,7 @@ docs
   .description('add a text file (.txt, .md, .csv…) to the knowledge base, shared with everyone')
   .option('--title <title>', 'document title (default: the file name)')
   .option('--source <source>', 'where it came from (default: upload)')
+  .option('--written <date>', 'when it was written, YYYY-MM-DD (default: today)')
   .action(action((ctx, cmd) => runDocsIngest(ctx, cmd.args[0] ?? '', cmd.opts())))
 docs
   .command('retry <id>')
@@ -402,6 +440,24 @@ for (const [verb, help] of [
     .description(help)
     .action(action((ctx, cmd) => runFactsSettle(ctx, verb, cmd.args[0] ?? '')))
 }
+facts
+  .command('replace <factId>')
+  .description('it changed: this side is true now, the others were until then')
+  .option('--since <date>', 'the first day it was true, YYYY-MM-DD (default: what its source says)')
+  .action(action((ctx, cmd) => runFactsSettle(ctx, 'replace', cmd.args[0] ?? '', cmd.opts())))
+facts
+  .command('change <factId> <value>')
+  .description('the documents are wrong or out of date: set the value yourself')
+  .option('--since <date>', 'the old value was right until this day, YYYY-MM-DD (default: never)')
+  .action(
+    action((ctx, cmd) =>
+      runFactsSettle(ctx, 'change', cmd.args[0] ?? '', { ...cmd.opts(), value: cmd.args[1] })
+    )
+  )
+facts
+  .command('undo <factId>')
+  .description('take back the last thing decided about a fact')
+  .action(action((ctx, cmd) => runFactsSettle(ctx, 'undo', cmd.args[0] ?? '')))
 
 const feedback = program
   .command('feedback')

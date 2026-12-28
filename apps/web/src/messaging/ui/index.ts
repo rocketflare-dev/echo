@@ -1,6 +1,7 @@
 import {
   AtSymbolIcon,
   BellIcon,
+  BookOpenIcon,
   FlagIcon,
   ShieldCheckIcon,
   TrashIcon,
@@ -14,6 +15,10 @@ import {
   MESSAGING_ID,
   messagingShared,
 } from '@rocketflare/shared/messaging/index'
+import {
+  CHAT_FACTS_SUBJECT,
+  MESSAGING_CHAT_FACTS_ENTITY,
+} from '@rocketflare/shared/pause-reading/index'
 import { MESSAGING_REPORTS_ENTITY } from '@rocketflare/shared/reports/index'
 import { createElement, lazy, Suspense } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
@@ -30,7 +35,7 @@ import { messagingPanel } from './panel'
 import { AgreementGate } from './policies/AgreementGate'
 import { AgreementSetting } from './policies/AgreementSetting'
 import { PoliciesSection, SignInPolicyLinks } from './policies/PolicyLinks'
-import { mentionKeys, messagingQueryKeys, reportKeys } from './query-keys'
+import { chatFactsKeys, mentionKeys, messagingQueryKeys, reportKeys } from './query-keys'
 import { AdminReportsSection } from './reports/AdminReports'
 import { PasswordInstead } from './reviewer/PasswordInstead'
 import { messagingCommands } from './search/commands'
@@ -42,6 +47,9 @@ const loadChannels = () => import('./channels/ChannelsPage')
 
 // A settings tab takes a node, not a `load`, so its chunk is lazy by hand.
 const OversightSection = lazy(() => import('./oversight/OversightSection'))
+
+const BackgroundWork = lazy(() => import('./background/BackgroundWork'))
+const ChatFactsSection = lazy(() => import('./facts/ChatFactsSection'))
 
 const NotificationSettings = lazy(() => import('./notifications/NotificationSettings'))
 
@@ -83,6 +91,13 @@ export const messagingUi = defineDomainUi({
       tier: 'workspace',
       load: () => import('./oversight/RecordPage'),
       guard: { action: 'manage', subject: ECHO_OVERSIGHT_SUBJECT },
+    },
+    // Where a fact kept from chat leads (kit-ui's `sourceFromFact`).
+    {
+      path: '/said/:factId',
+      tier: 'workspace',
+      load: () => import('./facts/SaidPage'),
+      guard: MESSAGING_GUARD,
     },
     {
       path: '/mentions',
@@ -157,8 +172,23 @@ export const messagingUi = defineDomainUi({
           },
         ]
       : []),
+    ...(can('manage', CHAT_FACTS_SUBJECT)
+      ? [
+          {
+            id: 'chat-facts',
+            label: 'Facts from chat',
+            icon: createElement(BookOpenIcon, { className: 'w-4 h-4' }),
+            group: 'AI',
+            content: createElement(Suspense, { fallback: null }, createElement(ChatFactsSection)),
+          },
+        ]
+      : []),
   ],
-  queryKeys: { ...messagingQueryKeys, [MESSAGING_REPORTS_ENTITY]: reportKeys },
+  queryKeys: {
+    ...messagingQueryKeys,
+    [MESSAGING_REPORTS_ENTITY]: reportKeys,
+    [MESSAGING_CHAT_FACTS_ENTITY]: chatFactsKeys,
+  },
   extensions: {
     // Mounted by `App.tsx` on every page, signed in or not.
     'app.root': [NotificationsKeeper, DesktopBadge, AgreementGate],
@@ -170,6 +200,10 @@ export const messagingUi = defineDomainUi({
     'login.sent': [PasswordInstead],
     // Admin → Reports (`ui/pages/admin/Reports.tsx`).
     'admin.reports': [AdminReportsSection],
+    // Under the agents and their runs (`ui/pages/agents/AgentsPage.tsx`).
+    'agents.sections': [
+      { guard: { action: 'manage', subject: CHAT_FACTS_SUBJECT }, panel: BackgroundWork },
+    ],
     // Under the workspace's preferences (`ui/pages/settings/General.tsx`).
     'settings.general': [AgreementSetting],
     // Sections of the account page (`ui/pages/Profile.tsx`).
@@ -197,7 +231,7 @@ export const messagingUi = defineDomainUi({
         panels: [DeleteAccountSection],
       },
     ],
-    'global-search.commands': messagingCommands(MESSAGING_GUARD),
+    'search.commands': messagingCommands(MESSAGING_GUARD),
     'shell.panel': [{ ...messagingPanel, guard: MESSAGING_GUARD }],
   },
 })

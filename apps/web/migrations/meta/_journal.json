@@ -673,6 +673,41 @@
       "when": 1798443640836,
       "tag": "0095_workspace-policy-links",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798453458918,
+      "tag": "0096_kit-1-25-0",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798453484607,
+      "tag": "0097_share-existing-accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798454121621,
+      "tag": "0098_plugin-global-search-remove",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798456311173,
+      "tag": "0099_plugin-web-knowledge-integrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798456723716,
+      "tag": "0100_facts-from-chat",
+      "breakpoints": true
     }
   ]
 }

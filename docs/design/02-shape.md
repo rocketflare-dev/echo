@@ -46,8 +46,8 @@ What it needs:
 - The same rule for @echo's runs (`canSeeRun` and `visibleRunsSql` in `packages/kit-agents/src/runs/internal/visibility.ts`):
   a run holds the passages it read, and admins can open every run by default.
 - Nobody can change who sees an indexed thread on the Documents page, or a member could publish a private one.
-- No facts are kept from messages, whatever the knowledge facts flag says (`docs/app/knowledge.md`), and
-  `OBSERVABILITY_CAPTURE_CONTENT` stays off: both would show content to admins.
+- No facts are kept from a private conversation, whatever the knowledge facts flag says. Public channels give them
+  ([facts-from-chat.md](facts-from-chat.md)). And `OBSERVABILITY_CAPTURE_CONTENT` stays off: both would show private content to admins.
 - A test that asks as every role, platform admin included, through search, the Documents page, Ask Echo, MCP and
   @echo's runs.
 - One kit group behind each private channel and direct message. **The channel's member list is the truth** and
@@ -173,12 +173,12 @@ is public. Decided by the owner on 2026-12-25, replacing "all rights reserved".
 
 | Need | How | Stage |
 |---|---|---|
-| One search box | `global-search` plugin (4.1.0, free) | 3 |
+| One search box | built into the kit since 1.25.0. It was the `global-search` plugin until 2026-12-28 | 3 |
 | Google sign-in | built into the kit | 2 |
 | Email | Resend, as the kit does | 2 |
 | Browser push | built here: the kit has none. Alternative: email for missed mentions, which the kit can send now but is slower and noisier | 4 |
 | Large files | direct uploads to R2, which need a key pair made in the Cloudflare dashboard. Without it a file stops at 10 MB | 3 |
-| People in ⌘K | Echo's own results: the plugin shows people only to admins | 3 |
+| People in ⌘K | Echo's own results: the kit shows people only to admins | 3 |
 | Incoming webhooks | built here, accepting Slack's simple text format | 6 |
 | Slack import | built here, from a Slack export file. Public channels only (default). The file is readable only by the import and deleted afterwards | 6 |
 

@@ -34,7 +34,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
   `aiDestinations` (`policies.test.ts` beside it); the mobile plugin's `underSignIn`. The extensions `login.footer`, `login.sent` and `admin.reports`
   let the app's pages draw messaging's parts
 - The Android app is `apps/mobile`, on the `mobile` plugin: `docs/app/mobile.md`. A changed route or live event it uses must keep
-  installed phones working; the gate checks it against `apps/mobile/contract.shapes.json`
+  installed phones working; the gate checks it against `apps/mobile/contract.shapes.json`.
+  Kit edit: a decision made by Clef is sent as `typesafe` (`sentMethod` in kit-contracts), which phones know, until the mobile plugin
+  takes `clef`; `provider` names it. Pinned in `background-work.test.ts`
 - The desktop app is `apps/desktop`, on the `desktop` plugin: `docs/app/desktop.md`. It shows the live site and has no browser push,
   so `messaging` tells it what notifies (`ui/notifications/desktop.ts`). Each GitHub Release carries its files
 - `apps/web/src/ui/App.tsx` and `pages/Profile.tsx` draw what a unit adds through the extensions `app.root` and
@@ -62,10 +64,13 @@ rules for the screens (`DESIGN.md`). Read it before building.
   - kit-ai `knowledge/documents/{document-visibility,documents,reindex}.ts` and `knowledge/home-knowledge.ts` apply it, and
     leave conversations out of the Documents and Search pages, their counts and Home. `knowledge/facts/internal/extract.ts`
     reads no facts from them.
-  - kit-agents `runs/internal/visibility.ts` and `evals/evals.ts`: a run in `messaging` is its requester's alone, and only
+  - kit-agents `runs/run-actions.ts` lists Echo to owners and admins, who see their own runs of it alone (`background-work.test.ts`);
+    `runs/internal/visibility.ts` and `evals/evals.ts`: a run in `messaging` is its requester's alone, and only
     the asker may export an assistant answer
-- `packages/plugin-global-search` is edited: a claimed source ending in `:` matches as a prefix, so threads are found as
-  messages and never as documents. Pinned in `apps/web/tests/messaging/api/search.test.ts`
+- **Search** is the kit's (`/api/search`, ⌘K and `/search`). Messaging's lists are `messaging/server/search/lists.ts`; `src/kit.ts` puts its
+  people in the place of the kit's and keeps agents for admins. Threads are found as messages, never as documents. Installed phones ask
+  `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons in
+  `search-parts.tsx`. Pinned in `apps/web/tests/messaging/{api,ui}/search.test.ts*`
 - `Layout`'s `navPanel` draws Echo's one navigation panel (`apps/web/src/ui/shell/EchoPanel.tsx`) in place of the kit's
   side nav. Pinned in `apps/web/tests/ui/shell/panel.test.tsx`
 - **Echo, the assistant** (`docs/app/at-echo.md`) is an agent of `messaging` that replies in the thread. Ask Echo is a
@@ -84,12 +89,20 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - A person chooses for the tools of their own connection, looser than the admin too, but never over Off. Always allow on Echo's card
   is saved as the same choice (`alwaysAllowOwnTool`)
 - **Echo reads the Knowledge base** and the facts kept from its documents, only what is open to the whole workspace where others
-  read the answer: `docs/app/knowledge.md`. What facts are kept about is `apps/web/src/ask-echo/server/facts.ts`; never from messages. The model that reads them is a kit edit (`CORE_PLATFORM_MODELS`).
+  read the answer: `docs/app/knowledge.md`. What facts are kept about is `apps/web/src/ask-echo/server/facts.ts`; never from a private conversation. The kit's new document reads leave conversations out by `libraryScope` and `readable` in kit-ai (kit edits).
   Pinned in `apps/web/tests/messaging/api/echo-documents.test.ts`
+- **Facts from public channels** (`messaging/server/facts/`): read after 15 quiet minutes or at 50 unread, or when asked ("@echo remember
+  this"), which saves at once and links to where the asker or an admin can correct it. The stretch read is a document that nobody can open: only readers of facts see it. Never private
+  channels or direct messages. Kit edits, pinned in `apps/web/tests/messaging/api/chat-facts.test.ts`: kit-core's `AccessScope.chatFacts` and
+  `forMembers`, kit-ai's `facts/{chat,given-facts,state}.ts` (chat never replaces a document's fact), given facts may use undeclared keys and the
+  `askedOnly` type `ask-echo.other`, `facts/links.ts` links a person's organisation to the one customer, partner or competitor of that name
+  (`linksTo`), `SOURCE_TRUST` ends with `chat` (a kit-ai
+  test of its own expects otherwise), kit-ui's links to `/said/<fact>`: `docs/app/knowledge.md`
 - **A document sent in a message** can be added to the Knowledge base. From a private conversation it is its members' alone, by the
   rule that guards threads (kit edit `AccessScope.conversationFiles`): `docs/app/knowledge.md`, pinned in
   `apps/web/tests/messaging/api/file-knowledge.test.ts`
-- **Web search** is the plugin `packages/plugin-web-knowledge`: Settings → Web search says for each tool Always allow, Needs approval or Off
+- **Web search** is the plugin `packages/plugin-web-knowledge`: Settings → Integrations → Web search holds the key and says for each tool
+  Always allow, Needs approval or Off. Pinned with Echo in `apps/web/tests/messaging/api/echo-web.test.ts`
 
 The kit's guidance is `KIT.md`, imported above; an agent that does not follow `@` imports reads
 it first. This file is the app's own: what the app is, its domains, its ports, and where it differs

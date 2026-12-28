@@ -1,10 +1,14 @@
 /**
  * What Echo keeps facts about, read from the Knowledge base's documents while the `knowledge-facts` flag is on
- * (docs/app/knowledge.md). Never from messages: kit-ai's `facts/internal/extract.ts` refuses those.
+ * (docs/app/knowledge.md), and from public channels (`messaging/server/facts/`). Never from a private
+ * conversation: kit-ai's `facts/internal/extract.ts` refuses those.
  *
- * Each key holds ONE value. Two documents that give one key different values are shown to a person as a
+ * Each key holds ONE value. Two sources that give one key different values are shown to a person as a
  * disagreement, so what has several true answers at once (a customer's products, a competitor's strengths) is
  * no key: a search of the documents answers it.
+ *
+ * "@echo remember this" is not held to these keys: what a person asks for is theirs to choose, so it may be kept
+ * under a key of its own, and about anything at all (`other`).
  *
  * `type` is stored with every fact. Renaming one leaves its facts behind.
  */
@@ -15,6 +19,7 @@ import { z } from 'zod'
 const type = (name: string) => `${ASK_ECHO_ID}.${name}`
 const PERSON = type('person')
 const text = (what: string) => z.string().describe(what)
+const isEmail = (value: string) => z.email().safeParse(value.trim()).success
 /** What is worth knowing about any company, whichever of the types it is. */
 const company = {
   headquarters: text(
@@ -80,9 +85,11 @@ export const factTypes = [
     facts: z.object({
       job_title: text('Their job title'),
       organisation: text('The organisation they work for'),
-      email: text('Their work email address'),
+      // Not `z.email()`, which changes the schema a model is given: every document would count as unread.
+      email: text('Their work email address').refine(isEmail, 'Not an email address'),
       location: text('The town or country they work from'),
     }),
+    linksTo: { organisation: [type('customer'), type('partner'), type('competitor')] },
   },
   {
     type: type('competitor'),
@@ -96,5 +103,12 @@ export const factTypes = [
       website: text('Their website'),
     }),
     refs: { chief_executive: PERSON },
+  },
+  {
+    // What someone asked Echo to remember that is none of the above. Nothing is read into it by itself.
+    type: type('other'),
+    label: 'Other',
+    facts: z.object({ note: text('What to remember about it') }),
+    askedOnly: true,
   },
 ] as const satisfies NonNullable<ServerPlugin['knowledgeEntityTypes']>

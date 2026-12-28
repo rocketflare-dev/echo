@@ -1,6 +1,6 @@
 /**
  * Search, on screen: a result opens at the message itself, wherever the reader already is; a person
- * opens the direct message with them; messaging's commands are in ⌘K. What may be FOUND is the
+ * opens the direct message with them; messaging's commands are in ⌘K (`tests/ui/search-box.test.tsx`). What may be FOUND is the
  * server's to prove.
  */
 import {
@@ -12,11 +12,8 @@ import {
   renderWithProviders,
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
-import { globalSearchUiEngine } from '@rocketflare/plugin-global-search/ui'
 import { channelHref, messageHref, personHref } from '@rocketflare/shared/search/index'
 import { act, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { Suspense } from 'react'
 import { type NavigateFunction, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ChannelsPage from '@/messaging/ui/channels/ChannelsPage'
@@ -24,7 +21,6 @@ import { messagingUi } from '@/messaging/ui/index'
 import { MARK_MS } from '@/messaging/ui/search/useLinkedMessage'
 import { API, BASE, CHANNEL, channel, message, page, reply, rootWith, SAM, uuid } from './harness'
 
-const Trigger = globalSearchUiEngine.header[0]?.Component as React.ComponentType
 const DM = uuid(900_002)
 
 let go: NavigateFunction
@@ -66,9 +62,6 @@ function show({
   const base = makeSession()
   renderWithProviders(
     <>
-      <Suspense fallback={null}>
-        <Trigger />
-      </Suspense>
       <Routes>
         <Route path="/channels" element={<ChannelsPage />} />
         <Route path="/channels/:channelId" element={<ChannelsPage />} />
@@ -97,43 +90,10 @@ afterEach(() => {
 })
 
 describe('search on screen', () => {
-  it('R2: a message chosen in ⌘K opens at the message itself, marked and said', async () => {
-    const hit = {
-      kind: 'messaging-message',
-      title: '#general',
-      snippet: 'message 2',
-      ref: uuid(2),
-      href: at(2),
-      provider: 'messaging:messages',
-      score: 1,
-    }
-    show({
-      route: '/channels',
-      routes: {
-        '/api/global-search': {
-          items: [hit],
-          semantic: 'used',
-          degraded: [],
-          ranking: { method: 'rrf', k: 60, lists: 1, rerank: { applied: false } },
-        },
-        '/api/global-search/providers': {
-          providers: [
-            {
-              id: 'messaging:messages',
-              label: 'Messages',
-              kinds: [{ kind: 'messaging-message', label: 'Messages', badge: 'message' }],
-            },
-          ],
-        },
-      },
-    })
-    const user = userEvent.setup()
-    await screen.findByRole('button', { name: 'Search' })
-    await user.keyboard('{Meta>}k{/Meta}')
-    await user.type(await screen.findByRole('combobox', { name: 'Search everything' }), 'mess')
-    await user.click(await screen.findByRole('option', { name: /#general/ }))
+  it('R2: a message found opens at the message itself, marked and said', async () => {
+    show({ route: '/channels' })
+    await to(at(2))
     await waitFor(() => expect(marked()).toHaveTextContent('message 2'))
-    expect(location()).toBe(at(2))
     expect(marked()).toHaveAttribute('aria-current', 'location')
     expect(announced()).toHaveTextContent('Linked message from Sam Other: message 2')
   })
@@ -208,7 +168,7 @@ describe('search on screen', () => {
   })
 
   it('R2: ⌘K offers to browse, create and message', async () => {
-    const commands = messagingUi.extensions?.['global-search.commands'] as {
+    const commands = messagingUi.extensions?.['search.commands'] as {
       label: string
       to: string
     }[]

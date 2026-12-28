@@ -1,6 +1,6 @@
 {
   "name": "@rocketflare/kit-testkit",
-  "version": "1.23.0",
+  "version": "1.25.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -43,6 +43,7 @@
     "./conformance/routes/me": "./src/conformance/routes/me.ts",
     "./conformance/routes/members": "./src/conformance/routes/members.ts",
     "./conformance/routes/notifications": "./src/conformance/routes/notifications.ts",
+    "./conformance/routes/search": "./src/conformance/routes/search.ts",
     "./conformance/routes/tenant": "./src/conformance/routes/tenant.ts",
     "./conformance/routes/traces": "./src/conformance/routes/traces.ts",
     "./conformance/routes/uploads": "./src/conformance/routes/uploads.ts",

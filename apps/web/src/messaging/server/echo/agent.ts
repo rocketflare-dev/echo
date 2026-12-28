@@ -27,7 +27,17 @@ import {
   echoInputSchema,
   echoOutputSchema,
 } from '@rocketflare/shared/at-echo/index'
+import { REMEMBER_TOOL } from '@rocketflare/shared/remember/index'
 import { z } from 'zod'
+import {
+  CANNOT_REMEMBER,
+  keptWords,
+  readToRemember,
+  rememberPrompt,
+  rememberTool,
+  savedIn,
+} from '../facts/remember'
+import { saidIn } from '../facts/source'
 import { allowAlways } from './always'
 import { showAsk } from './ask-person'
 import {
@@ -198,6 +208,8 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     // Recorded, so a resumed run has the tools its earlier turns used.
     const reads = await agentCtx(ctx).once('documents', () => hasDocuments(ctx.db, reach))
     const documents = reads ? await documentTools(ctx, reach) : []
+    // Recorded, so a resumed run saves from the messages its asker was shown.
+    const toRemember = await agentCtx(ctx).once('to-remember', () => readToRemember(ctx, searcher))
     const deadline = AbortSignal.timeout(ANSWER_DEADLINE_MS)
     const signal = AbortSignal.any([ctx.signal, deadline])
     const search = searchTool(searcher, ctx.input, signal, question.own)
@@ -210,6 +222,7 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
         await ctx.prompt(),
         ...(documents.length ? [DOCUMENTS_PROMPT] : []),
         ...(asker ? [SERVICES_PROMPT] : []),
+        toRemember ? rememberPrompt(toRemember) : CANNOT_REMEMBER,
       ].join('\n\n'),
       messages: [
         {
@@ -243,9 +256,12 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
         },
       ],
       tools: [
-        ...[search, ...documents, ...(asker ? [peopleTool(searcher), ...services] : [])].map(
-          steps.watched
-        ),
+        ...[
+          search,
+          ...documents,
+          ...(toRemember ? [rememberTool(ctx, userId, toRemember)] : []),
+          ...(asker ? [peopleTool(searcher), ...services] : []),
+        ].map(steps.watched),
         submitTool as Tool,
       ],
       policy: echoAgent.meta.policy,
@@ -271,15 +287,21 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     const seen = returned(loop.messages)
     for (const { id } of first) seen.add(id)
     for (const id of documentsReturned(loop.messages)) seen.add(id)
+    const cited = answer.data.sourceIds.filter(id => seen.has(id))
+    // A fact kept from chat leads to the message that said it: nobody can open the text it was read from.
+    const said = await saidIn(ctx.db, ctx.tenantId, cited, loop.messages)
     const sourceIds = found
-      ? [...new Set(answer.data.sourceIds)].filter(id => seen.has(id)).slice(0, ECHO_SOURCES_MAX)
+      ? [...new Set(cited.flatMap(id => said.get(id) ?? [id]))].slice(0, ECHO_SOURCES_MAX)
       : []
     // A reply is a message: nothing in it may mention anybody, or ask Echo again.
     const text = toMarks(answer.data.text).replaceAll('<@', '@').trim().slice(0, ANSWER_MAX_CHARS)
+    const keptIds = savedIn(loop.messages)
     const output = {
-      found,
-      text,
+      // It did what was asked, whatever the model makes of `found`.
+      found: found || keptIds.length > 0,
+      text: text + (await keptWords(ctx.db, ctx.tenantId, keptIds)),
       sourceIds,
+      ...(keptIds.length && { keptIds }),
       services: servicesOf(services, loop.messages),
       // Decided here and not by the model: what everyone there can read is its search, its documents, the
       // thread, and what the whole workspace shares.
@@ -291,7 +313,7 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
             services,
             loop.messages,
             // The documents' reach is already the whole workspace's where others read the answer.
-            new Set([SEARCH_TOOL, SUBMIT_TOOL, ...DOCUMENT_TOOLS])
+            new Set([SEARCH_TOOL, SUBMIT_TOOL, REMEMBER_TOOL, ...DOCUMENT_TOOLS])
           ))),
     }
     await ctx.checkCancelled()

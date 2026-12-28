@@ -37,6 +37,7 @@ import {
   forgetAiResolution,
   planChat,
   platformChat,
+  platformTierModel,
   unpricedUnderCap,
 } from './internal/resolve'
 import { type AgentModelRow, agentModels } from './tables/agent-models'
@@ -70,9 +71,6 @@ export async function listAgentModelsAs(
   const items: AgentModelEntry[] = []
   const registry = promptRegistry(units)
   for (const key of Object.keys(registry) as RegistryPromptKey[]) {
-    // App edit (Echo): the prompt's own choice, as `resolveChat` reads it.
-    const chosen = promptPlatformModel(units, key)
-    const own = chosen?.provider === platform?.provider ? chosen?.model : undefined
     const { assignment, config, model } = await planChat(db, tenantId, key)
     items.push({
       promptKey: key,
@@ -89,7 +87,7 @@ export async function listAgentModelsAs(
           ? {
               source: assignment ? 'assignment' : 'platform',
               provider: platform.provider,
-              model: model ?? own ?? platform.model,
+              model: model ?? platformTierModel(platform, promptPlatformModel(units, key)),
             }
           : { source: 'none' },
     })

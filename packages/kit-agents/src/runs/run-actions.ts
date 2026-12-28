@@ -35,6 +35,7 @@ import {
   DomainUnavailableError,
   mayOpenUnit,
 } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { isMembersOnlyDomain } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import { abilityRoles, roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
 import {
   assertCan,
@@ -62,6 +63,7 @@ import {
   canActOnRun,
   canSeeRun,
   isRunAdmin,
+  isTenantRunAdmin,
   type RunCaller,
   type RunViewer,
   runToStart,
@@ -141,6 +143,15 @@ function unitOnlyFor(auth: RunViewer, agents: AgentDirectory, agentKey: string):
   )
 }
 
+/**
+ * App edit (Echo): nobody administers a members-only unit's runs, so its agent would be listed to nobody.
+ * Whoever administers the organisation's runs is told it exists; its runs stay each requester's alone, and
+ * starting it stays closed (`assertGenericStart`).
+ */
+function mayKnowOf(auth: RunViewer, agents: AgentDirectory, agentKey: string): boolean {
+  return isMembersOnlyDomain(agents.unitOf(agentKey)) && isTenantRunAdmin(auth)
+}
+
 /** 403 `agent_unit_only`: a generic door named an agent its unit starts, to a non-admin. */
 function assertGenericStart(auth: RunViewer, agents: AgentDirectory, agentKey: string): void {
   if (unitOnlyFor(auth, agents, agentKey)) {
@@ -167,7 +178,7 @@ export function agentsOpenTo<T extends { key: string }>(
   return list.filter(
     a =>
       mayStartAgent(auth, agents, a.key) &&
-      !unitOnlyFor(auth, agents, a.key) &&
+      (!unitOnlyFor(auth, agents, a.key) || mayKnowOf(auth, agents, a.key)) &&
       auth.ability.can('create', runToStart(auth, agents, a.key))
   )
 }

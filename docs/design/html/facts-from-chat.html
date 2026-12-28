@@ -38,10 +38,9 @@
     </header>
     <main class="content">
 <section class="panel prose">
-<p><strong>Status: proposed on 2026-12-28, not built, and the three decisions at the end are open.</strong> Until the owner takes them, the rule
-in <a href="02-shape.html">02-shape.md</a> stands: no facts are kept from messages.</p>
-<p><strong>Goal</strong>: what is said in Echo is remembered as well as what is uploaded. Today messages are only searched. Facts come from
-documents alone (<code>docs/app/knowledge.md</code>).</p>
+<p><strong>Status: built for public channels on 2026-12-28, where the <code>knowledge-facts</code> flag is on</strong> (<code>docs/app/knowledge.md</code>, &quot;Facts from
+chat&quot;). Private channels and direct messages keep none, not even when asked, until their facts can be kept apart (below).</p>
+<p><strong>Goal</strong>: what is said in Echo is remembered as well as what is uploaded.</p>
 </section>
 <section class="panel prose" aria-labelledby="the-choice">
 <h2 id="the-choice">The choice</h2>
@@ -55,31 +54,30 @@ documents alone (<code>docs/app/knowledge.md</code>).</p>
 </table></div>
 <p><strong>Recommended: 2 and 3 together, on one fact store with one set of rules.</strong> Message search stays as it is. Facts sit on top of it
 and link back to the message.</p>
-<p>Cost, a rough guess and not measured: about $0.002 for one stretch of chat with DeepSeek V4.1 Flash, so about $0.40 a day for</p>
-<ol start="200">
-<li>Every sentence would cost several times more, since each call needs the messages around it. The workspace&#39;s daily cap
-(<code>KNOWLEDGE_TENANT_DAILY_COST_USD</code>) applies.</li>
-</ol>
+<p>Cost: about $0.0006 for one stretch of chat with DeepSeek V4.1 Flash, as the trial measured, so about $0.12 a day for 200 stretches.
+Every sentence costs over three times more, since each call needs the messages around it. The workspace&#39;s daily cap
+(<code>KNOWLEDGE_TENANT_DAILY_COST_USD</code>) applies.</p>
 </section>
-<section class="panel prose" aria-labelledby="how-it-would-work">
-<h2 id="how-it-would-work">How it would work</h2>
+<section class="panel prose" aria-labelledby="how-it-works">
+<h2 id="how-it-works">How it works</h2>
 <ol>
-<li><strong>Choose the stretch.</strong> Read after 20 quiet minutes, or 50 messages: starting numbers, for the trial to settle. A thread is one
-stretch. Messages outside threads are grouped by time, because each is indexed as a document of its own today
-(<code>apps/web/src/messaging/server/search/index-thread.ts</code>)</li>
-<li><strong>Give it names and times.</strong> <code>threadText</code> joins the bodies alone, so &quot;I&#39;ll own it&quot; cannot be understood. The reading needs who
+<li><strong>Choose the stretch.</strong> Read after 15 quiet minutes (the owner&#39;s choice, 2026-12-28), or at 50 unread messages, so a busy channel is
+read too. One delayed job a stretch, which waits again if somebody has spoken since, and the hourly sweep for a lost one. A thread is one
+stretch. Messages outside threads are grouped by time</li>
+<li><strong>Names and times.</strong> Without them &quot;I&#39;ll own it&quot; cannot be understood. The reading needs who
 said each line and when. &quot;Tomorrow&quot; is worked out from the message&#39;s own date</li>
-<li><strong>Filter cheaply.</strong> Clef, the decision model, answers &quot;is there anything lasting here?&quot;. Only a yes goes to DeepSeek</li>
+<li><strong>No filter first.</strong> Clef, the decision model, could answer &quot;is there anything lasting here?&quot;. In the trial it saved nothing</li>
 <li><strong>Save with the source.</strong> Each fact cites its message. Editing the message reads the stretch again; deleting it removes the
 fact, unless something else also says it</li>
 <li><strong>Trust chat less than documents.</strong> Chat needs a trust level of its own in the kit&#39;s <code>SOURCE_TRUST</code>. It never silently replaces
 a document&#39;s fact: the two are shown as a disagreement. A later chat may update an earlier one, and the old value is kept as
 what was true before</li>
-<li><strong>When asked</strong>, Echo shows what it understood in the thread, and the person confirms it before it is kept</li>
+<li><strong>When asked</strong>, Echo keeps it at once and lists what it kept, with a link to correct it. Approving every fact would be tedious
+(the owner&#39;s decision, 2026-12-28). What is worth keeping is up to whoever asks: the types limit only what Echo reads by itself</li>
 </ol>
 <p><strong>Never read</strong>: Echo&#39;s own answers, or it would learn from itself; Ask Echo; an answer private to one person
 (<code>private_to_user_id</code>).</p>
-<p><strong>A new type, Decision</strong>: what was decided, by whom, when, and about which customer or project. The five types in
+<p><strong>A new type, Decision</strong> (tried, and left out: see the trial): what was decided, by whom, when, and about which customer or project. The five types in
 <code>apps/web/src/ask-echo/server/facts.ts</code> have no place for one. Each key holds one value, so the trial must show whether two
 stretches about one decision are matched as the same.</p>
 </section>
@@ -102,26 +100,57 @@ in, as for its messages</li>
 </section>
 <section class="panel prose" aria-labelledby="order-of-work">
 <h2 id="order-of-work">Order of work</h2>
-<p>Wait for the kit release with facts that change over time and reading documents again. The private separation, the trust level and
+<p>Kit 1.25.0 brought facts that change over time and reading documents again. The private separation, the trust level and
 reading with speakers belong in the kit, so ask for them there first.</p>
 <ol>
-<li><strong>Trial</strong>: the three options on the same sample chats, scored for facts right, wrong and missed, and for cost. The samples need
+<li><strong>Trial</strong> (done, above): the three options on the same sample chats, scored for facts right, wrong and missed, and for cost. The samples need
 jokes, plans that change, &quot;I&quot; and &quot;we&quot;, two topics at once, and nothing worth keeping</li>
-<li><strong>Public channels</strong>: &quot;@echo remember this&quot;, then reading at pauses, with a notice members can see</li>
+<li><strong>Public channels</strong> (done): &quot;@echo remember this&quot;, then reading at pauses, with a notice members can see</li>
 <li><strong>Private channels</strong>: only when the separation is built, and tested as every role, platform admin included, through the
 Knowledge pages, reviews, search, Echo and MCP</li>
 </ol>
 </section>
-<section class="panel prose" aria-labelledby="open-decisions">
-<h2 id="open-decisions">Open decisions</h2>
+<section class="panel prose" aria-labelledby="decisions">
+<h2 id="decisions">Decisions</h2>
+<p>Taken by the owner on 2026-12-28.</p>
 <div class="table-wrap"><table>
-<thead><tr><th scope="col">Question</th><th scope="col">Recommended</th></tr></thead>
+<thead><tr><th scope="col">Question</th><th scope="col">Decided</th></tr></thead>
 <tbody>
 <tr><td>May &quot;no facts from messages&quot; be reversed?</td><td>Yes, and tell members clearly</td></tr>
 <tr><td>What is on by default?</td><td>Public channels on. A private channel off until one of its members turns it on. Direct messages only when asked</td></tr>
-<tr><td>What may the trial read?</td><td>Invented chats first. Real public channels test it better, and only with the owner&#39;s yes</td></tr>
+<tr><td>What may the trial read?</td><td>Invented chats only, for now</td></tr>
 </tbody>
 </table></div>
+</section>
+<section class="panel prose" aria-labelledby="the-trial">
+<h2 id="the-trial">The trial</h2>
+<p>Run on 2026-12-28: 14 invented chats, 67 messages, 19 facts to find, with DeepSeek V4.1 Flash and the kit&#39;s own prompt and checks. Each
+chat was read three times (every message: once). Run it again with <code>apps/evals/scripts/chat-facts/run.ts</code>; the chats and the
+answers are in <code>samples.ts</code> beside it.</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Way</th><th scope="col">Found</th><th scope="col">Wrong, a reading of all 14</th><th scope="col">Cost a chat</th></tr></thead>
+<tbody>
+<tr><td>At a pause, message text alone (as indexed today, the kit&#39;s prompt)</td><td>51%</td><td>3.3</td><td>$0.0006</td></tr>
+<tr><td><strong>At a pause, with names, times and rules for chat</strong></td><td>89%</td><td>0</td><td>$0.0006</td></tr>
+<tr><td>The same, filtered by Clef first</td><td>89%</td><td>0</td><td>$0.0006</td></tr>
+<tr><td>Every message, with the six before it</td><td>89%</td><td>1</td><td>$0.0021</td></tr>
+<tr><td>Only when asked</td><td>75%</td><td>0</td><td>$0.0004</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Read at a pause, with names, times and rules for chat.</strong> Without them the reading kept a joke as a job title and could not tell who &quot;I&quot; was. The
+two were changed together, so how much each gives is not known</li>
+<li><strong>Every message is out</strong>: no better, over three times the cost, and it hit Cloudflare&#39;s limit on calls a minute</li>
+<li><strong>Clef chose well and saved nothing here.</strong> It skipped the four chats with nothing to keep, and one whose only fact was missed anyway. It pays only where
+more chats are idle than the 5 in 14 here, so measure that before adding it</li>
+<li>&quot;When asked&quot; misses what nobody asks for. That three of the chats had no request was our guess at how often people forget</li>
+<li>What it still misses: &quot;we stopped that one last week&quot;, and that a company nobody has shown a demo to is only a prospect</li>
+<li><strong>A decision does not fit as a fact.</strong> One decision, spoken of in two chats, got many different names, even from one reading of a chat to the next, so
+the later one would not replace the earlier. One chat was also misread: &quot;when do the public prices go up&quot;, meaning published,
+became a price increase. Keep the five types first, and design decisions apart, as a dated list with links to the messages</li>
+</ul>
+<p>What it does not show: these chats are short, tidy and in English, written by the one who wrote the answers. Real chat will score lower.
+It measured the reading alone, not a pause&#39;s length, nor what happens when chat and a document disagree.</p>
 </section>
 <section class="panel prose" aria-labelledby="what-others-do">
 <h2 id="what-others-do">What others do</h2>

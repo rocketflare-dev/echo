@@ -106,12 +106,20 @@ export type DecisionAnswer = z.infer<typeof decisionAnswerSchema>
 export type DecisionAnswers = Record<string, DecisionAnswer>
 
 /**
- * How the probabilities were produced. `typesafe` = Jev, trained for calibration;
+ * How the probabilities were produced. `typesafe` = Jev and `clef` = Cloudflare's Clef, decision
+ * models whose probabilities are the model's own distribution;
  * `llm_self_report` = a chat model asked for its own distribution — useful, NOT calibrated.
  */
-export const DECISION_METHODS = ['typesafe', 'llm_self_report'] as const
-const decisionMethodSchema = z.enum(DECISION_METHODS)
-export type DecisionMethod = z.infer<typeof decisionMethodSchema>
+export const DECISION_METHODS = ['typesafe', 'llm_self_report', 'clef'] as const
+export type DecisionMethod = (typeof DECISION_METHODS)[number]
+
+/**
+ * App edit (Echo): the method as it is sent. Phones already installed refuse a run whose method they do not
+ * know, so Clef goes as `typesafe`, the other decision model; `provider` and `model` still say which it was.
+ */
+const sentMethodSchema = z.enum(['typesafe', 'llm_self_report'])
+export const sentMethod = (method: DecisionMethod): z.infer<typeof sentMethodSchema> =>
+  method === 'clef' ? 'typesafe' : method
 
 /** One row of `agent_run_decisions` as the API returns it. */
 export const agentRunDecisionSchema = z.object({
@@ -119,7 +127,7 @@ export const agentRunDecisionSchema = z.object({
   runId: z.string().uuid(),
   key: z.string(),
   provider: z.string(),
-  method: decisionMethodSchema,
+  method: sentMethodSchema,
   model: z.string(),
   request: decisionRequestSchema,
   answers: z.record(z.string(), decisionAnswerSchema),
@@ -135,7 +143,7 @@ export const agentDecisionEventDataSchema = z.object({
   decisionId: z.string().uuid(),
   key: z.string(),
   provider: z.string(),
-  method: decisionMethodSchema,
+  method: sentMethodSchema,
   answers: z
     .array(
       z.object({

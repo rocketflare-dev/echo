@@ -35,6 +35,16 @@ export interface AccessScope {
    * for an answer only its members read.
    */
   conversationFiles?: true | string
+  /**
+   * App edit (Echo). Set by the readers of facts alone: the stretches of public chat that facts were
+   * read from (`CHAT_FACTS_PREFIX`) count as documents. Without it no list, search or tool has them.
+   */
+  chatFacts?: true
+  /**
+   * App edit (Echo). With no `userId`: what is read is shown to members of the organisation and to
+   * nobody else, so it may hold what every member may read.
+   */
+  forMembers?: true
 }
 
 /**
@@ -46,6 +56,9 @@ const MEMBERS_ONLY_DOMAINS: readonly string[] = ['messaging']
 
 /** App edit (Echo). What the `source` of a private conversation's file starts with. */
 export const CONVERSATION_FILE_PREFIX = 'messaging:shared-file:'
+
+/** App edit (Echo). What the `source` of a stretch of public chat starts with. */
+export const CHAT_FACTS_PREFIX = 'messaging:chat:'
 
 export const isMembersOnlyDomain = (domain: string): boolean => MEMBERS_ONLY_DOMAINS.includes(domain)
 

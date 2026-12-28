@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@rocketflare/kit-contracts": "workspace:*",
-    "@rocketflare/plugin-global-search": "workspace:*",
     "@rocketflare/plugin-mobile": "workspace:*",
     "@rocketflare/shared": "workspace:*",
     "expo": "~58.1.5",

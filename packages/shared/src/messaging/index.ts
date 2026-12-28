@@ -2,7 +2,7 @@
  * The `messaging` domain, shared half (docs/design/boundaries.md). Its contracts are in
  * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search`,
  * `../notifications`, `../profiles`, `../typing`, `../at-echo`, `../echo-oversight`, `../policies`, `../reports`,
- * `../blocking` and `../delete-account`.
+ * `../blocking`, `../delete-account`, `../pause-reading` and `../remember`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
@@ -10,6 +10,7 @@ import { ASK_ECHO_JOB, askEchoPayloadSchema, ECHO_AGENT, ECHO_PROMPT } from '../
 import { DELETE_ACCOUNT_JOB, deleteAccountPayloadSchema } from '../delete-account/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '../echo-oversight/index'
 import { messageSchema } from '../messages/index'
+import { CHAT_FACTS_SUBJECT, READ_CHAT_JOB, readChatPayloadSchema } from '../pause-reading/index'
 import { policiesConfigShape } from '../policies/index'
 import { reportsConfigShape } from '../reports/index'
 import { reviewerConfigShape } from '../reviewer/index'
@@ -128,7 +129,7 @@ export type PushTestPayload = z.infer<typeof pushTestPayloadSchema>
 export const messagingShared = {
   id: MESSAGING_ID,
   label: 'Messaging',
-  subjects: [MESSAGING_CHANNEL_SUBJECT, ECHO_OVERSIGHT_SUBJECT],
+  subjects: [MESSAGING_CHANNEL_SUBJECT, ECHO_OVERSIGHT_SUBJECT, CHAT_FACTS_SUBJECT],
   config: messagingConfigShape,
   agentKeys: [ECHO_AGENT],
   promptKeys: [ECHO_PROMPT],
@@ -139,5 +140,6 @@ export const messagingShared = {
     z.object({ type: z.literal(PUSH_TEST_JOB), payload: pushTestPayloadSchema }),
     z.object({ type: z.literal(ASK_ECHO_JOB), payload: askEchoPayloadSchema }),
     z.object({ type: z.literal(DELETE_ACCOUNT_JOB), payload: deleteAccountPayloadSchema }),
+    z.object({ type: z.literal(READ_CHAT_JOB), payload: readChatPayloadSchema }),
   ],
 } as const satisfies SharedDomain

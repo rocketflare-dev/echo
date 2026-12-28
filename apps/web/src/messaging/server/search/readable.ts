@@ -9,7 +9,7 @@ import { and, eq, exists, or, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingChannels } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
 
-/** What a search reads of a request: a palette provider's, a tool's or an agent run's. */
+/** What a search reads of a request: a search list's, a tool's or an agent run's. */
 export type Searcher = Pick<
   RequestCtx,
   'db' | 'config' | 'actor' | 'scope' | 'tenantId' | 'userId'

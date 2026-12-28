@@ -278,4 +278,11 @@ export async function indexWithoutName(ctx: Leaving): Promise<void> {
     .where(and(eq(m.tenantId, ctx.tenantId), isNull(m.rootId), inArray(m.id, named)))
     .returning({ channelId: m.channelId, rootId: m.id })
   await queueThreads(ctx, marked)
+  // The text facts were read from names who spoke: written again without them, by the hourly sweep.
+  await ctx.db.execute(sql`update messaging_fact_stretches s
+    set due_rev = -1 - floor(random() * 1000000000000)::bigint, updated_at = now() - interval '1 day'
+    where s.tenant_id = ${ctx.tenantId}::uuid and exists (
+      select 1 from jsonb_array_elements(s.lines) line
+      inner join messaging_messages m on m.id = (line ->> 'messageId')::uuid and m.tenant_id = s.tenant_id
+      where m.author_user_id = ${ctx.userId}::uuid or strpos(m.body, ${ctx.userId}) > 0)`)
 }

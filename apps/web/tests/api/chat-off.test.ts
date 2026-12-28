@@ -59,7 +59,7 @@ describe('the chat API', () => {
         expect([method, path, res.status]).toEqual([method, path, 404])
         expect(await json(res)).toMatchObject({ statusCode: 404, error: expect.any(String) })
       }
-      const found = await request('/api/global-search?q=From+before', { headers: who.headers })
+      const found = await request('/api/search?q=From+before', { headers: who.headers })
       expect(found.status).toBe(200)
       expect(await found.text()).not.toContain('/chat/')
     }

@@ -26,6 +26,7 @@ import { AbilityProvider } from '@rocketflare/kit-ui/components/permissions/Abil
 import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import { PluginHeaderSlot } from '@rocketflare/kit-ui/components/plugins/PluginHeaderSlot'
 import { useUiExtensions } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
+import { SearchTrigger } from '@rocketflare/kit-ui/components/search/SearchTrigger'
 import { ToastContainer } from '@rocketflare/kit-ui/components/shared'
 import { BrandFavicon } from '@rocketflare/kit-ui/components/shell/BrandFavicon'
 import { ConnectionBanner } from '@rocketflare/kit-ui/components/shell/ConnectionBanner'
@@ -103,9 +104,9 @@ const AgentsPage = lazyPage(() => import('@/ui/pages/agents/AgentsPage'))
 const RunPage = lazyPage(() => import('@/ui/pages/agents/RunPage'))
 const AgentPage = lazyPage(() => import('@/ui/pages/agents/AgentPage'))
 const AllRunsPage = lazyPage(() => import('@/ui/pages/agents/AllRunsPage'))
-// The knowledge base — ingest/upload + list on /documents, hybrid search on /search.
+// The knowledge base — ingest/upload + list on /documents.
 const DocumentsPage = lazyPage(() => import('@/ui/pages/documents/DocumentsPage'))
-const SearchPage = lazyPage(() => import('@/ui/pages/documents/SearchPage'))
+const SearchPage = lazyPage(() => import('@/ui/pages/SearchPage'))
 // The detail page — no SideNav entry; it is reached from the list, from Search and from a citation.
 const DocumentViewPage = lazyPage(() => import('@/ui/pages/documents/DocumentViewPage'))
 // Knowledge facts (D43): one entity and its facts, behind the flag.
@@ -212,7 +213,12 @@ function ShellRoutes() {
     <Layout
       workspace={workspace}
       headerStart={<OrgSwitcher />}
-      headerCenter={<PluginHeaderSlot plugins={kitUi.units} placement="center" />}
+      headerCenter={
+        <>
+          <SearchTrigger />
+          <PluginHeaderSlot plugins={kitUi.units} placement="center" />
+        </>
+      }
       headerEnd={
         <>
           <PluginHeaderSlot plugins={kitUi.units} placement="end" />
@@ -363,14 +369,7 @@ const SHELL_ROUTES = (
         </RequireGuard>
       }
     />
-    <Route
-      path="/search"
-      element={
-        <RequireGuard guard={KNOWLEDGE_GUARD}>
-          <SearchPage />
-        </RequireGuard>
-      }
-    />
+    <Route path="/search" element={<SearchPage />} />
     <Route
       path="/activity"
       element={

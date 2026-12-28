@@ -55,12 +55,7 @@
     }
   ],
   "ai": "on",
-  "plugins": [
-    {
-      "id": "global-search",
-      "stage": 3
-    }
-  ],
+  "plugins": [],
   "stages": [
     {
       "n": 1,

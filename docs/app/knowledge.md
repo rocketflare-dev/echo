@@ -1,6 +1,6 @@
 # Documents and facts
 
-The Knowledge base is the kit's. It is in the main panel, for every member; Re-ranking alone stays in Settings. This is what Echo does with it: `apps/web/src/messaging/server/echo/documents.ts`,
+The Knowledge base is the kit's. It is in the main panel, for every member. This is what Echo does with it: `apps/web/src/messaging/server/echo/documents.ts`,
 pinned in `apps/web/tests/messaging/api/echo-documents.test.ts`.
 
 ## Whose documents
@@ -46,13 +46,45 @@ While the `knowledge-facts` flag is on (Admin, Feature flags), each document who
 types in `apps/web/src/ask-echo/server/facts.ts`: customers, partners, projects, people and competitors.
 
 - **A fact is as private as its document**: every read goes through the document's own access
-- **Never from messages, nor from a private conversation's files**: `facts/internal/extract.ts` in kit-ai refuses them
-  (`docs/design/02-shape.md`). Showing facts from a private channel to its members only is not built. It needs names first seen there hidden too, admins' review lists included
-- A document from before the flag was on gives none until its text changes
+- **Never from a private conversation, its files included**: `facts/internal/extract.ts` in kit-ai refuses them
+  (`docs/design/02-shape.md`). Public channels are below. Showing facts from a private channel to its members only is not built. It needs names first seen there hidden too, admins' review lists included
+- The kit's lists, counts, search box and Settings → Facts leave conversations out too: `libraryScope` (kit-ai's
+  `documents/document-visibility.ts`) and `readable` (`facts/unread.ts`), pinned in `private-index.test.ts`
+- A document from before the flag was on is read when an admin asks, in Settings → Facts. So is one read by another model or with
+  other types
+- A document has a day it was written, and its facts are dated by it. One that follows a conversation keeps its own
 - A type's name is stored with its facts. Renaming one leaves them behind
 - **Read by DeepSeek V4.1 Flash with the least thinking**, unless the workspace has its own provider or picks a model for "Extract
-  knowledge facts" in Settings, Agent models (kit edit `CORE_PLATFORM_MODELS`, `prompts/internal/registry.ts`). On one real 11 KB
+  knowledge facts" in Settings, Agent models (the kit's own choice since 1.25.0). On one real 11 KB
   file, 2026-12-27: 7 and 9 facts, all quoted right, in 12 and 16 s. With no thinking, 1 to 5 s, but it missed people and took
-  where a person comes from for where they work. The kit's default, GLM 4.7 Flash, found none, or did not answer in a minute. GLM
+  where a person comes from for where they work. The chat default, GLM 4.7 Flash, found none, or did not answer in a minute. GLM
   5.3 on low made the same mistake about places, at about four times the price. Cloudflare retires models: check the id
 - `KNOWLEDGE_TENANT_DAILY_COST_USD` caps a workspace's day. What is left goes on the next day
+
+## Facts from chat
+
+Facts are kept from public channels too, where the flag is on: `apps/web/src/messaging/server/facts/`, pinned in
+`apps/web/tests/messaging/api/chat-facts.test.ts`. Why it works this way, and the trial: `docs/design/facts-from-chat.md`.
+
+- **By itself**: a thread, or what is said outside threads, is read once it has been quiet for 15 minutes, or at 50 unread messages. Each
+  message counts itself as it is sent (`messaging_fact_reading`), and one delayed job looks. The hourly run finds one that was lost,
+  and for three days a stretch whose facts were not read, through a fault or the day's spending limit
+- **When asked**: "@echo remember this" (`docs/app/at-echo.md`), which may keep anything. What is read by itself keeps only the declared
+  types and keys
+- **A stretch is a document nobody can open** (`messaging_fact_stretches`): one message a line, with its time and name. It has no
+  chunks, so no search finds it, and `visibleDocuments` leaves it out of everything but the readers of facts (kit edit
+  `AccessScope.chatFacts`). Every member may read its facts; a platform admin visiting may not
+- **Seeing it work**: the Agents page's Background work, for owners and admins (`messaging/server/background/`, extension `agents.sections`),
+  lists what ran and the chats that wait, each with Read now, which skips the pause. It reads the trace store, where `recordJob` notes a job's channel by id
+- **Where somebody works** links to the customer, partner or competitor with exactly that name (`linksTo`, kit edit), whose page then lists
+  them. With none, or two, it stays text, and is linked once there is one
+- A fact opens its message (`/said/<fact>`), not a document
+- **Editing** a message has its stretch read again after the pause. **Deleting** one removes at once what only it said, and its words
+  from the stretch
+- **Chat is trusted least.** It never replaces or confirms what a document says: the two are shown as a disagreement. Of two things said,
+  the later one replaces the earlier (kit edit in `facts/state.ts`)
+- Never read: private channels, direct messages, Ask Echo, Echo's own answers, and an answer private to one person
+- What was said before this was on is not read
+- **Owners and admins turn it off** in Settings → Facts from chat, which deletes what was kept from chat. Members are told in each public
+  channel until they press Got it, and in its settings for as long as it is on. The phone app does not say it yet
+- Someone who deletes their account leaves no name in the stretches. A fact others know about them, such as whose customer it is, stays

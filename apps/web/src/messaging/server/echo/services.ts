@@ -10,7 +10,6 @@ import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { ChatMessage, Tool } from '@rocketflare/kit-sdk/ai'
 import { allTables } from '@rocketflare/kit-sdk/db'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
-import { WEB_TOOLS } from '@rocketflare/plugin-web-knowledge/contracts'
 import { ECHO_SERVICES_MAX } from '@rocketflare/shared/echo-tools/index'
 import { and, eq, ilike, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -100,12 +99,12 @@ export function servicesOf(tools: readonly Tool[], messages: readonly ChatMessag
   ].slice(0, ECHO_SERVICES_MAX)
 }
 
-/** The web, on the workspace's own search key; and names and addresses every member can look up. */
-const OPEN_TOOLS = new Set<string>([...WEB_TOOLS, PEOPLE_TOOL])
+/** Names and addresses every member can look up. */
+const OPEN_TOOLS = new Set<string>([PEOPLE_TOOL])
 
 /**
- * Whether everything these calls read is the whole workspace's: the web, or a service through the
- * connection an admin made for everyone. Whose connection acted is what the kit recorded of each call as
+ * Whether everything these calls read is the whole workspace's: a service through the connection an
+ * admin made for everyone, as web search always is. Whose connection acted is what the kit recorded of each call as
  * it ran (`tool.called`), never the tool's settings: one may use a person's own account or the
  * workspace's. A call with no such record, or any other tool, is the asker's.
  * `known`: the names whose calls are already accounted for.
