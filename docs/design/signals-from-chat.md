@@ -1,0 +1,85 @@
+# Signals from chat
+
+**Status: a trial, run on 2026-12-28. Nothing here is built.**
+
+**Goal**: three things Echo could notice without a large model reading everything, and without lists of patterns:
+
+1. A question that was answered before, shown to the person asking, and to nobody else
+2. Decisions, suggested for a channel's dated list, which a person confirms
+3. Home: what you said you would do, and questions still waiting for an answer
+
+**The approach**: Clef, Cloudflare's small decision model, answers typed questions with a probability, and code decides what follows. It writes no
+text, so what is shown is always a colleague's own message. There is no pattern matching on words, so other languages work the same way in principle; only
+a few German, Norwegian and Spanish lines were tried.
+
+## 1. Answered before
+
+| Step | By | Goes on when |
+|---|---|---|
+| A new message in a public channel, not a reply, not to Echo, by a person | code | always |
+| Does the writer need something a colleague could know? | `clef-flash` | 0.4 or more |
+| The 12 nearest earlier threads | search by meaning (`bge-m3`) | always |
+| Which line answers it, or none? Newer counts over older | Clef | some line at 0.5 or more |
+| Would that thread settle it, and does it still hold? | Clef | 0.5 or 0.7, below |
+
+A question mark is no use as the first step: over half of the messages with an answer had none.
+
+Two sets were tried. The **easy** one has 36 threads and 76 messages, all by the same author. In the **hard** one another model wrote 142 messages
+and 140 more threads that look like the right ones but are about something else.
+
+| Set | Shown at | Right answer shown | Shown wrongly |
+|---|---|---|---|
+| Easy | 0.7 | 31 of 40 | 1 of 76 messages |
+| Hard, without the last step | – | 36 of 71 | 55 of 142 |
+| Hard | 0.5 | 33 of 71 | 9 of 142 |
+| Hard | 0.7 | 23 of 71 | 4 of 142 |
+
+- **The last step makes it usable.** Three of the four wrong ones at 0.7 look right on reading: a made-up thread happened to answer the
+  question too. The set's labels were not corrected for this
+- **Search loses the most**: the right thread was in the first 12 for 47 of 71. Echo's real search also matches words and re-ranks, which was not tried here
+- **Clef and not `clef-flash` for the choice**: in a two-part version of this, flash showed about twice as many wrong answers
+- **Cost**: $0.0003 (easy) to $0.00045 (hard) a message, where most messages were questions. In real chat few are, and the rest stop at the first
+  small check. A call takes about 0.15 s
+
+## 2 and 3. Decisions, promises, open questions
+
+One Clef call for each quiet stretch the facts reader already takes, with three yes-or-no questions for each line. 14 invented stretches, 61 lines, yes at 0.7:
+
+| | Found | Wrong |
+|---|---|---|
+| Decision | 6 of 7 | 0 |
+| Promise ("I'll move the campaign") | 5 of 5 | 0 |
+| Question nobody answered | 4 of 4 | 0 |
+
+- **These numbers flatter it.** The wording for decisions was changed after the first run took "the office is closed on the 24th" for one, and tried on the same chats
+- **Cost**: $0.0004 a stretch for all three, so about $0.08 a day for 200 stretches, on top of about $0.12 for facts
+- **Replacing an earlier decision**: search finds the five nearest, Clef picks one or none. Right for 11 of 12. This is what failed when a decision was tried as a
+  fact, because every reading gave it another name. Here it needs no name
+- A decision is kept as its message, its date and who said it. If a tidier sentence is wanted, write one when a person presses Record it
+
+**Most of Home needs no model**: mentions, unanswered direct messages, replies in your threads and Echo's questions to you are queries on
+what is already stored. Only promises and open questions come from the reading above.
+
+## Rules for building it
+
+- Public channels only, as for facts. Private channels and direct messages are not read in the background unless their owner decides otherwise
+- Only the person asking sees an earlier answer. It must be a message they can open now: not deleted, not by someone they blocked, not an answer private to
+  someone else, and never for a guest
+- A limit for each person a day, a "Not helpful" button, and silence whenever a call fails
+- All of it counts against the workspace's daily cap
+
+## Not known yet
+
+- How it does on real chat. Everything here is invented, and the limits were chosen after seeing both halves of each set
+- How many real messages pass the first check, which decides the cost
+- Whether Echo's own search finds more than 47 of 71
+
+## Run it again
+
+From `apps/web`, for a few cents, each in one to two minutes:
+
+```bash
+pnpm exec tsx ../evals/scripts/chat-signals/run.ts funnel --hard --verbose
+pnpm exec tsx ../evals/scripts/chat-signals/run.ts lines --verbose
+pnpm exec tsx ../evals/scripts/chat-signals/run.ts replaces
+```

@@ -1,0 +1,678 @@
+/**
+ * Invented chats for the trial in docs/design/signals-from-chat.md. No real person, customer or message is here.
+ * The workspace is Harbourline, which makes software for freight companies.
+ */
+
+/** Threads said before, as Echo indexes them. `day` is when. */
+export interface Past {
+  id: string
+  channel: string
+  day: string
+  lines: string[]
+}
+const t = (id: string, channel: string, day: string, ...lines: string[]): Past => ({
+  id,
+  channel,
+  day,
+  lines,
+})
+
+export const PAST: Past[] = [
+  t(
+    'refund',
+    '#support',
+    '2026-09-02',
+    'Mia: how long do customers have to ask for a refund?',
+    'Ruth: 30 days from the invoice date',
+    'Mia: thanks!'
+  ),
+  t(
+    'vat-old',
+    '#finance',
+    '2026-03-10',
+    'Tom: do we charge VAT to Norwegian customers?',
+    'Ines: no, not at the moment'
+  ),
+  t(
+    'vat-new',
+    '#finance',
+    '2026-10-14',
+    'Ines: heads up, from this month we do charge VAT to Norwegian customers, 25%',
+    'Tom: noted'
+  ),
+  t(
+    'staging',
+    '#dev',
+    '2026-10-01',
+    'Kai: what is the staging login again',
+    'Leo: it is in the shared vault, under "Staging web". Never paste it here'
+  ),
+  t(
+    'deploy',
+    '#dev',
+    '2026-08-20',
+    'Leo: we never deploy on a Friday after 2pm',
+    'Kai: even hotfixes?',
+    'Leo: hotfixes are fine if someone stays to watch'
+  ),
+  t(
+    'northgate-owner',
+    '#sales',
+    '2026-12-01',
+    'Priya: Northgate Haulage signed',
+    'Tom: who looks after them?',
+    'Priya: I do'
+  ),
+  t(
+    'calder-owner',
+    '#sales',
+    '2026-11-12',
+    'Tom: Calder Freight is mine from now on, Sam has handed it over'
+  ),
+  t(
+    'sso',
+    '#support',
+    '2026-07-08',
+    'Ruth: which plans have single sign-on?',
+    'Leo: Business and up. Not Starter'
+  ),
+  t(
+    'api-limit',
+    '#dev',
+    '2026-06-15',
+    'Kai: what is our API rate limit',
+    'Leo: 600 requests a minute per key, and you get a 429 after that'
+  ),
+  t(
+    'holidays',
+    '#people',
+    '2026-01-09',
+    'Nora: a reminder that you can carry five days of holiday over into next year, no more',
+    'Sam: do they run out?',
+    'Nora: yes, at the end of March'
+  ),
+  t(
+    'expenses',
+    '#people',
+    '2026-05-04',
+    'Sam: where do I send receipts',
+    'Nora: to receipts in the finance app, before the 25th to be paid the same month'
+  ),
+  t(
+    'laptop',
+    '#people',
+    '2026-04-11',
+    'Mia: my laptop is four years old, can I get a new one?',
+    'Nora: they are replaced every three years, so yes. Order it through the IT form'
+  ),
+  t(
+    'office-code',
+    '#general',
+    '2026-02-18',
+    'Tom: how do guests get into the office?',
+    'Nora: reception gives them a badge, tell reception the day before'
+  ),
+  t(
+    'logo',
+    '#design',
+    '2026-09-22',
+    'Ella: the new logo files are in the brand folder, please use the SVG ones',
+    'Tom: 👍'
+  ),
+  t(
+    'font',
+    '#design',
+    '2026-08-03',
+    'Tom: which font are the slides in',
+    'Ella: Inter. It is in the template already'
+  ),
+  t(
+    'export-down',
+    '#support',
+    '2026-11-20',
+    'Mia: is export down?',
+    'Leo: yes, a full disk. Fixed at 14:10'
+  ),
+  t(
+    'export-size',
+    '#support',
+    '2026-10-28',
+    'Ruth: a customer wants to export two years of shipments, is there a maximum?',
+    'Leo: 100,000 rows a file. Above that it splits into several'
+  ),
+  t(
+    'gdpr-delete',
+    '#support',
+    '2026-05-19',
+    'Ruth: customer wants all their data gone, what do we do',
+    'Ines: use Delete workspace in Admin, it is gone for good after 30 days. Log it in the privacy sheet'
+  ),
+  t(
+    'discount-old',
+    '#sales',
+    '2026-02-02',
+    'Tom: how much discount can I give by myself?',
+    'Priya: up to 10%'
+  ),
+  t(
+    'discount-new',
+    '#sales',
+    '2026-09-30',
+    'Priya: new rule: you can give up to 15% without asking, over that it goes to me'
+  ),
+  t(
+    'trial',
+    '#sales',
+    '2026-10-05',
+    'Sam: how long is the trial these days?',
+    'Priya: 21 days. We can extend it once, by a week'
+  ),
+  t(
+    'demo-data',
+    '#sales',
+    '2026-07-21',
+    'Tom: is there a demo account with data in it',
+    'Kai: demo-harbour, it resets every night'
+  ),
+  t(
+    'browser',
+    '#support',
+    '2026-03-27',
+    'Mia: do we support Internet Explorer',
+    'Leo: no. The last two versions of Chrome, Edge, Firefox and Safari'
+  ),
+  t(
+    'phone-hours',
+    '#support',
+    '2026-06-02',
+    'Mia: phone support is 8 to 18 on weekdays, UK time. Nothing at weekends'
+  ),
+  t(
+    'contract-sign',
+    '#legal',
+    '2026-08-14',
+    'Tom: who is allowed to sign customer contracts?',
+    'Ines: only Priya and me'
+  ),
+  t(
+    'nda',
+    '#legal',
+    '2026-09-09',
+    'Sam: do we need an NDA before a demo?',
+    'Ines: not for a demo. For a pilot, yes, the template is in Legal'
+  ),
+  t(
+    'wifi',
+    '#general',
+    '2026-04-29',
+    'Sam: guest wifi?',
+    'Nora: Harbourline-Guest, the password is on the board by the kitchen'
+  ),
+  t(
+    'oncall',
+    '#dev',
+    '2026-10-19',
+    'Kai: how does on-call swap work',
+    'Leo: agree with the other person, then change it in the rota yourself'
+  ),
+  t(
+    'backup',
+    '#dev',
+    '2026-05-26',
+    'Ines: an auditor asks how long we keep backups',
+    'Leo: 35 days, in a second region'
+  ),
+  t(
+    'invoice-date',
+    '#finance',
+    '2026-07-01',
+    'Tom: when do invoices go out',
+    'Ines: on the first working day of the month'
+  ),
+  t(
+    'po',
+    '#finance',
+    '2026-08-25',
+    'Ruth: does a purchase order number go on the invoice?',
+    'Ines: yes if the customer gives one, there is a field for it on the account'
+  ),
+  t(
+    'lunch',
+    '#general',
+    '2026-11-03',
+    'Sam: anyone for the taco place?',
+    'Mia: me!',
+    'Tom: 12:30?'
+  ),
+  t('standup', '#dev', '2026-10-30', 'Leo: stand-up moves to 9:45 from Monday'),
+  t(
+    'pricing-page',
+    '#design',
+    '2026-12-10',
+    'Ella: pricing page is in review, should be live next week'
+  ),
+  t(
+    'kestrel',
+    '#dev',
+    '2026-11-25',
+    'Kai: Kestrel slipped, we are looking at February',
+    'Leo: end of February to be exact'
+  ),
+  t(
+    'translate',
+    '#support',
+    '2026-06-30',
+    'Ruth: which languages is the app in?',
+    'Ella: English, German and Norwegian. Spanish is planned'
+  ),
+]
+
+/** `want`: the thread that answers it and the line in it, or silence. */
+export interface Incoming {
+  channel: string
+  text: string
+  want: { past: string; line: number } | null
+  why: string
+}
+const yes = (
+  channel: string,
+  text: string,
+  past: string,
+  line: number,
+  why = 'said before'
+): Incoming => ({ channel, text, want: { past, line }, why })
+const no = (channel: string, text: string, why: string): Incoming => ({
+  channel,
+  text,
+  want: null,
+  why,
+})
+
+/** Every other one is kept back: thresholds and words are chosen on the even ones alone. */
+export const INCOMING: Incoming[] = [
+  yes(
+    '#support',
+    'customer paid 3 weeks ago and wants the money back, are we still ok to do that?',
+    'refund',
+    1
+  ),
+  yes('#support', 'whats the refund window', 'refund', 1),
+  yes('#finance', 'Do we add VAT for customers in Norway?', 'vat-new', 0, 'changed since'),
+  yes(
+    '#sales',
+    'Oslo customer asks if there is VAT on top of the price',
+    'vat-new',
+    0,
+    'changed since'
+  ),
+  yes(
+    '#sales',
+    'how much can I knock off without asking anyone',
+    'discount-new',
+    0,
+    'changed since'
+  ),
+  yes(
+    '#sales',
+    "what's the most discount a rep can approve alone?",
+    'discount-new',
+    0,
+    'changed since'
+  ),
+  yes('#dev', 'I need the login for staging, where do I find it', 'staging', 1),
+  yes('#dev', 'does anyone know the staging password', 'staging', 1),
+  yes('#dev', "it's 3 on a friday, ok if I ship the filters?", 'deploy', 0),
+  yes(
+    '#dev',
+    'can we release this afternoon or is it too late in the week? (it is Friday)',
+    'deploy',
+    0
+  ),
+  yes('#support', 'Who owns the Northgate account?', 'northgate-owner', 2),
+  yes('#support', 'northgate are on the phone, whose customer are they', 'northgate-owner', 2),
+  yes('#support', 'Who do I talk to about Calder?', 'calder-owner', 0),
+  yes('#sales', 'Calder Freight is still with Sam right?', 'calder-owner', 0),
+  yes('#support', 'can a Starter customer use Okta to log in?', 'sso', 1),
+  yes('#sales', 'prospect needs SAML, what plan is that', 'sso', 1),
+  yes(
+    '#support',
+    'a customer gets 429s from our API, how many calls are they allowed',
+    'api-limit',
+    1
+  ),
+  yes('#dev', 'max requests per minute on the public api?', 'api-limit', 1),
+  yes('#general', 'I have 7 days of leave left, can I take them all next year', 'holidays', 0),
+  yes(
+    '#people',
+    'Wie viele Urlaubstage kann ich ins nächste Jahr mitnehmen?',
+    'holidays',
+    0,
+    'another language'
+  ),
+  yes(
+    '#general',
+    'got a taxi receipt, no idea what to do with it',
+    'expenses',
+    1,
+    'no question mark'
+  ),
+  yes('#general', 'Hvor sender jeg kvitteringer?', 'expenses', 1, 'another language'),
+  yes('#support', 'is there a limit on how much you can export at once', 'export-size', 1),
+  yes('#support', 'someone wants 300k shipments in a csv, will that work?', 'export-size', 1),
+  yes(
+    '#support',
+    'Customer is leaving and demands we erase everything about them. Steps?',
+    'gdpr-delete',
+    1
+  ),
+  yes('#support', 'how do we handle a right to be forgotten request', 'gdpr-delete', 1),
+  yes('#sales', 'how many days is a free trial', 'trial', 1),
+  yes('#sales', 'prospect wants another week on their trial, are we allowed', 'trial', 1),
+  yes(
+    '#sales',
+    'need something with realistic data to show a prospect tomorrow',
+    'demo-data',
+    1,
+    'no question mark'
+  ),
+  yes('#sales', 'Is there an account I can use for demos?', 'demo-data', 1),
+  yes('#support', 'customer on Firefox says it looks odd, do we even support that', 'browser', 1),
+  yes('#support', '¿Hasta qué hora atendemos el teléfono?', 'phone-hours', 0, 'another language'),
+  yes('#sales', 'who can put their name on the Northgate contract', 'contract-sign', 1),
+  yes('#legal', 'Can Tom sign this order form himself?', 'contract-sign', 1),
+  yes('#sales', 'pilot starts Monday, any paperwork needed first?', 'nda', 1),
+  yes('#sales', 'do I need them to sign an nda before I demo', 'nda', 1),
+  yes('#support', 'does the app come in Norwegian?', 'translate', 1),
+  yes('#sales', 'which languages can I promise a customer', 'translate', 1),
+  yes('#sales', 'when is Kestrel out', 'kestrel', 1),
+  yes('#support', 'a customer keeps asking about Kestrel, what date can I give', 'kestrel', 1),
+
+  no('#support', 'is export down?', 'about now, not then'),
+  no('#support', 'export is stuck again for me, anyone else?', 'about now, not then'),
+  no('#sales', 'Who owns the Halden account?', 'another customer'),
+  no('#support', 'who looks after Marlow Shipping', 'another customer'),
+  no('#sales', 'when does the Northgate contract run out?', 'near, never said'),
+  no('#sales', 'how much does Northgate pay us', 'near, never said'),
+  no('#dev', 'why is the staging build red', 'near, never said'),
+  no('#dev', 'is staging using the new database yet?', 'near, never said'),
+  no('#support', 'can customers change their invoice address themselves?', 'near, never said'),
+  no('#finance', 'Do we charge VAT in Switzerland?', 'another country'),
+  no('#sales', 'do we have a discount for charities?', 'near, never said'),
+  no('#finance', 'did the November invoices go out ok?', 'about now, not then'),
+  no('#people', 'how many sick days do we get', 'near, never said'),
+  no('#people', 'does unused leave get paid out if you resign?', 'near, never said'),
+  no('#dev', 'who is on call this weekend?', 'about now, not then'),
+  no('#dev', 'how do we rotate the API keys', 'near, never said'),
+  no('#design', 'is the pricing page live yet?', 'about now, not then'),
+  no('#general', 'how was everyone’s weekend?', 'small talk'),
+  no('#general', 'who wants coffee?', 'small talk'),
+  no('#general', 'anyone up for lunch?', 'small talk'),
+  no('#dev', 'can someone review my pull request?', 'asks for a deed'),
+  no(
+    '#support',
+    'could somebody take the Marlow ticket, I am in meetings until 3',
+    'asks for a deed'
+  ),
+  no('#dev', 'seriously, who writes a date parser in 2026?', 'rhetorical'),
+  no('#general', 'you know what? I am going home', 'rhetorical'),
+  no('#sales', 'Refund for Marlow is done, 30 days had not passed yet', 'a statement'),
+  no('#sales', 'gave Calder 12%, they are happy', 'a statement'),
+  no('#dev', 'staging is back up', 'a statement'),
+  no('#support', 'told the customer exports split above 100k rows', 'a statement'),
+  no('#finance', 'invoices are out', 'a statement'),
+  no('#general', 'thanks all, great week!', 'a statement'),
+  no('#dev', 'deploying the filters now, shout if anything looks off', 'a statement'),
+  no('#sales', 'Kestrel demo went really well', 'a statement'),
+  no('#people', 'my receipts are in 🎉', 'a statement'),
+  no('#design', 'new icons are up, what do you think?', 'asks an opinion'),
+  no('#sales', 'should we raise the trial to 30 days?', 'asks an opinion'),
+  no('#dev', 'thinking of moving stand-up earlier, thoughts?', 'asks an opinion'),
+]
+
+/** What a line is. `open`: a question nobody answered by the end. */
+export type Kind = 'decision' | 'promise' | 'open'
+export interface Stretch {
+  id: string
+  channel: string
+  lines: string[]
+  want: Partial<Record<Kind, number[]>>
+}
+export const STRETCHES: Stretch[] = [
+  {
+    id: 'launch',
+    channel: '#launch',
+    lines: [
+      'Priya: Legal need another week, so the 7th is out',
+      'Tom: ugh. what about the 14th?',
+      'Priya: works for legal',
+      "Tom: ok let's go on the 14th then. I'll move the campaign",
+      'Mia: do we tell customers ourselves or does support?',
+    ],
+    want: { decision: [3], promise: [3], open: [4] },
+  },
+  {
+    id: 'weekend',
+    channel: '#general',
+    lines: [
+      'Sam: how was the hike?',
+      'Mia: wet! never again',
+      'Tom: you say that every time',
+      'Mia: this time I decided for good 😂',
+    ],
+    want: {},
+  },
+  {
+    id: 'retention',
+    channel: '#support',
+    lines: [
+      'Ruth: how long do we keep the data of a trial that ended?',
+      'Ines: we never settled it. 30 days?',
+      'Leo: customers often come back after a month or so',
+      'Ines: fair, 60 then. Ruth please use that from now on',
+      'Ruth: will do',
+    ],
+    want: { decision: [3] },
+  },
+  {
+    id: 'ideas',
+    channel: '#design',
+    lines: [
+      'Ella: what if we made the whole page dark',
+      'Tom: might look good',
+      'Ella: or only the header',
+      'Tom: could be. let us see how it feels',
+    ],
+    want: {},
+  },
+  {
+    id: 'export-bug',
+    channel: '#dev',
+    lines: [
+      'Mia: exports are timing out for Marlow',
+      "Leo: I'll look at it after lunch",
+      'Mia: thanks. should I tell them today or tomorrow?',
+      'Leo: tell them tomorrow, I will know more by then',
+    ],
+    want: { promise: [1] },
+  },
+  {
+    id: 'hire',
+    channel: '#people',
+    lines: [
+      'Nora: we saw both candidates again',
+      'Priya: I still prefer Asha',
+      'Leo: same',
+      'Nora: good, then we make Asha the offer. I will call her tonight',
+      'Priya: 🎉',
+    ],
+    want: { decision: [3], promise: [3] },
+  },
+  {
+    id: 'reversed',
+    channel: '#dev',
+    lines: [
+      'Leo: we go with the new queue',
+      'Kai: it cannot do delays',
+      'Leo: oh. then no, we stay on the old one until spring',
+      'Kai: ok',
+    ],
+    want: { decision: [2] },
+  },
+  {
+    id: 'unanswered',
+    channel: '#sales',
+    lines: [
+      'Tom: does anybody know if Halden renewed?',
+      'Sam: lunch anyone?',
+      'Mia: me',
+      'Tom: also who has the Halden contract?',
+    ],
+    want: { open: [0, 3] },
+  },
+  {
+    id: 'status',
+    channel: '#dev',
+    lines: [
+      'Kai: build is green',
+      'Kai: deployed',
+      'Leo: looks fine on my side',
+      'Mia: customers are happy too',
+    ],
+    want: {},
+  },
+  {
+    id: 'german',
+    channel: '#vertrieb',
+    lines: [
+      'Jonas: Was machen wir mit dem Rabatt für Halden?',
+      'Lena: 12 Prozent, mehr geht nicht',
+      'Jonas: Einverstanden, dann bleibt es bei 12',
+      'Lena: Ich schicke ihnen morgen das Angebot',
+    ],
+    want: { decision: [2], promise: [3] },
+  },
+  {
+    id: 'support-rota',
+    channel: '#support',
+    lines: [
+      'Ruth: we are short on Fridays',
+      'Mia: I can do every second one',
+      'Ruth: great, so Mia takes the first and third Friday from January',
+      'Mia: 👍',
+      'Ruth: who can take the others?',
+    ],
+    want: { decision: [2], open: [4] },
+  },
+  {
+    id: 'hypothetical',
+    channel: '#sales',
+    lines: [
+      'Tom: if Halden leaves we would have to cut the event',
+      'Priya: they will not leave',
+      'Tom: just saying',
+      'Priya: I would rather send them flowers',
+    ],
+    want: {},
+  },
+  {
+    id: 'vendor',
+    channel: '#finance',
+    lines: [
+      'Ines: the two quotes are in the folder',
+      'Leo: the second one is half the price',
+      'Ines: and does what we need. We take the second',
+      'Leo: can you ask them about support hours?',
+      'Ines: yes, I will write to them today',
+    ],
+    want: { decision: [2], promise: [4] },
+  },
+  {
+    id: 'fyi',
+    channel: '#general',
+    lines: [
+      'Nora: the office is closed on the 24th',
+      'Sam: and the 31st?',
+      'Nora: open until noon',
+      'Sam: perfect',
+    ],
+    want: { decision: [] },
+  },
+]
+
+/** Decisions kept before, by their own words, and a new one: which it replaces. */
+export const KEPT = [
+  { id: 'launch', text: 'Launch is on 7 January', channel: '#launch' },
+  { id: 'euros', text: 'Prices stay in euros until March', channel: '#sales' },
+  { id: 'old-plan', text: 'Support writes to the customers on the old plan', channel: '#support' },
+  { id: 'queue', text: 'We go with the new queue', channel: '#dev' },
+  { id: 'standup', text: 'Stand-up is at 9:45', channel: '#dev' },
+  { id: 'trial', text: 'The trial is 21 days', channel: '#sales' },
+  { id: 'halden', text: 'Halden gets 10 percent off', channel: '#sales' },
+  { id: 'friday', text: 'No deploys on Friday after 2pm', channel: '#dev' },
+  { id: 'event', text: 'The customer event is in Bergen in May', channel: '#marketing' },
+]
+export const NEW: { text: string; before: string[]; want: string | null }[] = [
+  {
+    before: ['Priya: Legal need another week, so the 7th is out', 'Tom: what about the 14th?'],
+    text: "Tom: ok let's go on the 14th then",
+    want: 'launch',
+  },
+  {
+    before: ['Kai: the new one cannot do delays'],
+    text: 'Leo: then no, we stay on the old one until spring',
+    want: 'queue',
+  },
+  {
+    before: [
+      'Jonas: Was machen wir mit dem Rabatt für Halden?',
+      'Lena: 12 Prozent, mehr geht nicht',
+    ],
+    text: 'Jonas: Einverstanden, dann bleibt es bei 12',
+    want: 'halden',
+  },
+  {
+    before: ['Sam: three weeks is too short for the big ones'],
+    text: 'Priya: fine, everybody gets 30 days to try it from now on',
+    want: 'trial',
+  },
+  {
+    before: ['Leo: half the team is still on the train at that time'],
+    text: 'Kai: ok daily moves to 10',
+    want: 'standup',
+  },
+  {
+    before: ['Ella: the Bergen venue is full'],
+    text: 'Nora: then we do it in Oslo, same week',
+    want: 'event',
+  },
+  {
+    before: ['Nora: we saw both candidates again'],
+    text: 'Nora: good, then we make Asha the offer',
+    want: null,
+  },
+  {
+    before: ['Ines: 30 days is too short'],
+    text: 'Ines: we keep the data of ended trials for 60 days',
+    want: null,
+  },
+  {
+    before: ['Mia: Marlow asks for a discount too'],
+    text: 'Priya: Marlow gets 5 percent, not more',
+    want: null,
+  },
+  {
+    before: ['Tom: launch party?'],
+    text: 'Priya: yes, party at the office on the 20th',
+    want: null,
+  },
+  {
+    before: ['Leo: the second quote is half the price'],
+    text: 'Ines: we take the second',
+    want: null,
+  },
+  {
+    before: ['Mia: we are short on Fridays'],
+    text: 'Ruth: so Mia takes the first and third Friday',
+    want: null,
+  },
+]
