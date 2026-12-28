@@ -1,7 +1,7 @@
 /**
- * What Clef is asked of one stretch of chat. The words of `KINDS` and of `whichReplaced` are the ones that were measured
- * (`lines` and `replaces` in apps/evals/scripts/chat-signals/run.ts; the numbers are in docs/design/signals-from-chat.md):
- * change a word or a limit only with that run. `DONE` was not measured.
+ * What Clef is asked of one stretch of chat. The words are the ones that were measured
+ * (`lines`, `asked`, `settled` and `replaces` in apps/evals/scripts/chat-signals/run.ts; the numbers are in docs/design/signals-from-chat.md):
+ * change a word or a limit only with that run.
  */
 
 /** Loaded where it is asked: a unit may not import it as its module loads. */
@@ -21,7 +21,7 @@ const KINDS = {
     'Does this line settle something that others are to follow, such as a date, a rule, a choice between options or who does what from now on? Not news or information somebody passes on, an idea, a joke, a question, a plan for one’s own day, or something decided earlier and changed later in this chat.',
   promise:
     'Does the person speaking say in this line that they themselves will do a task? Not an offer in general, a wish, or agreeing with a thumbs up.',
-  open: 'Is this line a question about work that no later line in this chat answers? Not small talk, and not an idea put as a question.',
+  open: 'Does this line ask a question about work, or ask somebody to do something for work, that no later line in this chat answers or says is done? Asking something back is not an answer. Not small talk, and not an idea put as a question.',
 }
 const DONE =
   'The person speaking said in this line that they would do a task. Does a later line in this chat say that it is done?'

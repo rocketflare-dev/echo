@@ -113,9 +113,7 @@ function Lists({ home }: { home: Home }) {
       rows.splice(entry.index, 0, entry)
     return { list, rows, count }
   }).filter(section => section.rows.length > 0)
-  const waitingOnMe = sections
-    .filter(section => section.list !== 'waiting')
-    .reduce((sum, section) => sum + section.count, 0)
+  const waitingOnMe = sections.find(section => section.list === 'needsYou')?.count ?? 0
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-7">

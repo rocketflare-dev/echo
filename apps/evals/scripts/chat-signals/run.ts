@@ -1,7 +1,7 @@
 /**
  * The trial in docs/design/signals-from-chat.md, on invented chats (`samples.ts`) with the live models:
  *
- *   cd apps/web && pnpm exec tsx ../evals/scripts/chat-signals/run.ts answers|funnel|lines|settled|replaces [--hard] [--top 12] [--model clef-flash] [--verbose]
+ *   cd apps/web && pnpm exec tsx ../evals/scripts/chat-signals/run.ts answers|asked|funnel|lines|settled|replaces [--hard] [--top 12] [--model clef-flash] [--verbose]
  *
  * answers: a question said before, and the line that answered it. lines: decisions, promises and open questions from one
  * reading of a stretch. replaces: which earlier decision a new one replaces. No text is written by a model in any of them.
@@ -14,6 +14,7 @@ import path from 'node:path'
 import { createClefClient } from '../../../../packages/kit-ai/src/decisions/clef'
 import type { DecisionQuestion } from '../../../../packages/kit-contracts/src/ai/internal/decisions'
 import {
+  ASKED,
   INCOMING,
   type Incoming,
   KEPT,
@@ -367,7 +368,7 @@ const KINDS: Record<Kind, string> = {
     'Does this line settle something that others are to follow, such as a date, a rule, a choice between options or who does what from now on? Not news or information somebody passes on, an idea, a joke, a question, a plan for one’s own day, or something decided earlier and changed later in this chat.',
   promise:
     'Does the person speaking say in this line that they themselves will do a task? Not an offer in general, a wish, or agreeing with a thumbs up.',
-  open: 'Is this line a question about work that no later line in this chat answers? Not small talk, and not an idea put as a question.',
+  open: 'Does this line ask a question about work, or ask somebody to do something for work, that no later line in this chat answers or says is done? Asking something back is not an answer. Not small talk, and not an idea put as a question.',
 }
 async function lines() {
   const tally = Object.fromEntries(
@@ -444,6 +445,24 @@ async function settled() {
   console.log(`\nSettled or not: ${pct(right, SETTLED.length)}`)
 }
 
+/** Is something asked and still open? A request counts as a question does. */
+async function asked() {
+  let right = 0
+  await Promise.all(
+    ASKED.map(async one => {
+      const chat = one.lines.map((said, i) => ({ line: i + 1, at: `2026-12-28 1${i}:05`, said }))
+      const got = await ask(
+        { channel: one.where, chat },
+        { it: { type: 'noul', instructions: `Line 1. ${KINDS.open}` } }
+      )
+      const p = got?.it?.noul ?? 0
+      if (p >= 0.7 === one.want) right++
+      else console.log(`  ${one.want ? 'miss ' : 'WRONG'} ${p.toFixed(2)} ${one.lines.join(' / ')}`)
+    })
+  )
+  console.log(`Asked and still open: ${pct(right, ASKED.length)}`)
+}
+
 async function replaces() {
   const kept = await embed(KEPT.map(k => k.text))
   const fresh = await embed(NEW.map(n => [...n.before, n.text].join('\n')))
@@ -488,9 +507,9 @@ async function replaces() {
 
 const began = Date.now()
 try {
-  await ({ answers, funnel, lines, settled, replaces } as Record<string, () => Promise<void>>)[
-    what ?? ''
-  ]?.()
+  await (
+    { answers, asked, funnel, lines, settled, replaces } as Record<string, () => Promise<void>>
+  )[what ?? '']?.()
 } finally {
   await proxy.dispose()
   fs.rmSync(dir, { recursive: true })

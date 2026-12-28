@@ -768,3 +768,81 @@ export const SETTLED: { kind: 'done' | 'answered'; lines: string[]; want: boolea
     want: false,
   },
 ]
+
+/** Is something still asked of somebody in the first line? A request counts as much as a question. */
+export const ASKED: { where: string; lines: string[]; want: boolean }[] = [
+  {
+    where: 'A direct message',
+    lines: [
+      'Ann: Can you send me the signed Calder contract?',
+      'Bob: What format do you need it in?',
+      'Ann: I will book the meeting room for Thursday',
+    ],
+    want: true,
+  },
+  {
+    where: 'A direct message',
+    lines: ['Ann: Can you send me the signed Calder contract?'],
+    want: true,
+  },
+  {
+    where: 'A direct message',
+    lines: ['Mia: could you look over my draft before Friday please'],
+    want: true,
+  },
+  {
+    where: 'A direct message',
+    lines: ['Tom: please approve the Marlow invoice', 'Tom: it is due today'],
+    want: true,
+  },
+  {
+    where: '#support',
+    lines: ['Leo: Priya, can you call Halden back today?', 'Sam: lunch?'],
+    want: true,
+  },
+  {
+    where: 'A direct message',
+    lines: ['Lena: Kannst du mir bitte die Zahlen für Mai schicken?'],
+    want: true,
+  },
+  { where: 'A direct message', lines: ['Kai: did you hear back from the bank?'], want: true },
+  {
+    where: '#team',
+    lines: ['Ruth: Ines, are we allowed to share the price list?', 'Kai: I wondered too'],
+    want: true,
+  },
+  {
+    where: 'A direct message',
+    lines: ['Ann: Can you send me the contract?', 'Bob: just sent it'],
+    want: false,
+  },
+  {
+    where: 'A direct message',
+    lines: ['Mia: could you look over my draft?', 'Leo: done, two small comments in the file'],
+    want: false,
+  },
+  {
+    where: 'A direct message',
+    lines: ['Tom: please approve the invoice', 'Nora: approved'],
+    want: false,
+  },
+  { where: '#team', lines: ['Sam: anyone for lunch?'], want: false },
+  { where: '#team', lines: ['Jonas: how was your weekend?'], want: false },
+  { where: '#team', lines: ['Ella: can you believe this weather?'], want: false },
+  {
+    where: 'A direct message',
+    lines: ['Ines: I sent you the file, have a look when you like'],
+    want: false,
+  },
+  {
+    where: '#team',
+    lines: ['Tom: what if we moved it all to spring?', 'Mia: ha, brave'],
+    want: false,
+  },
+  { where: 'A direct message', lines: ['Priya: thank you so much for yesterday!'], want: false },
+  {
+    where: '#support',
+    lines: ['Leo: can someone restart the printer?', 'Kai: did it'],
+    want: false,
+  },
+]

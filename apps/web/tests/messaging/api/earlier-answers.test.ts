@@ -222,6 +222,31 @@ describe('which messages are looked into', () => {
   })
 })
 
+describe('a real send', () => {
+  const looked = (env: Env) =>
+    stubs(env).queue.messages.flatMap(({ body }) => {
+      const job = body as { type: string; payload: unknown }
+      return job.type === EARLIER_ANSWER_JOB ? [job.payload] : []
+    })
+
+  it('R6: queues the look for a message in a public channel, and for no reply to it', async () => {
+    const w = await world()
+    stubs(w.env).queue.clear()
+    const { id } = await send(w.ann, w.open, QUESTION, undefined, w.env)
+    expect(looked(w.env)).toEqual([{ channelId: w.open, messageId: id }])
+    await send(w.ben, w.open, 'let me look', id, w.env)
+    expect(looked(w.env)).toHaveLength(1)
+  })
+
+  it('R6: queues none for a private channel', async () => {
+    const w = await world()
+    const closed = await channel(w.tenantId, 'private', [w.ann, w.ben], w.ann)
+    stubs(w.env).queue.clear()
+    await send(w.ann, closed, QUESTION, undefined, w.env)
+    expect(looked(w.env)).toEqual([])
+  })
+})
+
 describe('what is asked before a model is', () => {
   const setMessage = (id: string, change: Partial<typeof messagingMessages.$inferInsert>) =>
     db.update(messagingMessages).set(change).where(eq(messagingMessages.id, id))

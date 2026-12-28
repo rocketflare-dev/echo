@@ -52,8 +52,12 @@ One Clef call for each quiet stretch the facts reader already takes, with three 
 | | Found | Wrong |
 |---|---|---|
 | Decision | 6 of 7 | 0 |
-| Promise ("I'll move the campaign") | 5 of 5 | 0 |
-| Question nobody answered | 4 of 4 | 0 |
+| Promise ("I'll move the campaign") | 5 of 5 | 1 ("will do") |
+| Question nobody answered, or a request nobody has done | 4 of 4 | 0 |
+
+Measured apart, on short invented chats and the live model: whether something is still asked of somebody, requests included, 18 of 18; whether an
+earlier find is settled by what was said later, 16 of 16. A question that has replies is judged with its thread, never in the channel alone.
+Both sets are small and were written with the wording.
 
 - **These numbers flatter it.** The wording for decisions was changed after the first run took "the office is closed on the 24th" for one, and tried on the same chats
 - **Cost**: $0.0004 a stretch for all three, so about $0.08 a day for 200 stretches, on top of about $0.12 for facts

@@ -293,7 +293,7 @@ describe('Home', () => {
     expect((await row('words 3')).getByText('Direct message')).toBeInTheDocument()
     await section('You said you would')
     await section('Waiting on others')
-    expect(screen.getByText('4 things need you.')).toBeInTheDocument()
+    expect(screen.getByText('3 things need you.')).toBeInTheDocument()
   })
 
   it('R2: says only the reader sees it, and where to turn reading off', async () => {

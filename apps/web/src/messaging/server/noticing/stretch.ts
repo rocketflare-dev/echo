@@ -15,7 +15,6 @@ import {
   messagingHomeItems,
   messagingMentions,
   messagingMessages,
-  messagingNoticeReading,
 } from '../../db/schema'
 import { QUIET_MS, untilGap } from '../facts/gap'
 import { spoken } from '../facts/stretch'
@@ -205,48 +204,23 @@ async function stillOpen(tx: Db, place: Place, readSeq: number): Promise<Spoken[
 }
 
 /**
- * Of these messages, those whose question is not to be looked for here: Echo has answered it, or it has a thread that was
- * read already, where its answer would be.
+ * Of these messages, those whose question is not to be looked for in the channel: Echo has answered it, or people have
+ * replied, and what they said is read with the thread.
  */
 async function askedElsewhere(tx: Db, { tenantId, channelId }: Place, messageIds: string[]) {
-  const r = messagingNoticeReading
+  const there = and(eq(m.tenantId, tenantId), eq(m.channelId, channelId), isNull(m.deletedAt))
   const answered = await tx
     .select({ id: m.echoQuestionId })
     .from(m)
-    .where(
-      and(
-        eq(m.tenantId, tenantId),
-        eq(m.channelId, channelId),
-        inArray(m.echoQuestionId, messageIds),
-        eq(m.echoState, 'answered'),
-        isNull(m.deletedAt)
-      )
-    )
-  const threads = await tx
-    .select({ id: r.placeId })
-    .from(r)
-    .where(
-      and(
-        eq(r.tenantId, tenantId),
-        eq(r.channelId, channelId),
-        inArray(r.placeId, messageIds),
-        gt(r.readSeq, 0)
-      )
-    )
+    .where(and(there, inArray(m.echoQuestionId, messageIds), eq(m.echoState, 'answered')))
+  const replied = await tx
+    .selectDistinct({ id: m.rootId })
+    .from(m)
+    .where(and(there, inArray(m.rootId, messageIds), isNull(m.echoState)))
   return {
     byEcho: new Set(answered.map(one => one.id)),
-    inThread: new Set(threads.map(one => one.id)),
+    inThread: new Set(replied.map(one => one.id)),
   }
-}
-
-/** The thread is read before what the channel says around its original: its question is looked for here, once. */
-async function rootIsUnread(tx: Db, { tenantId, channelId }: Place, root: Spoken) {
-  const r = messagingNoticeReading
-  const [channelMark] = await tx
-    .select({ readSeq: r.readSeq })
-    .from(r)
-    .where(and(eq(r.tenantId, tenantId), eq(r.channelId, channelId), eq(r.placeId, channelId)))
-  return channelMark !== undefined && channelMark.readSeq < root.seq
 }
 
 const minute = (at: Date) => at.toISOString().slice(0, 16).replace('T', ' ')
@@ -299,7 +273,6 @@ export async function takeStretch(
   const found = await foundIn(tx, tenantId, channelId, ids)
   const elsewhere = await askedElsewhere(tx, place, ids)
   const reached = await putTo(tx, tenantId, channel, said, readers)
-  const rootUnread = root ? await rootIsUnread(tx, place, root) : false
   const asText = await plainText(
     tx,
     tenantId,
@@ -322,7 +295,7 @@ export async function takeStretch(
       if (fresh && authorReads) asks.push('promise')
     } else if (settles && found.isOpen('promise', id)) asks.push('done')
     if (!found.has('open', id)) {
-      const here = id === rootId ? rootUnread : fresh && !elsewhere.inThread.has(id)
+      const here = id === rootId || (fresh && !elsewhere.inThread.has(id))
       const wanted = authorReads || Boolean(reached.get(id)?.length)
       if (here && wanted && !elsewhere.byEcho.has(id)) asks.push('open')
     } else if (settles && found.isOpen('open', id)) asks.push('answered')

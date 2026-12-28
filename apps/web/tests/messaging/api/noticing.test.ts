@@ -565,6 +565,21 @@ describe('what changes later', () => {
     expect((await w.items()).filter(one => one.messageId === second.id)).toEqual([])
   })
 
+  it('R2: a question that has replies is judged with them, also when the channel is read first', async () => {
+    const w = await world()
+    const closed = await channel(w.tenantId, 'private', [w.ann, w.ben], w.ann)
+    w.clef.says({})
+    const question = await w.say(w.ann, closed, 'Who has the invoice from May?')
+    await w.say(w.ben, closed, 'Priya', question.id)
+    await w.minutesPass(16)
+    await w.read()
+    const calls = w.clef.calls()
+    const [inChannel, inThread] = [1, 2].map(n => calls.find(c => c.state.chat?.length === n))
+    expect(Object.keys(inChannel?.questions ?? {})).toEqual(['promise_0'])
+    expect(Object.keys(inThread?.questions ?? {})).toContain('open_0')
+    expect(await w.items()).toEqual([])
+  })
+
   it('R2: an edit deletes what was found in it and reads it again; one that is done stays done', async () => {
     const w = await world()
     const closed = await channel(w.tenantId, 'private', [w.ann, w.ben], w.ann)
