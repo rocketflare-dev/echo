@@ -56,6 +56,8 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
   fills the area. The width is remembered in the browser.
 - A person's name, picture or mention opens their profile in the thread's place, at its width. Over a thread, Back and
   `Esc` return to it. Names look as they did, and are underlined under the pointer. Echo has no profile.
+- Someone active has a filled green dot, someone away a ring, each named. In Direct messages it stands where the icon was. A status is
+  its emoji beside the name, and in full under the name at the head of a direct message and on a profile.
 - Consecutive messages from one person within five minutes share one name and time.
 - The message box stays at the bottom and keeps its draft per channel.
 - Opening a channel lands on the first unread message, under a "New" line. New messages never move what

@@ -407,6 +407,8 @@ const OPEN_TO_A_GUEST = [
   /^GET \/api\/messaging\/notifications\/(settings|recent)$/,
   /^PUT \/api\/messaging\/(notifications\/settings|agreement)$/,
   /^POST \/api\/messaging\/notifications\/devices(\/remove)?$/,
+  // Their own presence, and that of the people they share a conversation with alone: `presence.test.ts`.
+  /^\S+ \/api\/messaging\/presence(\/(active|hidden|status))?$/,
   // Unblocking somebody they never blocked changes nothing and says nothing.
   /^DELETE \/api\/messaging\/blocks\/:userId$/,
 ]

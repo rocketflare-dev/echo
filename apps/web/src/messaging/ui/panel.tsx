@@ -4,6 +4,7 @@ import { ChannelList } from './channels/ChannelList'
 import { EdgeResizer } from './EdgeResizer'
 import { useOpenEchoPath } from './echo/useEcho'
 import { NotificationsInvite } from './notifications/NotificationsInvite'
+import { Me } from './presence/Me'
 
 /** The panel's right edge. The page keeps 700px, so a thread still fits beside its messages. */
 function PanelEdge() {
@@ -29,5 +30,6 @@ export const messagingPanel = {
   /** The nav row to mark while a page that is not its own path is open. */
   useCurrentRow: useOpenEchoPath,
   Invite: NotificationsInvite,
+  Me,
   Edge: PanelEdge,
 }

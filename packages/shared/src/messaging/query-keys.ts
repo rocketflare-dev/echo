@@ -1,5 +1,6 @@
 /** Where the web app and the phone app each hold what they were sent, in their query caches. */
 import { MESSAGING_BLOCKS_ENTITY } from '../blocking/index'
+import { MESSAGING_PRESENCE_ENTITY } from '../presence/index'
 import {
   MESSAGING_CHANNELS_ENTITY,
   MESSAGING_ECHO_STEPS_ENTITY,
@@ -64,7 +65,14 @@ export const blockKeys = {
   list: () => [MESSAGING_BLOCKS_ENTITY, 'list'] as const,
 }
 
+/** Who is active, and their statuses. */
+export const presenceKeys = {
+  all: [MESSAGING_PRESENCE_ENTITY] as const,
+  list: () => [MESSAGING_PRESENCE_ENTITY, 'list'] as const,
+}
+
 export const messagingQueryKeys = {
+  [MESSAGING_PRESENCE_ENTITY]: presenceKeys,
   [MESSAGING_BLOCKS_ENTITY]: blockKeys,
   [NOTIFICATIONS]: notificationKeys,
   [MESSAGING_CHANNELS_ENTITY]: channelKeys,

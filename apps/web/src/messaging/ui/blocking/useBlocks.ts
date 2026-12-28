@@ -29,6 +29,13 @@ export function useBlockedIds() {
   return { ids: data ?? NOBODY, loading: isLoading }
 }
 
+/**
+ * Whom they are, for what is drawn many times over: it never asks, so a list that failed to load is not asked for
+ * by every row. `undefined`: not known. `PresenceKeeper` holds the query on every page.
+ */
+export const useKnownBlockedIds = () =>
+  useQuery({ ...blocksQuery, enabled: false, select: idsOf }).data
+
 /** For what takes a live event, outside any component. */
 export const isBlocked = (client: QueryClient, userId: string) =>
   client.getQueryData<Blocks>(blockKeys.list())?.items.some(one => one.id === userId) ?? false

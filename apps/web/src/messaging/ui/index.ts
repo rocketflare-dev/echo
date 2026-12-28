@@ -36,6 +36,8 @@ import { messagingPanel } from './panel'
 import { AgreementGate } from './policies/AgreementGate'
 import { AgreementSetting } from './policies/AgreementSetting'
 import { PoliciesSection, SignInPolicyLinks } from './policies/PolicyLinks'
+import { PresenceKeeper } from './presence/PresenceKeeper'
+import { takePresence } from './presence/usePresence'
 import { chatFactsKeys, guestKeys, mentionKeys, messagingQueryKeys, reportKeys } from './query-keys'
 import { AdminReportsSection } from './reports/AdminReports'
 import { PasswordInstead } from './reviewer/PasswordInstead'
@@ -193,9 +195,16 @@ export const messagingUi = defineDomainUi({
   },
   extensions: {
     // Mounted by `App.tsx` on every page, signed in or not.
-    'app.root': [NotificationsKeeper, DesktopBadge, AgreementGate],
+    'app.root': [NotificationsKeeper, DesktopBadge, AgreementGate, PresenceKeeper],
     // Asked first about every live update (`WebSocketProvider`).
-    'realtime.handlers': [noteForDesktop, takeMessage, takeChannelHint, takeTyping, takeSteps],
+    'realtime.handlers': [
+      noteForDesktop,
+      takeMessage,
+      takeChannelHint,
+      takeTyping,
+      takeSteps,
+      takePresence,
+    ],
     // Under the sign-in options (`ui/pages/Login.tsx`).
     'login.footer': [SignInPolicyLinks],
     // In place of "Check your email", for a store's reviewer alone (the same page).

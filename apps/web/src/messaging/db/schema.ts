@@ -373,6 +373,33 @@ export const messagingNotificationSettings = pgTable(
   ]
 )
 
+/** Whether a person is active in one workspace, and their status (`../server/presence/`). No row: away, and none. */
+export const messagingPresence = pgTable(
+  'messaging_presence',
+  {
+    tenantId: tenantRef(tenants),
+    userId: uuid('user_id').notNull(),
+    activeUntil: timestamp('active_until', { withTimezone: true }),
+    /** They appear offline, and `active_until` is not kept. */
+    hidden: boolean('hidden').notNull().default(false),
+    /** `null`: no status. */
+    statusEmoji: text('status_emoji'),
+    statusText: text('status_text'),
+    statusUntil: timestamp('status_until', { withTimezone: true }),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.userId] }),
+    foreignKey({
+      name: 'messaging_presence_person_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
+    }).onDelete('cascade'),
+    check('messaging_presence_hidden', sql`not ${table.hidden} or ${table.activeUntil} is null`),
+    tenantIsolation('messaging_presence'),
+  ]
+)
+
 /** One browser of one person in one workspace. Leaving the workspace deletes it. */
 export const messagingPushDevices = pgTable(
   'messaging_push_devices',

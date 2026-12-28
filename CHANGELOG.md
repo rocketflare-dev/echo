@@ -16,6 +16,10 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
   name and asks Echo. It does not post where a guest reads
 - Links with words of their own: select some words and paste an address over them, or press the Link button (Ctrl/⌘+Shift+U). The next
   Android app shows them too; the one installed now shows the words and the address
+- See who is active: a dot beside the people in Direct messages, in a channel's members and on a profile. You are away ten minutes after
+  you last used Echo. Someone who uses only the Android app shows as away until its next version
+- A status: an emoji and a few words, which clear by themselves when you say. Press your name at the foot of the navigation. Appear
+  offline is there too
 
 ## 0.17.0 (2026-12-28)
 

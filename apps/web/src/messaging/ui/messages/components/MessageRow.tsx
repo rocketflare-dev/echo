@@ -23,6 +23,7 @@ import { GuestBadge } from '../../guests/GuestBadge'
 import { MessageText } from '../../mentions/MessageText'
 import { PersonAvatar } from '../../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../../people/PersonButton'
+import { StatusEmoji } from '../../presence/Presence'
 import { ReactionChips } from '../../reactions/ReactionChips'
 import type { Unsent } from '../hooks/useLocalState'
 
@@ -68,6 +69,7 @@ function Frame({
       </PersonButton>
       {echo && <AssistantLabel />}
       {guest && <GuestBadge />}
+      {!echo && <StatusEmoji userId={author?.id} />}
       <time className="text-muted text-xs tabular-nums" dateTime={at.toISOString()}>
         {formatDateTime(at)}
       </time>

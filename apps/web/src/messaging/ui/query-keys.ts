@@ -11,6 +11,7 @@ export {
   messageKeys,
   messagingQueryKeys,
   notificationKeys,
+  presenceKeys,
   typingKeys,
 } from '@rocketflare/shared/messaging/query-keys'
 

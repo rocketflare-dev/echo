@@ -193,4 +193,5 @@ native screens, live; recent conversations saved, and unsent messages kept. It i
 ## Stage 12: Presence and richer messages
 
 **Goal**: links with their own words, a status and who is online, custom emoji, and previews of links. Chosen by the owner on
-2026-12-28. Links are built (`docs/app/formatting.md`); the others are to be designed.
+2026-12-28. Links (`docs/app/formatting.md`), and status and who is online (`docs/app/presence.md`), are
+built; the others are to be designed.

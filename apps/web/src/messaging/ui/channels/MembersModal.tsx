@@ -6,6 +6,7 @@ import { GuestInvites } from '../guests/GuestInvites'
 import { useIsGuest } from '../guests/useIsGuest'
 import { PersonAvatar } from '../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../people/PersonButton'
+import { PersonDot, StatusEmoji } from '../presence/Presence'
 import { useAddMembers, useChannelMembers, useRemoveMember } from './hooks/useChannels'
 import { avatarOf, personName } from './names'
 import { PeoplePicker } from './PeoplePicker'
@@ -97,6 +98,8 @@ export function MembersModal({ channel, onClose }: { channel: Channel; onClose: 
                       {person.id === user?.id && <span className="text-muted"> (you)</span>}
                     </span>
                   </PersonButton>
+                  <StatusEmoji userId={person.id} />
+                  <PersonDot userId={person.id} />
                   {channel.guestIds?.includes(person.id) && <GuestBadge />}
                   {!guest && channel.canRemoveMembers && person.id !== user?.id && (
                     <button

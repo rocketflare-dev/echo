@@ -71,6 +71,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
   public channel never, so a check of `kind === 'public'` also asks `messaging/server/guests/rules.ts`. Where a guest reads the answer Echo uses that
   conversation alone. Kit edits, listed there: live updates, files and member-sent invitations for a confined role. Pinned in
   `apps/web/tests/messaging/api/{guests,guest-kit,echo-guests}.test.ts`
+- **Who is active, and statuses** (`docs/app/presence.md`): a guest is told only of people they share a conversation with, and someone who appears
+  offline is told of as anyone away is. Rows read what `PresenceKeeper` holds and never fetch. Pinned in `apps/web/tests/messaging/{api,ui}/presence.test.ts*`
 - **Echo from other apps**, over the kit's MCP server (`docs/app/mcp.md`): messaging's tools call the services the pages call, which take a
   `PersonCtx` and ids as arguments for that. A post from an app is refused where a guest reads and never asks Echo (`fromApp`). Pinned in
   `apps/web/tests/messaging/api/mcp.test.ts`

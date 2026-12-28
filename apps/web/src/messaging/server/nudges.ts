@@ -19,11 +19,16 @@ import {
   PUSHED_BODY_MAX,
   type ThreadReadHint,
 } from '@rocketflare/shared/messaging/index'
+import {
+  MESSAGING_PRESENCE_ENTITY,
+  type PersonPresence,
+  type PresenceHint,
+} from '@rocketflare/shared/presence/index'
 import type { TypingHint } from '@rocketflare/shared/typing/index'
 import { and, eq } from 'drizzle-orm'
 import { type MessagingChannelRow, messagingChannelMembers } from '../db/schema'
 import { belongsToWorkspace } from './access'
-import { readsPublicChannels } from './guests/rules'
+import { mayKnowOf, readsPublicChannels } from './guests/rules'
 
 /** What a nudge needs: a request has it, and so does the job that fills in Echo's reply. */
 export type Nudger = Pick<RequestCtx, 'db' | 'tenantId' | 'realtime' | 'nudge'>
@@ -134,6 +139,33 @@ export async function nudgeTyping(
     others,
     realtimeEvent('entity.changed', ctx.tenantId, { entity: MESSAGING_TYPING_ENTITY, ...hint })
   )
+}
+
+/**
+ * Someone became active or away, or changed their status: everyone who may know of them. `own`: they changed
+ * it themselves, so their other tabs read it again.
+ */
+export async function nudgePresence(
+  ctx: Nudger & Pick<RequestCtx, 'userId'>,
+  person: PersonPresence,
+  { own = false } = {}
+): Promise<void> {
+  const people = await ctx.db
+    .select({ userId: tenantUsers.userId })
+    .from(tenantUsers)
+    .where(
+      and(eq(tenantUsers.tenantId, ctx.tenantId), belongsToWorkspace, mayKnowOf(ctx, person.userId))
+    )
+  const told = people.map(one => one.userId).filter(id => !own || id !== ctx.userId)
+  const entity = MESSAGING_PRESENCE_ENTITY
+  const hint: PresenceHint = { person }
+  if (told.length)
+    nudgeUsers(
+      ctx.realtime,
+      told,
+      realtimeEvent('entity.changed', ctx.tenantId, { entity, ...hint })
+    )
+  if (own) nudgePeople(ctx, [ctx.userId], entity)
 }
 
 /** What Echo is doing, to the person who asked it and nobody else. */

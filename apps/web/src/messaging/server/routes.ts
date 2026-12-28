@@ -11,6 +11,7 @@ import { mentionsRouter } from './mentions/routes'
 import { messagesRouter } from './messages/routes'
 import { notificationsRouter } from './notifications/routes'
 import { policiesAgreementRouter } from './policies/routes'
+import { presenceRouter } from './presence/routes'
 import { profilesRouter } from './profiles/routes'
 import { reactionsRouter } from './reactions/routes'
 import { reportsRouter } from './reports/routes'
@@ -24,6 +25,7 @@ messagingRouter.route('/', threadsRouter)
 messagingRouter.route('/', reactionsRouter)
 messagingRouter.route('/', mentionsRouter)
 messagingRouter.route('/', profilesRouter)
+messagingRouter.route('/', presenceRouter)
 messagingRouter.route('/', notificationsRouter)
 messagingRouter.route('/', filesRouter)
 messagingRouter.route('/', oversightRouter)

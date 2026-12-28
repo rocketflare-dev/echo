@@ -33,6 +33,8 @@ interface PanelParts {
   Conversations: ComponentType<{ hold?: boolean; onChoose?: () => void }>
   /** Under the list, when there is something to offer. */
   Invite: ComponentType
+  /** Under that: the reader, as the others see them. */
+  Me: ComponentType
   Edge: ComponentType
   /** The nav row an open conversation belongs to. */
   useCurrentRow: () => string | null
@@ -186,7 +188,12 @@ export function EchoPanel({ drawer, footer }: EchoPanelProps) {
         </div>
       </nav>
 
-      {parts && canAccess([{ domain: parts.unit }, parts.guard]) && <parts.Invite />}
+      {parts && canAccess([{ domain: parts.unit }, parts.guard]) && (
+        <>
+          <parts.Invite />
+          <parts.Me />
+        </>
+      )}
 
       {(footer || version) && (
         <div className="shrink-0 border-t border-[color:var(--border-subtle)] px-3 py-2 text-xs text-muted">

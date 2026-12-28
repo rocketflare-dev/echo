@@ -87,6 +87,35 @@ export function knownTo(ctx: Reader, person: AnyColumn | SQL) {
   )
 }
 
+/**
+ * `knownTo` from the other side, for whom to tell: with a `tenant_users` row in the query's `from`, whether
+ * that person may know of this one.
+ */
+export function mayKnowOf({ db, tenantId }: Reading, userId: string) {
+  const mine = alias(messagingChannelMembers, 'mine')
+  const theirs = alias(messagingChannelMembers, 'theirs')
+  return or(
+    ne(tenantUsers.role, GUEST_ROLE),
+    eq(tenantUsers.userId, userId),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(mine)
+        .innerJoin(
+          theirs,
+          and(eq(theirs.tenantId, mine.tenantId), eq(theirs.channelId, mine.channelId))
+        )
+        .where(
+          and(
+            eq(mine.tenantId, tenantId),
+            eq(mine.userId, userId),
+            eq(theirs.userId, tenantUsers.userId)
+          )
+        )
+    )
+  )
+}
+
 /** A person's address as this reader gets it: a guest is given nobody's. */
 export const emailSeenBy = (ctx: Reader) =>
   sql<string>`case when ${readerIsGuest(ctx)} then '' else ${users.email} end`

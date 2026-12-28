@@ -22,6 +22,7 @@ import { openingAt } from '../messages/window'
 import { NotifyMenu } from '../notifications/NotifyMenu'
 import { OpenProfile, PersonButton } from '../people/PersonButton'
 import { ProfileCard } from '../people/ProfileCard'
+import { PresenceLine } from '../presence/Presence'
 import { SidePanel } from '../SidePanel'
 import { ChannelIcon } from './ChannelIcon'
 import { ColumnHeader } from './ColumnHeader'
@@ -173,6 +174,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
               {withEcho && <AssistantLabel />}
             </div>
             {channel.kind !== 'dm' && <CreatedDetail channel={channel} />}
+            {only && <PresenceLine userId={only.id} className="text-xs" />}
             {/* Said to everyone who reads it, a guest too. */}
             {channel.kind !== 'public' && guests.size > 0 && (
               <p className="font-medium text-xs">Includes guests</p>

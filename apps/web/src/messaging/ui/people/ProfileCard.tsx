@@ -1,4 +1,9 @@
-import { ChatBubbleLeftIcon, FlagIcon, PencilIcon } from '@heroicons/react/24/outline'
+import {
+  ChatBubbleLeftIcon,
+  FaceSmileIcon,
+  FlagIcon,
+  PencilIcon,
+} from '@heroicons/react/24/outline'
 import { EmptyState, SkeletonRows, useAuth, useRoleLabel } from '@rocketflare/kit-sdk/ui-kit'
 import { isGuestRole } from '@rocketflare/shared/guests/index'
 import { useState } from 'react'
@@ -6,6 +11,9 @@ import { Link } from 'react-router'
 import { BlockButton } from '../blocking/BlockButton'
 import { avatarOf, personName } from '../channels/names'
 import { GuestBadge } from '../guests/GuestBadge'
+import { PresenceLine } from '../presence/Presence'
+import { StatusModal } from '../presence/StatusModal'
+import { useOwnPresence } from '../presence/usePresence'
 import { ReportModal } from '../reports/ReportModal'
 import { PersonAvatar } from './PersonAvatar'
 import { useProfile } from './useProfile'
@@ -20,6 +28,8 @@ export function ProfileCard({ userId }: { userId: string }) {
   const person = profile.data
   /** Whom the dialog is open for: another profile in this panel closes it. */
   const [reporting, setReporting] = useState<string | null>(null)
+  const mine = useOwnPresence()
+  const [saying, setSaying] = useState(false)
 
   if (person === null)
     return (
@@ -48,11 +58,20 @@ export function ProfileCard({ userId }: { userId: string }) {
         <h3 className="min-w-0 break-words font-semibold text-xl">{personName(person)}</h3>
         {isGuestRole(person.role) && <GuestBadge />}
       </div>
+      <PresenceLine userId={person.id} className="text-sm" />
       {person.id === user?.id ? (
-        <Link to="/profile" className={ACTION}>
-          <PencilIcon aria-hidden="true" className="size-4" />
-          Edit profile
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/profile" className={ACTION}>
+            <PencilIcon aria-hidden="true" className="size-4" />
+            Edit profile
+          </Link>
+          {mine && (
+            <button type="button" className={ACTION} onClick={() => setSaying(true)}>
+              <FaceSmileIcon aria-hidden="true" className="size-4" />
+              Set a status
+            </button>
+          )}
+        </div>
       ) : (
         // Finds or starts the conversation: `../search/DirectMessageWith`.
         <Link to={`/channels?with=${person.id}`} className={ACTION}>
@@ -89,6 +108,7 @@ export function ProfileCard({ userId }: { userId: string }) {
           <BlockButton person={person} />
         </div>
       )}
+      {saying && mine && <StatusModal mine={mine} onClose={() => setSaying(false)} />}
       {reporting === person.id && (
         <ReportModal
           subject={{ kind: 'person', userId: person.id, name: personName(person) }}

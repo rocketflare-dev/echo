@@ -152,6 +152,12 @@
 
 /* The fill behind a person's initials: the kit's `Avatar` reads these two tokens, and its ring the
    panel's, which would show as a white halo on the thread. */
+/* On the dark panel; the open row is light. */
+.echo-panel .channel-row:not([aria-current="page"]) .presence-dot[data-active] {
+  border-color: var(--bar-success);
+  background-color: var(--bar-success);
+}
+
 .person-avatar {
   --surface-active: var(--person-fill);
   --text-primary: var(--person-text);

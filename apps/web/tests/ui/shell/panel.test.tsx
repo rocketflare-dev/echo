@@ -52,6 +52,7 @@ function show({
     '/api/health': { status: 'ok', version: '1.2.3', env: 'production' },
     '/api/messaging/channels': () => ({ items: server.items }),
     '/api/messaging/mentions/unread': { unreadCount: 3 },
+    '/api/messaging/presence': { mine: { hidden: false, status: null }, items: [] },
   })
   const view = renderWithProviders(
     <Layout workspace navPanel={drawer => <EchoPanel drawer={drawer} footer="Acme" />}>
