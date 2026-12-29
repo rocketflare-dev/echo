@@ -185,6 +185,98 @@ describe('spans', () => {
   })
 })
 
+describe('tools and the services they call', () => {
+  const at = new Date()
+  const spans = async (...given: { name: string; attributes: Record<string, unknown> }[]) => {
+    await client.run(() =>
+      telemetryFor(cfg)?.spanSink?.({ kind: 'request' })?.(
+        given.map(({ name, attributes }, i) => ({
+          traceId: 'a'.repeat(32),
+          spanId: String(i + 1).padStart(16, '0'),
+          name,
+          kind: 'tool',
+          startTime: at,
+          endTime: at,
+          status: 'error',
+          statusMessage: SAID,
+          attributes,
+          root: i === 0,
+        })) as never
+      )
+    )
+    return spansPosted().map(s => ({ ...s, attributes: attrs(s.attributes) }))
+  }
+  const tool = (name: string, held?: boolean) => ({
+    name: `execute_tool ${name}`,
+    attributes: { 'gen_ai.tool.name': name, ...(held && { 'rocketflare.tool.held': true }) },
+  })
+
+  it('a tool the run held leaves by its name, and one the model made up does not', async () => {
+    const sentSpans = await spans(
+      tool('google_calendar_list_events', true),
+      tool('linear_searchIssues', true),
+      tool('google_calendar_list_events'),
+      tool(`${SAID} lunch`, true)
+    )
+    expect(sentSpans.map(s => s.name)).toEqual([
+      'execute_tool google_calendar_list_events',
+      'execute_tool linear_searchIssues',
+      'execute_tool other',
+      'execute_tool other',
+    ])
+    expect(sentSpans[0]?.attributes).toMatchObject({
+      'gen_ai.tool.name': 'google_calendar_list_events',
+    })
+    expect(sent()).not.toContain(SAID)
+  })
+
+  it('says which tools a run loaded, and how many it asked for that it does not have', async () => {
+    const [load] = await spans({
+      name: 'execute_tool load_tools',
+      attributes: {
+        'gen_ai.tool.name': 'load_tools',
+        'rocketflare.tool.held': true,
+        'rocketflare.tools.loaded': ['google_calendar_list_events', `${SAID} lunch`],
+        'rocketflare.tools.not_found': 1,
+      },
+    })
+    expect(load?.name).toBe('execute_tool load_tools')
+    expect(JSON.stringify(load)).toContain('google_calendar_list_events')
+    expect(sent()).toContain('rocketflare.tools.not_found')
+    expect(sent()).not.toContain(SAID)
+  })
+
+  it('a call to a service says which and how it failed, and nothing it was asked or said', async () => {
+    const id = crypto.randomUUID()
+    const [call] = await spans({
+      name: 'integration.fetch google',
+      attributes: {
+        'http.request.method': 'POST',
+        'http.response.status_code': 403,
+        'error.type': '403',
+        'url.path': `/calendars/${SAID}`,
+        'server.address': `${SAID}.example.com`,
+        'rocketflare.integration.id': 'google',
+        'rocketflare.integration.product': 'calendar',
+        'rocketflare.integration.connection_id': id,
+        'rocketflare.integration.connection_owner': `user:${id}`,
+        'rocketflare.integration.acting_as': 'person',
+      },
+    })
+    expect(call).toMatchObject({
+      name: 'integration.fetch google',
+      status: { code: 2, message: '403' },
+      attributes: {
+        'rocketflare.integration.product': 'calendar',
+        'rocketflare.integration.connection_owner': `user:${id}`,
+        'rocketflare.integration.acting_as': 'person',
+      },
+    })
+    expect(sent()).not.toContain(SAID)
+    expect(sent()).not.toContain('url.path')
+  })
+})
+
 describe('the way out', () => {
   it('sends nothing it cannot read, and does not quote it', async () => {
     const send = filteredFetch(fakeFetch as typeof fetch)

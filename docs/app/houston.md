@@ -13,7 +13,15 @@ listed one leaves only in the shape listed with it.
 - One span a request, cron tick, queue batch, relayed job and Workflow step: route template, method,
   status, duration, request id, workspace id
 - One span a SQL statement: operation, table, row count and the text with placeholders
-- One span a model or tool call: model, token counts, agent, and the tool if it is one Echo has
+- One span a model or tool call: model, token counts, agent, and the tool if the run had it. A tool of a connected service
+  leaves by its name, which begins with the short name the service was added by. A name the model made up is `other`.
+  A call that did not work says why: `unknown_tool`, `invalid_input`, `refused`, `mcp_unavailable`, `credential_refused`…
+- On each model call, how many tools the run had and how many it was sent; on `load_tools`, which it loaded. What was loaded
+  and never called is a tool chosen wrongly
+- One span a request to a connected service: `integration.fetch <service>`, its product, whose connection, as whom and the
+  status. Never its address, what it was asked or what it said
+- One span a typed question to a decision model: `decide <engine>`, the model, how many questions and the tokens. Nothing
+  for a private conversation or the search for an earlier answer: those jobs open no trace, since owners and admins can read one
 - One trace an answer of Echo's, apart from the request that asked: `invoke_agent <agent>` at its top, then its steps,
   searches and model calls
 - Log lines at `LOG_LEVEL` and above, with their ids, counts and states. A request's own line reads
@@ -36,7 +44,8 @@ message. The list of messages (`log-messages.ts`) is generated: after adding, ch
 line, or a kit upgrade, run
 `pnpm test config tests/config/houston-log-messages.test.ts -u`; the gate fails until then. A new field
 is dropped until it is listed in `houston-filter.ts`: list ids, counts and names the code gives, never
-anything a person typed. The same goes for a new tool of an agent's (`TOOLS`).
+anything a person typed. A tool's span needs nothing; a tool named in a log line or a
+metric must be in `TOOLS`.
 
 The tests are `tests/config/houston-filter.test.ts` and `tests/api/houston-content.test.ts`, which
 uses the app with a mark in every word typed and looks for it in everything posted.
