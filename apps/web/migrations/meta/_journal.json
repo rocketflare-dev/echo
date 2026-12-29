@@ -729,6 +729,34 @@
       "when": 1798481199292,
       "tag": "0103_soft_black_crow",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1798520969239,
+      "tag": "0104_groovy_jimmy_woo",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798521644108,
+      "tag": "0105_melodic_mongoose",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798523008185,
+      "tag": "0106_public_steel_serpent",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798523457145,
+      "tag": "0107_curious_kitty_pryde",
+      "breakpoints": true
     }
   ]
 }

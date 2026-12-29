@@ -27,6 +27,7 @@ import {
 import type { EchoAsk } from '@rocketflare/shared/echo-tools/index'
 import { HOME_KINDS } from '@rocketflare/shared/home/index'
 import type { Report, ReportReason } from '@rocketflare/shared/reports/index'
+import { ANSWER_SURENESS, ANSWERS_A_DAY_DEFAULT } from '@rocketflare/shared/signals-reading/index'
 import { sql } from 'drizzle-orm'
 import {
   bigint,
@@ -848,6 +849,10 @@ export const messagingNoticing = pgTable(
     tenantId: tenantRef(tenants).primaryKey(),
     decisions: boolean('decisions').notNull().default(true),
     earlierAnswers: boolean('earlier_answers').notNull().default(true),
+    answerSureness: text('answer_sureness', { enum: ANSWER_SURENESS })
+      .notNull()
+      .default('balanced'),
+    answersADay: integer('answers_a_day').notNull().default(ANSWERS_A_DAY_DEFAULT),
     changedByUserId: uuid('changed_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -997,10 +1002,11 @@ export const messagingAnswerState = pgEnum('messaging_answer_state', [
   'shown',
   'helped',
   'not_helpful',
+  // Not used any more.
   'closed',
 ])
 
-/** An earlier answer shown to the author of a question alone (`@rocketflare/shared/answered-before`). */
+/** An earlier answer Echo gave to a question (`@rocketflare/shared/answered-before`). No answer in it: Echo is still looking. */
 export const messagingEarlierAnswers = pgTable(
   'messaging_earlier_answers',
   {
@@ -1009,8 +1015,10 @@ export const messagingEarlierAnswers = pgTable(
     /** The question. */
     messageId: uuid('message_id').notNull(),
     userId: uuid('user_id').notNull(),
-    answerChannelId: uuid('answer_channel_id').notNull(),
-    answerMessageId: uuid('answer_message_id').notNull(),
+    answerChannelId: uuid('answer_channel_id'),
+    answerMessageId: uuid('answer_message_id'),
+    /** The kept fact it is, beside the message that fact was read from if it was said in one. No foreign key: one that is gone says nothing. */
+    answerFactId: uuid('answer_fact_id'),
     state: messagingAnswerState('state').notNull().default('shown'),
     ...timestamps(),
   },
@@ -1039,6 +1047,10 @@ export const messagingEarlierAnswers = pgTable(
         messagingMessages.id,
       ],
     }).onDelete('cascade'),
+    check(
+      'messaging_earlier_answers_whole',
+      sql`(${table.answerChannelId} is null) = (${table.answerMessageId} is null)`
+    ),
     index('messaging_earlier_answers_user_idx').on(table.tenantId, table.userId, table.createdAt),
     index('messaging_earlier_answers_answer_idx').on(
       table.tenantId,

@@ -1,10 +1,11 @@
 /**
  * The trial in docs/design/signals-from-chat.md, on invented chats (`samples.ts`) with the live models:
  *
- *   cd apps/web && pnpm exec tsx ../evals/scripts/chat-signals/run.ts answers|asked|funnel|lines|settled|replaces [--hard] [--top 12] [--model clef-flash] [--verbose]
+ *   cd apps/web && pnpm exec tsx ../evals/scripts/chat-signals/run.ts answers|asked|facts|funnel|lines|settled|replaces [--hard] [--top 12] [--model clef-flash] [--verbose]
  *
  * answers: a question said before, and the line that answered it. lines: decisions, promises and open questions from one
  * reading of a stretch. replaces: which earlier decision a new one replaces. No text is written by a model in any of them.
+ * facts: `funnel` where the answer is a kept fact, and how near in meaning the right one and the wrong ones are.
  * It calls Workers AI through wrangler's sign-in, for a cent or so.
  */
 import fs from 'node:fs'
@@ -15,6 +16,8 @@ import { createClefClient } from '../../../../packages/kit-ai/src/decisions/clef
 import type { DecisionQuestion } from '../../../../packages/kit-contracts/src/ai/internal/decisions'
 import {
   ASKED,
+  FACT_QUESTIONS,
+  FACTS,
   INCOMING,
   type Incoming,
   KEPT,
@@ -240,32 +243,66 @@ async function answers() {
     }
 }
 
+const kept = (): { past: Past[]; incoming: Incoming[] } => ({
+  past: Object.entries(FACTS).map(([id, words]) => ({
+    id,
+    channel: 'What the workspace keeps',
+    day: '2026-11-20',
+    lines: [words],
+  })),
+  incoming: FACT_QUESTIONS.map(([text, past]) => ({
+    channel: '#general',
+    text,
+    want: past === null ? null : { past, line: 0 },
+    why: 'nothing kept says it',
+  })),
+})
+
 /** The same in three steps, each only for what passed the one before: a small check, the choice, a second look. */
+const TRIED = 3
+/** `a|b`: either is right. */
+const is = (m: Incoming, id?: string) => m.want?.past.split('|').includes(id ?? '') ?? false
 async function funnel() {
   const n = process.argv.indexOf('--top')
   const TOP = n < 0 ? 12 : Number(process.argv[n + 1])
-  const { past, incoming } = process.argv.includes('--hard') ? hard() : easy
+  const { past, incoming } =
+    what === 'facts' ? kept() : process.argv.includes('--hard') ? hard() : easy
   const [pastAt, askedAt] = await Promise.all([
     embed(past.map(p => p.lines.join('\n'))),
     embed(incoming.map(m => m.text)),
   ])
   const passed = { wants: 0, chosen: 0 }
+  if (what === 'facts') {
+    const scores = incoming.map((m, i) => ({
+      m,
+      right: past.map((p, j) => (is(m, p.id) ? cosine(askedAt[i] ?? [], pastAt[j] ?? []) : 0)),
+      best: Math.max(...past.map((_, j) => cosine(askedAt[i] ?? [], pastAt[j] ?? []))),
+    }))
+    const list = (n: number[]) =>
+      n
+        .sort((a, b) => a - b)
+        .map(x => x.toFixed(2))
+        .join(' ')
+    console.log(
+      'right fact, how near:',
+      list(scores.filter(x => x.m.want).map(x => Math.max(...x.right)))
+    )
+    console.log('nearest where none answers:', list(scores.filter(x => !x.m.want).map(x => x.best)))
+  }
   const rows = await Promise.all(
     incoming.map(async (m, i) => {
       const near = past
         .map((p, j) => ({ p, score: cosine(askedAt[i] ?? [], pastAt[j] ?? []) }))
         .sort((a, b) => b.score - a.score)
         .slice(0, TOP)
-      const found = m.want ? near.findIndex(x => x.p.id === m.want?.past) >= 0 : false
+      const found = m.want ? near.findIndex(x => is(m, x.p.id)) >= 0 : false
       const miss = {
         m,
         i,
         found,
         wants: 0,
         some: 0,
-        sure: 0,
-        thread: undefined as Past | undefined,
-        line: 0,
+        tried: [] as { thread: Past; line: number; sure: number; denies: number }[],
       }
       const first = await ask(
         { message: m.text },
@@ -308,59 +345,88 @@ async function funnel() {
         }
       )
       const p = got?.line?.probabilities ?? {}
-      const best = Object.entries(p)
-        .filter(([k]) => k !== 'none')
-        .sort((a, b) => b[1] - a[1])[0]
       const some = 1 - (p.none ?? 1)
-      const [, t = 0, line = 0] = (/^t(\d+)_l(\d+)$/.exec(best?.[0] ?? '') ?? []).map(Number)
-      const thread = near[t]?.p
-      if (some < 0.4 || !thread) return { ...miss, wants, some }
+      if (some < 0.2 && what !== 'facts') return { ...miss, wants, some }
       passed.chosen++
-      const last = await ask(
-        {
-          new_message: m.text,
-          today: '2026-12-28',
-          earlier_thread: { day: thread.day, channel: thread.channel, lines: thread.lines },
-        },
-        {
-          sure: {
-            type: 'noul',
-            instructions:
-              'Would the earlier thread, shown to the person who wrote the new message, settle what they need to know?',
-            criteria: {
-              true: 'It states the answer, about the very same thing, and it is a rule, a value, a place or a person that still holds',
-              false:
-                'It is about another customer, product, country, place or detail, leaves the point out, only asks, or tells of a single event that is over',
+      // The likeliest line of each of the likeliest threads: the nearest is at times about the other name in the question.
+      const best = new Map<number, number>()
+      for (const [key] of Object.entries(p).sort((a, b) => b[1] - a[1])) {
+        const [, t, l] = /^t(\d+)_l(\d+)$/.exec(key) ?? []
+        if (t && !best.has(Number(t)) && best.size < (what === 'facts' ? 2 : TRIED))
+          best.set(Number(t), Number(l))
+      }
+      const tried = await Promise.all(
+        [...best].map(async ([t, line]) => {
+          const thread = near[t]?.p as Past
+          const last = await ask(
+            {
+              new_message: m.text,
+              today: '2026-12-28',
+              earlier_thread: { day: thread.day, channel: thread.channel, lines: thread.lines },
             },
-          },
-        }
+            {
+              sure: {
+                type: 'noul',
+                instructions:
+                  'Would the earlier thread, shown to the person who wrote the new message, settle what they need to know?',
+                criteria: {
+                  true: 'It states the answer, about the very same thing, and it is a rule, a value, a place or a person that still holds.',
+                  false:
+                    'It is about another customer, product, country, place or detail, leaves the point out, only asks, or tells of a single event that is over',
+                },
+              },
+              denies: {
+                type: 'noul',
+                instructions:
+                  'The new message asks whether something is so. Does the earlier thread show that the answer is no?',
+                criteria: {
+                  true: 'It says who, where, when, what or how much for that very same thing, and it is not what the message supposes: somebody works at another company, a date is another day, another person is in charge',
+                  false:
+                    'The message does not ask whether something is so, or the thread agrees with it, or the thread is about another person, thing or detail and leaves open whether it is so',
+                },
+              },
+            }
+          )
+          return { thread, line, sure: last?.sure?.noul ?? 0, denies: last?.denies?.noul ?? 0 }
+        })
       )
-      return { ...miss, wants, some, sure: last?.sure?.noul ?? 0, thread, line }
+      if (VERBOSE && (what === 'facts' || tried.some(x => x.denies >= 0.7)))
+        console.log(
+          `  ${m.text} [${m.want?.past ?? 'none'}] some ${some.toFixed(2)}: ${tried.map(x => `${x.thread.id} ${x.sure.toFixed(2)}/${x.denies.toFixed(2)}`).join(', ')}`
+        )
+      return { ...miss, wants, some, tried }
     })
   )
   const wanted = rows.filter(r => r.m.want)
   console.log(
     `\n${past.length} threads. Right one in the first ${TOP}: ${pct(wanted.filter(r => r.found).length, wanted.length)}. Of ${rows.length} messages ${passed.wants} went to the choice, ${passed.chosen} to the second look`
   )
-  for (const half of [0, 1]) {
-    const mine = rows.filter(r => r.i % 2 === half)
-    console.log(
-      `${said(half)}: ${mine.filter(r => r.m.want).length} with an answer, ${mine.filter(r => !r.m.want).length} without`
-    )
-    for (const sure of [0, 0.5, 0.7, 0.8, 0.9]) {
-      const shown = mine.filter(r => r.thread && r.some >= 0.5 && r.sure >= sure)
-      const right = shown.filter(r => r.m.want?.past === r.thread?.id)
+  // As `levelOf` in apps/web/src/messaging/server/earlier-answers/steps.ts.
+  for (const [name, some, sure, no] of [
+    ['careful', 0.5, 0.85, 0.9],
+    ['balanced', 0.5, 0.7, 0.8],
+    ['eager', 0.35, 0.5, 0.7],
+  ] as const) {
+    const shown = rows.map(r => ({
+      r,
+      one: r.tried.find(x => (r.some >= some && x.sure >= sure) || x.denies >= no),
+    }))
+    for (const half of [0, 1]) {
+      const mine = shown.filter(x => x.r.i % 2 === half)
+      const right = mine.filter(x => x.one && is(x.r.m, x.one.thread.id)).length
       console.log(
-        `  sure ≥ ${sure}: shown right ${pct(right.length, mine.filter(r => r.m.want).length)}, shown wrongly ${shown.length - right.length}`
+        `  ${name}, ${said(half)}: shown right ${pct(right, mine.filter(x => x.r.m.want).length)}, shown wrongly ${mine.filter(x => x.one).length - right} of ${mine.length}`
       )
     }
+    if (!VERBOSE) continue
+    for (const { r, one } of shown) {
+      const how = `some ${r.some.toFixed(2)} sure ${one?.sure.toFixed(2)} no ${one?.denies.toFixed(2)}`
+      if (one && !is(r.m, one.thread.id))
+        console.log(`    WRONG ${name} ${how} ${r.m.text} (${r.m.why}) → ${one.thread.id}`)
+      else if (r.m.want && !one)
+        console.log(`    miss ${name} some ${r.some.toFixed(2)} ${r.m.text}`)
+    }
   }
-  if (VERBOSE)
-    for (const r of rows)
-      if (r.thread && r.some >= 0.5 && r.sure >= 0.7 && r.m.want?.past !== r.thread.id)
-        console.log(
-          `  WRONG ${r.sure.toFixed(2)} [${said(r.i)}] ${r.m.text} (${r.m.want ? `wanted ${r.m.want.past}` : r.m.why})\n        → ${r.thread.id}: ${r.thread.lines.join(' / ')}`
-        )
 }
 
 const KINDS: Record<Kind, string> = {
@@ -508,7 +574,10 @@ async function replaces() {
 const began = Date.now()
 try {
   await (
-    { answers, asked, funnel, lines, settled, replaces } as Record<string, () => Promise<void>>
+    { answers, asked, facts: funnel, funnel, lines, settled, replaces } as Record<
+      string,
+      () => Promise<void>
+    >
   )[what ?? '']?.()
 } finally {
   await proxy.dispose()

@@ -8,7 +8,7 @@ What Echo notices by itself. The rules are in the headers of
 |---|---|---|---|
 | Home | every conversation the person is in | that person alone | each person |
 | Suggested decisions | public channels | the channel, not its guests | owners and admins |
-| Earlier answers | public channels | the person who asked | owners and admins, and each person |
+| Earlier answers | public channels, and kept facts the whole workspace may read | everyone in the channel, as a reply of Echo's | owners and admins, and each person |
 
 All are on until turned off: a person's in their account, under Privacy, and a workspace's in Settings → Ask Echo. A guest has none of them, but may read the decisions of a channel they are in.
 
@@ -19,6 +19,22 @@ All are on until turned off: a person's in their account, under Privacy, and a w
 - `server/noticing/` reads a conversation once it is quiet for 15 minutes, or at 50 messages, with one call for each stretch, as facts are read.
   It has its own marks, so it does not depend on facts being on
 - `server/earlier-answers/` looks at each new message of a public channel: code first, then the smallest model, then search, then two questions
+  - Once the smallest model says it is a question, Echo's 👀 is on it for everyone, until there is an answer or none. A row of
+    `messaging_earlier_answers` with no answer is a look going on; one cut off stops showing after five minutes
+  - The answer is a reply of Echo's. The row and the reply keep ids; the words are read for each reader (`quotes.ts`), so a deleted message, a channel
+    made private or a blocked author shows "This was answered before." and no more
+  - It looks among kept facts and earlier threads at once (`facts.ts`, `threads.ts`) and puts both to the same two questions. Facts are found by meaning
+    (`docs/app/knowledge.md`), and only accepted ones open to the whole workspace count. A fact from chat is answered with the message it came from, so
+    a deletion, a block or a channel made private hides both; one marked not right is hidden too
+  - A no is an answer: asked "is Ben working at Lovable?", a fact that Ben works at Mosaic settles it, and Echo says that fact
+  - **How sure Echo must be** is the workspace's choice, in Settings → Ask Echo (`answer_sureness`: careful, balanced, eager; balanced until changed).
+    What each asks for is `LEVELS` in `steps.ts`, and what each gives is in `docs/design/signals-from-chat.md`
+  - One person gets at most `answers_a_day` in 24 hours, 20 until changed in the same place. After that nothing is looked for, with no eyes: the first thing to
+    check when a question is passed over
+  - Where a fact and a message both answer it, the fact is said, unless the message is from a later day. A question with no answer in its thread is never a source,
+    so asking again does not hide the answer
+  - What the asker once said themselves counts: everyone in the channel reads the reply
+  - Its asker alone says Helpful or Not helpful, and the second deletes it. It needs Ask Echo on, as all that Echo says does
 - **Only Clef, on Cloudflare**, even where another engine is configured (kit edit `packages/kit-ai/src/decisions/clef-only.ts`). With none there, nothing is
   read. The agreement people are asked for names Cloudflare for this reason (`docs/app/policies.md`)
 - Spending is counted as `knowledge.extraction`, under `KNOWLEDGE_TENANT_DAILY_COST_USD`

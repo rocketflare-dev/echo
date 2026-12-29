@@ -19,6 +19,7 @@ import { documents, knowledgeEntities, knowledgeFacts } from '../schema'
 import { libraryScope, visibleDocuments } from './documents/document-visibility'
 import { entitiesMentionedIn, findEntitiesByName } from './facts/entities'
 import { stateInViewSql } from './facts/facts-sql'
+import { nearestFacts } from './facts/nearest'
 import { entityNames, refKey, selectFacts, viewState } from './facts/internal/facts-read'
 import { knowledgeEntityType, openEntityTypes } from './facts/internal/registry'
 import { searchKnowledgeChunks } from './internal/retrieval'
@@ -29,6 +30,10 @@ const FACTS = {
 } as const
 
 const DETAIL_MAX = 240
+/** App edit (Echo). From so many words on, what is typed is a question more than a name, and is asked by meaning too. */
+const QUESTION_WORDS = 3
+const NEAR_MIN = 0.5
+const NEAR_WAIT_MS = 1_000
 
 /** By name as it is typed, and by being named somewhere in a question. */
 const recordList: SearchList = {
@@ -62,7 +67,7 @@ const factList: SearchList = {
   kind: SEARCH_KIND.fact,
   label: 'Facts',
   order: 20,
-  async find({ db, scope, units }, { q, limit }) {
+  async find({ db, cfg, platform, scope, units }, { q, limit }) {
     // Each word is in the fact or in the name of what it is about. The names are looked up once a
     // word, never joined to every fact: this runs at each pause in typing.
     const said = sql`(replace(${knowledgeFacts.key}, '_', ' ') || ' ' || ${knowledgeFacts.valueText})`
@@ -71,12 +76,23 @@ const factList: SearchList = {
       return sql`(${said} ilike ${containsPattern(word)} or ${knowledgeFacts.entityId} in (select ${knowledgeEntities.id}::text from ${knowledgeEntities} where ${named} union select ${knowledgeEntities.promotedId} from ${knowledgeEntities} where ${named} and ${knowledgeEntities.promotedId} is not null))`
     })
     if (words.length === 0) return []
-    const facts = await selectFacts(
+    const asked = words.length >= QUESTION_WORDS
+    const [worded, near] = await Promise.all([
+      selectFacts(
       db,
       scope,
       and(stateInViewSql(scope, ANSWERABLE_FACT_STATES), ...words),
       { orderBy: [desc(knowledgeFacts.observedAt), desc(knowledgeFacts.id)], limit: limit * 3 }
-    )
+    ),
+      // App edit (Echo): one that answers in other words. Late or failed, the rest is still an answer.
+      asked
+        ? Promise.race([
+            nearestFacts(db, cfg, platform, scope, q, { limit, minScore: NEAR_MIN }).catch(() => []),
+            new Promise<never[]>(done => setTimeout(done, NEAR_WAIT_MS, [])),
+          ])
+        : [],
+    ])
+    const facts = [...worded, ...near.map(one => one.fact)]
     const refs = facts.map(f => ({
       kind: f.row.entityKind,
       type: f.row.entityType,

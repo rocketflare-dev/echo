@@ -465,7 +465,7 @@ describe('what a guest reaches', () => {
       'POST /channels/:id/decisions': { messageId: message.id },
       'PUT /noticing/workspace': { decisions: false },
       'PUT /noticing/mine': { home: false },
-      'PUT /earlier-answers/:messageId': { verdict: 'closed' },
+      'PUT /earlier-answers/:messageId': { verdict: 'helped' },
       'POST /background-work/read-now': { channelId: w.open, rootId: null },
       'PUT /agreement/setting': { asks: false },
       'POST /reports': {

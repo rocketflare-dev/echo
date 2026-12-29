@@ -62,7 +62,8 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 - The message box stays at the bottom and keeps its draft per channel.
 - Opening a channel lands on the first unread message, under a "New" line. New messages never move what
   someone is reading; a "New messages" button appears instead.
-- What Echo noticed (a decision, an earlier answer) is a quiet box under its message, never a message of its own. It says who can see it.
+- A decision Echo noticed is a quiet box under its message, never a message of its own. It says who can see it. An earlier answer is an ordinary
+  reply of Echo's; its eyes are on the question while it looks.
 - Home lists other people's messages in lines, not cards, each with Open and Done. An empty heading is not drawn.
 - The channel, thread, profile and message are in the URL, so any message can be linked.
 

@@ -32,10 +32,10 @@ function Switches() {
           />
           <SettingToggle
             id="noticing-earlier-answers"
-            label="Show me earlier answers"
+            label="Answer me from earlier answers"
             description={
               workspace.earlierAnswers
-                ? 'When you ask something in a public channel that was answered before, only you see that answer.'
+                ? 'When you ask something in a public channel that was answered before, Echo replies with that answer. Everyone in the channel can read it.'
                 : 'Your workspace has earlier answers turned off.'
             }
             checked={workspace.earlierAnswers && mine.earlierAnswers}

@@ -4,7 +4,7 @@
 
 **Goal**: three things Echo could notice without a large model reading everything, and without lists of patterns:
 
-1. A question that was answered before, shown to the person asking, and to nobody else
+1. A question that was answered before, answered by Echo in its thread (at first shown to the person asking alone; changed on 2026-12-29)
 2. Decisions, suggested for a channel's dated list, which a person confirms
 3. Home: what you said you would do, and questions still waiting for an answer
 
@@ -45,6 +45,23 @@ and 140 more threads that look like the right ones but are about something else.
 wrongly. So it says less than it could, and is as seldom wrong. Matching words as well as meaning did not help here: any shared word counts, and only 20
 passages are compared. Searching by meaning alone is the next thing to try, and needs a kit edit.
 
+**Kept facts** go through the same steps, found by meaning. The right fact is about 0.43 to 0.76 near and the nearest where none answers 0.37 to 0.66, so nearness alone
+cannot decide; it only leaves out what is far off (0.45 for Echo's tool, 0.5 in the search box).
+
+**A no** has a question of its own in the second look: does the thread show the answer is no? The choice of a line takes "works at Tessel" for no answer to "working at
+Lovable?" (0.39), so a no does not wait for it. The three likeliest threads are looked at, not one, and the two likeliest
+facts whatever the choice says: the nearest is at times about the other name in the question.
+
+**Three levels**, chosen in Settings. Shown right, of the messages that have an answer; shown wrongly, of all messages:
+
+| Level | Everyday questions | Kept facts | Hard, as people write | Shown wrongly |
+|---|---|---|---|---|
+| Careful | 14 of 40 | 26 of 35 | 9 of 71 | 2 of 281 |
+| Balanced | 32 of 40 | 32 of 35 | 25 of 71 | 8 of 281 |
+| Eager | 36 of 40 | 33 of 35 | 34 of 71 | 13 of 281 |
+
+The limits were set after looking at these samples, so a real workspace will do somewhat worse. None of the wrong ones came from a no.
+
 ## 2 and 3. Decisions, promises, open questions
 
 One Clef call for each quiet stretch the facts reader already takes, with three yes-or-no questions for each line. 14 invented stretches, 61 lines, yes at 0.7:
@@ -78,9 +95,9 @@ what is already stored. Only promises and open questions come from the reading a
 - **Answered before** and **decisions** are for public channels. In a private channel a person records a decision by hand
 - **Home** reads every conversation its person is in, private channels and direct messages too. What it finds is that person's alone: no other member, owner
   or admin sees it, and it goes when they leave the conversation
-- Only the person asking sees an earlier answer. It must be a message they can open now: not deleted, not by someone they blocked, not an answer private to
-  someone else, and never for a guest
-- A limit for each person a day, a "Not helpful" button, and silence whenever a call fails
+- An earlier answer is a reply everyone in the channel reads (the owner's choice, 2026-12-29). It quotes a message of a public channel: not deleted, not by
+  someone the reader blocked, not an answer private to someone else, and never for a guest's question. Eyes show that Echo is looking
+- A limit for each person a day, a "Not helpful" button that deletes the answer, and silence whenever a call fails
 - All of it counts against the workspace's daily cap
 
 ## Not known yet

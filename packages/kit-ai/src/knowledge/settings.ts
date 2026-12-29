@@ -35,8 +35,10 @@ import {
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { AiConfig } from '../config'
 import { AiNotConfiguredError } from '../models/internal/errors'
+import { resolveEmbeddingsModel } from '../models/internal/resolve'
 import { knowledgeSpendToday, summarizeUsage } from '../spend/usage'
 import { type EntityTypeUnit, openEntityTypes } from './facts/internal/registry'
+import { countIndexedFacts, forgetIndexedWords } from './facts/nearest'
 import { currentReader } from './facts/reader'
 import { claimDocuments, countFactsReading, releaseClaims } from './facts/unread'
 import type { AiKnowledgeDatabase } from './internal/database'
@@ -77,14 +79,18 @@ const CHUNK_TOKENS = 700
 const CALL_OUTPUT_TOKENS = 900
 
 async function read(scope: KnowledgeSettingsScope): Promise<KnowledgeSettings> {
-  const { db, cfg, host, tenantId, auth } = scope
-  const reader = await currentReader(scope)
-  const [features, { decidedBy }, usage, today, { calls, ...reading }] = await Promise.all([
+  const { db, cfg, platform, host, tenantId, auth } = scope
+  const [reader, embeddingModel] = await Promise.all([
+    currentReader(scope),
+    resolveEmbeddingsModel(db, cfg, platform, tenantId),
+  ])
+  const [features, { decidedBy }, usage, today, { calls, ...reading }, indexed] = await Promise.all([
     tenantFeatures(asAppDatabase(db), cfg, host, tenantId),
     featureStandingFor(asAppDatabase(db), cfg, host, FACTS, tenantId),
     summarizeUsage(db, tenantId, { from: new Date(Date.now() - SPEND_WINDOW_MS) }),
     knowledgeSpendToday(db, tenantId),
     countFactsReading(db, tenantId, reader?.using ?? null),
+    countIndexedFacts(db, tenantId, embeddingModel),
   ])
   const cost = (size: { calls: number; chunks: number }) =>
     reader &&
@@ -111,6 +117,8 @@ async function read(scope: KnowledgeSettingsScope): Promise<KnowledgeSettings> {
         unreadCostMicrocents: cost(calls.unread),
         allCostMicrocents: cost(calls.all),
       },
+      // App edit (Echo).
+      index: { ...indexed, embeddingModel },
     },
     spend: {
       factsLast30DaysMicrocents:
@@ -199,6 +207,44 @@ export async function readStoredDocumentsAs(
           type: 'knowledge.facts.read_requested',
           subjectType: 'AiConfig',
           metadata: { documents: claimed, ...(again && { again }) },
+        },
+        auth.actor
+      )
+    )
+  }
+  return read(scope)
+}
+
+/**
+ * App edit (Echo). `POST /api/ai/knowledge/facts/reindex`: embed the facts meaning does not find yet, or with `again`
+ * every one. No embedder → 503 and no queue → 503, before anything is changed.
+ */
+export async function reindexFactsAs(
+  scope: KnowledgeSettingsScope & { defer: Defer; jobs: ValidatedJobs | null | undefined },
+  again = false
+): Promise<KnowledgeSettings> {
+  admit(scope)
+  const { db, cfg, platform, host, tenantId, auth, defer } = scope
+  const app = asAppDatabase(db)
+  if (!(await tenantFeatures(app, cfg, host, tenantId)).includes(FACTS)) {
+    throw new NotFoundError('Facts are off', ERROR_CODES.featureDisabled)
+  }
+  const jobs = requireJobsQueue(scope.jobs)
+  const model = await resolveEmbeddingsModel(db, cfg, platform, tenantId)
+  if (!model) throw new AiNotConfiguredError('embeddings')
+  if (again) await forgetIndexedWords(db, tenantId)
+  const { stale } = await countIndexedFacts(db, tenantId, model)
+  if (stale > 0) {
+    await enqueueJob(jobs, { type: 'knowledge.reindex-facts', payload: { tenantId } })
+    defer(() =>
+      recordActivityAs(
+        app,
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: 'knowledge.facts.reindex_requested',
+          subjectType: 'AiConfig',
+          metadata: { facts: stale },
         },
         auth.actor
       )

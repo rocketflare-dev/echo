@@ -483,7 +483,13 @@ describe('the switch of a person’s own', () => {
       noticingSchema.parse(await json(await call(who, 'GET', `${API}/noticing`, undefined, w.env)))
     expect(await get(w.ann)).toEqual({
       available: true,
-      workspace: { decisions: true, earlierAnswers: true, mayChange: false },
+      workspace: {
+        decisions: true,
+        earlierAnswers: true,
+        answerSureness: 'balanced',
+        answersADay: 20,
+        mayChange: false,
+      },
       mine: { home: true, earlierAnswers: true },
     })
     expect((await w.turn(w.admin, 'workspace', { earlierAnswers: false })).status).toBe(200)
@@ -496,6 +502,14 @@ describe('the switch of a person’s own', () => {
     expect((await get(w.owner)).mine).toEqual({ home: true, earlierAnswers: true })
     const other = await world()
     expect((await get(other.owner)).workspace.earlierAnswers).toBe(true)
+    // How sure Echo must be: an admin's to set, for this workspace alone, and the switches stay as they were.
+    expect((await w.turn(w.ann, 'workspace', { answerSureness: 'eager' })).status).toBe(403)
+    expect((await w.turn(w.admin, 'workspace', { answerSureness: 'eager' })).status).toBe(200)
+    expect((await get(w.ann)).workspace).toMatchObject({
+      answerSureness: 'eager',
+      earlierAnswers: false,
+    })
+    expect((await get(other.owner)).workspace.answerSureness).toBe('balanced')
     expect((await request(`${API}/noticing`, { method: 'GET' })).status).toBe(401)
     // A platform admin on a visit is no member.
     const visitor = await person(w.tenantId, 'support', true)

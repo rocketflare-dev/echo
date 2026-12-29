@@ -18,7 +18,7 @@ const list = (ids: string[]) =>
 /** An existing row is left as it is, so nobody's reading goes back. */
 export async function addThreadMembers(
   tx: Db,
-  ctx: PersonCtx,
+  ctx: Pick<PersonCtx, 'tenantId'>,
   channelId: string,
   rootId: string,
   userIds: string[],

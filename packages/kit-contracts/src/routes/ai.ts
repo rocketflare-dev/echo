@@ -21,6 +21,7 @@ import {
 import {
   knowledgeSettingsSchema,
   readStoredDocumentsRequestSchema,
+  reindexFactsRequestSchema,
   updateKnowledgeFactsRequestSchema,
 } from '../ai/knowledge-settings'
 import {
@@ -198,6 +199,21 @@ export const readStoredDocumentsRoute = defineRoute({
     ADMIN_ONLY,
     { status: 404, code: 'feature_disabled', when: 'the organisation does not have facts on' },
     { status: 503, code: 'ai_not_configured', when: 'no chat model answers for the organisation' },
+  ],
+})
+
+/** App edit (Echo). `POST /api/ai/knowledge/facts/reindex` → 202: index the facts meaning does not find yet, or with `again` all. */
+export const reindexFactsRoute = defineRoute({
+  id: 'ai.knowledge.facts.reindex',
+  method: 'POST',
+  path: '/api/ai/knowledge/facts/reindex',
+  body: reindexFactsRequestSchema,
+  response: knowledgeSettingsSchema,
+  status: [202],
+  errors: [
+    ADMIN_ONLY,
+    { status: 404, code: 'feature_disabled', when: 'the organisation does not have facts on' },
+    { status: 503, code: 'ai_not_configured', when: 'no embeddings model answers' },
   ],
 })
 

@@ -124,5 +124,7 @@ export const echoReplySchema = z.object({
   ask: echoAskSchema.optional(),
   /** While `thinking`: the caller asked, so they may stop it. */
   mayStop: z.boolean().optional(),
+  /** An earlier answer (`../answered-before`) to the caller's question, which they have not judged. */
+  mayJudge: z.boolean().optional(),
 })
 export type EchoReply = z.infer<typeof echoReplySchema>

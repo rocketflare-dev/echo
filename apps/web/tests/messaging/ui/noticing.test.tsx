@@ -27,7 +27,14 @@ const state = (
   } = {}
 ): Noticing => ({
   available: over.available ?? true,
-  workspace: { decisions: true, earlierAnswers: true, mayChange: true, ...over.workspace },
+  workspace: {
+    decisions: true,
+    earlierAnswers: true,
+    answerSureness: 'balanced',
+    answersADay: 20,
+    mayChange: true,
+    ...over.workspace,
+  },
   mine: { home: true, earlierAnswers: true, ...over.mine },
 })
 
@@ -79,13 +86,13 @@ describe('one’s own switches', () => {
     const { sent, user } = show(<OwnNoticing />, state(), {
       [`PUT ${API}/noticing/mine`]: state({ mine: { earlierAnswers: false } }),
     })
-    await user.click(await toggle('Show me earlier answers'))
+    await user.click(await toggle('Answer me from earlier answers'))
     await waitFor(() => expect(sent()).toEqual([{ earlierAnswers: false }]))
   })
 
   it('R5: cannot be turned on where the workspace has it off', async () => {
     show(<OwnNoticing />, state({ workspace: { earlierAnswers: false } }))
-    const answers = await toggle('Show me earlier answers')
+    const answers = await toggle('Answer me from earlier answers')
     expect(answers).toBeDisabled()
     expect(answers).not.toBeChecked()
     expect(screen.getByText('Your workspace has earlier answers turned off.')).toBeInTheDocument()
@@ -100,7 +107,7 @@ describe('one’s own switches', () => {
     const { user } = show(<OwnNoticing />, state(), {
       [`PUT ${API}/noticing/mine`]: () => errorResponse(500, 'Broke'),
     })
-    await user.click(await toggle('Show me earlier answers'))
+    await user.click(await toggle('Answer me from earlier answers'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Broke')
   })
 
@@ -121,9 +128,40 @@ describe('the workspace’s switches', () => {
     )
     await user.click(await toggle('Suggest decisions in public channels'))
     await waitFor(() => expect(sent()).toEqual([{ decisions: false }]))
-    await user.click(await toggle('Show people earlier answers'))
+    await user.click(await toggle('Answer from earlier answers'))
     await waitFor(() => expect(sent()).toHaveLength(2))
     expect(sent()[1]).toEqual({ earlierAnswers: false })
+  })
+
+  it('the most answers a day is saved at once, and both choices are gone while answers are off', async () => {
+    const { sent, user } = show(
+      <WorkspaceNoticing />,
+      state(),
+      {
+        [`PUT ${API}/noticing/workspace`]: state({
+          workspace: { answerSureness: 'eager', earlierAnswers: false },
+        }),
+      },
+      'owner'
+    )
+    expect(await screen.findByRole('radio', { name: /Balanced/ })).toBeChecked()
+    const most = screen.getByRole('combobox', { name: 'Most answers for one person a day' })
+    expect(most).toHaveValue('20')
+    await user.selectOptions(most, '50')
+    await waitFor(() => expect(sent()).toEqual([{ answersADay: 50 }]))
+    await waitFor(() => expect(screen.queryByRole('radio')).not.toBeInTheDocument())
+  })
+
+  it('how sure Echo must be is saved at once', async () => {
+    const { sent, user } = show(
+      <WorkspaceNoticing />,
+      state(),
+      { [`PUT ${API}/noticing/workspace`]: state({ workspace: { answerSureness: 'eager' } }) },
+      'owner'
+    )
+    await user.click(await screen.findByRole('radio', { name: /Eager/ }))
+    await waitFor(() => expect(sent()).toEqual([{ answerSureness: 'eager' }]))
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Eager/ })).toBeChecked())
   })
 
   it('R6: says when there is no model to read with', async () => {

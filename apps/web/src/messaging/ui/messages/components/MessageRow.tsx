@@ -9,7 +9,6 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline'
 import { formatDateTime, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
-import type { EarlierAnswer } from '@rocketflare/shared/answered-before/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import type { Decision } from '@rocketflare/shared/decisions/index'
 import type { Message } from '@rocketflare/shared/messages/index'
@@ -18,7 +17,6 @@ import { memo, useState } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { BLOCKED_TOGGLE, BlockedLine } from '../../blocking/BlockedLine'
 import { SuggestionBox } from '../../decisions/SuggestionBox'
-import { EarlierAnswerBox } from '../../earlier-answers/EarlierAnswerBox'
 import { AboutLink } from '../../echo/AboutLine'
 import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
@@ -117,8 +115,6 @@ interface MessageRowProps {
   /** Echo noticed a decision in it, and nobody has answered. */
   suggestion?: Decision
   onNotADecision?: (decision: Decision) => void
-  /** The reader's own question, answered before. */
-  earlier?: EarlierAnswer
 }
 
 const TOOL = 'btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11'
@@ -194,7 +190,6 @@ export const MessageRow = memo(function MessageRow({
   onDecide,
   suggestion,
   onNotADecision,
-  earlier,
 }: MessageRowProps) {
   const deleted = message.deletedAt !== null
   const canReact = channel.isMember
@@ -279,7 +274,6 @@ export const MessageRow = memo(function MessageRow({
           onNo={onNotADecision}
         />
       )}
-      {!deleted && earlier && <EarlierAnswerBox channelId={message.channelId} earlier={earlier} />}
       {replies}
       {/* Hidden, it takes no tap: a finger on the corner of a message must not delete it. */}
       {!deleted &&

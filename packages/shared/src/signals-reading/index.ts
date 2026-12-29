@@ -22,11 +22,21 @@ export const MESSAGING_NOTICING_ENTITY = 'messaging:noticing'
 /** The CASL subject of the workspace's switches. Owners and admins `manage` it. */
 export const NOTICING_SUBJECT = 'Noticing'
 
+/** How sure Echo must be before it answers from an earlier answer or a kept fact. What each asks for: `steps.ts` in earlier-answers. */
+export const ANSWER_SURENESS = ['careful', 'balanced', 'eager'] as const
+export const answerSurenessSchema = z.enum(ANSWER_SURENESS)
+export type AnswerSureness = z.infer<typeof answerSurenessSchema>
+/** The most of those answers one person gets in 24 hours: what the settings offer. */
+export const ANSWERS_A_DAY = [5, 20, 50, 100] as const
+export const ANSWERS_A_DAY_DEFAULT = 20
+
 const workspaceNoticingSchema = z.object({
   /** Echo suggests decisions in public channels. */
   decisions: z.boolean(),
   /** Echo shows people an earlier answer (`../answered-before`). */
   earlierAnswers: z.boolean(),
+  answerSureness: answerSurenessSchema,
+  answersADay: z.number().int().min(1).max(100),
 })
 const ownNoticingSchema = z.object({
   /** Echo reads the caller's conversations for their Home. */

@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { ChannelIcon } from '../channels/ChannelIcon'
 import { useChannelList } from '../channels/hooks/useChannels'
+import { JudgeEarlier } from '../earlier-answers/JudgeEarlier'
 import { useIsGuest } from '../guests/useIsGuest'
 import { MessageText } from '../mentions/MessageText'
 import { AskCard } from './AskCard'
@@ -166,6 +167,7 @@ export function EchoBody({
           channel={channel}
         />
       )}
+      {message.echo?.mayJudge && <JudgeEarlier message={message} />}
     </>
   )
 }

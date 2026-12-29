@@ -50,7 +50,13 @@ it('one page holds the choices about Echo, and an admin is not shown the ownersâ
     '/api/messaging/chat-facts': { available: true, on: true, mayChange: true },
     '/api/messaging/noticing': {
       available: true,
-      workspace: { decisions: true, earlierAnswers: true, mayChange: true },
+      workspace: {
+        decisions: true,
+        earlierAnswers: true,
+        answerSureness: 'balanced',
+        answersADay: 20,
+        mayChange: true,
+      },
       mine: { home: true, earlierAnswers: true },
     },
   })

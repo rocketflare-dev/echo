@@ -25,7 +25,6 @@ import { ClosedBox } from '../blocking/ClosedBox'
 import { useBlockedIds } from '../blocking/useBlocks'
 import { RecordDialog } from '../decisions/DecisionDialog'
 import { useRemoveDecision, useSuggestions } from '../decisions/useDecisions'
-import { useEarlierAnswers } from '../earlier-answers/useEarlierAnswers'
 import { EchoStart } from '../echo/EchoStart'
 import type { MessageBox } from '../editor/MessageInput'
 import { FactsNotice } from '../facts/FactsNotice'
@@ -138,10 +137,8 @@ export function ConversationPane({
   const guest = useIsGuest()
   const mayDecide = !guest && channel.isMember && channel.kind !== 'dm' && !channel.withEcho
   const isPublic = channel.kind === 'public' && !channel.withEcho
-  // Echo notices decisions, and earlier answers, in public channels only.
+  // Echo notices decisions in public channels only.
   const suggestions = useSuggestions(channel.id, mayDecide && isPublic)
-  // A question in a thread is never looked up, so the thread asks for none.
-  const earlier = useEarlierAnswers(channel.id, !rootId && !guest && channel.isMember && isPublic)
   const { mutate: dismiss } = useRemoveDecision(channel.id)
   const onNotADecision = useCallback((one: Decision) => dismiss(one.id), [dismiss])
   const [deciding, setDeciding] = useState<Message | null>(null)
@@ -173,8 +170,8 @@ export function ConversationPane({
   useEffect(markOpened, [markOpened])
   // A box that appears under a message moves the rows as a new message does: the reader's place is kept.
   const rows = useMemo(
-    () => [messages, pending.length, suggestions, earlier],
-    [messages, pending.length, suggestions, earlier]
+    () => [messages, pending.length, suggestions],
+    [messages, pending.length, suggestions]
   )
   const scroll = useScrollPlace({
     atBottom,
@@ -333,13 +330,6 @@ export function ConversationPane({
   const myself = { id: me ?? '', name: user?.name ?? null, avatarUrl: user?.avatarUrl ?? null }
   let previous: { authorId: string | undefined; at: Date } | undefined
 
-  /** Only under the reader's own question, until somebody replies to it. */
-  const earlierFor = (message: Message) => {
-    if (message.author?.id !== me || message.thread?.replyCount) return undefined
-    const found = earlier.get(message.id)
-    return found && !blocked.ids.has(found.answer.author?.id ?? '') ? found : undefined
-  }
-
   const row = (message: Message, grouped: boolean, isRoot = false) => {
     const may = rightsOver(message, channel, { id: me, role: tenant?.role })
     return (
@@ -372,7 +362,6 @@ export function ConversationPane({
         onDecide={mayDecide && !message.deletedAt && !message.echo ? setDeciding : undefined}
         suggestion={suggestions.get(message.id)}
         onNotADecision={onNotADecision}
-        earlier={earlierFor(message)}
       />
     )
   }

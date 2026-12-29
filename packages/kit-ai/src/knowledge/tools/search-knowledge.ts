@@ -34,6 +34,7 @@ import { AiNotConfiguredError } from '../../models/internal/errors'
 import type { Tool } from '../../tool-loop/agent-loop'
 import type { AgentToolContext } from '../../tool-loop/internal/context'
 import { FACTS_NOTE, factsForQuery } from '../facts/internal/lookup'
+import { nearestFacts } from '../facts/nearest'
 import { type KnowledgeFilter, searchKnowledgeChunks } from '../internal/retrieval'
 import { type KnowledgeBaseEntry, listKnowledgeDocuments } from './list-documents'
 
@@ -50,6 +51,9 @@ export const PASSAGE_MAX_CHARS = 3_400
 const RESPONSE_MAX_CHARS = 9_000
 /** Passages per call when the model does not say. */
 const SEARCH_KNOWLEDGE_DEFAULT_LIMIT = 8
+/** App edit (Echo). Facts near the query in meaning, and how near: less is about something else. */
+const NEAR_FACTS_MAX = 8
+const NEAR_FACTS_MIN = 0.45
 /** Documents listed back when a search finds nothing, so the model can re-aim. */
 const EMPTY_RESULT_DOCUMENTS = 20
 
@@ -127,7 +131,7 @@ export interface SearchKnowledgeResult {
   knowledgeBase?: KnowledgeBaseEntry[]
   /**
    * Knowledge facts about the entities the query names — present only for a tenant with
-   * the `knowledge-facts` flag and when the query mentions a known entity.
+   * the `knowledge-facts` flag and when the query mentions a known entity or is near a fact in meaning.
    */
   facts?: FactHitGroup[]
   /** How to state `facts` — present with them. */
@@ -178,7 +182,7 @@ export function searchKnowledgeTool(
   return {
     name: options.name ?? SEARCH_KNOWLEDGE_TOOL,
     mcp: { title: options.name ? options.name.replaceAll('_', ' ') : 'Search the knowledge base' },
-    description: `${options.description ? `${options.description} Get back` : "Search this workspace's knowledge base — everything people uploaded or pasted — and get back"} the matching PASSAGES in full, grouped by the document they came from and located within it (\`passage\` n of \`totalPassages\`, and a \`charOffset\` you can hand to get_document to read around the match). Results are the CLOSEST passages, not a relevance filter: read them and discard any that do not answer the question, then search again with different wording. Use it before answering any question about the organisation's own material. Narrow to one document with \`documentId\`, read a whole document with \`get_document\`, or see what exists with \`list_documents\`. When nothing matches, the answer lists the documents that do exist so you can re-aim.${options.facts ? ' When the query names a known entity, the answer also carries `facts` about it, each with a `state`: when two facts are `conflicting`, or passages give different values, the sources disagree — say so and give each value with its document, never pick one silently. A value under `settled` no longer stands: a passage that says it is out of date, not a disagreement.' : ''}`,
+    description: `${options.description ? `${options.description} Get back` : "Search this workspace's knowledge base — everything people uploaded or pasted — and get back"} the matching PASSAGES in full, grouped by the document they came from and located within it (\`passage\` n of \`totalPassages\`, and a \`charOffset\` you can hand to get_document to read around the match). Results are the CLOSEST passages, not a relevance filter: read them and discard any that do not answer the question, then search again with different wording. Use it before answering any question about the organisation's own material. Narrow to one document with \`documentId\`, read a whole document with \`get_document\`, or see what exists with \`list_documents\`. When nothing matches, the answer lists the documents that do exist so you can re-aim.${options.facts ? ' The answer also carries `facts`: about an entity the query names, and those closest to it in meaning, which you judge as you do passages. Each comes with a `state`: when two facts are `conflicting`, or passages give different values, the sources disagree — say so and give each value with its document, never pick one silently. A value under `settled` no longer stands: a passage that says it is out of date, not a disagreement.' : ''}`,
     ...recordsHint(options.recordDescriptions),
     schema: searchKnowledgeInputSchema,
     // The query goes to the app's own embeddings model and reranker, which are part of the app,
@@ -265,7 +269,18 @@ export function searchKnowledgeTool(
           'A passage was longer than the budget and was cut — read the rest with get_document at its charOffset.'
       }
       if (options.facts) {
-        const facts = await factsForQuery(ctx.db, ctx.units, ctx.scope, input.query)
+        // App edit (Echo): by meaning too, so a question that names nothing finds them.
+        const near = await nearestFacts(ctx.db, ctx.cfg, ctx.platform, ctx.scope, input.query, {
+          limit: NEAR_FACTS_MAX,
+          minScore: NEAR_FACTS_MIN,
+        })
+        const facts = await factsForQuery(
+          ctx.db,
+          ctx.units,
+          ctx.scope,
+          input.query,
+          near.map(one => one.fact)
+        )
         if (facts.length > 0) {
           result.facts = facts
           result.factsNote = FACTS_NOTE

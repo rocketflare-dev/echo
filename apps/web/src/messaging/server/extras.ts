@@ -1,11 +1,13 @@
 /**
  * A message as the API answers it: its thread, reactions, files and mentioned names added. At
- * most eleven queries, however many messages there are: one for what no message has (a mention, a
+ * most twelve queries, however many messages there are: one for what no message has (a mention, a
  * thread, a source, a message asked about, an answer in the making) is not sent.
  */
 import { rows } from '@rocketflare/kit-sdk/db'
 import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
+import { LOOKING_EMOJI, LOOKING_MINUTES } from '@rocketflare/shared/answered-before/index'
+import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import { type PrivateTo, privateLine } from '@rocketflare/shared/echo-tools/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { REACTION_NAMES_MAX, type Reaction } from '@rocketflare/shared/reactions/index'
@@ -13,11 +15,13 @@ import type { Kept } from '@rocketflare/shared/remember/index'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import {
   messagingChannels,
+  messagingEarlierAnswers,
   messagingMessages,
   messagingReactions,
   messagingThreadMembers,
 } from '../db/schema'
 import { belongsToWorkspace } from './access'
+import { earlierQuotes, type Quote } from './earlier-answers/quotes'
 import { aboutsOf } from './echo/about'
 import { openDocuments } from './echo/documents'
 import { keptFacts } from './facts/remember'
@@ -29,12 +33,14 @@ import type { Db, Found } from './store'
 
 async function reactionsOf(db: Db, ctx: PersonCtx, messageIds: string[]) {
   const r = messagingReactions
+  const e = messagingEarlierAnswers
   // `offset 0` has these messages' reactions read first, and no others. Joined directly, Postgres may start
   // from the people instead, whose policy it takes to be costly, and read every reaction they ever made.
   // The names are cut in the database: a popular reaction sends ten, not everyone's.
-  const found = rows<Reaction & { messageId: string; names: string[] | null }>(
+  const found = rows<Reaction & { messageId: string; names: string[] | null; looking: boolean }>(
     await db.execute(sql`
-      select r.message_id as "messageId", r.emoji, count(*)::int as count,
+      select r.message_id as "messageId", r.emoji, false as looking, min(r.created_at) as first,
+        count(*)::int as count,
         bool_or(r.user_id = ${ctx.userId}) as mine,
         (array_agg(u.name order by r.created_at, r.user_id)
           filter (where u.name is not null))[1:${sql.raw(String(REACTION_NAMES_MAX))}] as names
@@ -46,12 +52,22 @@ async function reactionsOf(db: Db, ctx: PersonCtx, messageIds: string[]) {
       ) r
       inner join ${users} u on u.id = r.user_id
       group by r.message_id, r.emoji
-      order by min(r.created_at), r.emoji`)
+      union all
+      select ${e.messageId}, ${LOOKING_EMOJI}, true, ${e.createdAt}, 1, false, array[${ECHO_NAME}]
+      from ${e}
+      where ${and(eq(e.tenantId, ctx.tenantId), inArray(e.messageId, messageIds), isNull(e.answerMessageId), isNull(e.answerFactId))}
+        and ${e.createdAt} > now() - make_interval(mins => ${LOOKING_MINUTES})
+      order by looking, first, emoji`)
   )
   const byMessage = new Map<string, Reaction[]>()
-  for (const { messageId, names, ...reaction } of found) {
+  for (const { messageId, names, emoji, count, mine, looking } of found) {
     const list = byMessage.get(messageId) ?? []
-    list.push({ ...reaction, names: names ?? [] })
+    // Echo has no account to react with, and somebody may have used its emoji.
+    const same = looking ? list.find(one => one.emoji === emoji) : undefined
+    if (same) {
+      same.count += 1
+      same.names = [...same.names, ECHO_NAME].slice(0, REACTION_NAMES_MAX)
+    } else list.push({ emoji, count, mine, names: names ?? [] })
     byMessage.set(messageId, list)
   }
   return byMessage
@@ -220,7 +236,8 @@ function echoOf(
   documents: Map<string, { id: string; title: string }>,
   saved: Map<string, Kept>,
   mayStop: boolean,
-  guest: boolean
+  guest: boolean,
+  quote: Quote | undefined
 ): { body: string; echo: Message['echo'] } {
   const { echoState: state, body, deletedAt } = message
   if (!state) return { body, echo: null }
@@ -229,11 +246,14 @@ function echoOf(
       ? { body: '', echo: { state, sources: [] } }
       : { body: privateLine(privateTo.name), echo: { state: 'answered', sources: [], privateTo } }
   const cited = (message.echoSourceIds ?? []).flatMap(id => documents.get(id) ?? [])
-  const about = (message.echoSourceIds ?? []).flatMap(id => saved.get(id) ?? [])
+  const about = [
+    ...(message.echoSourceIds ?? []).flatMap(id => saved.get(id) ?? []),
+    ...(quote?.about ? [quote.about] : []),
+  ]
   const kept = [...new Map(about.map(one => [one.id, one])).values()]
   const { tool: _kept, ...ask } = message.echoAsk?.asks[0] ?? { tool: undefined }
   return {
-    body,
+    body: quote?.body ?? body,
     echo: {
       state,
       sources: (message.echoSourceIds ?? []).flatMap(id => sources.get(id) ?? []),
@@ -244,6 +264,7 @@ function echoOf(
       ...(!guest && message.echoServices?.length && { services: message.echoServices }),
       ...(!guest && state === 'asking' && 'id' in ask && { ask }),
       ...(mayStop && { mayStop }),
+      ...(quote?.mayJudge && { mayJudge: true }),
     },
   }
 }
@@ -263,33 +284,49 @@ export async function toMessages(db: Db, ctx: PersonCtx, found: Found[]): Promis
   const asked = found.flatMap(f =>
     f.message.echoAboutId && !f.message.deletedAt ? [f.message.echoAboutId] : []
   )
-  const [reactions, names, reads, files, faces, sources, documents, saved, abouts, privates, own] =
-    await Promise.all([
-      reactionsOf(
-        db,
-        ctx,
-        found.map(f => f.message.id)
-      ),
-      namesOf(db, ctx, [...new Set(mentioned.flat())]),
-      threadReads(
-        db,
-        ctx,
-        threads.map(root => root.id)
-      ),
-      filesOf(
-        db,
-        ctx,
-        found.map(f => f.message.id)
-      ),
-      repliersOf(db, ctx, threads),
-      sourcesOf(db, ctx, cited),
-      // The Knowledge base and what is kept are the workspace's own people's: asked for none of a guest's.
-      openDocuments(db, { ...ctx.scope, conversationFiles: true }, guest ? [] : cited),
-      keptFacts(db, ctx.tenantId, guest ? [] : cited),
-      aboutsOf(db, ctx, [...new Set(asked)]),
-      privatesOf(db, ctx, found),
-      stoppable(db, ctx, found),
-    ])
+  const [
+    reactions,
+    names,
+    reads,
+    files,
+    faces,
+    sources,
+    documents,
+    saved,
+    abouts,
+    privates,
+    own,
+    quotes,
+  ] = await Promise.all([
+    reactionsOf(
+      db,
+      ctx,
+      found.map(f => f.message.id)
+    ),
+    namesOf(db, ctx, [...new Set(mentioned.flat())]),
+    threadReads(
+      db,
+      ctx,
+      threads.map(root => root.id)
+    ),
+    filesOf(
+      db,
+      ctx,
+      found.map(f => f.message.id)
+    ),
+    repliersOf(db, ctx, threads),
+    sourcesOf(db, ctx, cited),
+    // The Knowledge base and what is kept are the workspace's own people's: asked for none of a guest's.
+    openDocuments(db, { ...ctx.scope, conversationFiles: true }, guest ? [] : cited),
+    keptFacts(db, ctx.tenantId, guest ? [] : cited),
+    aboutsOf(db, ctx, [...new Set(asked)]),
+    privatesOf(db, ctx, found),
+    stoppable(db, ctx, found),
+    earlierQuotes(
+      { ...ctx, db },
+      found.map(f => f.message)
+    ),
+  ])
   const opened = new Map(documents.open.map(one => [one.id, one]))
   const kept = new Map(saved.map(one => [one.id, one.entity]))
   return found.map(({ message, author }, i) => {
@@ -310,7 +347,8 @@ export async function toMessages(db: Db, ctx: PersonCtx, found: Found[]): Promis
         opened,
         kept,
         own.has(message.id),
-        guest
+        guest,
+        quotes.get(message.echoQuestionId ?? '')
       ),
       ...(about && { about }),
       createdAt: message.createdAt,

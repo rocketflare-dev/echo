@@ -35,6 +35,7 @@ type KitKnowledgeJobType = Extract<
   | 'document.contextualize'
   | 'knowledge.extract'
   | 'knowledge.backfill'
+  | 'knowledge.reindex-facts'
 >
 
 /** The extractor reaches no route, so it loads with its first job, not at Worker startup. */
@@ -48,12 +49,18 @@ const handleKnowledgeBackfill = lazyHandler(
   'handleKnowledgeBackfill'
 )
 
+const handleKnowledgeReindexFacts = lazyHandler(
+  () => import('./facts/knowledge-reindex-facts'),
+  'handleKnowledgeReindexFacts'
+)
+
 const jobHandlers: { [T in KitKnowledgeJobType]: JobHandler<T> } = {
   'document.index': handleDocumentIndex,
   'document.convert': handleDocumentConvert,
   'document.reembed': handleDocumentReembed,
   'knowledge.extract': handleKnowledgeExtract,
   'knowledge.backfill': handleKnowledgeBackfill,
+  'knowledge.reindex-facts': handleKnowledgeReindexFacts,
   'document.contextualize': handleDocumentContextualize,
 }
 
@@ -101,5 +108,8 @@ export const kitKnowledgeUnit = {
   // A save that changed the embeddings model re-embeds what the old one embedded.
   async onEmbeddingsModelChanged({ db, cfg, platform, logger, jobs, tenantId, before }) {
     await reembedAfterEmbeddingsChange(db, cfg, platform, logger, jobs, tenantId, before)
+    // App edit (Echo): its facts too.
+    const { reindexFactsAfterChange } = await import('./facts/reindex-after-change')
+    await reindexFactsAfterChange(db, cfg, platform, logger, jobs, tenantId, before)
   },
 } as const satisfies CoreUnit & EmbeddingsModelChangeUnit

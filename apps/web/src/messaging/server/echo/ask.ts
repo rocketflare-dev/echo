@@ -7,7 +7,7 @@ import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
 import { and, desc, eq, gt, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { assertEchoOn } from '../../../ask-echo/public'
-import { messagingMessages } from '../../db/schema'
+import { messagingEarlierAnswers, messagingMessages } from '../../db/schema'
 import { isGuest } from '../guests/rules'
 import { mentionsIn } from '../mentions/parse'
 import { type Db, inChannel } from '../store'
@@ -46,6 +46,7 @@ async function isFollowUp(
   seq: number
 ): Promise<boolean> {
   const m = messagingMessages
+  const e = messagingEarlierAnswers
   const inThread = and(inChannel(ctx.tenantId, channelId), eq(m.rootId, rootId))
   const [last] = await tx
     .select({ seq: m.seq, questionId: m.echoQuestionId })
@@ -56,8 +57,10 @@ async function isFollowUp(
   if (!last?.questionId) return false
   const [[question], [other]] = await Promise.all([
     tx
-      .select({ askerId: m.authorUserId })
+      .select({ askerId: m.authorUserId, notAsked: e.messageId })
       .from(m)
+      // An earlier answer, which Echo gave by itself: a word of thanks under it asks nothing.
+      .leftJoin(e, and(eq(e.tenantId, m.tenantId), eq(e.messageId, m.id)))
       .where(and(inChannel(ctx.tenantId, channelId), eq(m.id, last.questionId))),
     tx
       .select({ id: m.id })
@@ -73,7 +76,7 @@ async function isFollowUp(
       )
       .limit(1),
   ])
-  return question?.askerId === ctx.userId && !other
+  return question?.askerId === ctx.userId && !question.notAsked && !other
 }
 
 /**

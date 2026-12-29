@@ -7,8 +7,6 @@ import { EARLIER_ANSWER_JOB } from '@rocketflare/shared/answered-before/index'
 import type { MessagingChannelRow } from '../../db/schema'
 import { isGuest } from '../guests/rules'
 
-/** A quick reply or an edit comes first. */
-export const EARLIER_ANSWER_DELAY_SECONDS = 20
 /** Shorter than this is an "ok" or an emoji. */
 const LETTERS_MIN = 4
 
@@ -23,7 +21,7 @@ export interface JustSent {
   fromApp: boolean
 }
 
-/** After the commit. A failure is logged, never the sender's problem: then nothing is shown. */
+/** After the commit, and at once: the asker is waiting to know whether Echo has picked it up. A failure is logged, never the sender's problem: then nothing is said. */
 export function queueEarlierAnswer(ctx: PersonCtx, sent: JustSent): void {
   const { channel, id, rootId, body, asked, fromApp } = sent
   if (channel.kind !== 'public' || rootId || asked || fromApp || isGuest(ctx)) return
@@ -31,9 +29,6 @@ export function queueEarlierAnswer(ctx: PersonCtx, sent: JustSent): void {
   if (ctx.actor.kind !== 'person' || ctx.actor.via !== 'session') return
   if (body.trim().length < LETTERS_MIN) return
   ctx.defer(() =>
-    ctx.enqueue(
-      { type: EARLIER_ANSWER_JOB, payload: { channelId: channel.id, messageId: id } },
-      { delaySeconds: EARLIER_ANSWER_DELAY_SECONDS }
-    )
+    ctx.enqueue({ type: EARLIER_ANSWER_JOB, payload: { channelId: channel.id, messageId: id } })
   )
 }

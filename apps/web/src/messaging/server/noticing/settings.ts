@@ -4,6 +4,10 @@
  */
 import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
+import {
+  ANSWERS_A_DAY_DEFAULT,
+  type SetWorkspaceNoticing,
+} from '@rocketflare/shared/signals-reading/index'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingNoticing, messagingOwnNoticing } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
@@ -12,13 +16,25 @@ import type { Db } from '../store'
 export async function workspaceNoticing(
   db: Db,
   tenantId: string
-): Promise<{ decisions: boolean; earlierAnswers: boolean }> {
+): Promise<Required<SetWorkspaceNoticing>> {
   const n = messagingNoticing
   const [row] = await db
-    .select({ decisions: n.decisions, earlierAnswers: n.earlierAnswers })
+    .select({
+      decisions: n.decisions,
+      earlierAnswers: n.earlierAnswers,
+      answerSureness: n.answerSureness,
+      answersADay: n.answersADay,
+    })
     .from(n)
     .where(eq(n.tenantId, tenantId))
-  return row ?? { decisions: true, earlierAnswers: true }
+  return (
+    row ?? {
+      decisions: true,
+      earlierAnswers: true,
+      answerSureness: 'balanced',
+      answersADay: ANSWERS_A_DAY_DEFAULT,
+    }
+  )
 }
 
 export async function ownNoticing(

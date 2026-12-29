@@ -167,6 +167,8 @@ export const LOG_MESSAGES = [
   'knowledge.extract: done',
   'knowledge.extract: nothing extracted',
   'knowledge.extract: section skipped, no valid submit_facts call',
+  'knowledge.reindex-facts',
+  'knowledge.reindex-facts: not enqueued after a change of model',
   'mcp: could not list a server’s tools on its first connection',
   'member event: could not announce it',
   'membership ended: unit afterMembershipEnded hook failed',

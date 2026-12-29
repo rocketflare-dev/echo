@@ -16,6 +16,12 @@ import { plainText } from '../search/text'
 /** The most of a message that is shown. */
 const SHOWN_MAX = 300
 
+/** On one line, and no longer than is shown. */
+export function shortened(words: string): string {
+  const text = words.replace(/\s+/g, ' ').trim()
+  return text.length > SHOWN_MAX ? `${text.slice(0, SHOWN_MAX - 1)}…` : text
+}
+
 export interface ShownMessage {
   id: string
   channelId: string
@@ -72,15 +78,7 @@ export async function shownMessages(
   )
   return new Map(
     found.map(({ body, authorId, author, ...one }) => {
-      const text = asText(body).replace(/\s+/g, ' ').trim()
-      return [
-        one.id,
-        {
-          ...one,
-          author: authorId ? author : null,
-          text: text.length > SHOWN_MAX ? `${text.slice(0, SHOWN_MAX - 1)}…` : text,
-        },
-      ]
+      return [one.id, { ...one, author: authorId ? author : null, text: shortened(asText(body)) }]
     })
   )
 }

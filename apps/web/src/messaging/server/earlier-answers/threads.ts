@@ -21,10 +21,16 @@ const QUERY_MAX = 1000
 /** The most the kit's search answers: a long thread takes several of these. */
 const PASSAGES = 20
 
+/** Where the words are read from when the answer is shown: a message, a kept fact, or a fact and the message it came from. */
+export interface AnswerPlace {
+  messageId?: string
+  channelId?: string
+  factId?: string
+  /** The document a fact was read in, where people can open it. */
+  documentId?: string
+}
 export interface EarlierLine {
-  messageId: string
-  channelId: string
-  authorId: string | null
+  answer: AnswerPlace
   /** The day it was said, `2026-12-28`. */
   day: string
   /** `Ruth: 30 days from the invoice date`. */
@@ -81,6 +87,12 @@ async function readLines(searcher: Searcher, threads: string[], before: Date) {
     .orderBy(ranked.isReply, ranked.seq)
 }
 
+/**
+ * A question nobody has answered. It answers nothing, and one asked again and again would fill the places of what does:
+ * Echo's own replies are not among the lines, so a question only Echo answered is one too.
+ */
+const isOnlyAsked = (lines: EarlierLine[]) => lines.length === 1 && !!lines[0]?.said.endsWith('?')
+
 export async function earlierThreads(
   searcher: Searcher,
   question: { id: string; text: string; at: Date }
@@ -126,12 +138,13 @@ export async function earlierThreads(
     const thread = threads.get(row.threadId) ?? { channel: `#${row.channelName}`, lines: [] }
     threads.set(row.threadId, thread)
     thread.lines.push({
-      messageId: row.id,
-      channelId: row.channelId,
-      authorId: row.authorId,
+      answer: { messageId: row.id, channelId: row.channelId },
       day: dayOf(row.at),
       said: `${row.author?.trim() || 'Someone'}: ${text.length > LINE_MAX ? `${text.slice(0, LINE_MAX - 1)}…` : text}`,
     })
   }
-  return nearest.flatMap(id => threads.get(id) ?? []).slice(0, THREADS_MAX)
+  return nearest
+    .flatMap(id => threads.get(id) ?? [])
+    .filter(({ lines }) => !isOnlyAsked(lines))
+    .slice(0, THREADS_MAX)
 }

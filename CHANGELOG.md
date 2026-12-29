@@ -21,13 +21,18 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - A status: an emoji and a few words, which clear by themselves when you say. Press your name at the foot of the navigation. Appear
   offline is there too
 
+- Facts are found by what they mean, by Echo and in search: "who runs Tessel?" finds its chief executive. Settings → Facts shows how many are indexed and
+  indexes them again
+- Settings → Ask Echo has "How sure Echo must be" before it answers from an earlier answer or a fact: Careful, Balanced or Eager.
+  Beside it is the most answers one person gets in a day, now 20 where it was a fixed 5
 - Home is a page of your own: who is waiting for you, what you said you would do, and which of your questions nobody has answered. Echo opens on
   it when something needs you. **To find these Echo reads the conversations you are in, private channels and direct messages too, with a small model
   on Cloudflare.** Only you see what it finds, admins included, and you can turn it off in your account, under Privacy
 - Each channel has a list of its decisions. Echo suggests them in public channels and a person says yes; anywhere but in a direct message you can record
   one from the message's menu. An owner or admin can turn the suggestions off
-- Ask something in a public channel that was answered before, and Echo shows you that answer, and nobody else. Turn it off for yourself in your
-  account, or for everyone in Settings → Ask Echo
+- Ask something in a public channel that was answered before, or that the workspace keeps as a fact, and Echo replies in the thread with the answer and where it is from. 👀 on your
+  question means it is looking. Press Not helpful and its reply is deleted. Turn it off for your own questions in your account, or for everyone in
+  Settings → Ask Echo
 - One page in Settings, Ask Echo, holds all of a workspace's choices about Echo. Facts from chat moved there
 - Where a workspace uses an AI company other than Cloudflare, people are asked again to agree, as Cloudflare is now named too
 - In a busy channel, each open tab reports what was read every 3 seconds, no longer after every message

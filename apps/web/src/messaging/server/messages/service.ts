@@ -92,9 +92,9 @@ async function sentMessage(db: Db, ctx: PersonCtx, channelId: string, id: string
  * The next `seq` of a thread, for a reply with this `rev`. The channel's `lastSeq` stays, so nothing turns
  * unread for people outside the thread. `due`: the thread is to be indexed again. `null`: it takes no reply.
  */
-async function takeReply(
+export async function takeReply(
   tx: Db,
-  ctx: PersonCtx,
+  ctx: Pick<PersonCtx, 'tenantId'>,
   channelId: string,
   rootId: string,
   { rev, due }: { rev: number; due: boolean }
@@ -492,9 +492,9 @@ export async function afterErase(ctx: RequestCtx, erased: Erased): Promise<void>
 }
 
 /**
- * With no membership check, in a private conversation too, for the two callers something else allows:
- * `../reports/`, by the report, in the transaction that settles it and then `afterErase`; and
- * `../delete-account/`, for what is the person's own. `null`: it is gone already.
+ * With no membership check, in a private conversation too, for the callers something else allows:
+ * `../reports/`, by the report, in the transaction that settles it and then `afterErase`;
+ * `../earlier-answers/`, for the asker's own; and `../delete-account/`, for what is the person's own. `null`: it is gone already.
  */
 export async function eraseReportedMessage(
   tx: Db,

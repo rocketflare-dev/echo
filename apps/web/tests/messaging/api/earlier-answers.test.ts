@@ -3,7 +3,14 @@
  * limits, where an answer may come from, and who is shown it. Clef is a fake here: how well it judges is measured by
  * apps/evals/scripts/chat-signals.
  */
+import { allTables } from '@rocketflare/kit-sdk/db'
 import { tenants, tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
+import { setTestFeature } from '@rocketflare/kit-testkit/fixtures/auth'
+import {
+  seedDocument,
+  seedEntity,
+  seedFact,
+} from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import {
   createTestEnv,
   json,
@@ -13,30 +20,33 @@ import {
 } from '@rocketflare/kit-testkit/integration'
 import { makeJobCtx, makeRequestCtx } from '@rocketflare/kit-testkit/unit'
 import {
+  ANSWERED_BEFORE,
   EARLIER_ANSWER_JOB,
-  EARLIER_ANSWERS_A_DAY,
-  type EarlierAnswer,
-  earlierAnswersSchema,
-  MESSAGING_EARLIER_ANSWERS_ENTITY,
+  LOOKING_EMOJI,
 } from '@rocketflare/shared/answered-before/index'
 import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
-import { INDEX_THREAD_JOB } from '@rocketflare/shared/messaging/index'
+import { INDEX_THREAD_JOB, messagingChangesEntity } from '@rocketflare/shared/messaging/index'
+import { chatFactsSource } from '@rocketflare/shared/pause-reading/index'
+import type { AnswerSureness } from '@rocketflare/shared/signals-reading/index'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
   messagingBlocks,
   messagingChannels,
   messagingEarlierAnswers,
+  messagingFactStretches,
   messagingMessages,
   messagingNoticing,
   messagingOwnNoticing,
 } from '@/messaging/db/schema'
 import { handleEarlierAnswer } from '@/messaging/server/earlier-answers/job'
 import { type JustSent, queueEarlierAnswer } from '@/messaging/server/earlier-answers/queue'
-import { conversation, ids, type Person, told } from './conversation'
+import { bestOf } from '@/messaging/server/earlier-answers/steps'
+import { readQuestion } from '@/messaging/server/echo/thread'
+import { conversation, type Person, told } from './conversation'
 
 const db = setupTestDatabase()
-const { workspace, channel, leave, send, call, url } = conversation(db)
+const { workspace, channel, send, call, url, thread, page, changes, threads } = conversation(db)
 
 type Env = ReturnType<typeof createTestEnv>
 interface Asked {
@@ -57,6 +67,7 @@ function fakeClef(env: Env) {
     wants: 0.9,
     some: 0.9,
     sure: 0.9,
+    denies: 0,
     choose: ANSWER,
     /** Something that happens while this step is being thought about. */
     during: async (_step: string) => {},
@@ -71,7 +82,12 @@ function fakeClef(env: Env) {
     await says.during(step)
     const usage = { input_tokens: 10, output_tokens: 0 }
     if (step !== 'line')
-      return { answers: { [step]: { type: 'noul', noul: says[step as 'wants'] } }, usage }
+      return {
+        answers: Object.fromEntries(
+          Object.keys(questions).map(key => [key, { type: 'noul', noul: says[key as 'wants'] }])
+        ),
+        usage,
+      }
     const keys = Object.keys(question.criteria)
     const best = keys.find(
       key => key !== 'none' && question.criteria[key]?.split('": ').at(-1)?.includes(says.choose)
@@ -119,10 +135,13 @@ async function world(settings: Parameters<typeof createTestEnv>[0] = {}) {
     await look(message.id)
     return message
   }
-  const seen = async (who: Person, channelId = open): Promise<EarlierAnswer[]> => {
-    const res = await call(who, 'GET', url(channelId, 'earlier-answers'))
-    expect(res.status).toBe(200)
-    return earlierAnswersSchema.parse(await json(res)).items
+  /** Echo's replies in the thread of the question, as this person reads them. */
+  const seen = async (who: Person, questionId: string) =>
+    (await thread(who, open, questionId)).items.filter(one => one.echo && !one.deletedAt)
+  /** What Echo has put on the question, and how many replies it has. */
+  const onQuestion = async (who: Person, questionId: string) => {
+    const found = (await page(who, open)).items.find(one => one.id === questionId)
+    return { reactions: found?.reactions ?? [], replies: found?.thread?.replyCount ?? 0 }
   }
   const judge = (who: Person, messageId: string, verdict: string) =>
     call(who, 'PUT', `/api/messaging/earlier-answers/${messageId}`, { verdict }, env)
@@ -152,6 +171,7 @@ async function world(settings: Parameters<typeof createTestEnv>[0] = {}) {
     look,
     ask,
     seen,
+    onQuestion,
     judge,
     kept,
     turnOff,
@@ -198,12 +218,9 @@ describe('which messages are looked into', () => {
   }
   const session = { kind: 'person', via: 'session' }
 
-  it('R6: a new message by a person in a public channel, 20 seconds later', async () => {
+  it('R6: a new message by a person in a public channel, at once', async () => {
     expect(await queued({}, { actor: session })).toEqual([
-      [
-        { type: EARLIER_ANSWER_JOB, payload: { channelId: sent.channel.id, messageId: sent.id } },
-        { delaySeconds: 20 },
-      ],
+      [{ type: EARLIER_ANSWER_JOB, payload: { channelId: sent.channel.id, messageId: sent.id } }],
     ])
   })
 
@@ -276,6 +293,13 @@ describe('what is asked before a model is', () => {
     ['has lost its words', (_, id) => setMessage(id, { body: '' })],
     ['is where the workspace has it off', w => w.turnOff('workspace')],
     ['is by a person who has it off', w => w.turnOff('own')],
+    [
+      'is where Ask Echo is off',
+      w =>
+        db
+          .insert(allTables(db).domainSettings)
+          .values({ tenantId: w.tenantId, domain: 'ask-echo', enabled: false }),
+    ],
   ])('R6: no model is called where the question %s', async (_, change) => {
     const w = await answered()
     const question = await send(w.ann, w.open, QUESTION, undefined, w.env)
@@ -309,21 +333,23 @@ describe('what is asked before a model is', () => {
     expect(await w.kept()).toEqual([])
   })
 
-  it('R6: five a day for one person, and the next day again', async () => {
+  it('R6: as many a day for one person as the workspace says, and the next day again', async () => {
     const w = await answered()
-    for (let n = 0; n < EARLIER_ANSWERS_A_DAY; n++) await w.ask()
-    expect(await w.kept()).toHaveLength(EARLIER_ANSWERS_A_DAY)
-    const sixth = await w.ask()
+    const most = 2
+    await db.insert(messagingNoticing).values({ tenantId: w.tenantId, answersADay: most })
+    for (let n = 0; n < most; n++) await w.ask()
+    expect(await w.kept()).toHaveLength(most)
+    const passedOver = await w.ask()
     expect(stubs(w.env).ai?.runs).toEqual([])
-    // Another person has five of their own.
+    // Another person has as many of their own.
     await w.ask(w.owner)
-    expect(await w.kept()).toHaveLength(EARLIER_ANSWERS_A_DAY + 1)
+    expect(await w.kept()).toHaveLength(most + 1)
     await db
       .update(messagingEarlierAnswers)
       .set({ createdAt: sql`now() - interval '25 hours'` })
       .where(eq(messagingEarlierAnswers.userId, w.ann.id))
-    await w.look(sixth.id)
-    expect(await w.kept()).toHaveLength(EARLIER_ANSWERS_A_DAY + 2)
+    await w.look(passedOver.id)
+    expect(await w.kept()).toHaveLength(most + 2)
   })
 })
 
@@ -349,33 +375,76 @@ describe('the steps', () => {
         lines: [`${w.cat.name}: how long is the refund period?`, `${w.ben.name}: ${ANSWER}`],
       },
     })
-    expect(await w.seen(w.ann)).toMatchObject([
-      {
-        messageId: question.id,
-        answer: {
-          channelId: w.support,
-          messageId: w.answer.id,
-          rootId: w.first.id,
-          author: { id: w.ben.id },
-          text: ANSWER,
-        },
-      },
-    ])
+    const [reply, ...more] = await w.seen(w.ann, question.id)
+    expect(more).toEqual([])
+    expect(reply).toMatchObject({
+      author: null,
+      rootId: question.id,
+      echo: { state: 'answered', sources: [{ id: w.answer.id, channelId: w.support }] },
+    })
+    expect(reply?.body).toMatch(/^This was answered before\. .+ said on \d+ \w+ \d{4}:\n> /)
+    expect(reply?.body).toContain(w.ben.name)
+    expect(reply?.body).toContain(ANSWER)
+    // The words are never kept a second time.
+    const [stored] = await db
+      .select({ body: messagingMessages.body })
+      .from(messagingMessages)
+      .where(eq(messagingMessages.id, reply?.id ?? ''))
+    expect(stored?.body).toBe(ANSWERED_BEFORE)
   })
 
   it.each([
     { says: { wants: 0.39 }, steps: ['wants'], shown: 0 },
     { says: { wants: 0.4 }, steps: ['wants', 'line', 'sure'], shown: 1 },
-    { says: { some: 0.49 }, steps: ['wants', 'line'], shown: 0 },
+    { says: { some: 0.49 }, steps: ['wants', 'line', 'sure'], shown: 0 },
     { says: { some: 0.5 }, steps: ['wants', 'line', 'sure'], shown: 1 },
     { says: { sure: 0.69 }, steps: ['wants', 'line', 'sure'], shown: 0 },
     { says: { sure: 0.7 }, steps: ['wants', 'line', 'sure'], shown: 1 },
-  ])('R6: $says goes as far as $steps, and shows $shown', async ({ says, steps, shown }) => {
-    const w = await answered()
-    Object.assign(w.says, says)
+    // The answer is no, which the choice of a line takes for no answer.
+    { says: { some: 0.21, denies: 0.79 }, steps: ['wants', 'line', 'sure'], shown: 0 },
+    { says: { some: 0.21, denies: 0.8 }, steps: ['wants', 'line', 'sure'], shown: 1 },
+    { says: { some: 0.19, denies: 0.99 }, steps: ['wants', 'line'], shown: 0 },
+    // The workspace asks Echo to be surer, or less sure.
+    { level: 'careful', says: { sure: 0.84 }, steps: ['wants', 'line', 'sure'], shown: 0 },
+    { level: 'careful', says: { sure: 0.85 }, steps: ['wants', 'line', 'sure'], shown: 1 },
+    {
+      level: 'careful',
+      says: { sure: 0, denies: 0.89 },
+      steps: ['wants', 'line', 'sure'],
+      shown: 0,
+    },
+    { level: 'eager', says: { some: 0.34, sure: 0.9 }, steps: ['wants', 'line', 'sure'], shown: 0 },
+    { level: 'eager', says: { some: 0.35, sure: 0.5 }, steps: ['wants', 'line', 'sure'], shown: 1 },
+    {
+      level: 'eager',
+      says: { some: 0.21, denies: 0.7 },
+      steps: ['wants', 'line', 'sure'],
+      shown: 1,
+    },
+  ] as {
+    level?: AnswerSureness
+    says: Record<string, number>
+    steps: string[]
+    shown: number
+  }[])(
+    'R6: $level $says goes as far as $steps, and shows $shown',
+    async ({ level, says, steps, shown }) => {
+      const w = await answered()
+      if (level)
+        await db.insert(messagingNoticing).values({ tenantId: w.tenantId, answerSureness: level })
+      Object.assign(w.says, says)
+      const { id } = await w.ask()
+      expect(w.asked.map(one => one.step)).toEqual(steps)
+      expect(await w.onQuestion(w.ann, id)).toEqual({ reactions: [], replies: shown })
+      expect(await w.kept()).toHaveLength(shown)
+    }
+  )
+
+  it('the same question asked before, and never answered, is no source', async () => {
+    const w = await world()
+    await w.said(w.cat, QUESTION)
     await w.ask()
-    expect(w.asked.map(one => one.step)).toEqual(steps)
-    expect(await w.seen(w.ann)).toHaveLength(shown)
+    expect(w.asked.map(one => one.step)).toEqual(['wants'])
   })
 
   it('R6: with no earlier thread the choice is not asked', async () => {
@@ -405,11 +474,11 @@ describe('the steps', () => {
     expect(w.asked[0]?.state).toEqual({ message: QUESTION })
   })
 
-  it('R4: what the asker said themselves is not their answer', async () => {
+  it('R4: what the asker said themselves is an answer too, as everyone reads it', async () => {
     const w = await world()
     await w.said(w.ann, ANSWER)
-    await w.ask()
-    expect(w.asked.map(one => one.step)).toEqual(['wants'])
+    const { id } = await w.ask()
+    expect((await w.seen(w.owner, id))[0]?.body).toContain(ANSWER)
   })
 
   it('R4: a job that runs twice shows it once', async () => {
@@ -443,8 +512,7 @@ describe('where an answer may come from', () => {
     expect(w.asked.map(one => one.step)).toEqual(['wants'])
     // Nor is anybody there shown what was found here.
     const question = await other.ask()
-    expect((await call(w.ann, 'GET', url(other.open, 'earlier-answers'))).status).toBe(404)
-    expect((await w.judge(w.ann, question.id, 'closed')).status).toBe(404)
+    expect((await w.judge(w.ann, question.id, 'not_helpful')).status).toBe(404)
   })
 
   it('R4: never Echo’s own words, nor a deleted message', async () => {
@@ -454,156 +522,389 @@ describe('where an answer may come from', () => {
       .set({ echoState: 'answered', authorUserId: null, echoQuestionId: w.first.id })
       .where(eq(messagingMessages.id, w.answer.id))
     await w.ask()
-    expect(JSON.stringify(w.asked[1]?.options)).not.toContain('30 days')
+    // Only the question is left, which answers nothing.
+    expect(w.asked.map(one => one.step)).toEqual(['wants'])
     const second = await answered()
     await call(second.ben, 'DELETE', url(second.support, `messages/${second.answer.id}`))
     await second.ask()
-    expect(JSON.stringify(second.asked[1]?.options)).not.toContain('30 days')
+    expect(second.asked.map(one => one.step)).toEqual(['wants'])
   })
 
   it('R4: nobody the asker has blocked, before and after', async () => {
     const w = await answered()
-    await w.ask()
-    expect(await w.seen(w.ann)).toHaveLength(1)
+    const { id } = await w.ask()
     await db
       .insert(messagingBlocks)
       .values({ tenantId: w.tenantId, userId: w.ann.id, blockedUserId: w.ben.id })
-    expect(await w.seen(w.ann)).toEqual([])
+    // The reply stays, without the words, and others go on reading them.
+    expect(await w.seen(w.ann, id)).toMatchObject([{ body: ANSWERED_BEFORE }])
+    expect((await w.seen(w.owner, id))[0]?.body).toContain(ANSWER)
     await w.ask()
-    expect(JSON.stringify(w.asked[1]?.options)).not.toContain('30 days')
+    expect(w.asked.map(one => one.step)).toEqual(['wants'])
   })
 })
 
-describe('who is shown it, and until when', () => {
-  it('R4: only the person who asked, and only they are told', async () => {
+describe('a kept fact', () => {
+  const VALUE = 'thirty days'
+  /** The workspace keeps one fact, from a document or from what Ben said in Support. */
+  async function kept(
+    from: 'document' | 'chat',
+    more: Partial<Parameters<typeof seedFact>[1]> = {}
+  ) {
+    const w = await world()
+    const { tenantId } = w
+    await setTestFeature(db, 'knowledge-facts', tenantId, true, w.owner.id)
+    w.says.choose = VALUE
+    const quote = 'they get thirty days for a refund'
+    const document = await seedDocument(db, { tenantId, title: 'Refund policy' })
+    const said = from === 'chat' ? await send(w.ben, w.support, quote, undefined, w.env) : null
+    if (said) {
+      const { documents } = allTables(db)
+      await db
+        .update(documents)
+        .set({ domain: 'messaging', source: chatFactsSource(w.support), content: quote })
+        .where(eq(documents.id, document.id))
+      await db.insert(messagingFactStretches).values({
+        tenantId,
+        channelId: w.support,
+        placeId: w.support,
+        firstSeq: said.seq,
+        lastSeq: said.seq,
+        documentId: document.id,
+        lines: [{ messageId: said.id, start: 0, end: quote.length }],
+      })
+    }
+    const about = await seedEntity(db, { tenantId, name: 'Refunds', type: 'ask-echo.project' })
+    const fact = await seedFact(db, {
+      tenantId,
+      entityId: about.id,
+      entityType: 'ask-echo.project',
+      documentId: document.id,
+      key: 'refund_period',
+      value: VALUE,
+      quote,
+      ...more,
+    })
+    const { knowledgeFacts } = allTables(db)
+    if (said)
+      await db
+        .update(knowledgeFacts)
+        .set({ sourceKind: 'chat', charStart: 0, charEnd: quote.length })
+        .where(eq(knowledgeFacts.id, fact.id))
+    const change = (set: object) =>
+      db.update(knowledgeFacts).set(set).where(eq(knowledgeFacts.id, fact.id))
+    return { ...w, document, said, about, fact, quote, change }
+  }
+
+  it('from a document: the fact, the document’s words and links to both', async () => {
+    const w = await kept('document')
+    const { id } = await w.ask()
+    expect(Object.values(w.asked[1]?.options ?? {})).toContainEqual(
+      expect.stringContaining(`Refunds (project), refund period: ${VALUE}. From: ${w.quote}`)
+    )
+    for (const reader of [w.ann, w.owner])
+      expect(await w.seen(reader, id)).toMatchObject([
+        {
+          body: `From what the workspace keeps: Refunds, refund period: ${VALUE}.\n> ${w.quote}`,
+          echo: {
+            documents: [{ id: w.document.id, title: 'Refund policy' }],
+            kept: [{ type: 'ask-echo.project', id: w.about.id, name: 'Refunds' }],
+          },
+        },
+      ])
+    expect((await w.judge(w.ann, id, 'not_helpful')).status).toBe(204)
+    expect(await w.seen(w.owner, id)).toEqual([])
+  })
+
+  it('is said before the message it was read from, though the choice finds that one', async () => {
+    const w = await kept('chat')
+    await runQueuedJobs(w.env, db, INDEX_THREAD_JOB)
+    w.says.choose = `: ${w.quote}`
+    const { id } = await w.ask()
+    const options = Object.values(w.asked[1]?.options ?? {})
+    expect(options.filter(one => one.includes(w.quote))).toHaveLength(2)
+    expect(await w.seen(w.ann, id)).toMatchObject([
+      { body: expect.stringContaining('From what the workspace keeps') },
+    ])
+  })
+
+  it('gives way to what was said on a later day, and to nothing else', () => {
+    const one = (day: string, factId?: string) => ({
+      some: 1,
+      thread: { channel: '#a', lines: [] },
+      line: { day, said: '', answer: { factId } },
+    })
+    const fact = one('2026-12-02', 'fact')
+    const [older, sameDay, later] = ['01', '02', '03'].map(d => one(`2026-12-${d}`))
+    if (!older || !sameDay || !later) throw new Error('three days')
+    expect(bestOf([fact, older, sameDay])).toBe(fact)
+    expect(bestOf([fact, sameDay, later])).toBe(later)
+    expect(bestOf([older, later])).toBe(older)
+    expect(bestOf([])).toBeUndefined()
+  })
+
+  it('from chat: with who said it, linked to their message', async () => {
+    const w = await kept('chat')
+    const { id } = await w.ask()
+    const [reply] = await w.seen(w.owner, id)
+    expect(reply?.body).toContain(`Refunds, refund period: ${VALUE}. ${w.ben.name} said on`)
+    expect(reply?.echo).toMatchObject({ sources: [{ id: w.said?.id }] })
+    expect(reply?.echo).not.toHaveProperty('documents')
+  })
+
+  it('from chat: nothing of it for whoever blocked its author, or once the message is deleted', async () => {
+    const w = await kept('chat')
+    const { id } = await w.ask()
+    await db
+      .insert(messagingBlocks)
+      .values({ tenantId: w.tenantId, userId: w.owner.id, blockedUserId: w.ben.id })
+    expect(await w.seen(w.owner, id)).toMatchObject([{ body: ANSWERED_BEFORE }])
+    expect((await w.seen(w.owner, id))[0]?.echo).not.toHaveProperty('kept')
+    expect((await w.seen(w.ann, id))[0]?.body).toContain(VALUE)
+    await w.ask(w.owner)
+    expect(JSON.stringify(w.asked)).not.toContain(VALUE)
+    await call(w.ben, 'DELETE', url(w.support, `messages/${w.said?.id}`))
+    expect(await w.seen(w.ann, id)).toMatchObject([{ body: ANSWERED_BEFORE }])
+  })
+
+  it('not once somebody said it is not right, nor when its document is closed', async () => {
+    const w = await kept('document')
+    const { id } = await w.ask()
+    const { documents } = allTables(db)
+    const open = (visibility: 'groups' | 'tenant') =>
+      db.update(documents).set({ visibility }).where(eq(documents.id, w.document.id))
+    await open('groups')
+    expect(await w.seen(w.ann, id)).toMatchObject([{ body: ANSWERED_BEFORE }])
+    await open('tenant')
+    expect((await w.seen(w.ann, id))[0]?.body).toContain(VALUE)
+    await w.change({ state: 'rejected' })
+    expect(await w.seen(w.ann, id)).toMatchObject([{ body: ANSWERED_BEFORE }])
+  })
+
+  it.each(['unconfirmed', 'rejected', 'superseded'] as const)(
+    'one that is %s answers nothing',
+    async state => {
+      const w = await kept('document', { state })
+      await w.ask()
+      expect(JSON.stringify(w.asked)).not.toContain(VALUE)
+    }
+  )
+
+  it('none while facts are off', async () => {
+    const w = await kept('document')
+    await setTestFeature(db, 'knowledge-facts', w.tenantId, false, w.owner.id)
+    await w.ask()
+    expect(JSON.stringify(w.asked)).not.toContain(VALUE)
+  })
+})
+
+describe('the eyes', () => {
+  const EYES = [{ emoji: LOOKING_EMOJI, count: 1, mine: false, names: ['Echo'] }]
+
+  it('R4: on the question for everyone while Echo looks, and gone with the answer', async () => {
     const w = await answered()
-    stubs(w.env).hub.broadcasts.length = 0
+    const question = await send(w.ann, w.open, QUESTION, undefined, w.env)
+    const during: Record<string, unknown> = {}
+    w.says.during = async step => {
+      during[step] = (await w.onQuestion(w.owner, question.id)).reactions
+    }
+    await w.look(question.id)
+    // Most messages are no question, and nothing shows that they were looked at.
+    expect(during).toEqual({ wants: [], line: EYES, sure: EYES })
+    expect(await w.onQuestion(w.owner, question.id)).toEqual({ reactions: [], replies: 1 })
+  })
+
+  it('R4: open tabs are told when they come and when they go', async () => {
+    const w = await answered()
+    const question = await send(w.ann, w.open, QUESTION, undefined, w.env)
+    const { rev } = (await page(w.ann, w.open)).items.at(-1) ?? { rev: 0 }
+    let there = 0
+    w.says.sure = 0
+    w.says.during = async step => {
+      if (step !== 'line') return
+      const [changed] = (await changes(w.owner, w.open, rev)).items
+      expect(changed).toMatchObject({ id: question.id, reactions: EYES })
+      there = changed?.rev ?? 0
+      expect(told(w.env, messagingChangesEntity(w.open))).toEqual(['everyone'])
+      stubs(w.env).hub.broadcasts.length = 0
+    }
+    await w.look(question.id)
+    expect((await changes(w.owner, w.open, there)).items).toMatchObject([
+      { id: question.id, reactions: [], thread: null },
+    ])
+    expect(told(w.env, messagingChangesEntity(w.open))).toEqual(['everyone'])
+  })
+
+  it('R4: counted with the same emoji of a person', async () => {
+    const w = await answered()
+    const question = await send(w.ann, w.open, QUESTION, undefined, w.env)
+    await call(w.ben, 'PUT', url(w.open, `messages/${question.id}/reactions`), {
+      emoji: LOOKING_EMOJI,
+      on: true,
+    })
+    let during: unknown
+    w.says.during = async step => {
+      if (step === 'line') during = (await w.onQuestion(w.ben, question.id)).reactions
+    }
+    await w.look(question.id)
+    expect(during).toEqual([
+      { emoji: LOOKING_EMOJI, count: 2, mine: true, names: [w.ben.name, 'Echo'] },
+    ])
+    expect((await w.onQuestion(w.ben, question.id)).reactions).toMatchObject([{ count: 1 }])
+  })
+
+  it('R6: a look that was cut off shows for five minutes, and another may begin', async () => {
+    const w = await answered()
+    const question = await send(w.ann, w.open, QUESTION, undefined, w.env)
+    const row = { tenantId: w.tenantId, channelId: w.open, messageId: question.id }
+    await db.insert(messagingEarlierAnswers).values({ ...row, userId: w.ann.id })
+    expect((await w.onQuestion(w.ann, question.id)).reactions).toEqual(EYES)
+    // Another run is at it.
+    expect(await w.look(question.id)).toEqual(['wants'])
+    await db
+      .update(messagingEarlierAnswers)
+      .set({ createdAt: sql`now() - interval '6 minutes'` })
+      .where(eq(messagingEarlierAnswers.messageId, question.id))
+    expect((await w.onQuestion(w.ann, question.id)).reactions).toEqual([])
+    await w.look(question.id)
+    expect(await w.seen(w.ann, question.id)).toHaveLength(1)
+  })
+})
+
+describe('the reply', () => {
+  it('R4: everyone reads it, and the asker has a thread to read', async () => {
+    const w = await answered()
     const question = await w.ask()
-    expect(told(w.env, MESSAGING_EARLIER_ANSWERS_ENTITY)).toEqual(ids(w.ann))
+    for (const who of [w.ann, w.owner, w.ben])
+      expect((await w.seen(who, question.id))[0]?.body).toContain(ANSWER)
+    expect(await threads(w.ann)).toEqual([question.id])
+    // Its asker alone may judge it.
+    expect((await w.seen(w.ann, question.id))[0]?.echo?.mayJudge).toBe(true)
+    expect((await w.seen(w.owner, question.id))[0]?.echo).not.toHaveProperty('mayJudge')
     for (const who of [w.owner, w.admin, w.ben]) {
-      expect(await w.seen(who)).toEqual([])
-      const res = await w.judge(who, question.id, 'closed')
+      const res = await w.judge(who, question.id, 'not_helpful')
       expect(res.status).toBe(404)
       expect(await json(res)).toMatchObject({ statusCode: 404 })
     }
-    expect(await w.seen(w.ann)).toHaveLength(1)
-    // In the channel it was asked in, not the answer's.
-    expect(await w.seen(w.ann, w.support)).toEqual([])
-    expect(
-      (await call({ ...w.ann, headers: {} }, 'GET', url(w.open, 'earlier-answers'))).status
-    ).toBe(401)
+    expect((await w.judge({ ...w.ann, headers: {} }, question.id, 'helped')).status).toBe(401)
+    expect(await w.seen(w.ann, question.id)).toHaveLength(1)
   })
 
-  it('R4: never a guest', async () => {
+  it('R4: "Helpful" keeps it and is asked once', async () => {
     const w = await answered()
     const question = await w.ask()
-    const closed = await channel(w.tenantId, 'private', [w.ann])
+    expect((await w.judge(w.ann, question.id, 'helped')).status).toBe(204)
+    const [reply] = await w.seen(w.ann, question.id)
+    expect(reply?.body).toContain(ANSWER)
+    expect(reply?.echo).not.toHaveProperty('mayJudge')
+  })
+
+  it('R4: "Not helpful" deletes it for everyone, and it is not given again', async () => {
+    const w = await answered()
+    const question = await w.ask()
+    expect((await w.judge(w.ann, question.id, 'not_helpful')).status).toBe(204)
+    for (const who of [w.ann, w.owner]) expect(await w.seen(who, question.id)).toEqual([])
+    expect((await w.onQuestion(w.owner, question.id)).replies).toBe(0)
+    expect(await w.look(question.id)).toEqual([])
+    expect(await w.kept()).toMatchObject([{ state: 'not_helpful' }])
+  })
+
+  it('R4: a verdict that is neither is refused, and so is a guest’s', async () => {
+    const w = await answered()
+    const question = await w.ask()
+    expect((await w.judge(w.ann, question.id, 'shown')).status).toBe(400)
     await db
       .update(tenantUsers)
       .set({ role: GUEST_ROLE })
       .where(and(eq(tenantUsers.tenantId, w.tenantId), eq(tenantUsers.userId, w.ann.id)))
-    expect((await call(w.ann, 'GET', url(w.open, 'earlier-answers'))).status).toBe(404)
-    expect((await call(w.ann, 'GET', url(closed, 'earlier-answers'))).status).toBe(403)
-    expect((await w.judge(w.ann, question.id, 'closed')).status).toBe(403)
+    expect((await w.judge(w.ann, question.id, 'not_helpful')).status).toBe(403)
   })
 
-  it.each<[string, (w: Awaited<ReturnType<typeof answered>>, id: string) => Promise<unknown>]>([
-    ['somebody replies', (w, id) => send(w.ben, w.open, '30 days', id, w.env)],
+  it.each<[string, (w: Awaited<ReturnType<typeof answered>>) => Promise<unknown>]>([
     [
       'the answer is deleted',
       w => call(w.ben, 'DELETE', url(w.support, `messages/${w.answer.id}`)),
     ],
-    ['the question is deleted', (w, id) => call(w.ann, 'DELETE', url(w.open, `messages/${id}`))],
     [
-      'the answer’s channel is made private, with the asker in it',
+      'its channel is made private, even for one who is in it',
       w =>
         db
           .update(messagingChannels)
           .set({ kind: 'private' })
           .where(eq(messagingChannels.id, w.support)),
     ],
-    [
-      'a week has passed',
-      (_, id) =>
-        db
-          .update(messagingMessages)
-          .set({ createdAt: sql`now() - interval '8 days'` })
-          .where(eq(messagingMessages.id, id)),
-    ],
-  ])('R4: it goes once %s', async (_, change) => {
+  ])('R4: it says none of the words once %s', async (_, change) => {
     const w = await answered()
     const question = await w.ask()
-    expect(await w.seen(w.ann)).toHaveLength(1)
-    await change(w, question.id)
-    expect(await w.seen(w.ann)).toEqual([])
+    await change(w)
+    for (const who of [w.ann, w.owner])
+      expect(await w.seen(who, question.id)).toMatchObject([{ body: ANSWERED_BEFORE }])
   })
 
-  it.each(['workspace', 'own'] as const)('R5: turning the %s switch off hides it', async whose => {
+  it('R4: Echo, asked in the thread later, is given the words and not only that there were some', async () => {
     const w = await answered()
-    await w.ask()
-    await w.turnOff(whose)
-    expect(await w.seen(w.ann)).toEqual([])
+    const question = await w.ask()
+    const { id } = await send(w.ann, w.open, '<@echo> is that still so?', question.id, w.env)
+    const read = await readQuestion(
+      { db, tenantId: w.tenantId, userId: w.ann.id },
+      { channelId: w.open, messageId: id }
+    )
+    expect(read?.thread.map(one => one.text).join(' ')).toContain(ANSWER)
+  })
+
+  it('R4: a word of thanks under it asks Echo nothing', async () => {
+    const w = await answered()
+    const question = await w.ask()
+    await send(w.ann, w.open, 'thanks, that is it', question.id, w.env)
+    expect(await w.seen(w.ann, question.id)).toHaveLength(1)
   })
 
   it.each(['workspace', 'own'] as const)(
-    'R5: nothing is kept where the %s switch goes off while it is looking',
+    'R5: nothing is said where the %s switch goes off while it is looking',
     async whose => {
       const w = await answered()
       w.says.during = async step => {
         if (step === 'sure') await w.turnOff(whose)
       }
-      await w.ask()
+      const { id } = await w.ask()
       expect(w.asked).toHaveLength(3)
       expect(await w.kept()).toEqual([])
-      expect(told(w.env, MESSAGING_EARLIER_ANSWERS_ENTITY)).toEqual([])
+      expect(await w.onQuestion(w.ann, id)).toEqual({ reactions: [], replies: 0 })
     }
   )
 
-  it('R4: nothing is kept where a reply or an edit comes while it is looking', async () => {
+  it('R4: nobody who replies first is answered over', async () => {
     const w = await answered()
     const question = await send(w.ann, w.open, QUESTION, undefined, w.env)
-    w.says.during = async step => {
-      if (step === 'sure')
-        await call(w.ann, 'PATCH', url(w.open, `messages/${question.id}`), { body: 'Never mind' })
-    }
-    await w.look(question.id)
-    expect(await w.kept()).toEqual([])
     w.says.during = async step => {
       if (step === 'sure') await send(w.ben, w.open, '30 days', question.id, w.env)
     }
     expect(await w.look(question.id)).toHaveLength(3)
     expect(await w.kept()).toEqual([])
+    expect(await w.onQuestion(w.ann, question.id)).toEqual({ reactions: [], replies: 1 })
   })
 
-  it.each(['helped', 'not_helpful', 'closed'])(
-    'R4: after "%s" it is never shown again',
-    async verdict => {
-      const w = await answered()
-      const question = await w.ask()
-      expect((await w.judge(w.ann, question.id, verdict)).status).toBe(204)
-      expect(await w.seen(w.ann)).toEqual([])
-      expect(await w.look(question.id)).toEqual([])
-      expect(await w.seen(w.ann)).toEqual([])
-      expect(await w.kept()).toMatchObject([{ state: verdict }])
+  it('R4: an edit while it looks is looked into once more, by its new words', async () => {
+    const w = await answered()
+    const question = await send(w.ann, w.open, QUESTION, undefined, w.env)
+    let edits = 0
+    w.says.during = async step => {
+      if (step !== 'sure') return
+      edits += 1
+      await call(w.ann, 'PATCH', url(w.open, `messages/${question.id}`), {
+        body: `${QUESTION} (${edits})`,
+      })
     }
-  )
-
-  it('R4: a verdict that is none of the three is refused', async () => {
-    const w = await answered()
-    const question = await w.ask()
-    expect((await w.judge(w.ann, question.id, 'shown')).status).toBe(400)
-  })
-
-  it('R4: still there for one who has left the channel, which they may read', async () => {
-    const w = await answered()
-    await w.ask()
-    await leave(w.open, w.ann)
-    expect(await w.seen(w.ann)).toHaveLength(1)
+    expect(await w.look(question.id)).toHaveLength(6)
+    expect(w.asked[3]?.state).toEqual({ message: `${QUESTION} (1)` })
+    // Changed again: whoever is still writing has not asked yet.
+    expect(await w.kept()).toEqual([])
+    expect(await w.onQuestion(w.ann, question.id)).toEqual({ reactions: [], replies: 0 })
   })
 })
 
 it.each(['wants', 'line', 'sure'])(
-  'R6: when the model fails at "%s", nothing is shown, tried again, or said in a log',
+  'R6: when the model fails at "%s", nothing is said, tried again, or put in a log',
   async step => {
     const w = await answered()
     w.says.during = async now => {

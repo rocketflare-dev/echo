@@ -1,12 +1,23 @@
 /**
  * The three questions to Clef, in the words they were measured with (`funnel` in apps/evals/scripts/chat-signals/run.ts;
- * the numbers are in docs/design/signals-from-chat.md). Change a word or a limit only with that run. `null`: no.
+ * the numbers are in docs/design/signals-from-chat.md). Change a word or a limit only with that run.
  */
+import type { AnswerSureness } from '@rocketflare/shared/signals-reading/index'
 import { dayOf, type EarlierLine, type EarlierThread } from './threads'
 
 const WANTS_MIN = 0.4
-const SOME_MIN = 0.5
-const SURE_MIN = 0.7
+
+/**
+ * What each level asks for. `some`: that a line answers it at all. `sure`: that the thread settles it. `no`: that the thread shows the
+ * answer is no, which needs no `some`: the choice of a line often takes "works somewhere else" for no answer.
+ */
+const LEVELS: Record<AnswerSureness, { some: number; sure: number; no: number }> = {
+  careful: { some: 0.5, sure: 0.85, no: 0.9 },
+  balanced: { some: 0.5, sure: 0.7, no: 0.8 },
+  eager: { some: 0.35, sure: 0.5, no: 0.7 },
+}
+/** Under this no thread is looked at again. */
+const SOME_LEAST = 0.2
 
 /** Loaded when used: it reaches the app's list of units, which holds this one. */
 const clef = () => import('@rocketflare/kit-ai/decisions/clef-only')
@@ -37,21 +48,35 @@ export async function wantsToKnow(asker: ClefAsker, text: string): Promise<boole
   return (answers?.wants?.noul ?? 0) >= WANTS_MIN
 }
 
-/** The line that answers it, if any does. What the asker said themselves is no answer to them, only what others spoke after. */
-export async function chooseLine(
+/** Looked at again before one is shown. The likeliest line is at times about the other name in the question. */
+const TRIED = 3
+/** Of the kept facts, however unlikely the choice finds them: it takes a fact that says no for no answer. */
+const FACTS_TRIED = 2
+
+export interface Chosen {
+  /** How likely it is that any line answers it. */
+  some: number
+  thread: EarlierThread
+  line: EarlierLine
+}
+
+/**
+ * The lines that may answer it, facts first, then likeliest first and one of a thread. What the asker said themselves counts too: everyone in
+ * the channel reads the reply.
+ */
+export async function chooseLines(
   asker: ClefAsker,
-  question: { channel: string; text: string; userId: string },
+  question: { channel: string; text: string },
   threads: EarlierThread[]
-): Promise<{ thread: EarlierThread; line: EarlierLine } | null> {
+): Promise<Chosen[]> {
   const options = new Map<string, { thread: EarlierThread; line: EarlierLine; words: string }>()
   for (const [t, thread] of threads.entries())
     for (const [l, line] of thread.lines.entries()) {
-      if (line.authorId === question.userId) continue
       const before = thread.lines[l - 1]
       const words = `${line.day}. ${before ? `After "${before.said}": ` : ''}${line.said}`
       options.set(`t${t}_l${l}`, { thread, line, words })
     }
-  if (!options.size) return null
+  if (!options.size) return []
   const { askClef } = await clef()
   const answers = await askClef(asker, {
     state: { new_message: { channel: question.channel, text: question.text } },
@@ -68,16 +93,27 @@ export async function chooseLine(
     },
   })
   const { none = 1, ...lines } = answers?.line?.probabilities ?? {}
-  if (1 - none < SOME_MIN) return null
-  const [best] = Object.entries(lines).sort(([, a], [, b]) => b - a)
-  return options.get(best?.[0] ?? '') ?? null
+  const some = 1 - none
+  const best = new Map<EarlierThread, Chosen>()
+  for (const [id, probability] of Object.entries(lines).sort(([, a], [, b]) => b - a)) {
+    const one = options.get(id)
+    if (one && (probability > 0 || one.line.answer.factId) && !best.has(one.thread))
+      best.set(one.thread, { some, ...one })
+  }
+  const likely = [...best.values()]
+  const isFact = ({ line }: Chosen) => !!line.answer.factId
+  return [
+    ...likely.filter(isFact).slice(0, FACTS_TRIED),
+    ...(some < SOME_LEAST ? [] : likely.filter(one => !isFact(one)).slice(0, TRIED)),
+  ]
 }
 
-/** Would that thread settle it, and does it still hold? */
+/** Would that thread settle it, and does it still hold? A no settles it too: asked whether somebody works at one company, that they work at another. */
 export async function settlesIt(
   asker: ClefAsker,
   text: string,
-  { thread, line }: { thread: EarlierThread; line: EarlierLine }
+  { some, thread, line }: Chosen,
+  sureness: AnswerSureness
 ): Promise<boolean> {
   const { askClef } = await clef()
   const answers = await askClef(asker, {
@@ -101,7 +137,28 @@ export async function settlesIt(
             'It is about another customer, product, country, place or detail, leaves the point out, only asks, or tells of a single event that is over',
         },
       },
+      denies: {
+        type: 'noul',
+        instructions:
+          'The new message asks whether something is so. Does the earlier thread show that the answer is no?',
+        criteria: {
+          true: 'It says who, where, when, what or how much for that very same thing, and it is not what the message supposes: somebody works at another company, a date is another day, another person is in charge',
+          false:
+            'The message does not ask whether something is so, or the thread agrees with it, or the thread is about another person, thing or detail and leaves open whether it is so',
+        },
+      },
     },
   })
-  return (answers?.sure?.noul ?? 0) >= SURE_MIN
+  const least = LEVELS[sureness]
+  const { sure, denies } = answers ?? {}
+  return (some >= least.some && (sure?.noul ?? 0) >= least.sure) || (denies?.noul ?? 0) >= least.no
+}
+
+/** Of those that settle it: a fact before the message it may have been read from, but never over something said on a later day. */
+export function bestOf(settled: Chosen[]): Chosen | undefined {
+  const [first, ...others] = settled
+  return others.reduce(
+    (best, one) => (one.line.day > (best?.line.day ?? '') && best?.line.answer.factId ? one : best),
+    first
+  )
 }

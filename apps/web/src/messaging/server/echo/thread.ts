@@ -6,6 +6,7 @@ import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { AskEchoPayload } from '@rocketflare/shared/at-echo/index'
 import { and, asc, desc, eq, exists, isNull, ne, or, type SQL, sql } from 'drizzle-orm'
 import { messagingChannels, messagingMessages } from '../../db/schema'
+import { earlierQuotes } from '../earlier-answers/quotes'
 import { readsPublicChannels } from '../guests/rules'
 import { readableBy, type Searcher } from '../search/readable'
 import { plainText } from '../search/text'
@@ -27,6 +28,8 @@ const columns = {
   body: messagingMessages.body,
   echoAboutId: messagingMessages.echoAboutId,
   echoState: messagingMessages.echoState,
+  echoQuestionId: messagingMessages.echoQuestionId,
+  deletedAt: messagingMessages.deletedAt,
   privateToUserId: messagingMessages.privateToUserId,
   author: users.name,
   dmKey: messagingChannels.dmKey,
@@ -87,7 +90,12 @@ export async function readQuestion(
     // By itself, or a long thread would leave it out.
     aboutId ? read(and(said, eq(messagingMessages.id, aboutId))).limit(1) : [],
   ])
-  const rows = [...root, ...replies.reverse()]
+  const inThread = [...root, ...replies.reverse()]
+  const quotes = await earlierQuotes(reader, inThread)
+  const rows = inThread.map(row => ({
+    ...row,
+    body: quotes.get(row.echoQuestionId ?? '')?.body ?? row.body,
+  }))
   const asText = await plainText(db, tenantId, [
     question.body,
     ...(about ? [about.body] : []),

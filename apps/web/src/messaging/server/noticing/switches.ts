@@ -48,7 +48,7 @@ export async function getNoticing(ctx: RequestCtx): Promise<Noticing> {
 
 export async function setWorkspaceNoticing(
   ctx: RequestCtx,
-  { decisions, earlierAnswers }: SetWorkspaceNoticing
+  { decisions, earlierAnswers, answerSureness, answersADay }: SetWorkspaceNoticing
 ): Promise<Noticing> {
   refuseGuest(ctx, NOT_FOR_GUESTS)
   await requireOwnerOrAdmin(ctx, 'Only an owner or admin can change this')
@@ -59,6 +59,8 @@ export async function setWorkspaceNoticing(
     const set = {
       ...(decisions !== undefined && { decisions }),
       ...(earlierAnswers !== undefined && { earlierAnswers }),
+      ...(answerSureness !== undefined && { answerSureness }),
+      ...(answersADay !== undefined && { answersADay }),
       changedByUserId: userId,
     }
     await tx

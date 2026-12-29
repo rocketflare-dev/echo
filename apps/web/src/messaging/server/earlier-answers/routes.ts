@@ -1,17 +1,12 @@
-/** `/api/messaging`, earlier answers: the paths in `@rocketflare/shared/answered-before/index`. */
+/** `/api/messaging`, earlier answers: the path in `@rocketflare/shared/answered-before/index`. */
 import { createRouter, requestCtx, validate } from '@rocketflare/kit-sdk/http'
 import {
   type JudgeEarlierAnswer,
   judgeEarlierAnswerSchema,
 } from '@rocketflare/shared/answered-before/index'
-import { judgeEarlierAnswer, listEarlierAnswers } from './service'
+import { judgeEarlierAnswer } from './service'
 
 export const earlierAnswersRouter = createRouter()
-
-earlierAnswersRouter.get('/channels/:id/earlier-answers', async c => {
-  const ctx = requestCtx(c)
-  return c.json(await listEarlierAnswers(ctx, ctx.uuid('id')))
-})
 
 earlierAnswersRouter.put(
   '/earlier-answers/:messageId',

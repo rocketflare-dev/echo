@@ -1,4 +1,3 @@
-import { MESSAGING_EARLIER_ANSWERS_ENTITY } from '@rocketflare/shared/answered-before/index'
 import { messagingDecisionsEntity } from '@rocketflare/shared/decisions/index'
 import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
 import { MESSAGING_HOME_ENTITY } from '@rocketflare/shared/home/index'
@@ -76,10 +75,4 @@ export const decisionKeys = {
   list: (channelId: string, page: number, size: number) =>
     [messagingDecisionsEntity(channelId), 'recorded', page, size] as const,
   suggested: (channelId: string) => [messagingDecisionsEntity(channelId), 'suggested'] as const,
-}
-
-/** The reader's own questions that were answered before, in one channel. */
-export const earlierAnswerKeys = {
-  all: [MESSAGING_EARLIER_ANSWERS_ENTITY] as const,
-  in: (channelId: string) => [MESSAGING_EARLIER_ANSWERS_ENTITY, channelId] as const,
 }

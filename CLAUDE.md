@@ -82,7 +82,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
   `search-parts.tsx`. Pinned in `apps/web/tests/messaging/{api,ui}/search.test.ts*`
 - **Home, decisions and earlier answers** (`docs/app/noticing.md`): Clef answers typed questions about what is said and writes nothing. Home reads
   private conversations too, for each of their members alone, until they turn it off: no admin, tool, search or log may read `messaging_home_items`. Words
-  reach a person only through `messaging/server/noticing/shown.ts`. Kit edit: `clef-only.ts` in kit-ai, so private text goes to Cloudflare and no other company.
+  reach a person only through `messaging/server/noticing/shown.ts`. How sure Echo must be before it answers from an earlier answer or a fact,
+  and how often a day, are settings (`earlier-answers/steps.ts`): measure before changing a limit. Kit edit: `clef-only.ts` in kit-ai, so private text goes to Cloudflare and no other company.
   Pinned in `apps/web/tests/messaging/api/{noticing,home,decisions,earlier-answers}.test.ts`
 - `Layout`'s `navPanel` draws Echo's one navigation panel (`apps/web/src/ui/shell/EchoPanel.tsx`) in place of the kit's
   side nav. Pinned in `apps/web/tests/ui/shell/panel.test.tsx`
@@ -104,6 +105,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - **Echo reads the Knowledge base** and the facts kept from its documents, only what is open to the whole workspace where others
   read the answer: `docs/app/knowledge.md`. What facts are kept about is `apps/web/src/ask-echo/server/facts.ts`; never from a private conversation. The kit's new document reads leave conversations out by `libraryScope` and `readable` in kit-ai (kit edits).
   Pinned in `apps/web/tests/messaging/api/echo-documents.test.ts`
+- **Facts are found by meaning** (kit edits: kit-ai's `facts/nearest.ts`, table `knowledge_fact_vectors`, job `knowledge.reindex-facts`, the button in Settings →
+  Facts): `docs/app/knowledge.md`. Pinned in `apps/web/tests/messaging/api/facts-by-meaning.test.ts`
 - **Facts from public channels** (`messaging/server/facts/`): read after 15 quiet minutes or at 50 unread, or when asked ("@echo remember
   this"), which saves at once and links to where the asker or an admin can correct it. The stretch read is a document that nobody can open: only readers of facts see it. Never private
   channels or direct messages. Kit edits, pinned in `apps/web/tests/messaging/api/chat-facts.test.ts`: kit-core's `AccessScope.chatFacts` and

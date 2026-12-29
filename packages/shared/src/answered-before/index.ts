@@ -1,44 +1,51 @@
 /**
- * A question that was answered before, shown to the person who asked and to nobody else: contracts. Served under
- * `/api/messaging`:
+ * A question that was answered before, answered by Echo in its thread: contracts. Served under `/api/messaging`:
  *
- *   GET  /channels/:id/earlier-answers   → `earlierAnswersSchema`: the caller's own, of their latest questions there
- *   PUT  /earlier-answers/:messageId     `judgeEarlierAnswerSchema` → 204
+ *   PUT  /earlier-answers/:messageId     `judgeEarlierAnswerSchema` → 204. `messageId` is the question's
  *
  * - Looked for after a person writes in a public channel, outside threads and not to Echo, where the workspace's and their own
- *   switch are on (`../signals-reading`). Never for a guest. The steps and limits: docs/design/signals-from-chat.md
- * - What is shown is a colleague's own message, from a public channel, which the caller may open now: not deleted, nor by
- *   someone they blocked. Unsure, or a failure: nothing is shown
- * - At most `EARLIER_ANSWERS_A_DAY` for one person. It goes once somebody replies to the question, or the caller closes it
+ *   switch are on (`../signals-reading`) and so is Ask Echo. Never for a guest. The steps and limits: docs/design/signals-from-chat.md
+ * - While it looks, the question carries Echo's `LOOKING_EMOJI` among its reactions. It goes when nothing is found, and when
+ *   the answer comes
+ * - The answer is a reply of Echo's (`../at-echo`) that everyone reads: who said it, when, and their words. Those are a colleague's
+ *   message in a public channel, read again for each reader: gone for all once it is deleted, and for whoever blocked its author
+ * - Or a fact the workspace keeps and all of it may read, found by meaning, with the message or the document's words it came from
+ * - Its asker alone may judge it (`echo.mayJudge`). `not_helpful` deletes the reply
+ * - At most the workspace's `answersADay` for one person in 24 hours (`../signals-reading`). Somebody who replies first is not answered over
  */
 import { z } from 'zod'
-import { personSchema } from '../channels/index'
 
-/** Query-key root, and the entity nudged to the person who asked. */
-export const MESSAGING_EARLIER_ANSWERS_ENTITY = 'messaging:earlier-answers'
-export const EARLIER_ANSWERS_A_DAY = 5
+/** A look that was cut off is over by then: its emoji is no longer drawn, and another may begin. */
+export const LOOKING_MINUTES = 5
+export const LOOKING_EMOJI = '\u{1f440}'
 
-export const earlierAnswerSchema = z.object({
-  /** The caller's question. */
-  messageId: z.uuid(),
-  answer: z.object({
-    channelId: z.uuid(),
-    messageId: z.uuid(),
-    rootId: z.uuid().nullable(),
-    seq: z.number().int(),
-    author: personSchema.nullable(),
-    text: z.string(),
-    sentAt: z.coerce.date(),
-  }),
-})
-export type EarlierAnswer = z.infer<typeof earlierAnswerSchema>
-export const earlierAnswersSchema = z.object({ items: z.array(earlierAnswerSchema) })
-export type EarlierAnswers = z.infer<typeof earlierAnswersSchema>
+/** What the reply says where the words themselves are not, or no longer, the reader's to see. */
+export const ANSWERED_BEFORE = 'This was answered before.'
 
-/** Either way it is not shown again. */
-export const judgeEarlierAnswerSchema = z.object({
-  verdict: z.enum(['helped', 'not_helpful', 'closed']),
-})
+const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+
+interface Said {
+  name: string | null
+  at: Date
+  text: string
+}
+const saying = ({ name, at, text }: Said) =>
+  `${name ?? 'Someone who has left'} said on ${day.format(at)}:\n> ${text}`
+
+/** The reply's text, for a reader who may see the words. */
+export const answeredBefore = (said: Said) => `${ANSWERED_BEFORE} ${saying(said)}`
+
+/** The same for a kept fact, with what it was read from: a message, or a document's words (none if a person typed it). */
+export function answeredByFact(
+  { about, key, value }: { about: string; key: string; value: string },
+  from: Said | { quote: string }
+): string {
+  const fact = `From what the workspace keeps: ${about}, ${key}: ${value}.`
+  if ('text' in from) return `${fact} ${saying(from)}`
+  return from.quote ? `${fact}\n> ${from.quote}` : fact
+}
+
+export const judgeEarlierAnswerSchema = z.object({ verdict: z.enum(['helped', 'not_helpful']) })
 export type JudgeEarlierAnswer = z.infer<typeof judgeEarlierAnswerSchema>
 
 /** Look for an earlier answer to one message. Safe to run twice. */

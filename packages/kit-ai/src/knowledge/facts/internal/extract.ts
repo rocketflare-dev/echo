@@ -109,6 +109,7 @@ import { entityVisibleSql } from '../facts-sql'
 import { judgedPairId, loadJudged, storeJudgements } from '../judgements'
 import { locateQuote } from '../quotes'
 import { CHAT_RULES, chatSection, isChatStretch } from '../chat'
+import { indexFacts } from '../nearest'
 import { decidedSql, removeDocumentFacts, removeFacts } from '../remove'
 import {
   decideFactState,
@@ -698,6 +699,8 @@ export async function extractDocumentFacts(
     // Nothing a retry could change stopped it, so it is no longer waiting. A changed text keeps
     // its claim out too: the newer index enqueued its own reading.
     if (report.status === 'skipped') await releaseClaims(db, input.tenantId, input.documentId)
+    // App edit (Echo): found by meaning from now on.
+    if (report.factIds.length) await indexFacts(db, cfg, platform, input.tenantId)
     return report
   }
   const describe = (r: ExtractionReport) => ({

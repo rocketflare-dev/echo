@@ -1,7 +1,7 @@
 /**
  * Settings → Knowledge: whether facts are read from this organisation's documents, what they are
  * collected about, and what that has cost. `GET /api/ai/knowledge`, `PUT /api/ai/knowledge/facts`,
- * `POST /api/ai/knowledge/facts/read`.
+ * `POST /api/ai/knowledge/facts/read`, `POST /api/ai/knowledge/facts/reindex`.
  */
 import { z } from 'zod'
 
@@ -38,6 +38,14 @@ export const knowledgeSettingsSchema = z.object({
       /** The same for every document not waiting: reading them all again. */
       allCostMicrocents: z.number().int().nonnegative().nullable(),
     }),
+    /** App edit (Echo). The facts that may answer something, for finding them by meaning. */
+    index: z.object({
+      total: z.number().int().nonnegative(),
+      /** Not indexed yet, or by another model, or their words changed since. */
+      stale: z.number().int().nonnegative(),
+      /** Null: no embeddings model answers, so meaning finds none. */
+      embeddingModel: z.string().nullable(),
+    }),
   }),
   spend: z.object({
     /** Reading facts, over the last 30 days. Null when no call had a known price. */
@@ -58,3 +66,7 @@ export type UpdateKnowledgeFactsRequest = z.infer<typeof updateKnowledgeFactsReq
 /** `again`: the documents already read too, with today's model and fact types. */
 export const readStoredDocumentsRequestSchema = z.object({ again: z.boolean().default(false) })
 export type ReadStoredDocumentsRequest = z.input<typeof readStoredDocumentsRequestSchema>
+
+/** App edit (Echo). `again`: the facts indexed already too. */
+export const reindexFactsRequestSchema = z.object({ again: z.boolean().default(false) })
+export type ReindexFactsRequest = z.input<typeof reindexFactsRequestSchema>
