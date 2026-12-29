@@ -6,6 +6,7 @@
 import type { AnswerSureness } from '@rocketflare/shared/signals-reading/index'
 import { dayOf, type EarlierLine, type EarlierThread } from './threads'
 
+type DecisionRequest = Parameters<Decide>[0]
 /** How the workspace's decision model is asked. Its module is loaded when used (`job.ts`): it reaches the app's list of units, which holds this one. */
 const model = () => import('@rocketflare/kit-ai/decisions/workspace')
 export type Decide = NonNullable<
@@ -19,9 +20,9 @@ const WANTS_MIN = 0.4
  * answer is no, which needs no `some`: the choice of a line often takes "works somewhere else" for no answer.
  */
 const LEVELS: Record<AnswerSureness, { some: number; sure: number; no: number }> = {
-  careful: { some: 0.5, sure: 0.85, no: 0.9 },
-  balanced: { some: 0.5, sure: 0.7, no: 0.8 },
-  eager: { some: 0.35, sure: 0.5, no: 0.7 },
+  careful: { some: 0.5, sure: 0.85, no: 0.8 },
+  balanced: { some: 0.5, sure: 0.7, no: 0.6 },
+  eager: { some: 0.35, sure: 0.5, no: 0.5 },
 }
 /** Under this no thread is looked at again. */
 const SOME_LEAST = 0.2
@@ -107,7 +108,40 @@ export async function chooseLines(
 
 /** What the answer is to a question whether something is so. `neither`: another kind of question. It is what the wording begins with. */
 export type Verdict = 'yes' | 'no' | 'neither'
-const SAID_MIN = 0.7
+const SAID_MIN = 0.5
+
+/** Would the thread settle it? Shared with the run that measures it. */
+export const SETTLES = {
+  sure: {
+    type: 'noul',
+    instructions:
+      'Would the earlier thread, shown to the person who wrote the new message, settle what they need to know?',
+    criteria: {
+      true: 'It states the answer, about the very same thing, and it is a rule, a value, a place or a person that still holds',
+      false:
+        'It is about another customer, product, country, place or detail, leaves the point out, only asks, or tells of a single event that is over',
+    },
+  },
+} satisfies DecisionRequest['questions']
+
+/**
+ * Yes or no, asked on its own: beside another question it is judged less well. One choice and not a question each for yes and no: asked "is she still at
+ * Lovable?", those took "works at Tessel" for no answer.
+ */
+export const VERDICT = {
+  verdict: {
+    type: 'choice',
+    instructions:
+      'The new message asks whether something is so. Going by the earlier thread, what is the answer now?',
+    criteria: {
+      yes: 'Yes: the thread says just what the message supposes, of the same person or thing',
+      no: 'No: the thread gives another company, place, person, date or value for the very same thing, so what the message supposes does not hold. Somebody who runs or works at one company does not run or work at another',
+      open: 'The thread leaves it open: it is about another person, thing or detail',
+      other:
+        'The message does not ask whether something is so, but who, what, where, when, how or how much',
+    },
+  },
+} satisfies DecisionRequest['questions']
 
 /** `null` when it does not. Would that thread settle it, and does it still hold? A no settles it too: asked whether somebody works at one company, that they work at another. */
 export async function settlesIt(
@@ -116,56 +150,71 @@ export async function settlesIt(
   { some, thread, line }: Chosen,
   sureness: AnswerSureness
 ): Promise<Verdict | null> {
-  const answers = await decide({
-    state: {
-      new_message: text,
-      today: dayOf(new Date()),
-      earlier_thread: {
-        day: line.day,
-        channel: thread.channel,
-        lines: thread.lines.map(one => one.said),
-      },
+  const state = {
+    new_message: text,
+    today: dayOf(new Date()),
+    earlier_thread: {
+      day: line.day,
+      channel: thread.channel,
+      lines: thread.lines.map(one => one.said),
     },
-    questions: {
-      sure: {
-        type: 'noul',
-        instructions:
-          'Would the earlier thread, shown to the person who wrote the new message, settle what they need to know?',
-        criteria: {
-          true: 'It states the answer, about the very same thing, and it is a rule, a value, a place or a person that still holds',
-          false:
-            'It is about another customer, product, country, place or detail, leaves the point out, only asks, or tells of a single event that is over',
-        },
-      },
-      agrees: {
-        type: 'noul',
-        instructions:
-          'The new message asks whether something is so. Does the earlier thread show that the answer is yes?',
-        criteria: {
-          true: 'It says of that very same thing just what the message supposes: the same person, place, date, value or permission',
-          false:
-            'The message asks who, what, where, when, how or how much, and not whether something is so. Or the thread says otherwise, or leaves it open',
-        },
-      },
-      denies: {
-        type: 'noul',
-        instructions:
-          'The new message asks whether something is so. Does the earlier thread show that the answer is no?',
-        criteria: {
-          true: 'It says who, where, when, what or how much for that very same thing, and it is not what the message supposes: somebody works at another company, a date is another day, another person is in charge',
-          false:
-            'The message does not ask whether something is so, or the thread agrees with it, or the thread is about another person, thing or detail and leaves open whether it is so',
-        },
-      },
-    },
-  })
+  }
+  const [settles, said] = await Promise.all([
+    decide({ state, questions: SETTLES }),
+    decide({ state, questions: VERDICT }),
+  ])
   const least = LEVELS[sureness]
-  const [sure, denies, agrees] = [answers?.sure, answers?.denies, answers?.agrees].map(
-    one => one?.noul ?? 0
-  ) as [number, number, number]
-  if (!((some >= least.some && sure >= least.sure) || denies >= least.no)) return null
-  if (Math.max(denies, agrees) < SAID_MIN) return 'neither'
-  return denies > agrees ? 'no' : 'yes'
+  const sure = settles?.sure?.noul ?? 0
+  const { yes = 0, no = 0 } = said?.verdict?.probabilities ?? {}
+  if (!((some >= least.some && sure >= least.sure) || no >= least.no)) return null
+  if (Math.max(yes, no) < SAID_MIN) return 'neither'
+  return no > yes ? 'no' : 'yes'
+}
+
+/** Most answers take half a second, and one in ten many. */
+const SLOW_MS = 1500
+/** The first of two to answer: the second is asked only when the first is slow or fails. */
+export async function firstOf<T>(ask: () => Promise<T>, slow = SLOW_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<'late'>(go => {
+    timer = setTimeout(go, slow, 'late')
+  })
+  const first = ask()
+  // It answered, failed, or is late.
+  const how = await Promise.race([first.then(answer => ({ answer })), late]).catch(
+    () => 'failed' as const
+  )
+  clearTimeout(timer)
+  if (typeof how === 'object') return how.answer
+  return how === 'failed' ? ask() : Promise.any([first, ask()])
+}
+
+/** Does the source say what the sentence says? Asked of `afterVerdict` alone. */
+export const SAYS = {
+  says: {
+    type: 'choice',
+    instructions: 'How does the sentence compare with the source?',
+    criteria: {
+      same: 'The source says everything the sentence says, in these or other words',
+      more: 'It adds something the source does not say, such as that something changed, ended, moved or was so before',
+      other:
+        'It says something different from the source: another name, place, number or date, or the opposite',
+    },
+  },
+} satisfies DecisionRequest['questions']
+export const SAYS_MIN = 0.8
+
+/**
+ * What a written answer says after its "No," (one word and a comma, in any language), or `null` where it cannot be right: it opens with the other
+ * word, or it is a question. Whether it is yes or no was decided before it was written, and beside the source a "No" only confuses.
+ */
+export function afterVerdict(words: string, verdict: Verdict): string | null {
+  if (words.endsWith('?')) return null
+  if (verdict === 'neither') return words
+  const [, opening = '', rest = ''] = /^(\p{L}+)[,.:]\s+(.+)$/su.exec(words) ?? []
+  const wrong = verdict === 'no' ? 'yes' : 'no'
+  if (!rest || opening.toLowerCase() === wrong) return null
+  return rest
 }
 
 /** Of those that settle it: a fact before the message it may have been read from, but never over something said on a later day. */

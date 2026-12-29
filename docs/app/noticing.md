@@ -37,7 +37,9 @@ All are on until turned off: a person's in their account, under Privacy, and a w
   - Its asker alone says Helpful or Not helpful, and the second deletes it. It needs Ask Echo on, as all that Echo says does
   - **The reply begins with the answer in a sentence**, "No, Ben Frost works at Mosaic.", above the source (`words.ts`). The decision model has settled which line
     answers and whether that is a yes or a no; the workspace's own chat model only words it, from that source alone, and the decision model checks the
-    result. With no model, no budget, six seconds gone or a failed check, the reply states the fact or quotes the message as it is
+    result, without its "No," (`SAYS`). A model that takes over 1.5 seconds is asked once more. With no model, no budget, six seconds gone or a failed check, the
+    reply states the fact or quotes the message as it is
+  - Yes or no is one choice, asked on its own (`VERDICT`): beside other questions, "is Ann *still* at Northwind?" was taken for not answered
   - The sentence is kept (`answer_words`) and shown to whoever may see its source. It goes when the message is deleted, and is hidden once that is edited
   - It asks for the lowest thinking (`light`). Three models of Workers AI only have on and off, and there it is off (kit edits `workersAiThinkingSwitch` in
     kit-contracts and `workersAiChatInputs` in kit-ai). A model not known to take a setting is sent none

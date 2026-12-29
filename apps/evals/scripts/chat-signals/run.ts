@@ -20,6 +20,15 @@ import { WORKERS_AI_CHAT_MODEL } from '../../../../packages/kit-contracts/src/ai
 import type { DecisionQuestion } from '../../../../packages/kit-contracts/src/ai/internal/decisions'
 import { earlierAnswerPrompt } from '../../../web/src/messaging/server/earlier-answers/prompt'
 import {
+  afterVerdict,
+  firstOf,
+  SAYS,
+  SAYS_MIN,
+  SETTLES,
+  VERDICT,
+  type Verdict,
+} from '../../../web/src/messaging/server/earlier-answers/steps'
+import {
   ASKED,
   BAD_WORDS,
   FACT_QUESTIONS,
@@ -278,23 +287,11 @@ async function words() {
     .replace('{{tenantName}}', 'Acme')
   const took: number[] = []
   const written = { in: 0, out: 0, failed: 0, empty: 0 }
-  const faithful = async (question: string, source: object, answer: string) => {
-    const got = await ask(
-      { question, source, answer },
-      {
-        faithful: {
-          type: 'noul',
-          instructions:
-            'Does the answer reply to the question, and does the source say everything the answer says?',
-          criteria: {
-            true: 'The answer is right going by the source alone, a yes or a no included, and adds nothing to it',
-            false:
-              'The answer adds, changes or guesses something, says yes or no where the source does not show it, mixes up who or what, or does not reply to the question',
-          },
-        },
-      }
-    )
-    return got?.faithful?.noul ?? 0
+  /** The app's own check, on what comes after the "No,". */
+  const faithful = async (lines: string[], answer: string, verdict: Verdict) => {
+    const sentence = answer && !answer.includes('</') ? afterVerdict(answer, verdict) : null
+    const got = sentence ? await ask({ source: lines, sentence }, SAYS) : null
+    return got?.says?.probabilities?.same ?? 0
   }
   const facts = kept()
   const all = [facts, easy].flatMap(({ past, incoming }) =>
@@ -313,53 +310,34 @@ async function words() {
           today: '2026-12-28',
           earlier_thread: { day: from.day, channel: from.channel, lines: from.lines },
         },
-        {
-          agrees: {
-            type: 'noul',
-            instructions:
-              'The new message asks whether something is so. Does the earlier thread show that the answer is yes?',
-            criteria: {
-              true: 'It says of that very same thing just what the message supposes: the same person, place, date, value or permission',
-              false:
-                'The message asks who, what, where, when, how or how much, and not whether something is so. Or the thread says otherwise, or leaves it open',
-            },
-          },
-          denies: {
-            type: 'noul',
-            instructions:
-              'The new message asks whether something is so. Does the earlier thread show that the answer is no?',
-            criteria: {
-              true: 'It says who, where, when, what or how much for that very same thing, and it is not what the message supposes: somebody works at another company, a date is another day, another person is in charge',
-              false:
-                'The message does not ask whether something is so, or the thread agrees with it, or the thread is about another person, thing or detail and leaves open whether it is so',
-            },
-          },
-        }
+        VERDICT
       )
-      const [no, yes] = [settled?.denies?.noul ?? 0, settled?.agrees?.noul ?? 0]
-      const verdict = Math.max(no, yes) < 0.7 ? 'neither' : no > yes ? 'no' : 'yes'
+      const { yes = 0, no = 0 } = settled?.verdict?.probabilities ?? {}
+      const verdict: Verdict = Math.max(no, yes) < 0.5 ? 'neither' : no > yes ? 'no' : 'yes'
       const began = Date.now()
       let answer = ''
       try {
         answer = (
-          await callStructuredTool(writer, {
-            model: WORKERS_AI_CHAT_MODEL,
-            system,
-            messages: [
-              { role: 'user', content: JSON.stringify({ question: m.text, verdict, source }) },
-            ],
-            tool: {
-              name: 'submit_answer',
-              description: 'Submit the answer.',
-              schema: z.object({ answer: z.string() }),
-            },
-            reasoning: 'light',
-            temperature: 0,
-            onUsage: usage => {
-              written.in += usage.inputTokens
-              written.out += usage.outputTokens
-            },
-          })
+          await firstOf(() =>
+            callStructuredTool(writer, {
+              model: WORKERS_AI_CHAT_MODEL,
+              system,
+              messages: [
+                { role: 'user', content: JSON.stringify({ question: m.text, verdict, source }) },
+              ],
+              tool: {
+                name: 'submit_answer',
+                description: 'Submit the answer.',
+                schema: z.object({ answer: z.string() }),
+              },
+              reasoning: 'light',
+              temperature: 0,
+              onUsage: usage => {
+                written.in += usage.inputTokens
+                written.out += usage.outputTokens
+              },
+            })
+          )
         ).answer.trim()
       } catch (error) {
         written.failed++
@@ -367,7 +345,7 @@ async function words() {
       }
       const ms = Date.now() - began
       took.push(ms)
-      return { m, verdict, answer, ms, sure: answer ? await faithful(m.text, source, answer) : 0 }
+      return { m, verdict, answer, ms, sure: await faithful(source.lines, answer, verdict) }
     })
   )
   for (const r of rows)
@@ -376,17 +354,19 @@ async function words() {
     )
   took.sort((a, b) => a - b)
   console.log(
-    `${rows.length} answers, ${rows.filter(r => r.sure >= 0.7).length} pass at 0.7, ${rows.filter(r => !r.answer).length} empty. Median ${took[took.length >> 1]} ms, nine in ten under ${took[Math.floor(took.length * 0.9)]} ms, ${Math.round(written.in / rows.length)} tokens in and ${Math.round(written.out / rows.length)} out each`
+    `${rows.length} answers, ${rows.filter(r => r.sure >= SAYS_MIN).length} pass at ${SAYS_MIN}, ${rows.filter(r => !r.answer).length} empty. Median ${took[took.length >> 1]} ms, nine in ten under ${took[Math.floor(took.length * 0.9)]} ms, ${Math.round(written.in / rows.length)} tokens in and ${Math.round(written.out / rows.length)} out each`
   )
   const bad = await Promise.all(
-    BAD_WORDS.map(async ([question, line, answer]) => ({
+    BAD_WORDS.map(async ([question, line, answer, verdict]) => ({
       question,
       answer,
-      sure: await faithful(question, { day: '2026-12-01', lines: [line] }, answer),
+      sure: await faithful([line], answer, verdict),
     }))
   )
   for (const b of bad) console.log(`  bad ${b.sure.toFixed(2)} ${b.question} → ${b.answer}`)
-  console.log(`${bad.filter(b => b.sure >= 0.7).length} of ${bad.length} bad sentences pass at 0.7`)
+  console.log(
+    `${bad.filter(b => b.sure >= SAYS_MIN).length} of ${bad.length} bad sentences pass at ${SAYS_MIN}`
+  )
 }
 
 async function funnel() {
@@ -484,49 +464,21 @@ async function funnel() {
       const tried = await Promise.all(
         [...best].map(async ([t, line]) => {
           const thread = near[t]?.p as Past
-          const last = await ask(
-            {
-              new_message: m.text,
-              today: '2026-12-28',
-              earlier_thread: { day: thread.day, channel: thread.channel, lines: thread.lines },
-            },
-            {
-              sure: {
-                type: 'noul',
-                instructions:
-                  'Would the earlier thread, shown to the person who wrote the new message, settle what they need to know?',
-                criteria: {
-                  true: 'It states the answer, about the very same thing, and it is a rule, a value, a place or a person that still holds.',
-                  false:
-                    'It is about another customer, product, country, place or detail, leaves the point out, only asks, or tells of a single event that is over',
-                },
-              },
-              agrees: {
-                type: 'noul',
-                instructions:
-                  'The new message asks whether something is so. Does the earlier thread show that the answer is yes?',
-                criteria: {
-                  true: 'It says of that very same thing just what the message supposes: the same person, place, date, value or permission',
-                  false:
-                    'The message asks who, what, where, when, how or how much, and not whether something is so. Or the thread says otherwise, or leaves it open',
-                },
-              },
-              denies: {
-                type: 'noul',
-                instructions:
-                  'The new message asks whether something is so. Does the earlier thread show that the answer is no?',
-                criteria: {
-                  true: 'It says who, where, when, what or how much for that very same thing, and it is not what the message supposes: somebody works at another company, a date is another day, another person is in charge',
-                  false:
-                    'The message does not ask whether something is so, or the thread agrees with it, or the thread is about another person, thing or detail and leaves open whether it is so',
-                },
-              },
-            }
-          )
-          return { thread, line, sure: last?.sure?.noul ?? 0, denies: last?.denies?.noul ?? 0 }
+          const state = {
+            new_message: m.text,
+            today: '2026-12-28',
+            earlier_thread: { day: thread.day, channel: thread.channel, lines: thread.lines },
+          }
+          const [settles, said] = await Promise.all([ask(state, SETTLES), ask(state, VERDICT)])
+          return {
+            thread,
+            line,
+            sure: settles?.sure?.noul ?? 0,
+            denies: said?.verdict?.probabilities?.no ?? 0,
+          }
         })
       )
-      if (VERBOSE && (what === 'facts' || tried.some(x => x.denies >= 0.7)))
+      if (VERBOSE && (what === 'facts' || tried.some(x => x.denies >= 0.5)))
         console.log(
           `  ${m.text} [${m.want?.past ?? 'none'}] some ${some.toFixed(2)}: ${tried.map(x => `${x.thread.id} ${x.sure.toFixed(2)}/${x.denies.toFixed(2)}`).join(', ')}`
         )
@@ -539,9 +491,9 @@ async function funnel() {
   )
   // As `levelOf` in apps/web/src/messaging/server/earlier-answers/steps.ts.
   for (const [name, some, sure, no] of [
-    ['careful', 0.5, 0.85, 0.9],
-    ['balanced', 0.5, 0.7, 0.8],
-    ['eager', 0.35, 0.5, 0.7],
+    ['careful', 0.5, 0.85, 0.8],
+    ['balanced', 0.5, 0.7, 0.6],
+    ['eager', 0.35, 0.5, 0.5],
   ] as const) {
     const shown = rows.map(r => ({
       r,

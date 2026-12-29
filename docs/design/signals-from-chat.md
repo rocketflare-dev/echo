@@ -48,26 +48,29 @@ passages are compared. Searching by meaning alone is the next thing to try, and 
 **Kept facts** go through the same steps, found by meaning. The right fact is about 0.43 to 0.76 near and the nearest where none answers 0.37 to 0.66, so nearness alone
 cannot decide; it only leaves out what is far off (0.45 for Echo's tool, 0.5 in the search box).
 
-**A no** has a question of its own in the second look: does the thread show the answer is no? The choice of a line takes "works at Tessel" for no answer to "working at
-Lovable?" (0.39), so a no does not wait for it. The three likeliest threads are looked at, not one, and the two likeliest
-facts whatever the choice says: the nearest is at times about the other name in the question.
+**Yes or no** has a question of its own in the second look, in its own call: yes, no, left open, or not that kind of question. The choice of a line takes "works at Tessel" for
+no answer to "working at Lovable?" (0.39), so a no does not wait for it. At first yes and no were a question each, beside the first one. Then "is she *still* at
+Lovable?" got no answer (0.2 to 0.6, where a no needed 0.8). As one choice, right noes are at 0.6 or more and the near misses tried under 0.5. The three likeliest threads are looked
+at, not one, and the two likeliest facts whatever the choice says: the nearest is at times about the other name in the question.
 
 **Three levels**, chosen in Settings. Shown right, of the messages that have an answer; shown wrongly, of all messages:
 
 | Level | Everyday questions | Kept facts | Hard, as people write | Shown wrongly |
 |---|---|---|---|---|
-| Careful | 9 of 40 | 25 of 35 | 6 of 71 | 1 of 279 |
-| Balanced | 29 of 40 | 30 of 35 | 22 of 71 | 6 of 279 |
-| Eager | 36 of 40 | 33 of 35 | 33 of 71 | 10 of 279 |
+| Careful | 16 of 40 | 34 of 44 | 8 of 71 | 2 of 295 |
+| Balanced | 33 of 40 | 41 of 44 | 25 of 71 | 7 of 295 |
+| Eager | 38 of 40 | 42 of 44 | 35 of 71 | 16 of 295 |
 
 Every step asks the workspace's decision model, here Clef. The first small check used to go to `clef-flash`, a sixth of the price (now about $0.00009 a message):
 that showed a few more right and a few more wrong.
 
-The limits were set after looking at these samples, so a real workspace will do somewhat worse. None of the wrong ones came from a no.
+The limits were set after looking at these samples, so a real workspace will do somewhat worse. Of the 7 wrong ones at Balanced, 2 came from a no.
+A no at 0.5 in place of 0.6 there would add two wrong answers and no right one.
 
-**In a sentence.** The default model of Workers AI (`glm-4.7-flash`) worded 75 right answers: 68 passed the check, and the other 7 would be stated as they were kept.
-Without thinking it takes 0.4 s and 23 tokens; with it, 3.8 s and 380. Left to itself it muddled yes and no ("Yes, Ned Marsh works at Tessel", asked about Lovable), so
-the decision model settles that first. Of 12 bad sentences the check let 2 by: both added a small thing to a right answer. The source stands under every answer.
+**In a sentence.** The default model of Workers AI (`glm-4.7-flash`) worded 84 right answers: 81 passed the check, and the other 3 were wrong and would be stated as
+they were kept. Without thinking it takes 0.5 s and 27 tokens; with it, 3.8 s and 380. One in ten took 3 to 17 s, so a second is asked after 1.5: now nine in ten are under 1.9 s.
+Left to itself it muddled yes and no ("Yes, Ned Marsh works at Tessel", asked about Lovable), so the decision model settles that first. The check is a choice (the same, more,
+or something else) on what comes after the "No,": none of 16 bad sentences got by, where a yes-or-no question on the whole let 2 of 12 by.
 
 ## 2 and 3. Decisions, promises, open questions
 

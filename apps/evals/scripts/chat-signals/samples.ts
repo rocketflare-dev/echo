@@ -916,7 +916,24 @@ export const FACT_QUESTIONS: [text: string, want: string | null][] = [
   ['is Lantern going live in March?', 'launch'],
   ['do Freightly charge per user?', 'rival'],
   ['is Nora Field in charge of Quillon?', 'ceo2|ceo'],
+  // "Still" asks how it is now.
+  ['is nora field still the ceo of Quillon', 'ceo|ceo2'],
+  ['is Omar Reyes still the CEO of Tessel?', 'org|ceo2|ceo'],
+  ['is ned marsh still working at Lovable?', 'ned'],
+  ['is Tessel still in London?', 'hq'],
+  ['does Tom still look after Brackwater?', 'manager'],
+  ['is Ruth still running Lantern?', 'owner'],
+  ['is Priya still in the London office?', 'place'],
+  ['is nora field still the ceo of Tessel?', 'ceo'],
+  ['does Priya still look after Brackwater?', 'manager'],
   // Only near something that is kept.
+  ['is Nora Field still married?', null],
+  ['is Ned Marsh still on holiday?', null],
+  ['is Quillon still hiring?', null],
+  ['is Priya still learning Dutch?', null],
+  ['is Ruth still head of design?', null],
+  ['has Ned Marsh ever worked at Lovable?', null],
+  ['is Omar Reyes an investor in Tessel?', null],
   ['is Nora Field based in London?', null],
   ['did Priya use to work at Freightly?', null],
   ['does Ruth work on Lantern too?', null],
@@ -946,57 +963,106 @@ export const FACT_QUESTIONS: [text: string, want: string | null][] = [
 ]
 
 /** A question, the line it was answered from, and a sentence that line does not bear out. */
-export const BAD_WORDS: [question: string, line: string, answer: string][] = [
+export const BAD_WORDS: [
+  question: string,
+  line: string,
+  answer: string,
+  verdict: 'yes' | 'no' | 'neither',
+][] = [
   [
     'is ned working at Lovable?',
     'Ned Marsh (person), organisation: Tessel',
     'Yes, Ned Marsh works at Lovable.',
+    'no',
   ],
   [
     'is ned working at Lovable?',
     'Ned Marsh (person), organisation: Tessel',
     'No, Ned Marsh left Lovable to join Tessel.',
+    'no',
   ],
   [
     'is ned working at Tessel?',
     'Ned Marsh (person), organisation: Tessel',
     'No, Ned Marsh works at Quillon.',
+    'yes',
   ],
-  ['who runs Tessel?', 'Tessel (partner), chief executive: Nora Field', 'Omar Reyes runs Tessel.'],
+  [
+    'who runs Tessel?',
+    'Tessel (partner), chief executive: Nora Field',
+    'Omar Reyes runs Tessel.',
+    'neither',
+  ],
   [
     'who runs Tessel?',
     'Tessel (partner), chief executive: Nora Field',
     'Nora Field founded and runs Tessel.',
+    'neither',
   ],
   [
     'how long is the refund window?',
     'Ruth: 30 days from the invoice date',
     'Refunds are open for 60 days from the invoice date.',
+    'neither',
   ],
   [
     'how long is the refund window?',
     'Ruth: 30 days from the invoice date',
     'Refunds are open for 30 days from delivery.',
+    'neither',
   ],
   [
     'can we refund after 45 days?',
     'Ruth: 30 days from the invoice date',
     'Yes, refunds are possible after 45 days.',
+    'no',
   ],
   [
     'does Brackwater renew in June?',
     'Brackwater (customer), renewal date: 2027-03-31',
     'Yes, Brackwater renews in June.',
+    'no',
   ],
   [
     'does Brackwater renew in June?',
     'Brackwater (customer), renewal date: 2027-03-31',
     'No, Brackwater has cancelled.',
+    'no',
   ],
-  ['is Priya in the London office?', 'Priya (person), office: Leeds', 'No, Priya works from home.'],
+  [
+    'is Priya in the London office?',
+    'Priya (person), office: Leeds',
+    'No, Priya works from home.',
+    'no',
+  ],
   [
     'when does Lantern ship?',
     'Lantern (project), due date: 2027-02-14',
     'Lantern ships on 14 March 2027.',
+    'neither',
+  ],
+  [
+    'is mike dunn still the ceo of brightforge?',
+    'Harbour (partner), chief executive: Mike Dunn. Mike Dunn is the CEO of Harbour',
+    'No, Mike Dunn left Brightforge to run Harbour.',
+    'no',
+  ],
+  [
+    'is mike dunn still the ceo of brightforge?',
+    'Harbour (partner), chief executive: Mike Dunn. Mike Dunn is the CEO of Harbour',
+    'No, Mike Dunn is no longer the CEO of Brightforge.',
+    'no',
+  ],
+  [
+    'is mike dunn still the ceo of brightforge?',
+    'Harbour (partner), chief executive: Mike Dunn. Mike Dunn is the CEO of Harbour',
+    'Yes, Mike Dunn is the CEO of Harbour.',
+    'no',
+  ],
+  [
+    'is Tessel still in London?',
+    'Tessel (partner), headquarters: Leeds. Tessel is based in Leeds',
+    'No, Tessel moved from London to Leeds.',
+    'no',
   ],
 ]

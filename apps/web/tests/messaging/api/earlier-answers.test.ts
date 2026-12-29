@@ -43,7 +43,7 @@ import {
 } from '@/messaging/db/schema'
 import { handleEarlierAnswer } from '@/messaging/server/earlier-answers/job'
 import { type JustSent, queueEarlierAnswer } from '@/messaging/server/earlier-answers/queue'
-import { bestOf } from '@/messaging/server/earlier-answers/steps'
+import { bestOf, firstOf } from '@/messaging/server/earlier-answers/steps'
 import { readQuestion } from '@/messaging/server/echo/thread'
 import { conversation, type Person, told } from './conversation'
 
@@ -85,6 +85,17 @@ function fakeClef(env: Env) {
     asked.push({ model, state: inputs.state as never, step, options: question.criteria })
     await says.during(step)
     const usage = { input_tokens: 10, output_tokens: 0 }
+    if (step === 'says')
+      return {
+        answers: {
+          says: { type: 'choice', choice: 'same', probabilities: { same: says.faithful } },
+        },
+        usage,
+      }
+    if (step === 'verdict') {
+      const probabilities = { yes: says.agrees, no: says.denies }
+      return { answers: { verdict: { type: 'choice', choice: 'yes', probabilities } }, usage }
+    }
     if (step !== 'line')
       return {
         answers: Object.fromEntries(
@@ -365,6 +376,7 @@ describe('the steps', () => {
       ['wants', '@cf/cloudflare/clef'],
       ['line', '@cf/cloudflare/clef'],
       ['sure', '@cf/cloudflare/clef'],
+      ['verdict', '@cf/cloudflare/clef'],
     ])
     const today = new Date().toISOString().slice(0, 10)
     const options = Object.values(w.asked[1]?.options ?? {})
@@ -399,30 +411,50 @@ describe('the steps', () => {
 
   it.each([
     { says: { wants: 0.39 }, steps: ['wants'], shown: 0 },
-    { says: { wants: 0.4 }, steps: ['wants', 'line', 'sure'], shown: 1 },
-    { says: { some: 0.49 }, steps: ['wants', 'line', 'sure'], shown: 0 },
-    { says: { some: 0.5 }, steps: ['wants', 'line', 'sure'], shown: 1 },
-    { says: { sure: 0.69 }, steps: ['wants', 'line', 'sure'], shown: 0 },
-    { says: { sure: 0.7 }, steps: ['wants', 'line', 'sure'], shown: 1 },
+    { says: { wants: 0.4 }, steps: ['wants', 'line', 'sure', 'verdict'], shown: 1 },
+    { says: { some: 0.49 }, steps: ['wants', 'line', 'sure', 'verdict'], shown: 0 },
+    { says: { some: 0.5 }, steps: ['wants', 'line', 'sure', 'verdict'], shown: 1 },
+    { says: { sure: 0.69 }, steps: ['wants', 'line', 'sure', 'verdict'], shown: 0 },
+    { says: { sure: 0.7 }, steps: ['wants', 'line', 'sure', 'verdict'], shown: 1 },
     // The answer is no, which the choice of a line takes for no answer.
-    { says: { some: 0.21, denies: 0.79 }, steps: ['wants', 'line', 'sure'], shown: 0 },
-    { says: { some: 0.21, denies: 0.8 }, steps: ['wants', 'line', 'sure'], shown: 1 },
+    { says: { some: 0.21, denies: 0.59 }, steps: ['wants', 'line', 'sure', 'verdict'], shown: 0 },
+    { says: { some: 0.21, denies: 0.6 }, steps: ['wants', 'line', 'sure', 'verdict'], shown: 1 },
     { says: { some: 0.19, denies: 0.99 }, steps: ['wants', 'line'], shown: 0 },
     // The workspace asks Echo to be surer, or less sure.
-    { level: 'careful', says: { sure: 0.84 }, steps: ['wants', 'line', 'sure'], shown: 0 },
-    { level: 'careful', says: { sure: 0.85 }, steps: ['wants', 'line', 'sure'], shown: 1 },
     {
       level: 'careful',
-      says: { sure: 0, denies: 0.89 },
-      steps: ['wants', 'line', 'sure'],
+      says: { sure: 0.84 },
+      steps: ['wants', 'line', 'sure', 'verdict'],
       shown: 0,
     },
-    { level: 'eager', says: { some: 0.34, sure: 0.9 }, steps: ['wants', 'line', 'sure'], shown: 0 },
-    { level: 'eager', says: { some: 0.35, sure: 0.5 }, steps: ['wants', 'line', 'sure'], shown: 1 },
+    {
+      level: 'careful',
+      says: { sure: 0.85 },
+      steps: ['wants', 'line', 'sure', 'verdict'],
+      shown: 1,
+    },
+    {
+      level: 'careful',
+      says: { sure: 0, denies: 0.79 },
+      steps: ['wants', 'line', 'sure', 'verdict'],
+      shown: 0,
+    },
     {
       level: 'eager',
-      says: { some: 0.21, denies: 0.7 },
-      steps: ['wants', 'line', 'sure'],
+      says: { some: 0.34, sure: 0.9 },
+      steps: ['wants', 'line', 'sure', 'verdict'],
+      shown: 0,
+    },
+    {
+      level: 'eager',
+      says: { some: 0.35, sure: 0.5 },
+      steps: ['wants', 'line', 'sure', 'verdict'],
+      shown: 1,
+    },
+    {
+      level: 'eager',
+      says: { some: 0.21, denies: 0.5 },
+      steps: ['wants', 'line', 'sure', 'verdict'],
       shown: 1,
     },
   ] as {
@@ -563,7 +595,7 @@ describe('the answer in a sentence', () => {
     const given = JSON.stringify(calls[0]?.messages)
     expect(given).toContain('30 days')
     expect(given).toContain('verdict')
-    expect(w.asked.map(one => one.step)).toEqual(['wants', 'line', 'sure', 'faithful'])
+    expect(w.asked.map(one => one.step)).toEqual(['wants', 'line', 'sure', 'verdict', 'says'])
     for (const reader of [w.ann, w.owner]) {
       const [reply] = await w.seen(reader, id)
       expect(reply?.body).toMatch(new RegExp(`^${WORDS}\\n.* said on .*:\\n> .*30 days`))
@@ -579,12 +611,15 @@ describe('the answer in a sentence', () => {
   })
 
   it.each([
-    ['the check says it is not what the source says', WORDS, 0.69],
+    ['the check says it is not what the source says', WORDS, 0.79],
+    ['it says no where the answer is yes', 'No, for 30 days from the invoice date.', 0.9],
+    ['it only asks again', 'Yes, how long is the refund period?', 0.9],
     ['nothing is written', '', 0.9],
     ['a piece of a tool call is left in it', `${WORDS}</answer>`, 0.9],
     ['it is far too long', 'long '.repeat(100), 0.9],
   ])('is left out where %s', async (_, answer, faithful) => {
     const w = await answered()
+    w.says.agrees = 0.9
     w.says.faithful = faithful
     writing(w, answer)
     const { id } = await w.ask()
@@ -593,6 +628,7 @@ describe('the answer in a sentence', () => {
 
   it('goes for a reader who may not see its source, once that is edited, and for good once it is deleted', async () => {
     const w = await answered()
+    w.says.agrees = 0.9
     writing(w)
     const { id } = await w.ask()
     const body = async (who: Person) => (await w.seen(who, id))[0]?.body
@@ -610,6 +646,28 @@ describe('the answer in a sentence', () => {
     await call(w.ben, 'DELETE', url(w.support, `messages/${w.answer.id}`))
     expect(await body(w.owner)).toBe(ANSWERED_BEFORE)
     expect((await w.kept())[0]?.answerWords).toBeNull()
+  })
+})
+
+describe('a slow model is asked once more', () => {
+  const never = () => new Promise<string>(() => {})
+  it.each([
+    ['not when it answers', [async () => 'first'], 'first'],
+    ['when it is late', [never, async () => 'second'], 'second'],
+    [
+      'when it fails',
+      [async () => Promise.reject(new Error('down')), async () => 'second'],
+      'second',
+    ],
+  ])('%s', async (_, turns, answer) => {
+    let asked = 0
+    expect(await firstOf(() => (turns[asked++] ?? never)(), 5)).toBe(answer)
+    expect(asked).toBe(turns.length)
+  })
+  it('and no more than once', async () => {
+    const ask = vi.fn(async () => Promise.reject(new Error('down')))
+    await expect(firstOf(ask, 5)).rejects.toThrow('down')
+    expect(ask).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -779,7 +837,7 @@ describe('the eyes', () => {
     }
     await w.look(question.id)
     // Most messages are no question, and nothing shows that they were looked at.
-    expect(during).toEqual({ wants: [], line: EYES, sure: EYES })
+    expect(during).toEqual({ wants: [], line: EYES, sure: EYES, verdict: EYES })
     expect(await w.onQuestion(w.owner, question.id)).toEqual({ reactions: [], replies: 1 })
   })
 
@@ -936,7 +994,7 @@ describe('the reply', () => {
         if (step === 'sure') await w.turnOff(whose)
       }
       const { id } = await w.ask()
-      expect(w.asked).toHaveLength(3)
+      expect(w.asked).toHaveLength(4)
       expect(await w.kept()).toEqual([])
       expect(await w.onQuestion(w.ann, id)).toEqual({ reactions: [], replies: 0 })
     }
@@ -948,7 +1006,7 @@ describe('the reply', () => {
     w.says.during = async step => {
       if (step === 'sure') await send(w.ben, w.open, '30 days', question.id, w.env)
     }
-    expect(await w.look(question.id)).toHaveLength(3)
+    expect(await w.look(question.id)).toHaveLength(4)
     expect(await w.kept()).toEqual([])
     expect(await w.onQuestion(w.ann, question.id)).toEqual({ reactions: [], replies: 1 })
   })
@@ -964,8 +1022,8 @@ describe('the reply', () => {
         body: `${QUESTION} (${edits})`,
       })
     }
-    expect(await w.look(question.id)).toHaveLength(6)
-    expect(w.asked[3]?.state).toEqual({ message: `${QUESTION} (1)` })
+    expect(await w.look(question.id)).toHaveLength(8)
+    expect(w.asked[4]?.state).toEqual({ message: `${QUESTION} (1)` })
     // Changed again: whoever is still writing has not asked yet.
     expect(await w.kept()).toEqual([])
     expect(await w.onQuestion(w.ann, question.id)).toEqual({ reactions: [], replies: 0 })
@@ -980,7 +1038,7 @@ it.each(['wants', 'line', 'sure'])(
       if (now === step) throw new Error(`could not read: ${QUESTION} ${ANSWER}`)
     }
     const question = await send(w.ann, w.open, QUESTION, undefined, w.env)
-    expect((await w.look(question.id)).at(-1)).toBe(step)
+    expect((await w.look(question.id)).filter(one => one !== 'verdict').at(-1)).toBe(step)
     expect(await w.kept()).toEqual([])
 
     const lines: unknown[] = []
