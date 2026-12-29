@@ -51,28 +51,34 @@ export interface UsageInput {
    * cap as a run's call is. Set by the kit, never by a caller of `recordUsage`.
    */
   unitCall?: boolean
+  /** When the call was made, for a row written later; the time of the write when absent. */
+  at?: Date
 }
+
+/** A row as it is stored, with the cost frozen onto it (null when the model has no price). */
+const usageRow = (input: UsageInput) => ({
+  tenantId: input.tenantId,
+  userId: input.userId ?? null,
+  agentRunId: input.agentRunId ?? null,
+  domain: input.domain ?? 'core',
+  unitCall: input.unitCall ?? false,
+  feature: input.feature,
+  provider: input.provider,
+  model: input.model,
+  inputTokens: input.usage.inputTokens,
+  outputTokens: input.usage.outputTokens,
+  cacheReadTokens: input.usage.cacheReadTokens ?? 0,
+  cacheWriteTokens: input.usage.cacheWriteTokens ?? 0,
+  costMicrocents:
+    input.costMicrocents ?? estimateCostMicrocents(input.provider, input.model, input.usage),
+  at: input.at,
+})
 
 /** Returns the cost it froze onto the row (null when the model has no price). */
 export async function recordUsage(db: AiSpendDatabase, input: UsageInput): Promise<number | null> {
-  const cost =
-    input.costMicrocents ?? estimateCostMicrocents(input.provider, input.model, input.usage)
-  await db.insert(aiUsage).values({
-    tenantId: input.tenantId,
-    userId: input.userId ?? null,
-    agentRunId: input.agentRunId ?? null,
-    domain: input.domain ?? 'core',
-    unitCall: input.unitCall ?? false,
-    feature: input.feature,
-    provider: input.provider,
-    model: input.model,
-    inputTokens: input.usage.inputTokens,
-    outputTokens: input.usage.outputTokens,
-    cacheReadTokens: input.usage.cacheReadTokens ?? 0,
-    cacheWriteTokens: input.usage.cacheWriteTokens ?? 0,
-    costMicrocents: cost,
-  })
-  return cost
+  const row = usageRow(input)
+  await db.insert(aiUsage).values({ ...row, tenantId: input.tenantId })
+  return row.costMicrocents
 }
 
 /** What a run has spent so far, over every attempt — one row per metered call. */
@@ -268,39 +274,64 @@ export interface KnowledgeUsageInput {
   provider: AiProvider
   model: string
   inputTokens: number
+  at?: Date
 }
 
 /**
  * Record knowledge-base calls (`knowledge.embeddings` / `knowledge.rerank` /
- * `knowledge.extraction`) — one `ai_usage` row each, input tokens only, priced from the shared
- * table. NEVER throws: an ingest or a search must not fail because the ledger could not be
- * written, so a failed insert is logged and swallowed. Rows with no tokens are skipped.
+ * `knowledge.extraction`) — one `ai_usage` row each, in one statement, input tokens only, priced
+ * from the shared table. NEVER throws: an ingest or a search must not fail because the ledger could
+ * not be written, so a failed insert is logged and swallowed. Rows with no tokens are skipped.
  */
 export async function recordKnowledgeUsage(
   db: AiSpendDatabase,
   rows: readonly KnowledgeUsageInput[]
 ): Promise<void> {
-  for (const row of rows) {
-    if (row.inputTokens <= 0) continue
-    try {
-      await recordUsage(db, {
-        tenantId: row.tenantId,
-        userId: row.userId ?? null,
-        feature: row.feature,
-        provider: row.provider,
-        model: row.model,
-        usage: { inputTokens: Math.round(row.inputTokens), outputTokens: 0 },
-      })
-    } catch (err) {
-      console.warn(
-        JSON.stringify({
-          msg: 'knowledge usage not recorded',
-          feature: row.feature,
-          tenantId: row.tenantId,
-          error: err instanceof Error ? err.message.slice(0, 200) : String(err).slice(0, 200),
-        })
+  const spent = rows.filter(row => row.inputTokens > 0)
+  const [first] = spent
+  if (!first) return
+  try {
+    await db.insert(aiUsage).values(
+      spent.map(({ inputTokens, ...row }) =>
+        usageRow({ ...row, usage: { inputTokens: Math.round(inputTokens), outputTokens: 0 } })
       )
-    }
+    )
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        msg: 'knowledge usage not recorded',
+        feature: first.feature,
+        rows: spent.length,
+        tenantId: first.tenantId,
+        error: err instanceof Error ? err.message.slice(0, 200) : String(err).slice(0, 200),
+      })
+    )
+  }
+}
+
+export interface KnowledgeUsageBook {
+  add(row: KnowledgeUsageInput): Promise<void>
+  /** Writes what is held. Call it in a `finally`: a job that fails has spent too. */
+  close(): Promise<void>
+}
+
+/**
+ * App edit (Echo): holds one job's calls and writes them together at its end, each with the time it
+ * was made. For a job that checks its cap once, before the first call: until `close` no cap sees
+ * them. A call that ends after `close` is written by itself.
+ */
+export function knowledgeUsageBook(db: AiSpendDatabase): KnowledgeUsageBook {
+  let held: KnowledgeUsageInput[] | null = []
+  return {
+    async add(row) {
+      if (held) held.push({ ...row, at: row.at ?? new Date() })
+      else await recordKnowledgeUsage(db, [row])
+    },
+    async close() {
+      const rows = held ?? []
+      held = null
+      await recordKnowledgeUsage(db, rows)
+    },
   }
 }
 

@@ -100,11 +100,16 @@ async function openQuestion(
   return (shown?.today ?? 0) < answersADay ? question : null
 }
 
+/** Loaded where it is used: a unit may not import it as its module loads. */
+const decisions = () => import('@rocketflare/kit-ai/decisions/workspace')
+type KnowledgeUsageBook = ReturnType<Awaited<ReturnType<typeof decisions>>['knowledgeUsageBook']>
+
 /** `edited`: the question was changed while Echo looked, so what it found is for other words. */
 async function lookForAnswer(
   ctx: JobCtx & { tenantId: string },
   asked: EarlierAnswerPayload,
-  say: (outcome: JobOutcome) => void
+  say: (outcome: JobOutcome) => void,
+  book: KnowledgeUsageBook
 ): Promise<'done' | 'edited'> {
   const { db, config, platform, logger, actor, tenantId } = ctx
   const [question, message] = await Promise.all([
@@ -116,8 +121,8 @@ async function lookForAnswer(
     undecided(db, tenantId, asked),
   ])
   if (!question && !message) return 'done'
-  const { workspaceDecider } = await import('@rocketflare/kit-ai/decisions/workspace')
-  const decide = await workspaceDecider({ db, config, platform, tenantId, logger })
+  const { workspaceDecider } = await decisions()
+  const decide = await workspaceDecider({ db, config, platform, tenantId, logger, book })
   if (!decide) return 'done'
   const look = { asks: !!question, decides: !!message }
   if (!question) {
@@ -204,8 +209,14 @@ export const handleEarlierAnswer: JobHandler<typeof EARLIER_ANSWER_JOB> = async 
     // Once more for an edit, and no more: somebody still writing has not asked yet.
     const { channelId } = job.payload
     await recordJob(raw, EARLIER_ANSWER_JOB, { tenantId, channelId }, async say => {
-      if ((await lookForAnswer(here, job.payload, say)) === 'edited')
-        await lookForAnswer(here, job.payload, say)
+      const { knowledgeUsageBook } = await decisions()
+      const book = knowledgeUsageBook(here.db)
+      try {
+        if ((await lookForAnswer(here, job.payload, say, book)) === 'edited')
+          await lookForAnswer(here, job.payload, say, book)
+      } finally {
+        await book.close()
+      }
     })
   } catch (error) {
     // The kind of failure alone: a message could carry what was read.
