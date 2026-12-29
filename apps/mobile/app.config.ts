@@ -32,8 +32,13 @@ const config: ExpoConfig = {
     ],
   },
   ios: { bundleIdentifier: ids.ios, buildNumber: '1' },
-  // Read by `mobile doctor`.
-  extra: { origin: mobile.origin },
+  // The project on expo.dev that builds it: docs/app/mobile.md.
+  owner: 'rocketflare',
+  extra: {
+    // Read by `mobile doctor`.
+    origin: mobile.origin,
+    eas: { projectId: 'e8e17133-7c63-41d3-8074-4f724a136b2e' },
+  },
   // The engine is a workspace package with copies of its own: build with this app's React and
   // native libraries, once each.
   experiments: { autolinkingModuleResolution: true },

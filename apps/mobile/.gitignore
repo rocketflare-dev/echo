@@ -6,6 +6,7 @@ modules/*/android/build/
 expo-env.d.ts
 dist/
 # Signing keys and store credentials never belong here.
+credentials.json
 *.jks
 *.keystore
 *.p8
