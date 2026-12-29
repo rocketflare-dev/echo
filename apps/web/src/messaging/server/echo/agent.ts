@@ -54,6 +54,7 @@ import { toMarks } from './marks'
 import { endReply } from './reply'
 import { SEARCH_TOOL, searcherFor, searchReach, searchTool } from './search'
 import {
+  aboutTools,
   askerOf,
   calledBeyond,
   peopleTool,
@@ -281,6 +282,8 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
         ].map(steps.watched),
         submitTool as Tool,
       ],
+      // Many services: one line for each of their tools, and the model loads those it needs. Web search is always there.
+      toolCards: { always: ['web_search', 'web_fetch_page'] },
       policy: echoAgent.meta.policy,
       onInterrupt: async requests => {
         const { channelId, messageId } = ctx.input
@@ -319,7 +322,10 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     // Whether it used more than everyone there may read. A guest may read the thread and this
     // conversation, so any other call, a shared service's or a look-up of addresses too, is beyond them.
     const beyond = withGuest
-      ? calledBeyond(loop.messages, new Set([SEARCH_TOOL, SUBMIT_TOOL, REMEMBER_TOOL]))
+      ? calledBeyond(
+          loop.messages,
+          new Set([SEARCH_TOOL, SUBMIT_TOOL, REMEMBER_TOOL, ...aboutTools(services)])
+        )
       : !(await sharedWithAll(
           { db: ctx.db, tenantId: ctx.tenantId, runId: ctx.runId },
           services,

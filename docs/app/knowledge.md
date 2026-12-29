@@ -73,7 +73,7 @@ Each fact that may answer something has a vector (`knowledge_fact_vectors`, kit 
 - **Again**: Settings → Facts → Finding facts by meaning says how many are not indexed, and has those or all of them indexed (`knowledge.reindex-facts`).
   Changing the embeddings model does it too, as for documents. An old vector goes on finding its fact until the new one is there
 - Every read goes through the fact's document, as any read of facts does
-- The kit's own tests run on a database of the test kit: `packages/kit-testkit/migrations/0039_echo_fact_vectors.sql` gives it the table. A later kit release
+- The kit's own tests run on a database of the test kit: `packages/kit-testkit/migrations/0040_echo_fact_vectors.sql` gives it the table. A later kit release
   with a migration of that number conflicts in `meta/_journal.json`: put ours after it
 - Measured on 22 invented facts and 36 questions (`apps/evals/scripts/chat-signals/run.ts facts`): `docs/design/signals-from-chat.md`
 

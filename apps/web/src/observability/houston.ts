@@ -31,6 +31,7 @@ import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import type { LogTransmit } from '@rocketflare/kit-core/observability/logger'
 import type { Telemetry } from '@rocketflare/kit-core/observability/telemetry'
 import { DISPATCH_HOST, DISPATCH_PATH } from '@rocketflare/kit-platform-cloudflare/dispatch'
+import type { CloudflarePlatformOptions } from '@rocketflare/kit-platform-cloudflare/platform'
 import type { MiddlewareHandler } from 'hono'
 import { type AppConfig, loadConfig } from '../config'
 import { filteredFetch } from './houston-filter'
@@ -93,6 +94,15 @@ export function dbInstrumentationFor(cfg: AppConfig): DatabaseInstrumentation | 
     neonPool: pool => {
       instrumentPgPool(houston, pool)
     },
+  }
+}
+
+/** For `cloudflarePlatform`: one span for each call to a workspace's live hub, which says nothing of whose it is. */
+export function hubInstrumentationFor(cfg: AppConfig): CloudflarePlatformOptions {
+  const houston = houstonFor(cfg)
+  if (!houston.enabled) return {}
+  return {
+    instrumentHub: ({ operation }, call) => houston.span(`realtime.${operation}`, () => call()),
   }
 }
 

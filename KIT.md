@@ -48,7 +48,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |root: docs/kit-sdk (@rocketflare/kit-sdk)
 |access:{AccessScope,rolesThatCan,sharedWithMyGroups}
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
-|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,AiDestination,aiDestinations,ChatContextInput,ChatMessage,defineChatContext,defineTool,InterruptRequest,isolateName,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
+|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,AiDestination,aiDestinations,ChatContextInput,ChatMessage,defineChatContext,defineTool,InterruptRequest,isolateName,LOAD_TOOLS,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
 |assembly:{withPages,withRoutes}
 |auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,staffOnly,User}
 |chat:{streamChat}
@@ -58,12 +58,12 @@ The names units import and the guides name, by package and subpath (generated). 
 |emit:{eventCtx,EventHandler,EventName}
 |errors:{ApiError,BadRequestError,ConflictError,ForbiddenError,NotFoundError}
 |events:{nudge,nudgeEntity,nudgeUsers,realtimeEvent,recordActivityAs}
-|http:{cookieJar,createRouter,pageWindow,PersonCtx,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
+|http:{cookieJar,createRouter,pageWindow,PersonCtx,RATE_LIMITS_PER_MINUTE,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{accountDeletion,AccountDeletion,identityFor,memberInvitations,provisionFor,resolveOwnerTenant}
 |integrations:{alwaysAllowOwnTool,apiKeyAuth,defineIntegration,IntegrationAccount,IntegrationClient,IntegrationDefinition,IntegrationError,IntegrationHealth,integrationWebhookRouter,McpIntegrationServer,McpIntegrationTool,oauth2Auth,OwnChoice}
 |jobs:{backgroundMethods,cronCtx,jobCtx,JobCtx,JobHandler,perTenantTask,ScheduledTask,TenantCronCtx}
 |knowledge:{deleteIngestedDocument,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge,SearchKnowledgeHit}
-|observability:{noopTracer,withAgentTrace}
+|observability:{noopTracer,traceStep,withAgentTrace}
 |plugin-types:{AnyServerDomain,AnyServerPlugin,AnyUiDomain,AnyUiPlugin,PluginRouteTier,ServerPlugin,ServerUnit,UiPlugin,UiUnit}
 |public:{memberCan,PUBLIC_SITE_BY_VISITOR_HEADER,publicCtx,PublicCtx,publicSiteHosts,resolvePublicSiteTenant}
 |realtime-step:{stepRealtime,StepRealtime}

@@ -771,6 +771,13 @@
       "when": 1798527608907,
       "tag": "0109_furry_talisman",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1798531693695,
+      "tag": "0110_kit-1-27-0",
+      "breakpoints": true
     }
   ]
 }
