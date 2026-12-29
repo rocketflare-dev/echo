@@ -24,8 +24,9 @@ import { channelKeys, channelSettingsKey, communityKeys, messageKeys } from '../
 const BASE = '/api/messaging'
 export const BROWSE_PAGE_SIZE = 20
 
-export function useChannelList() {
+export function useChannelList(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: channelKeys.list(),
     queryFn: () => api.get(`${BASE}/channels`, { schema: channelListResponseSchema }),
     meta: { refetchOnSocketOpen: true },
@@ -78,8 +79,9 @@ export function useChannelMembers(id: string, enabled = true) {
   })
 }
 
-export function useBrowseChannels(q: string, page: number) {
+export function useBrowseChannels(q: string, page: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: channelKeys.browse(q, page),
     queryFn: () => {
       const params = new URLSearchParams({

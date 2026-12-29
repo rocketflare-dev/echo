@@ -3,6 +3,10 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
+## 0.22.0 (2026-12-29)
+
+- Type # in a message to link to a public channel, chosen from a list
+
 ## 0.21.0 (2026-12-29)
 
 - Community channels: a channel anyone on the internet can join, from a public page of its own that never changes, to link to from your website.

@@ -15,6 +15,10 @@ Echo and phones all work from the one text.
 - **The one place that knows the marks** is `packages/shared/src/messages/format.ts`: `parseMessage` reads a body, `writeMessage` writes
   one, `plainText` and `plainWords` say it without marks. The web, the server and the phone all use it. Anything that shows
   a body outside the message list must go through the last two
+- **`#` links to a channel** (`ui/channels/channel-link.ts`). It offers public channels, never private ones, and writes
+  `[#general](https://…/channels/<id>)`: an ordinary link, so phones, search, notifications and Echo need to know nothing new. The web draws it as a
+  chip that opens in place. Where people from outside read, it offers only the community channels the writer is in, so no internal name is told.
+  The words stay as written when a channel is renamed, and the link still opens it
 - **Marks count at the edges of words**, so `snake_case` and `2*3*4` stay as typed. Half a word cannot be bold: the box shows it, and
   the mark is dropped when the message is sent. No word is ever lost: `apps/web/tests/messaging/config/format.test.ts` tries
   thousands of awkward texts

@@ -16,7 +16,7 @@ import {
 import { useIsGuest } from '../guests/useIsGuest'
 import { isTouch } from '../touch'
 import { type Draft, toDoc, toDraft } from './body'
-import { pasteOver } from './link'
+import { LINK, pasteOver } from './link'
 import { SuggestionList } from './SuggestionList'
 import { extensions, readyEmoji } from './schema'
 import { SelectionToolbar } from './Toolbar'
@@ -61,7 +61,7 @@ function focusAt(editor: Editor, at?: number) {
 }
 
 /**
- * The words of a message as they will look. `@` offers people and `:` emoji (a combobox with a list).
+ * The words of a message as they will look. `@` offers people, `#` channels and `:` emoji (a combobox with a list).
  * It holds its own text, starting from `draft`, and tells each change.
  */
 export function MessageInput({
@@ -107,7 +107,7 @@ export function MessageInput({
   const [query, setQuery] = useState<Query | null>(null)
   /** Which the arrows moved to, by id: the list can change under them. */
   const [active, setActive] = useState<string | null>(null)
-  /** Where the `@` or `:` was that Esc closed the list for. */
+  /** Where the `@`, `#` or `:` was that Esc closed the list for. */
   const [dismissed, setDismissed] = useState<number | null>(null)
 
   // Nobody to mention in the conversation with Echo: everything said there asks it.
@@ -125,10 +125,19 @@ export function MessageInput({
     const words =
       option.kind === 'emoji'
         ? [{ type: 'text', text: `${option.emoji} ` }]
-        : [
-            { type: 'mention', attrs: { target: option.target, label: option.label } },
-            { type: 'text', text: ' ' },
-          ]
+        : option.kind === 'channel'
+          ? [
+              {
+                type: 'text',
+                text: option.label,
+                marks: [{ type: LINK, attrs: { href: option.href } }],
+              },
+              { type: 'text', text: ' ' },
+            ]
+          : [
+              { type: 'mention', attrs: { target: option.target, label: option.label } },
+              { type: 'text', text: ' ' },
+            ]
     editor
       .chain()
       .focus()
@@ -203,7 +212,7 @@ export function MessageInput({
     onUpdate: ({ editor: box }) => {
       onDraft(toDraft(box.getJSON()))
       setActive(null)
-      if (!/[@:]/.test(box.getText())) setDismissed(null)
+      if (!/[@#:]/.test(box.getText())) setDismissed(null)
     },
     onTransaction: ({ editor: box }) => {
       const next = box.isFocused ? queryAt(box.state) : null

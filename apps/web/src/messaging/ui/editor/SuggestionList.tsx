@@ -1,7 +1,9 @@
 import { EchoAvatar } from '../echo/EchoIdentity'
 import type { Option } from './useSuggestions'
 
-/** The people or emoji offered over the message box. The box keeps the focus. */
+const LABEL = { mention: 'People to mention', channel: 'Channels to link to', emoji: 'Emoji' }
+
+/** The people, channels or emoji offered over the message box. The box keeps the focus. */
 export function SuggestionList({
   id,
   options,
@@ -17,7 +19,7 @@ export function SuggestionList({
     <div
       id={id}
       role="listbox"
-      aria-label={options[0]?.kind === 'emoji' ? 'Emoji' : 'People to mention'}
+      aria-label={LABEL[options[0]?.kind ?? 'mention']}
       className="surface-panel absolute left-0 z-20 max-h-60 w-full max-w-sm overflow-y-auto p-1 bottom-full mb-1"
     >
       {options.map((option, i) => (
@@ -42,6 +44,8 @@ export function SuggestionList({
               <span className="mr-2 text-lg">{option.emoji}</span>
               {option.label}
             </>
+          ) : option.kind === 'channel' ? (
+            <span className="font-medium">{option.label}</span>
           ) : (
             <>
               {option.target === 'echo' && (
