@@ -5,7 +5,7 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
-## 0.18.0
+## 0.18.0 (2026-12-29)
 
 - Guests: any member of a private channel can invite someone from outside to it (the channel's member list → Invite someone from outside).
   They read all of that channel, share files, react, and send direct messages to people they share a channel with. They
