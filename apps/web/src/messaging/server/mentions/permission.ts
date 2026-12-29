@@ -18,7 +18,9 @@ type Asked = Pick<MessagingChannelRow, 'id' | 'kind' | 'createdByUserId'>
 export async function mentionableChannels(
   db: Db,
   ctx: PersonCtx,
-  channels: Asked[]
+  channels: Asked[],
+  /** The caller's own, where a check in this request has just read it. */
+  known?: string
 ): Promise<Set<string>> {
   const allowed = new Set<string>()
   const unsettled: string[] = []
@@ -28,7 +30,7 @@ export async function mentionableChannels(
     else unsettled.push(channel.id)
   }
   if (!unsettled.length) return allowed
-  const role = await workspaceRole(db, ctx)
+  const role = known ?? (await workspaceRole(db, ctx))
   if (role === 'owner' || role === 'admin') return new Set(channels.map(channel => channel.id))
   const members = db
     .select({ one: sql`1`.as('one') })

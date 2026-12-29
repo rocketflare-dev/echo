@@ -4,7 +4,7 @@ import type { MessagePageQuery } from '@rocketflare/shared/messages/index'
 import type { ThreadPage } from '@rocketflare/shared/threads/index'
 import { and, eq, lt } from 'drizzle-orm'
 import { messagingMessages, messagingThreadMembers } from '../../db/schema'
-import { joinedChannel, readableChannel } from '../access'
+import { checkedBeside, joinedChannel, readableChannel } from '../access'
 import { toMessages } from '../extras'
 import { readMentions } from '../mentions/write'
 import { nudgeMentioned, nudgeThreadRead } from '../nudges'
@@ -18,8 +18,10 @@ export async function readThread(
 ): Promise<ThreadPage> {
   // Its `lastRev` is read before the messages, so asking from it misses nothing.
   const { channel } = await readableChannel(ctx, channelId)
-  const root = await findRoot(ctx.db, ctx, channelId, rootId)
-  const page = await cutPage(ctx, channelId, eq(messagingMessages.rootId, root.message.id), query)
+  const [root, page] = await checkedBeside(
+    findRoot(ctx.db, ctx, channelId, rootId),
+    cutPage(ctx, channelId, eq(messagingMessages.rootId, rootId), query)
+  )
   const [first, ...items] = await toMessages(ctx.db, ctx, [root, ...page.found])
   if (!first) ctx.notFound('Message not found')
   return {
