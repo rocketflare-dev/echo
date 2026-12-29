@@ -15,6 +15,12 @@ import {
 } from '@rocketflare/kit-contracts/routes/contract'
 import { confirmUploadRoute, createUploadRoute } from '@rocketflare/kit-contracts/routes/uploads'
 import { createUploadRequestSchema } from '@rocketflare/kit-contracts/uploads'
+import {
+  phonePushSchema,
+  registerPhoneSchema,
+  removePhoneSchema,
+  testPhoneSchema,
+} from '@rocketflare/shared/android-push/index'
 import { blocksSchema } from '@rocketflare/shared/blocking/index'
 import {
   addChannelMembersSchema,
@@ -254,6 +260,36 @@ export const routes = {
     path: `${MESSAGING}/blocks/:userId`,
     response: null,
     status: [204],
+  }),
+  phonePush: defineRoute({
+    id: 'push',
+    method: 'GET',
+    path: `${MESSAGING}/notifications/phones`,
+    response: phonePushSchema,
+  }),
+  registerPush: defineRoute({
+    id: 'push.register',
+    method: 'POST',
+    path: `${MESSAGING}/notifications/phones`,
+    body: registerPhoneSchema,
+    response: null,
+    status: [204],
+  }),
+  removePush: defineRoute({
+    id: 'push.remove',
+    method: 'POST',
+    path: `${MESSAGING}/notifications/phones/remove`,
+    body: removePhoneSchema,
+    response: null,
+    status: [204],
+  }),
+  testPush: defineRoute({
+    id: 'push.test',
+    method: 'POST',
+    path: `${MESSAGING}/notifications/phones/test`,
+    body: testPhoneSchema,
+    response: null,
+    status: [202],
   }),
   /** What deleting the account would do. */
   deletion: defineRoute({

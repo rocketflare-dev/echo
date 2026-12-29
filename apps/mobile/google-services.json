@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "301924196781",
+    "project_id": "plucky-current-518919-t5",
+    "storage_bucket": "plucky-current-518919-t5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:301924196781:android:beeb255b6be69b768f4124",
+        "android_client_info": {
+          "package_name": "dev.rocketflare.echo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "301924196781-1hklr52f9rrfo968qitrn6nk41mck0tt.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCb0eSY8xT7J21vece-EXG92lRxG1tzt8k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "301924196781-1hklr52f9rrfo968qitrn6nk41mck0tt.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

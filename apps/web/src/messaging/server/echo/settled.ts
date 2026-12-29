@@ -8,7 +8,7 @@ import { ECHO_AGENT, echoInputSchema, echoOutputSchema } from '@rocketflare/shar
 import { PUSH_MESSAGE_JOB } from '@rocketflare/shared/messaging/index'
 import { and, eq, isNull } from 'drizzle-orm'
 import { messagingMessages } from '../../db/schema'
-import { pushKey } from '../notifications/key'
+import { sendsNotifications } from '../notifications/key'
 import { type Db, inChannel } from '../store'
 import { endReply, type Outcome } from './reply'
 import { keepSpent } from './spent'
@@ -68,7 +68,7 @@ export const echoRunSettled: EventHandler<'kit.agent-run.settled'> = {
       (await answeredReply(ctx, channelId, messageId))
     await keepSpent(ctx, channelId, messageId, event.payload.runId)
     // Told of the answer as of any message: in a direct message, or where all are notified.
-    if (ended?.state === 'answered' && pushKey(ctx.config))
+    if (ended?.state === 'answered' && sendsNotifications(ctx.config))
       await ctx.enqueue({
         type: PUSH_MESSAGE_JOB,
         payload: { channelId, messageId: ended.id },

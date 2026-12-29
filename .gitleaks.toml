@@ -27,6 +27,10 @@ regexes = [
   '''whsec_dGVzdC1zaWduaW5nLXNlY3JldC0wMTIzNDU2Nzg5''',
   '''integrations-previous-key-integrations-previous-45''',
   '''joining-tests-key-0123456789-abcdefghijklmnop''',
+  # The Android app's own key in google-services.json, which every copy of the app carries. Google restricts it to
+  # Firebase's services and says it is no secret: https://firebase.google.com/docs/projects/api-keys
+  # This line's shape alone: a service account's key pasted there is still found.
+  '''"current_key":\s*"AIza[\w-]{35}"''',
   # The example subscription printed in RFC 8291, appendix A.
   '''BTBZMqHH6r4Tts7J_aSIgg''',
   '''rl:auth-email:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08''',

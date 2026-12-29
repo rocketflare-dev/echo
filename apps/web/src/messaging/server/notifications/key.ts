@@ -1,4 +1,8 @@
-/** The server's push key (`WEB_PUSH_PRIVATE_KEY`). Light: sending a message asks only whether it is there. */
+/**
+ * What the server sends notifications with: `WEB_PUSH_PRIVATE_KEY` to browsers, `FCM_SERVICE_ACCOUNT` to
+ * phones. Light: sending a message asks only whether one is there.
+ */
+import { type FcmAccount, readFcmAccount } from '@rocketflare/shared/android-push/index'
 import { messagingConfigShape } from '@rocketflare/shared/messaging/index'
 import { z } from 'zod'
 
@@ -23,3 +27,13 @@ export function pushKey(config: object): PushKey | null {
     .replaceAll('=', '')
   return { jwk: { kty: 'EC', crv: 'P-256', d, x, y }, publicKey }
 }
+
+/** `null`: this server sends nothing to phones. */
+export function fcmAccount(config: object): FcmAccount | null {
+  const value = z.object(messagingConfigShape).parse(config).FCM_SERVICE_ACCOUNT
+  return value ? readFcmAccount(value) : null
+}
+
+/** Whether anything at all can be sent. */
+export const sendsNotifications = (config: object) =>
+  pushKey(config) !== null || fcmAccount(config) !== null

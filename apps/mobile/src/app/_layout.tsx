@@ -9,6 +9,7 @@ import { OwnEmojiProvider } from '../emoji/OwnEmojiProvider'
 import { clearPicked } from '../files/device'
 import { FilesProvider } from '../files/FilesProvider'
 import { withFreshTop } from '../fresh-on-top'
+import { ForgetPush, PushKeeper } from '../notifications/PushKeeper'
 import { AgreementGate } from '../policies/AgreementGate'
 import { SignInPolicies } from '../policies/SignInPolicies'
 
@@ -34,7 +35,12 @@ export default function RootLayout() {
       <MobileRoot
         config={mobile}
         logo={require('../../assets/icon.png')}
-        underSignIn={<SignInPolicies />}
+        underSignIn={
+          <>
+            <ForgetPush />
+            <SignInPolicies />
+          </>
+        }
       >
         <AgreementGate>
           <FilesProvider>
@@ -68,6 +74,7 @@ export default function RootLayout() {
                     <Stack.Screen name="delete-account" options={{ title: 'Delete my account' }} />
                     <Stack.Screen name="web" options={{ title: '' }} />
                   </Stack>
+                  <PushKeeper />
                 </ReactionsProvider>
               </OutboxProvider>
             </OwnEmojiProvider>

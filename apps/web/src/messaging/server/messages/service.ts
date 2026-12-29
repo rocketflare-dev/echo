@@ -65,7 +65,7 @@ import {
 } from '../mentions/write'
 import { forgetNoticed, noteNoticedEdit, queueNotice } from '../noticing/note'
 import { nudgeNoticed } from '../noticing/nudge'
-import { pushKey } from '../notifications/key'
+import { sendsNotifications } from '../notifications/key'
 import { nudgeArrived, nudgeMentioned, nudgeMessages, nudgeOwnChannels } from '../nudges'
 import { markThreadDue, queueThread } from '../search/mark'
 import {
@@ -163,7 +163,7 @@ async function savedMessage(db: Db, ctx: PersonCtx, channelId: string, clientId:
 
 /** A few seconds on, so what is read at once notifies nobody. A failure is logged, not the sender's. */
 function queuePush(ctx: PersonCtx, channelId: string, messageId: string): void {
-  if (!pushKey(ctx.config)) return
+  if (!sendsNotifications(ctx.config)) return
   ctx.defer(() =>
     ctx.enqueue({ type: PUSH_MESSAGE_JOB, payload: { channelId, messageId } }, { delaySeconds: 4 })
   )

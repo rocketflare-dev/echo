@@ -12,5 +12,7 @@ credentials.json
 *.p8
 *.p12
 *.mobileprovision
-google-services.json
 GoogleService-Info.plist
+# `google-services.json` is here on purpose: Google says it holds no secret, and every copy of the app carries it.
+# The service account's key, which does, never is.
+*firebase-adminsdk*.json

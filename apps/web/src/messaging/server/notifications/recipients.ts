@@ -1,5 +1,5 @@
 /**
- * Who one message notifies, and on which browsers: one query, asked of the database when the
+ * Who one message notifies, and on which browsers and phones: one query, asked of the database when the
  * notification is about to leave. It takes nothing from the send: not the membership, not the role.
  */
 import { rolesThatCan } from '@rocketflare/kit-sdk/access'
@@ -73,6 +73,7 @@ export async function recipientDevices(
   return ctx.db
     .select({
       id: d.id,
+      kind: d.kind,
       endpoint: d.endpoint,
       p256dh: d.p256dh,
       auth: d.auth,

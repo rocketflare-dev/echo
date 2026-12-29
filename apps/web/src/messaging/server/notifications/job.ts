@@ -1,8 +1,8 @@
 /**
- * `messaging.push-message`: tell people's browsers about one message, a few seconds after it was
+ * `messaging.push-message`: tell people's browsers and phones about one message, a few seconds after it was
  * sent. What is held back (read, muted, quiet hours) is never sent later.
  *
- * A browser its push service no longer knows is forgotten. One that could not be reached is tried
+ * A device its push service no longer knows is forgotten. One that could not be reached is tried
  * again, alone, twice at most: the job never throws for it, which would send to everyone again.
  *
  * Nothing here logs an endpoint, a key, a name or a message's text.
@@ -27,7 +27,8 @@ import {
 import { plainText } from '../search/text'
 import type { Db } from '../store'
 import { pushPayload } from './content'
-import { type PushKey, pushKey } from './key'
+import { type FcmAccess, fcmAccess, postToPhone } from './fcm'
+import { fcmAccount, type PushKey, pushKey } from './key'
 import { isQuietAt } from './quiet'
 import { recipientDevices } from './recipients'
 import { encryptPush, postPush, vapidAuthorization } from './web-push'
@@ -111,30 +112,65 @@ function isHeld({ quietStart, quietEnd, quietTimeZone }: Device, sentAt: Date) {
 
 type Outcome = 'sent' | 'gone' | 'retry' | 'refused'
 
+/** The ways this server can send, each `null` without its secret. */
+function senders(ctx: JobCtx) {
+  const key = pushKey(ctx.config)
+  const account = fcmAccount(ctx.config)
+  let access: Promise<FcmAccess> | undefined
+  return {
+    browser: key && {
+      hostOf: (endpoint: string) => new URL(endpoint).host,
+      async post(endpoint: string, body: Uint8Array<ArrayBuffer>) {
+        const authorization = await signed(endpoint, key, ctx.config.APP_URL)
+        return authorization ? postPush(endpoint, body, authorization) : null
+      },
+    },
+    android: account && {
+      hostOf: () => 'fcm.googleapis.com',
+      async post(token: string, body: Uint8Array<ArrayBuffer>) {
+        // One token of Google's serves every phone of the job.
+        access ??= fcmAccess(account)
+        const allowed = await access
+        if ('token' in allowed) return postToPhone(account, allowed.token, token, body)
+        // Its own 404 would be read as a phone that is gone.
+        return allowed.status >= 500 || allowed.status === 429 ? allowed.status : 403
+      },
+    },
+  }
+}
+type Senders = ReturnType<typeof senders>
+
+const signed = (endpoint: string, key: PushKey, subject: string) =>
+  vapidAuthorization(endpoint, key, subject).catch(() => null)
+
 async function deliver(
   ctx: JobCtx,
-  device: Pick<Device, 'endpoint' | 'p256dh' | 'auth'>,
+  device: Pick<Device, 'kind' | 'endpoint' | 'p256dh' | 'auth'>,
   payload: Uint8Array<ArrayBuffer>,
-  key: PushKey
+  by: Senders
 ): Promise<Outcome> {
-  if (!isPushEndpoint(device.endpoint)) return 'refused'
-  const pushHost = new URL(device.endpoint).host
+  const sender = by[device.kind]
+  if (!sender) return 'refused'
+  if (device.kind === 'browser' && !isPushEndpoint(device.endpoint)) return 'refused'
+  const pushHost = sender.hostOf(device.endpoint)
+  const unreadable = () => {
+    ctx.logger.warn({ pushHost }, 'messaging: a notification could not be encrypted or signed')
+    return 'refused' as const
+  }
   let body: Uint8Array<ArrayBuffer>
-  let authorization: string
   try {
     body = await encryptPush(payload, device)
-    authorization = await vapidAuthorization(device.endpoint, key, ctx.config.APP_URL)
   } catch {
-    ctx.logger.warn({ pushHost }, 'messaging: a notification could not be encrypted or signed')
-    return 'refused'
+    return unreadable()
   }
-  let status: number
+  let status: number | null
   try {
-    status = await postPush(device.endpoint, body, authorization)
+    status = await sender.post(device.endpoint, body)
   } catch {
     ctx.logger.warn({ pushHost }, 'messaging: a push service could not be reached')
     return 'retry'
   }
+  if (status === null) return unreadable()
   if (status >= 200 && status < 300) return 'sent'
   if (status === 404 || status === 410) return 'gone'
   ctx.logger.warn({ pushHost, status }, 'messaging: a push service refused a notification')
@@ -143,8 +179,8 @@ async function deliver(
 
 export const handlePushMessage: JobHandler<typeof PUSH_MESSAGE_JOB> = async (job, raw) => {
   const base = jobCtx(raw)
-  const key = pushKey(base.config)
-  if (!key) return
+  const by = senders(base)
+  if (!by.browser && !by.android) return
   const stamped = job.actor?.kind === 'person' ? job.actor.tenantId : null
   const { channelId, messageId, deviceIds } = job.payload
   const tenantId = await workspaceOf(base, stamped, channelId)
@@ -159,7 +195,7 @@ export const handlePushMessage: JobHandler<typeof PUSH_MESSAGE_JOB> = async (job
     { channelId, messageId, rootId: said.rootId, authorId: said.authorId },
     { seenSince: new Date(Date.now() - sessionLifetime(ctx)), deviceIds }
   )
-  const devices = found.filter(device => !isHeld(device, said.createdAt))
+  const devices = found.filter(device => by[device.kind] && !isHeld(device, said.createdAt))
   if (!devices.length) return
 
   if (devices.length > BATCH) {
@@ -198,11 +234,11 @@ export const handlePushMessage: JobHandler<typeof PUSH_MESSAGE_JOB> = async (job
   for (let at = 0; at < devices.length; at += AT_ONCE) {
     await Promise.all(
       devices.slice(at, at + AT_ONCE).map(async device => {
-        const outcome = await deliver(ctx, device, payload, key)
+        const outcome = await deliver(ctx, device, payload, by)
         if (outcome === 'retry') again.push(device.id)
         if (outcome !== 'gone') return
         const d = messagingPushDevices
-        // Not one the browser has since registered again, with new keys.
+        // Not one the device has since registered again, with new keys.
         await ctx.db
           .delete(d)
           .where(and(eq(d.tenantId, tenantId), eq(d.id, device.id), eq(d.p256dh, device.p256dh)))
@@ -232,9 +268,8 @@ export const handlePushMessage: JobHandler<typeof PUSH_MESSAGE_JOB> = async (job
 /** `messaging.push-test`: tried once. The person is watching, and presses again. */
 export const handlePushTest: JobHandler<typeof PUSH_TEST_JOB> = async (job, raw) => {
   const base = jobCtx(raw)
-  const key = pushKey(base.config)
   const actor = job.actor?.kind === 'person' ? job.actor : null
-  if (!key || !actor?.tenantId) return
+  if (!actor?.tenantId) return
   const { tenantId, userId } = actor
   const ctx = { ...base, db: tenantDatabase(base.db, tenantId) }
   const d = messagingPushDevices
@@ -245,9 +280,9 @@ export const handlePushTest: JobHandler<typeof PUSH_TEST_JOB> = async (job, raw)
   if (!device) return
   const payload = {
     title: 'Echo',
-    body: 'Notifications work in this browser.',
+    body: `Notifications work ${device.kind === 'android' ? 'on this phone' : 'in this browser'}.`,
     tag: testTag(job.payload.nonce),
     url: openMessagePath(tenantId, '/notification-settings'),
   }
-  await deliver(ctx, device, new TextEncoder().encode(JSON.stringify(payload)), key)
+  await deliver(ctx, device, new TextEncoder().encode(JSON.stringify(payload)), senders(base))
 }

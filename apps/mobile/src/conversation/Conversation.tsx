@@ -31,6 +31,7 @@ import { useBlocking, useBlocks } from '../blocking/useBlocks'
 import { useAsksEcho } from '../conversations/useAsksEcho'
 import type { SendingFile } from '../files/sending'
 import { Viewer } from '../files/Viewer'
+import { clearShown } from '../notifications/push'
 import { ReportSheet } from '../reports/ReportSheet'
 import { mayReport } from '../reports/words'
 import { EchoStart } from './EchoStart'
@@ -113,6 +114,9 @@ export function Conversation({
 
   // A question to Echo is answered in its thread, which opens over this. Inside one, it stays there.
   const front = useInFront()
+  useEffect(() => {
+    if (front) clearShown(channel.id)
+  }, [front, channel.id])
   const echoOn = useAsksEcho()
   const { waiting, send, retry, stop, forget } = useWaiting(
     { channelId: id, rootId },

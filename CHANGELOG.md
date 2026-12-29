@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Android app 0.8.0: notifications of direct messages, mentions and the channels you follow, with Echo closed too. They are encrypted
+  for the one phone, so Google, which passes them on, cannot read them. Needs the new secret `FCM_SERVICE_ACCOUNT`
 - Android app 0.7.1: takes new versions of its screens by itself, without the store
 
 ## 0.24.0 (2026-12-29)

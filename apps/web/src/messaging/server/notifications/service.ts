@@ -3,6 +3,12 @@
  * so nobody's can be read, moved or removed by anyone else.
  */
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type {
+  PhonePush,
+  RegisterPhone,
+  RemovePhone,
+  TestPhone,
+} from '@rocketflare/shared/android-push/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { PUSH_TEST_JOB } from '@rocketflare/shared/messaging/index'
 import type {
@@ -23,7 +29,7 @@ import { joinedChannel, requireWorkspaceMember } from '../access'
 import { channelView } from '../channels/service'
 import { nudgeOwnChannels } from '../nudges'
 import { ownMembership } from '../store'
-import { pushKey } from './key'
+import { fcmAccount, pushKey } from './key'
 
 const ownSettings = (tenantId: string, ctx: RequestCtx) =>
   and(
@@ -65,10 +71,18 @@ export async function updateSettings(
 }
 
 /** A browser already there becomes the caller's: whoever is signed in on it now. */
-export async function registerDevice(ctx: RequestCtx, { endpoint, keys }: RegisterDevice) {
+export const registerDevice = (ctx: RequestCtx, { endpoint, keys }: RegisterDevice) =>
+  keepDevice(ctx, 'browser', endpoint, keys)
+
+async function keepDevice(
+  ctx: RequestCtx,
+  kind: 'browser' | 'android',
+  endpoint: string,
+  keys: RegisterDevice['keys']
+) {
   await requireWorkspaceMember(ctx)
   const d = messagingPushDevices
-  const set = { userId: ctx.userId, ...keys, lastSeenAt: new Date() }
+  const set = { userId: ctx.userId, kind, ...keys, lastSeenAt: new Date() }
   await ctx.db
     .insert(d)
     .values({ tenantId: ctx.tenantId, endpoint, ...set })
@@ -89,13 +103,36 @@ export async function removeDevice(ctx: RequestCtx, { endpoint }: RemoveDevice) 
 /** The caller's own browser, by its address: anyone else's is the 404 an unknown one gives. */
 export async function testDevice(ctx: RequestCtx, { endpoint, nonce }: TestDevice) {
   await requireWorkspaceMember(ctx)
+  if (!pushKey(ctx.config)) ctx.notFound('This browser is not signed up')
+  await queueTest(ctx, endpoint, nonce, 'This browser is not signed up')
+}
+
+async function queueTest(ctx: RequestCtx, endpoint: string, nonce: string, unknown: string) {
   const d = messagingPushDevices
   const [device] = await ctx.db
     .select({ id: d.id })
     .from(d)
     .where(and(eq(d.tenantId, ctx.tenantId), eq(d.userId, ctx.userId), eq(d.endpoint, endpoint)))
-  if (!device || !pushKey(ctx.config)) ctx.notFound('This browser is not signed up')
+  if (!device) ctx.notFound(unknown)
   await ctx.enqueue({ type: PUSH_TEST_JOB, payload: { deviceId: device.id, nonce } })
+}
+
+export async function phonePush(ctx: RequestCtx): Promise<PhonePush> {
+  await requireWorkspaceMember(ctx)
+  return { enabled: fcmAccount(ctx.config) !== null }
+}
+
+/** A phone already there becomes the caller's, as a browser does. */
+export const registerPhone = (ctx: RequestCtx, { token, keys }: RegisterPhone) =>
+  keepDevice(ctx, 'android', token, keys)
+
+export const removePhone = (ctx: RequestCtx, { token }: RemovePhone) =>
+  removeDevice(ctx, { endpoint: token })
+
+export async function testPhone(ctx: RequestCtx, { token, nonce }: TestPhone) {
+  await requireWorkspaceMember(ctx)
+  if (!fcmAccount(ctx.config)) ctx.notFound('This phone is not signed up')
+  await queueTest(ctx, token, nonce, 'This phone is not signed up')
 }
 
 export async function setChannelNotify(ctx: RequestCtx, level: NotifyLevel): Promise<Channel> {
