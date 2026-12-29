@@ -10,6 +10,8 @@ export const BAR = {
 
 /** A conversation, in the colours of the web theme: `--head-*`, `--link`, `--mention-*`, `--message-target`. */
 export const HEAD = { surface: '#e0e8c6', muted: '#4b503d', mark: '#515c0a' } as const
+/** Someone who is here: the web theme's success. */
+export const ACTIVE = '#2f8f46'
 export const LINK = '#02629c'
 export const MENTION = {
   other: { backgroundColor: '#e3ebc6', color: '#444e05' },

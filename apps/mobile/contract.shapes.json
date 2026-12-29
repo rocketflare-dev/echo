@@ -1,5 +1,5 @@
 {
-  "version": "2.6.0",
+  "version": "2.7.0",
   "routes": {
     "channels": {
       "method": "GET",
@@ -6270,6 +6270,120 @@
       "response": null,
       "events": {}
     },
+    "presence": {
+      "method": "GET",
+      "path": "/api/messaging/presence",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "activeFor": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "emoji": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "until": {
+                          "anyOf": [
+                            {
+                              "format": "date-time",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["emoji", "text", "until"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "userId": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              },
+              "required": ["userId", "activeFor", "status"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "properties": {
+              "hidden": {
+                "type": "boolean"
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "emoji": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "until": {
+                        "anyOf": [
+                          {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["emoji", "text", "until"],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["hidden", "status"],
+            "type": "object"
+          }
+        },
+        "required": ["mine", "items"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "presence.active": {
+      "method": "POST",
+      "path": "/api/messaging/presence/active",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": null,
+      "events": {}
+    },
     "policies": {
       "method": "GET",
       "path": "/api/policies",
@@ -7675,6 +7789,67 @@
           }
         },
         "required": ["channelId", "rootId", "person"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "live.messaging:presence": {
+      "method": "LIVE",
+      "path": "messaging:presence",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "person": {
+            "properties": {
+              "activeFor": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "emoji": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "until": {
+                        "anyOf": [
+                          {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["emoji", "text", "until"],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "userId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": ["userId", "activeFor", "status"],
+            "type": "object"
+          }
+        },
+        "required": ["person"],
         "type": "object"
       },
       "events": {}

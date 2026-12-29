@@ -17,6 +17,7 @@ import {
 } from '@rocketflare/shared/channels/index'
 import { type MessageFile, messageFileSchema } from '@rocketflare/shared/files/index'
 import { type Message, messageSchema } from '@rocketflare/shared/messages/index'
+import { personPresenceSchema, statusSchema } from '@rocketflare/shared/presence/index'
 import { type Reaction, reactionPeopleResponseSchema } from '@rocketflare/shared/reactions/index'
 import { z } from 'zod'
 
@@ -189,6 +190,7 @@ export function readChannelOf(raw: unknown): Channel | 'newer' | null {
     people: some(lenientPerson, raw.people),
     ownersRead: raw.ownersRead === true,
     pictureUrl: shape.pictureUrl.catch(undefined).parse(raw.pictureUrl),
+    community: raw.community === true,
   }
 }
 const lenientPerson: z.ZodType<Person> = personSchema.extend({
@@ -331,6 +333,14 @@ export const agreementReader = z.object({
 export type ReadAgreement = z.infer<typeof agreementReader>
 
 export const blocksReader = z.object({ items: itemsOf(by(lenientPerson), personSchema) })
+
+const readStatus = statusSchema.nullable().catch(null)
+/** Someone whose status this app cannot read is still active or away. */
+export const personPresenceReader = personPresenceSchema.extend({ status: readStatus })
+export const presenceReader = z.object({
+  mine: z.object({ hidden: z.boolean(), status: readStatus }),
+  items: z.unknown().transform(value => some(personPresenceReader, value)),
+})
 
 const ownEmojiSchema = z.object({ id: z.uuid(), name: z.string() })
 export type OwnEmoji = z.infer<typeof ownEmojiSchema>

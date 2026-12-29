@@ -18,6 +18,7 @@ import {
   messagingChangesEntity,
   threadReadHintSchema,
 } from '@rocketflare/shared/messaging/index'
+import { MESSAGING_PRESENCE_ENTITY, presenceHintSchema } from '@rocketflare/shared/presence/index'
 import { typingHintSchema } from '@rocketflare/shared/typing/index'
 import { routes } from './src/server/routes'
 
@@ -28,6 +29,7 @@ export const contract: AppContract = {
     [messagingChangesEntity(':id')]: changesHintSchema,
     [MESSAGING_THREADS_ENTITY]: threadReadHintSchema,
     [MESSAGING_TYPING_ENTITY]: typingHintSchema,
+    [MESSAGING_PRESENCE_ENTITY]: presenceHintSchema,
     [MESSAGING_ECHO_STEPS_ENTITY]: echoStepsHintSchema,
   },
 }

@@ -4,6 +4,8 @@ import { channelTitle } from '@rocketflare/shared/channels/names'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { Dot } from '../presence/Presence'
+import { usePresence } from '../presence/usePresence'
 import { SymbolView } from '../symbol'
 import { Avatar } from './Avatar'
 import { ChannelIcon } from './ChannelIcon'
@@ -91,8 +93,14 @@ export function ConversationRow({ channel, large }: { channel: Channel; large?: 
   const muted = channel.notify === 'muted'
   const unread = channel.unread && !muted
   const { unreadMentions: mentions } = channel
+  const [person, ...others] = channel.people
+  const alone = channel.kind === 'dm' && !channel.withEcho && others.length === 0
+  const presence = usePresence(alone ? person?.id : null)
+  const status = presence?.status
   const said = [
     title,
+    presence && (presence.active ? 'active' : 'away'),
+    status && `status: ${status.text || status.emoji}`,
     muted && 'muted',
     unread && 'unread',
     mentions > 0 && `${mentions} unread ${mentions === 1 ? 'mention' : 'mentions'}`,
@@ -100,14 +108,31 @@ export function ConversationRow({ channel, large }: { channel: Channel; large?: 
   return (
     <ListRow
       large={large}
-      label={title}
+      label={status ? `${title} ${status.emoji}` : title}
       said={said.filter(Boolean).join(', ')}
       strong={unread || (mentions > 0 && !muted)}
       quiet={muted}
       onPress={() => router.push(`/conversation/${channel.id}`)}
       icon={
         channel.kind === 'dm' ? (
-          <Avatar channel={channel} size={large ? 40 : 24} />
+          <View>
+            <Avatar channel={channel} size={large ? 40 : 24} />
+            {presence ? (
+              // Its edge parts it from the picture.
+              <View
+                style={{
+                  position: 'absolute',
+                  right: -5,
+                  bottom: -5,
+                  padding: 2,
+                  borderRadius: 10,
+                  backgroundColor: c.background,
+                }}
+              >
+                <Dot active={presence.active} size={large ? 12 : 10} on={c.background} />
+              </View>
+            ) : null}
+          </View>
         ) : (
           <ChannelIcon channel={channel} size={24} mark={20} tint={unread ? c.text : c.muted} />
         )

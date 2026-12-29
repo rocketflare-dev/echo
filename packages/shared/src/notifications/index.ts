@@ -110,6 +110,8 @@ export const pushPayloadSchema = z.object({
   tag: z.string(),
   /** A path of this app that opens the message in its own workspace (`openMessagePath`). */
   url: z.string(),
+  /** When it was sent, in milliseconds: several sent at once may arrive in another order. */
+  at: z.number().int().optional(),
 })
 export type PushPayload = z.infer<typeof pushPayloadSchema>
 

@@ -39,7 +39,7 @@ interface Section {
   id: string
   title: string
   empty: string
-  add: { label: string; path: string }
+  add?: { label: string; path: string }
   all: Channel[]
   data: Channel[]
 }
@@ -53,7 +53,9 @@ export default function Home() {
   const asks = useAsksEcho()
   const refresh = useListRefresh(list.refetch)
   const { folded, toggle } = useFolded()
-  const { channels, directs } = inSections(list.items)
+  const { channels: all, directs } = inSections(list.items)
+  const channels = all.filter(channel => !channel.community)
+  const community = all.filter(channel => channel.community)
   const section = (
     id: string,
     all: Channel[],
@@ -70,6 +72,10 @@ export default function Home() {
       empty: 'No channels yet.',
       add: { label: 'Create channel', path: '/channels?view=new' },
     }),
+    // Apart from the workspace's own, as people from outside read them.
+    ...(community.length > 0
+      ? [section('community', community, { title: 'Community', empty: '' })]
+      : []),
     section('directs', directs, {
       title: 'Direct messages',
       empty: 'No direct messages yet.',
@@ -323,15 +329,17 @@ function SectionTitle({
         <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{title}</Text>
         {folded && unread > 0 ? <Count>{unread}</Count> : null}
       </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={add.label}
-        onPress={() => openWeb(add.path)}
-        android_ripple={{ color: '#00000014', borderless: true }}
-        style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
-      >
-        <Glyph android="add" ios="plus" color={c.muted} />
-      </Pressable>
+      {add ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={add.label}
+          onPress={() => openWeb(add.path)}
+          android_ripple={{ color: '#00000014', borderless: true }}
+          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Glyph android="add" ios="plus" color={c.muted} />
+        </Pressable>
+      ) : null}
     </View>
   )
 }

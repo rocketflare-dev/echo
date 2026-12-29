@@ -25,6 +25,7 @@ export interface Said {
   /** The body with its mentions already as names. */
   text: string
   fileNames: string[]
+  createdAt: Date
 }
 
 export function pushPayload(said: Said): PushPayload {
@@ -42,5 +43,6 @@ export function pushPayload(said: Said): PushPayload {
     body: clip(said.text, BODY_MAX) || files || 'New message',
     tag: said.messageId,
     url: openMessagePath(tenantId, `/channels/${channelId}?${thread}message=${seq}`),
+    at: said.createdAt.getTime(),
   }
 }
