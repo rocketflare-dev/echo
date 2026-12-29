@@ -174,7 +174,8 @@ export function EchoPanel({ drawer, footer }: EchoPanelProps) {
         </Link>
       </div>
 
-      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto">
+      {/* `relative` keeps the rows' hidden words inside this list: without it they make the page itself scroll. */}
+      <nav aria-label="Main" className="relative min-h-0 flex-1 overflow-y-auto">
         <div className="flex min-h-full flex-col gap-4 p-2">
           {rows(top)}
           {parts && canAccess([{ domain: parts.unit }, parts.guard]) && (

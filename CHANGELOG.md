@@ -30,6 +30,7 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
   account, or for everyone in Settings
 - Where a workspace uses an AI company other than Cloudflare, people are asked again to agree, as Cloudflare is now named too
 - In a busy channel, each open tab reports what was read every 3 seconds, no longer after every message
+- Fixed: with many conversations in the side panel, the whole page could be scrolled into empty space
 
 ## 0.17.0 (2026-12-28)
 
