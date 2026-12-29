@@ -613,6 +613,11 @@ describe('what was decided', () => {
   async function decided(extra: Extra = {}, oldExtra: Extra = {}) {
     const w = await world()
     const decide = async (messageId: string, more: Extra = {}) => {
+      // The message's own time, as the app has it: the database's clock is not this one.
+      const [said] = await db
+        .select({ at: messagingMessages.createdAt })
+        .from(messagingMessages)
+        .where(eq(messagingMessages.id, messageId))
       const [row] = await db
         .insert(messagingDecisions)
         .values({
@@ -620,7 +625,7 @@ describe('what was decided', () => {
           channelId: w.open,
           messageId,
           state: 'recorded',
-          decidedAt: new Date(),
+          decidedAt: said?.at ?? new Date(),
           ...more,
         })
         .returning()

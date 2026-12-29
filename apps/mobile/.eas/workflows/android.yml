@@ -1,0 +1,21 @@
+# Builds the Android app on Expo's servers and puts it on Google Play's internal testing track.
+# Started by hand only: `eas workflow:run .eas/workflows/android.yml`, or Run on expo.dev. docs/app/mobile.md
+name: Android to Google Play
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    name: Build
+    type: build
+    params:
+      platform: android
+      profile: production
+  submit:
+    name: Submit to internal testing
+    type: submit
+    needs: [build]
+    params:
+      build_id: ${{ needs.build.outputs.build_id }}
+      profile: production

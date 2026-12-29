@@ -54,7 +54,46 @@ the GitHub releases page, so until those phones have moved on every release carr
 - It takes a bundle, not an APK: `./gradlew :app:bundleRelease` in place of the last line below, which leaves
   `app/build/outputs/bundle/release/app-release.aab`. Each upload needs a higher `versionCode`
 
-## Build an APK to install
+## Build and submit on Expo's servers
+
+Anyone in the Expo organisation can do it, with no key and no Android tools on their machine. The profiles are in
+`apps/mobile/eas.json`, the job in `apps/mobile/.eas/workflows/android.yml`. Run everything from `apps/mobile`:
+
+```bash
+pnpm dlx eas-cli workflow:run .eas/workflows/android.yml   # builds, then puts it on Google Play's internal testing track
+pnpm dlx eas-cli build --platform android --profile apk    # an APK, for the GitHub Release
+```
+
+- Raise `version` in `app.config.ts` first. Expo counts `versionCode` itself and ignores the one there, which only a build on your own
+  machine uses: raise that too when you build a bundle here
+- From internal testing, promote it to production in Play Console
+- It builds what is in your checkout, changes not committed included. So build from `main`
+- The source goes to Expo. What `.gitignore` names does not
+
+**Set up on 29 December 2026**: the project is `rocketflare-echo` in the `rocketflare` organisation on expo.dev, which holds the upload key and the
+Google service account that submits (`echo-play-submit`). To let somebody build, add them to that organisation; they run
+`pnpm dlx eas-cli login` first. To do it again, in `pnpm dlx eas-cli credentials --platform android`, profile `production`:
+
+- **The upload key** has to be the one Google Play knows. **Never let Expo make a new one.** A build's key is right when
+  `keytool -printcert -jarfile <the .aab>` says what `androidCertificates` in `mobile.config.ts` does
+- **The service account's key**: Google's organisation policy `iam.managed.disableServiceAccountKeyCreation` refuses new ones. Override it for the
+  Echo project alone, make the key, and inherit the policy again. Delete the file once Expo has it. In Play Console the account needs, for
+  this app: see app information, edit draft apps, release to testing tracks and production, manage testing tracks, manage store presence
+
+## Work on the app
+
+The development build (`expo-dev-client`) loads the JavaScript from this machine. With an emulator running or a phone plugged in:
+
+```bash
+echo 'EXPO_PUBLIC_ORIGIN=http://localhost:3140' > apps/mobile/.env
+adb reverse tcp:3140 tcp:3140
+cd apps/mobile && pnpm exec expo run:android --port 8082   # `--device` to choose a phone. Afterwards `expo start --port 8082` is enough
+```
+
+Run `pnpm exec expo prebuild --clean --platform android` before building again when a native library or `app.config.ts` changes.
+It cannot be installed over the signed app: remove that first.
+
+## Build an APK to install, on your own machine
 
 It is signed with the upload key: `~/.config/echo-android/upload.keystore`, whose passwords are in
 `~/.gradle/gradle.properties`. Keep a copy of both somewhere safe. An app signed with another key cannot update this one, and
