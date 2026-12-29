@@ -21,13 +21,29 @@ export interface JustSent {
   fromApp: boolean
 }
 
-/** After the commit, and at once: the asker is waiting to know whether Echo has picked it up. A failure is logged, never the sender's problem: then nothing is said. */
-export function queueEarlierAnswer(ctx: PersonCtx, sent: JustSent): void {
+/** Another look, for a decision alone: the message was edited. */
+export function queueDecisionLook(
+  ctx: PersonCtx,
+  { channel, id, body }: Pick<JustSent, 'channel' | 'id' | 'body'>
+): void {
+  if (channel.kind !== 'public' || body.trim().length < LETTERS_MIN) return
+  const payload = { channelId: channel.id, messageId: id, decisionOnly: true }
+  ctx.defer(() => ctx.enqueue({ type: EARLIER_ANSWER_JOB, payload }))
+}
+
+/**
+ * After the commit, and at once: the asker is waiting to know whether Echo has picked it up. A failure is logged, never the sender's
+ * problem: then nothing is said. What asks nobody, such as a reply or a post by an app, may still be a decision.
+ */
+export function queueFirstLook(ctx: PersonCtx, sent: JustSent): void {
   const { channel, id, rootId, body, asked, fromApp } = sent
-  if (channel.kind !== 'public' || rootId || asked || fromApp || isGuest(ctx)) return
   // An API key writes for a program, which reads no answer.
-  if (ctx.actor.kind !== 'person' || ctx.actor.via !== 'session') return
-  if (body.trim().length < LETTERS_MIN) return
+  const byHand = ctx.actor.kind === 'person' && ctx.actor.via === 'session'
+  if (rootId || asked || fromApp || isGuest(ctx) || !byHand) {
+    queueDecisionLook(ctx, sent)
+    return
+  }
+  if (channel.kind !== 'public' || body.trim().length < LETTERS_MIN) return
   ctx.defer(() =>
     ctx.enqueue({ type: EARLIER_ANSWER_JOB, payload: { channelId: channel.id, messageId: id } })
   )

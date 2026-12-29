@@ -34,6 +34,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -978,6 +979,8 @@ export const messagingDecisions = pgTable(
     }),
     /** The earlier decision it takes the place of. No key: a read joins it by tenant and channel. */
     replacesId: uuid('replaces_id'),
+    /** For one occasion alone: the day after which it is over. `null`: it stands until it is changed. */
+    lastDay: date('last_day'),
     ...timestamps(),
   },
   table => [

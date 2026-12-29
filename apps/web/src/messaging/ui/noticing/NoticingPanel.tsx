@@ -18,7 +18,8 @@ export function NoticingPanel({
         <>
           {!data.available && (
             <p className="pb-3 text-secondary text-sm">
-              There is no model to read with here, so nothing is read, whatever these say.
+              There is no model to read with for Home here, so nothing is read for it, whatever
+              these say.
             </p>
           )}
           {children(data)}

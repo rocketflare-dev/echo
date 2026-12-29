@@ -238,7 +238,10 @@ describe('when a public channel is read', () => {
     messages.length = 0
     await sweep()
     expect(w.queued('knowledge.extract')).toHaveLength(0)
-    await db.update(messagingFactStretches).set({ updatedAt: new Date(Date.now() - 45 * 60_000) })
+    await db
+      .update(messagingFactStretches)
+      .set({ updatedAt: new Date(Date.now() - 45 * 60_000) })
+      .where(eq(messagingFactStretches.tenantId, w.tenantId))
     await sweep()
     expect(w.queued('knowledge.extract')).toHaveLength(1)
     await w.read()

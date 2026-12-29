@@ -3,6 +3,18 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
+## 0.20.0 (2026-12-29)
+
+- The Agents page has tabs: Agents, Runs and, for owners and admins, Background work
+- Decisions are noticed as a message is sent, in threads too, where Echo waited for 15 quiet minutes. It misses fewer, and uses the workspace's own decision
+  model (Settings → Providers)
+- Echo knows the workspace's decisions. Asked again when the pub is, it answers with the decision that holds and not the one it replaced; asked what was decided,
+  @Echo lists them
+- A decision for one occasion can have a last day. Echo suggests it, anyone in the channel can change or clear it, and once it has passed the decision is marked as over
+- The list of a channel's decisions shows those that hold. Those replaced or over are there on request
+- Background work lists the public chats waiting to be read for facts in a table, and what ran. Open a job to see its steps: the models it asked, the tokens
+  and the time, never what was read
+
 ## 0.19.0 (2026-12-29)
 
 - Beside Echo's name on each answer: what it cost and how many tokens it took. It counts up as Echo works on your question. Guests are not shown it

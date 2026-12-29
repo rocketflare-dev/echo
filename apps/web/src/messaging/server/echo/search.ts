@@ -1,5 +1,5 @@
 /**
- * The one thing Echo can look through (`@rocketflare/shared/at-echo`): public channels and the
+ * What Echo can look through: messages, and the decisions people recorded in them (`@rocketflare/shared/at-echo`): public channels and the
  * conversation it was asked in (that one alone where a guest is in it), or, asked in the person's own
  * conversation with it, all they read;
  * only ever what the asker may read at the moment of the search. Which of the two is asked of the
@@ -15,9 +15,26 @@ import type { Tool } from '@rocketflare/kit-sdk/ai'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { AskEchoPayload } from '@rocketflare/shared/at-echo/index'
 import { MESSAGING_ID } from '@rocketflare/shared/messaging/index'
-import { and, asc, eq, gt, inArray, isNull, lte, ne, or, type SQL, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  not,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import { z } from 'zod'
-import { messagingChannels, messagingMessages } from '../../db/schema'
+import { messagingChannels, messagingDecisions, messagingMessages } from '../../db/schema'
+import { hasBlocked } from '../blocking/rules'
+import { holdsNow, type Recorded, recordedIn } from '../decisions/standing'
 import { findMessages } from '../search/find-messages'
 import { readableBy, type Searcher } from '../search/readable'
 import { plainText } from '../search/text'
@@ -58,6 +75,32 @@ const reach = (searcher: Searcher, { channelId, messageId }: AskEchoPayload, alo
     ne(messagingMessages.id, messageId)
   )
 
+/** Reads messages of that reach, and no other. */
+const readerOf =
+  (searcher: Searcher, asked: AskEchoPayload, alone: boolean) =>
+  (where: SQL | undefined, order: SQL[], limit: number) =>
+    searcher.db
+      .select({
+        id: messagingMessages.id,
+        channelId: messagingMessages.channelId,
+        rootId: messagingMessages.rootId,
+        seq: messagingMessages.seq,
+        body: messagingMessages.body,
+        createdAt: messagingMessages.createdAt,
+        kind: messagingChannels.kind,
+        channelName: messagingChannels.name,
+        author: users.name,
+      })
+      .from(messagingMessages)
+      .innerJoin(messagingChannels, eq(messagingChannels.id, messagingMessages.channelId))
+      .leftJoin(users, eq(users.id, messagingMessages.authorUserId))
+      .where(
+        and(eq(messagingMessages.tenantId, searcher.tenantId), reach(searcher, asked, alone), where)
+      )
+      .orderBy(...order)
+      .limit(limit)
+type Row = Awaited<ReturnType<ReturnType<typeof readerOf>>>[number]
+
 const placeOf = (row: { kind: string; channelName: string | null }) =>
   row.kind === 'public'
     ? `public channel #${row.channelName}`
@@ -82,27 +125,7 @@ export async function searchReach(
     within: { channelId: asked.channelId },
   })
   if (!matches.length) return []
-  const read = (where: SQL | undefined, order: SQL[], limit: number) =>
-    searcher.db
-      .select({
-        id: messagingMessages.id,
-        channelId: messagingMessages.channelId,
-        rootId: messagingMessages.rootId,
-        seq: messagingMessages.seq,
-        body: messagingMessages.body,
-        createdAt: messagingMessages.createdAt,
-        kind: messagingChannels.kind,
-        channelName: messagingChannels.name,
-        author: users.name,
-      })
-      .from(messagingMessages)
-      .innerJoin(messagingChannels, eq(messagingChannels.id, messagingMessages.channelId))
-      .leftJoin(users, eq(users.id, messagingMessages.authorUserId))
-      .where(
-        and(eq(messagingMessages.tenantId, searcher.tenantId), reach(searcher, asked, alone), where)
-      )
-      .orderBy(...order)
-      .limit(limit)
+  const read = readerOf(searcher, asked, alone)
 
   const ids = matches.map(match => match.id)
   const rows = await read(inArray(messagingMessages.id, ids), [], ids.length)
@@ -127,23 +150,148 @@ export async function searchReach(
       )
     })
   )
-  const found = [...new Map([...hits, ...around.flat()].map(row => [row.id, row])).values()].slice(
+  const near = [...new Map([...hits, ...around.flat()].map(row => [row.id, row])).values()].slice(
     0,
     RESULTS_MAX
   )
+  const recorded = await recordedIn(
+    searcher.db,
+    searcher.tenantId,
+    near.map(row => row.channelId)
+  )
+  // What holds in the place of a replaced decision, though the search did not find it.
+  const missing = near.flatMap(row => {
+    const by = recorded.get(row.id)?.replacedBy
+    return by && !near.some(one => one.id === by) ? [by] : []
+  })
+  const later = missing.length
+    ? await read(and(inArray(messagingMessages.id, missing), notBlocked(searcher)), [], RESULTS_MAX)
+    : []
+  return asResults(searcher, asked, [...near, ...later], recorded)
+}
+
+const notBlocked = ({ db, tenantId, userId }: Searcher) =>
+  not(hasBlocked(db, tenantId, userId, messagingMessages.authorUserId))
+
+async function asResults(
+  searcher: Searcher,
+  asked: AskEchoPayload,
+  found: Row[],
+  recorded: ReadonlyMap<string, Recorded>
+) {
   const asText = await plainText(
     searcher.db,
     searcher.tenantId,
     found.map(row => row.body)
   )
-  return found.map(row => ({
-    id: row.id,
-    in: row.channelId === asked.channelId ? 'this conversation' : placeOf(row),
-    thread: row.rootId ?? row.id,
-    author: row.author ?? 'Someone',
-    date: row.createdAt.toISOString().slice(0, 16),
-    text: asText(row.body).slice(0, TEXT_MAX),
-  }))
+  const given = new Set(found.map(row => row.id))
+  return found.map(row => {
+    const decision = recorded.get(row.id)
+    const by = decision?.replacedBy
+    return {
+      id: row.id,
+      in: row.channelId === asked.channelId ? 'this conversation' : placeOf(row),
+      thread: row.rootId ?? row.id,
+      author: row.author ?? 'Someone',
+      date: row.createdAt.toISOString().slice(0, 16),
+      text: asText(row.body).slice(0, TEXT_MAX),
+      ...(decision && {
+        decision: by
+          ? ('no longer holds' as const)
+          : decision.over
+            ? ('is over' as const)
+            : ('holds' as const),
+        ...(decision.lastDay && { lastDay: decision.lastDay }),
+        ...(decision.words && { decided: decision.words }),
+        ...(by && given.has(by) && { replacedBy: by }),
+      }),
+    }
+  })
+}
+
+/** What a model is told of the marks, wherever it meets them: a workspace may have a prompt of its own. */
+const MARKS =
+  'A message people recorded as a decision has `decision`: "holds" is what goes now, over anything else said about it. "no longer holds" was replaced, by `replacedBy` where that is given: never answer with it. "is over" was for an occasion that ended with `lastDay`: speak of it as past.'
+
+export const DECISIONS_TOOL = 'list_decisions'
+const DECISIONS_LISTED = 40
+
+const decisionsInput = z.object({
+  channel: z
+    .string()
+    .max(200)
+    .optional()
+    .describe('The name of one channel. Left out: this conversation and every other you may read.'),
+})
+
+/** The recorded decisions that hold, this conversation's first and then the newest, each with what it took the place of. */
+async function standingDecisions(
+  searcher: Searcher,
+  asked: AskEchoPayload,
+  alone: boolean,
+  channel?: string
+) {
+  const { db, tenantId } = searcher
+  const d = messagingDecisions
+  const read = readerOf(searcher, asked, alone)
+  const holds = exists(
+    db
+      .select({ one: sql`1` })
+      .from(d)
+      .where(
+        and(
+          eq(d.tenantId, tenantId),
+          eq(d.channelId, messagingMessages.channelId),
+          eq(d.messageId, messagingMessages.id),
+          holdsNow(db)
+        )
+      )
+  )
+  const name = channel?.trim().replace(/^#/, '')
+  const rows = await read(
+    and(
+      holds,
+      notBlocked(searcher),
+      name ? sql`lower(${messagingChannels.name}) = lower(${name})` : undefined
+    ),
+    [
+      desc(sql`${messagingMessages.channelId} = ${asked.channelId}`),
+      desc(messagingMessages.createdAt),
+      asc(messagingMessages.id),
+    ],
+    DECISIONS_LISTED
+  )
+  const recorded = await recordedIn(
+    db,
+    tenantId,
+    rows.map(row => row.channelId)
+  )
+  const beforeIds = rows.flatMap(row => recorded.get(row.id)?.replaces ?? [])
+  const before = beforeIds.length
+    ? await read(
+        and(inArray(messagingMessages.id, beforeIds), notBlocked(searcher)),
+        [],
+        beforeIds.length
+      )
+    : []
+  const results = await asResults(searcher, asked, [...rows, ...before], recorded)
+  const byId = new Map(results.map(one => [one.id, one]))
+  return results.slice(0, rows.length).map(({ decision: _, ...one }) => {
+    const earlier = byId.get(recorded.get(one.id)?.replaces ?? '')
+    return { ...one, ...(earlier && { inPlaceOf: earlier.decided ?? earlier.text }) }
+  })
+}
+
+export function decisionsTool(searcher: Searcher, asked: AskEchoPayload, alone = false): Tool {
+  const tool: Tool<z.infer<typeof decisionsInput>> = {
+    name: DECISIONS_TOOL,
+    description: `List what people recorded as decisions and still holds, the newest ${DECISIONS_LISTED}. Use it when somebody asks what was decided or agreed, or for a plan, a time or a choice the messages you have do not settle. \`inPlaceOf\` is the earlier decision it replaced, which no longer holds; \`lastDay\` is the day after which one for a single occasion is over. Those that are over are not listed.`,
+    schema: decisionsInput,
+    egress: false,
+    handler: async ({ channel }) =>
+      JSON.stringify({ messages: await standingDecisions(searcher, asked, alone, channel) }),
+  }
+  return tool as Tool
 }
 
 const searchInput = z.object({
@@ -160,7 +308,7 @@ export function searchTool(
 ): Tool {
   const tool: Tool<z.infer<typeof searchInput>> = {
     name: SEARCH_TOOL,
-    description: `Search the messages of ${own ? 'everything the person asking can read' : alone ? 'this conversation' : 'public channels and of this conversation'} by their words and meaning. Returns matching messages with those around them.`,
+    description: `Search the messages of ${own ? 'everything the person asking can read' : alone ? 'this conversation' : 'public channels and of this conversation'} by their words and meaning. Returns matching messages with those around them. ${MARKS}`,
     schema: searchInput,
     egress: false,
     handler: async ({ query }) =>

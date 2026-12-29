@@ -10,6 +10,8 @@
  *   channel, but no guest, record, change and remove
  * - `suggested`: Echo noticed it, in a public channel, and nobody has said yes. Never in the list of what was decided. It goes when
  *   dismissed, for everyone, and is not suggested again
+ * - Most stand until somebody changes them. One for a single occasion has a `lastDay`: after it the decision is `over`, which keeps
+ *   it in the list and answers no question. Echo guesses the day on a suggestion, and a person may change or clear it
  * - One message is one decision. Recording what was suggested, or dismissed, records that one
  * - Deleting the message removes its decision. A direct message has no list: 409 `no_decisions_here`
  */
@@ -40,11 +42,16 @@ export const decisionSchema = z.object({
   replaces: z.object({ id: z.uuid(), text: z.string() }).nullable(),
   /** A later one took its place. */
   replaced: z.boolean(),
+  /** `2027-01-01`, for one occasion alone. `null`: it stands until it is changed. */
+  lastDay: z.iso.date().nullable(),
+  /** Its last day has ended, wherever the reader is. */
+  over: z.boolean(),
 })
 export type Decision = z.infer<typeof decisionSchema>
 
 export const decisionQuerySchema = paginationQuerySchema.extend({
-  state: z.enum(['suggested', 'recorded']).default('recorded'),
+  /** `holding`: of the recorded ones, those neither replaced nor over. */
+  state: z.enum(['suggested', 'recorded', 'holding']).default('recorded'),
 })
 export type DecisionQuery = z.infer<typeof decisionQuerySchema>
 export const decisionListSchema = paginatedResponse(decisionSchema)
@@ -56,11 +63,14 @@ export const recordDecisionSchema = z.object({
   words: wordsSchema.optional(),
   /** A recorded decision of the same channel. */
   replacesId: z.uuid().nullable().optional(),
+  /** Left out, a suggestion keeps Echo's guess. */
+  lastDay: z.iso.date().nullable().optional(),
 })
 export type RecordDecision = z.infer<typeof recordDecisionSchema>
 
 export const changeDecisionSchema = z.object({
   words: wordsSchema.optional(),
   replacesId: z.uuid().nullable().optional(),
+  lastDay: z.iso.date().nullable().optional(),
 })
 export type ChangeDecision = z.infer<typeof changeDecisionSchema>

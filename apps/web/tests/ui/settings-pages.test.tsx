@@ -61,7 +61,11 @@ describe('the settings frame', () => {
     const nav = await sections()
     expect(within(nav).getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findAllByRole('heading', { level: 1 }, WAIT)).toHaveLength(1)
-    expect(window.location.pathname).toBe(path)
+    // The runs are a tab of the Agents page, and their old address leads to it.
+    expect(window.location.pathname).toBe('/agents')
+    const view = path === '/agents/runs' ? 'Runs' : 'Agents'
+    const views = await screen.findAllByRole('tab', { name: view }, WAIT)
+    expect(views.at(-1)).toHaveAttribute('aria-selected', 'true')
   })
 
   it('R3: choosing a section in settings opens its page, and another leaves it', async () => {

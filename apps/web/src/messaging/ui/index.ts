@@ -225,9 +225,14 @@ export const messagingUi = defineDomainUi({
     'login.sent': [PasswordInstead],
     // Admin → Reports (`ui/pages/admin/Reports.tsx`).
     'admin.reports': [AdminReportsSection],
-    // Under the agents and their runs (`ui/pages/agents/AgentsPage.tsx`).
+    // A tab beside the agents and their runs (`ui/pages/agents/AgentsPage.tsx`).
     'agents.sections': [
-      { guard: { action: 'manage', subject: CHAT_FACTS_SUBJECT }, panel: BackgroundWork },
+      {
+        id: 'background',
+        label: 'Background work',
+        guard: { action: 'manage', subject: CHAT_FACTS_SUBJECT },
+        panel: BackgroundWork,
+      },
     ],
     // Under the workspace's preferences (`ui/pages/settings/General.tsx`).
     'settings.general': [AgreementSetting],

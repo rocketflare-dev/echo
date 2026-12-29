@@ -41,6 +41,7 @@ export const chatFactsKeys = {
 export const backgroundKeys = {
   all: ['messaging:background-work'] as const,
   list: (page: number) => ['messaging:background-work', page] as const,
+  steps: (id: string) => ['messaging:background-work', 'steps', id] as const,
 }
 
 /** What deleting the reader's account would do. */
@@ -72,7 +73,7 @@ export const noticingKeys = {
 /** A channel's decisions. The root is the entity the server nudges for that channel. */
 export const decisionKeys = {
   all: (channelId: string) => [messagingDecisionsEntity(channelId)] as const,
-  list: (channelId: string, page: number, size: number) =>
-    [messagingDecisionsEntity(channelId), 'recorded', page, size] as const,
+  list: (channelId: string, page: number, size: number, past: boolean) =>
+    [messagingDecisionsEntity(channelId), past ? 'recorded' : 'holding', page, size] as const,
   suggested: (channelId: string) => [messagingDecisionsEntity(channelId), 'suggested'] as const,
 }

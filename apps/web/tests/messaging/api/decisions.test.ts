@@ -287,3 +287,59 @@ describe('a channel’s decisions', () => {
     )
   })
 })
+
+describe('a decision for one occasion', () => {
+  const dayFromNow = (days: number) =>
+    new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+
+  it('keeps Echo’s guess of its last day, unless whoever records it says another or none', async () => {
+    const w = await world()
+    for (const [lastDay, expected] of [
+      [undefined, '2099-01-01'],
+      ['2099-02-02', '2099-02-02'],
+      [null, null],
+    ] as const) {
+      const message = await send(w.ann, w.open, 'the pub on Friday')
+      const id = await w.suggest(w.open, message.id)
+      await db
+        .update(messagingDecisions)
+        .set({ lastDay: '2099-01-01' })
+        .where(eq(messagingDecisions.id, id))
+      const made = await record(w.ann, w.open, { messageId: message.id, lastDay })
+      expect(made).toMatchObject({ lastDay: expected, over: false })
+    }
+  })
+
+  it('is over once that day has ended everywhere, and stays in the list', async () => {
+    const w = await world()
+    const message = await send(w.ann, w.open, 'the pub on Friday')
+    const made = await record(w.ann, w.open, { messageId: message.id, lastDay: dayFromNow(-2) })
+    expect(made.over).toBe(true)
+    expect((await read(w.ann, w.open)).items).toMatchObject([{ id: made.id, over: true }])
+    const changed = await change(w.ann, w.open, made.id, { lastDay: dayFromNow(0) })
+    expect(await json(changed)).toMatchObject({ over: false })
+    expect(await json(await change(w.ann, w.open, made.id, { lastDay: null }))).toMatchObject({
+      lastDay: null,
+      over: false,
+    })
+    expect((await change(w.ann, w.open, made.id, { lastDay: 'Friday' })).status).toBe(400)
+  })
+
+  it('the list of what holds leaves out those over or replaced, and counts without them', async () => {
+    const w = await world()
+    const make = async (extra: object = {}) => {
+      const message = await send(w.ann, w.open, 'the pub on Friday')
+      return (await record(w.ann, w.open, { messageId: message.id, ...extra })).id
+    }
+    const first = await make()
+    await make({ lastDay: dayFromNow(-2) })
+    const now = await make({ replacesId: first })
+    const held = await read(w.ann, w.open, '?state=holding')
+    expect(held.items.map(one => one.id)).toEqual([now])
+    expect(held.pagination.total).toBe(1)
+    expect((await read(w.ann, w.open)).pagination.total).toBe(3)
+    // With the later one gone, the first holds again.
+    expect((await call(w.ann, 'DELETE', url(w.open, `decisions/${now}`))).status).toBe(204)
+    expect((await read(w.ann, w.open, '?state=holding')).items.map(one => one.id)).toEqual([first])
+  })
+})

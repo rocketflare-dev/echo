@@ -52,7 +52,14 @@ import {
 } from './documents'
 import { toMarks } from './marks'
 import { endReply } from './reply'
-import { SEARCH_TOOL, searcherFor, searchReach, searchTool } from './search'
+import {
+  DECISIONS_TOOL,
+  decisionsTool,
+  SEARCH_TOOL,
+  searcherFor,
+  searchReach,
+  searchTool,
+} from './search'
 import {
   aboutTools,
   askerOf,
@@ -274,6 +281,7 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
       tools: [
         ...[
           search,
+          decisionsTool(searcher, ctx.input, withGuest),
           ...documents,
           ...(toRemember ? [rememberTool(ctx, userId, toRemember)] : []),
           ...(asker
@@ -327,14 +335,20 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     const beyond = withGuest
       ? calledBeyond(
           loop.messages,
-          new Set([SEARCH_TOOL, SUBMIT_TOOL, REMEMBER_TOOL, ...aboutTools(services)])
+          new Set([
+            SEARCH_TOOL,
+            DECISIONS_TOOL,
+            SUBMIT_TOOL,
+            REMEMBER_TOOL,
+            ...aboutTools(services),
+          ])
         )
       : !(await sharedWithAll(
           { db: ctx.db, tenantId: ctx.tenantId, runId: ctx.runId },
           services,
           loop.messages,
           // The documents' reach is already the whole workspace's where others read the answer.
-          new Set([SEARCH_TOOL, SUBMIT_TOOL, REMEMBER_TOOL, ...DOCUMENT_TOOLS])
+          new Set([SEARCH_TOOL, DECISIONS_TOOL, SUBMIT_TOOL, REMEMBER_TOOL, ...DOCUMENT_TOOLS])
         ))
     const output = {
       // It did what was asked, whatever the model makes of `found`.

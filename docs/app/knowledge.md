@@ -90,8 +90,9 @@ Facts are kept from public channels too, where the flag is on: `apps/web/src/mes
 - **A stretch is a document nobody can open** (`messaging_fact_stretches`): one message a line, with its time and name. It has no
   chunks, so no search finds it, and `visibleDocuments` leaves it out of everything but the readers of facts (kit edit
   `AccessScope.chatFacts`). Every member may read its facts; a platform admin visiting may not
-- **Seeing it work**: the Agents page's Background work, for owners and admins (`messaging/server/background/`, extension `agents.sections`),
-  lists what ran and the chats that wait, each with Read now, which skips the pause. It reads the trace store, where `recordJob` notes a job's channel by id
+- **Seeing it work**: the Agents page's Background work tab, for owners and admins (`messaging/server/background/`, extension `agents.sections`),
+  lists the chats that wait, how much is unread and when it is read, and what ran, each with its steps. Read now skips the pause.
+  A job says that it suggested a decision, or that it read nothing yet (`JobOutcome`). It reads the trace store, where `recordJob` notes a job's channel by id
 - **Where somebody works** links to the customer, partner or competitor with exactly that name (`linksTo`, kit edit), whose page then lists
   them. With none, or two, it stays text, and is linked once there is one
 - A fact opens its message (`/said/<fact>`), not a document

@@ -35,13 +35,19 @@ export interface EarlierLine {
   day: string
   /** `Ruth: 30 days from the invoice date`. */
   said: string
+  /** Read for what the other lines are about, and never the answer. */
+  context?: true
 }
 export interface EarlierThread {
   channel: string
+  /** A recorded decision that holds. */
+  decided?: true
   lines: EarlierLine[]
 }
 
 export const dayOf = (at: Date) => at.toISOString().slice(0, 10)
+export const asSaid = (author: string | null, text: string) =>
+  `${author?.trim() || 'Someone'}: ${text.length > LINE_MAX ? `${text.slice(0, LINE_MAX - 1)}…` : text}`
 
 /** The threads' first messages and latest replies, up to `LINES_MAX` of each, as the asker may read them now. */
 async function readLines(searcher: Searcher, threads: string[], before: Date) {
@@ -91,7 +97,8 @@ async function readLines(searcher: Searcher, threads: string[], before: Date) {
  * A question nobody has answered. It answers nothing, and one asked again and again would fill the places of what does:
  * Echo's own replies are not among the lines, so a question only Echo answered is one too.
  */
-const isOnlyAsked = (lines: EarlierLine[]) => lines.length === 1 && !!lines[0]?.said.endsWith('?')
+export const isOnlyAsked = (lines: EarlierLine[]) =>
+  lines.length === 1 && !!lines[0]?.said.endsWith('?')
 
 export async function earlierThreads(
   searcher: Searcher,
@@ -140,7 +147,7 @@ export async function earlierThreads(
     thread.lines.push({
       answer: { messageId: row.id, channelId: row.channelId },
       day: dayOf(row.at),
-      said: `${row.author?.trim() || 'Someone'}: ${text.length > LINE_MAX ? `${text.slice(0, LINE_MAX - 1)}…` : text}`,
+      said: asSaid(row.author, text),
     })
   }
   return nearest

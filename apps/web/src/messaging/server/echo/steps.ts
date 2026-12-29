@@ -16,7 +16,7 @@ import { messagingMessages } from '../../db/schema'
 import { nudgeSteps } from '../nudges'
 import { inChannel } from '../store'
 import type { ReplyContext } from './reply'
-import { SEARCH_TOOL } from './search'
+import { DECISIONS_TOOL, SEARCH_TOOL } from './search'
 import { PEOPLE_TOOL } from './services'
 import { spentBy } from './spent'
 
@@ -35,6 +35,7 @@ const plainName = ({ name, remoteMcp }: Tool) => {
 /** In the words a person would use. Only the asker reads them. */
 export function stepWords(tool: Tool, input: unknown): string {
   const words = () => {
+    if (tool.name === DECISIONS_TOOL) return 'Looking through the decisions'
     if (tool.name === SEARCH_TOOL) return `Searching messages for “${field(input, 'query')}”`
     if (tool.name === PEOPLE_TOOL) return `Looking up ${field(input, 'name')}`
     if (tool.name === KNOWLEDGE_TOOLS.search)

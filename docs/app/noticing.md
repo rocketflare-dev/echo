@@ -16,8 +16,13 @@ All are on until turned off: a person's in their account, under Privacy, and a w
 
 - A small model, Clef, answers typed questions with a probability. **It writes nothing**, so nothing a model wrote is stored or shown.
   Looking for words by pattern is not used and should not be added
-- `server/noticing/` reads a conversation once it is quiet for 15 minutes, or at 50 messages, with one call for each stretch, as facts are read.
+- `server/noticing/` reads a conversation for Home once it is quiet for 15 minutes, or at 50 messages, with one call for each stretch, as facts are read.
   It has its own marks, so it does not depend on facts being on
+- **Decisions are looked for in each message as it is sent**, in public channels and their threads (`server/decisions/noticed.ts`), so the suggestion comes while its writer is
+  there. It is one more question in the call that asks whether the message is a question (`firstLook` in `server/earlier-answers/steps.ts`), with up to three lines said just
+  before. An edit is looked at again. A look that fails, or comes after the day's budget is spent, is not tried again: a person can record any message by hand
+  - **One for a single occasion has a last day** (`last_day`; `server/decisions/last-day.ts`): the model chooses among the next 60 days, or none. Shown on the suggestion, and
+    a person may change or clear it. After it, in every time zone, the decision is over: still in the list, and no answer to anything
 - `server/earlier-answers/` looks at each new message of a public channel: code first, then the smallest model, then search, then two questions
   - Once the smallest model says it is a question, Echo's 👀 is on it for everyone, until there is an answer or none. A row of
     `messaging_earlier_answers` with no answer is a look going on; one cut off stops showing after five minutes
@@ -26,6 +31,8 @@ All are on until turned off: a person's in their account, under Privacy, and a w
   - It looks among kept facts and earlier threads at once (`facts.ts`, `threads.ts`) and puts both to the same two questions. Facts are found by meaning
     (`docs/app/knowledge.md`), and only accepted ones open to the whole workspace count. A fact from chat is answered with the message it came from, so
     a deletion, a block or a channel made private hides both; one marked not right is hidden too
+  - **Recorded decisions come first** (`decisions.ts` there, over `server/decisions/standing.ts`): the newest ten of the channel, and any the search came upon, read by id, so one
+    recorded a moment ago counts. A message whose decision was replaced or is over is never offered as an answer. A suggestion nobody recorded changes nothing
   - A no is an answer: asked "is Ben working at Lovable?", a fact that Ben works at Mosaic settles it, and Echo says that fact
   - **How sure Echo must be** is the workspace's choice, in Settings → Ask Echo (`answer_sureness`: careful, balanced, eager; balanced until changed).
     What each asks for is `LEVELS` in `steps.ts`, and what each gives is in `docs/design/signals-from-chat.md`
@@ -44,8 +51,8 @@ All are on until turned off: a person's in their account, under Privacy, and a w
   - It asks for the lowest thinking (`light`). Three models of Workers AI only have on and off, and there it is off (kit edits `workersAiThinkingSwitch` in
     kit-contracts and `workersAiChatInputs` in kit-ai). A model not known to take a setting is sent none
   - **Its decision model is the workspace's** (kit edit `packages/kit-ai/src/decisions/workspace.ts`): its own from Settings → Providers, else the server's, else
-    Clef on Cloudflare. Never a chat model in its place: every message is asked about. The limits were measured with Clef
-- **For Home and decisions, only Clef, on Cloudflare**, even where another engine is configured (kit edit `packages/kit-ai/src/decisions/clef-only.ts`). With none there, nothing is
+    Clef on Cloudflare. It looks for decisions too. Never a chat model in its place: every message is asked about. The limits were measured with Clef
+- **For Home, only Clef, on Cloudflare**, even where another engine is configured (kit edit `packages/kit-ai/src/decisions/clef-only.ts`). With none there, nothing is
   read. The agreement people are asked for names Cloudflare for this reason (`docs/app/policies.md`)
 - Spending is counted as `knowledge.extraction`, under `KNOWLEDGE_TENANT_DAILY_COST_USD`
 

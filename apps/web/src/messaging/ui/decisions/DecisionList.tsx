@@ -15,6 +15,7 @@ import { Link } from 'react-router'
 import { useBlockedIds } from '../blocking/useBlocks'
 import { useIsGuest } from '../guests/useIsGuest'
 import { ChangeDialog } from './DecisionDialog'
+import { dayInWords } from './last-day'
 import { useDecisionList, useRemoveDecision } from './useDecisions'
 
 const ACTION = 'btn btn-ghost btn-xs pointer-coarse:min-h-11'
@@ -27,7 +28,8 @@ export function DecisionList({ channel }: { channel: Channel }) {
   const guest = useIsGuest()
   const mayChange = channel.isMember && !guest
   const [page, setPage] = useState(1)
-  const list = useDecisionList(channel.id, page)
+  const [past, setPast] = useState(false)
+  const list = useDecisionList(channel.id, page, undefined, past)
   const blocked = useBlockedIds()
   const remove = useRemoveDecision(channel.id)
   const [editing, setEditing] = useState<Decision | null>(null)
@@ -54,7 +56,7 @@ export function DecisionList({ channel }: { channel: Channel }) {
         </div>
       ) : list.data.items.length === 0 ? (
         <EmptyState
-          message="No decisions yet"
+          message={past ? 'No decisions yet' : 'No current decisions'}
           description={
             mayChange
               ? 'To keep one, choose “Record as a decision” on the message that settled it.'
@@ -70,7 +72,11 @@ export function DecisionList({ channel }: { channel: Channel }) {
               return (
                 <li key={one.id} className="space-y-1 py-2">
                   <p className="whitespace-pre-wrap break-words">
-                    {one.replaced ? <s className="text-muted">{words}</s> : words}
+                    {one.replaced ? (
+                      <s className="text-muted">{words}</s>
+                    ) : (
+                      <span className={one.over ? 'text-muted' : undefined}>{words}</span>
+                    )}
                   </p>
                   <p className="text-muted text-xs">
                     <time dateTime={one.message.sentAt.toISOString()}>
@@ -82,6 +88,11 @@ export function DecisionList({ channel }: { channel: Channel }) {
                   </p>
                   {one.replaces && (
                     <p className="text-muted text-xs">Takes the place of: {one.replaces.text}</p>
+                  )}
+                  {one.lastDay && !one.replaced && (
+                    <p className="text-xs">
+                      {one.over ? 'Over. It held until' : 'Holds until'} {dayInWords(one.lastDay)}.
+                    </p>
                   )}
                   {one.replaced && (
                     <p className="text-xs">
@@ -127,6 +138,18 @@ export function DecisionList({ channel }: { channel: Channel }) {
           <PaginationControls pagination={list.data.pagination} onPageChange={setPage} />
         </>
       )}
+      <label className="flex cursor-pointer items-center gap-2 pt-3 pointer-coarse:min-h-11">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={past}
+          onChange={e => {
+            setPast(e.target.checked)
+            setPage(1)
+          }}
+        />
+        Show replaced and past decisions
+      </label>
       {editing && <ChangeDialog decision={editing} onClose={() => setEditing(null)} />}
       <ConfirmModal
         isOpen={removing !== null}

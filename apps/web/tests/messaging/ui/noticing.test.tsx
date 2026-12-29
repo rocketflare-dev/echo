@@ -101,7 +101,7 @@ describe('one’s own switches', () => {
 
   it('R6: says when there is no model to read with', async () => {
     show(<OwnNoticing />, state({ available: false }))
-    expect(await screen.findByText(/no model to read with/)).toBeInTheDocument()
+    expect(await screen.findByText(/no model to read with for Home/)).toBeInTheDocument()
   })
 
   it('R5: a change that is refused is said', async () => {
@@ -187,7 +187,7 @@ describe('the workspace’s switches', () => {
 
   it('R6: says when there is no model to read with', async () => {
     show(<WorkspaceNoticing />, state({ available: false }), {}, 'owner')
-    expect(await screen.findByText(/no model to read with/)).toBeInTheDocument()
+    expect(await screen.findByText(/no model to read with for Home/)).toBeInTheDocument()
   })
 
   it('R5: the tab is for those who manage the switches, not members or guests', () => {

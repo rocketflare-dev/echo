@@ -1,10 +1,10 @@
 /**
  * The trial in docs/design/signals-from-chat.md, on invented chats (`samples.ts`) with the live models:
  *
- *   cd apps/web && pnpm exec tsx ../evals/scripts/chat-signals/run.ts answers|asked|facts|funnel|lines|settled|replaces|words [--hard] [--top 12] [--model clef-flash] [--verbose]
+ *   cd apps/web && pnpm exec tsx ../evals/scripts/chat-signals/run.ts answers|asked|facts|funnel|lines|decided|over|settled|replaces|words [--hard] [--top 12] [--model clef-flash] [--verbose]
  *
- * answers: a question said before, and the line that answered it. lines: decisions, promises and open questions from one
- * reading of a stretch. replaces: which earlier decision a new one replaces. No text is written by a model in any of them.
+ * answers: a question said before, and the line that answered it. lines: promises and open questions from one
+ * reading of a stretch. decided: whether a message is a decision, or a question, as it is sent. over: until when it holds. replaces: which earlier decision a new one replaces. No text is written by a model in any of them.
  * facts: `funnel` where the answer is a kept fact, and how near in meaning the right one and the wrong ones are.
  * It calls Workers AI through wrangler's sign-in, for a cent or so.
  */
@@ -18,9 +18,11 @@ import { createChatClient } from '../../../../packages/kit-ai/src/models/interna
 import { callStructuredTool } from '../../../../packages/kit-ai/src/tool-loop/agent-loop'
 import { WORKERS_AI_CHAT_MODEL } from '../../../../packages/kit-contracts/src/ai/config'
 import type { DecisionQuestion } from '../../../../packages/kit-contracts/src/ai/internal/decisions'
+import { lastDayOf } from '../../../web/src/messaging/server/decisions/last-day'
 import { earlierAnswerPrompt } from '../../../web/src/messaging/server/earlier-answers/prompt'
 import {
   afterVerdict,
+  firstLook,
   firstOf,
   SAYS,
   SAYS_MIN,
@@ -31,12 +33,14 @@ import {
 import {
   ASKED,
   BAD_WORDS,
+  DECIDED,
   FACT_QUESTIONS,
   FACTS,
   INCOMING,
   type Incoming,
   KEPT,
   type Kind,
+  LAST_DAYS,
   NEW,
   PAST,
   type Past,
@@ -53,7 +57,7 @@ const MODEL = `@cf/cloudflare/${at < 0 ? 'clef' : process.argv[at + 1]}`
 /** `lines --short`: what each kind means is said once, not for every line. */
 const SHORT = process.argv.includes('--short')
 const VERBOSE = process.argv.includes('--verbose')
-const EVERY_MS = 300
+const EVERY_MS = what === 'decided' ? 60 : 300
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-signals-'))
 const configPath = path.join(dir, 'wrangler.toml')
@@ -517,9 +521,7 @@ async function funnel() {
   }
 }
 
-const KINDS: Record<Kind, string> = {
-  decision:
-    'Does this line settle something that others are to follow, such as a date, a rule, a choice between options or who does what from now on? Not news or information somebody passes on, an idea, a joke, a question, a plan for one’s own day, or something decided earlier and changed later in this chat.',
+const KINDS: Record<Exclude<Kind, 'decision'>, string> = {
   promise:
     'Does the person speaking say in this line that they themselves will do a task? Not an offer in general, a wish, or agreeing with a thumbs up.',
   open: 'Does this line ask a question about work, or ask somebody to do something for work, that no later line in this chat answers or says is done? Asking something back is not an answer. Not small talk, and not an idea put as a question.',
@@ -551,7 +553,7 @@ async function lines() {
           )
         )
       )
-      for (const kind of Object.keys(KINDS) as Kind[])
+      for (const kind of Object.keys(KINDS) as (keyof typeof KINDS)[])
         s.lines.forEach((line, i) => {
           const p = got?.[`${kind}_${i}`]?.noul ?? 0
           const want = s.want[kind]?.includes(i) ?? false
@@ -570,6 +572,109 @@ async function lines() {
   for (const [kind, one] of Object.entries(tally))
     console.log(`  ${kind}: found ${pct(one.right, one.want)}, wrong ${one.wrong}`)
   if (VERBOSE) console.log(notes.sort().join('\n'))
+}
+
+/**
+ * The look at each message as it is sent, by the app's own `firstLook`: a decision, and a question. `after chatter`: with somebody's
+ * unrelated question said just before, which is how a busy channel looks.
+ */
+async function decided() {
+  const chatter = [
+    'Sam: When is the team retreat?',
+    'Mia: who has the login for the printer?',
+    'Leo: Is ben working at lovable?',
+  ]
+  const look = async (line: string, before: string[]) => {
+    let sure = { asks: 0, decides: 0 }
+    const got = await firstLook(
+      async ({ state, questions }) => {
+        const answers = await ask(state, questions)
+        sure = { asks: answers?.wants?.noul ?? 0, decides: answers?.decides?.noul ?? 0 }
+        return answers
+      },
+      { from: line.split(':')[0], text: line.replace(/^\p{L}+: /u, ''), before },
+      { asks: true, decides: true }
+    )
+    return { got, sure }
+  }
+  /** Another model is sure in its own way, so each is shown at more limits than the app's. */
+  const at = (limits: number[], all: { want: boolean; sure: number }[]) =>
+    limits
+      .map(limit => {
+        const passed = all.filter(one => one.sure >= limit)
+        const right = passed.filter(one => one.want).length
+        return `${limit}: ${right} right, ${passed.length - right} wrong`
+      })
+      .join(' | ')
+  const lines = [
+    ...DECIDED.map(one => ({
+      set: 'written for this',
+      before: one.lines.slice(0, -1),
+      line: one.lines.at(-1) ?? '',
+      want: one.want,
+    })),
+    ...STRETCHES.flatMap(one =>
+      one.lines.map((line, i) => ({
+        set: 'the stretches',
+        before: one.lines.slice(Math.max(0, i - 3), i),
+        line,
+        want: one.want.decision?.includes(i) ?? false,
+      }))
+    ),
+  ]
+  for (const how of ['As said', 'After chatter']) {
+    const extra = how === 'After chatter'
+    const before = (own: string[], n: number) =>
+      extra ? [chatter[n % chatter.length] ?? '', ...own].slice(-3) : own
+    const found = await Promise.all(
+      lines.map(async (one, n) => {
+        const { got, sure } = await look(one.line, before(one.before, n))
+        return { ...one, got: got.decides, sure: sure.decides }
+      })
+    )
+    const questions = await Promise.all(
+      INCOMING.map(async (one, n) => {
+        const { got, sure } = await look(`Ann: ${one.text}`, before([], n))
+        return { want: !!one.want, got: got.asks, sure: sure.asks }
+      })
+    )
+    console.log(`\n${how}`)
+    for (const set of new Set(lines.map(one => one.set))) {
+      const mine = found.filter(one => one.set === set)
+      const wanted = mine.filter(one => one.want)
+      console.log(
+        `  decisions, ${set}: found ${pct(wanted.filter(one => one.got).length, wanted.length)}, wrong ${mine.filter(one => one.got && !one.want).length} of ${mine.length - wanted.length}`
+      )
+    }
+    const wanted = questions.filter(one => one.want)
+    console.log(
+      `  questions: kept ${pct(wanted.filter(one => one.got).length, wanted.length)}, ${questions.filter(one => one.got && !one.want).length} of ${questions.length - wanted.length} others go on`
+    )
+    console.log(`  decisions at ${at([0.3, 0.4, 0.5, 0.6, 0.7, 0.8], found)}`)
+    console.log(`  questions at ${at([0.2, 0.3, 0.4, 0.5, 0.6], questions)}`)
+    for (const one of found)
+      if (one.got !== one.want) console.log(`  ${one.want ? 'miss ' : 'WRONG'} ${one.line}`)
+  }
+}
+
+/** The day after which a decision is over, by the app's own `lastDayOf`. */
+async function over() {
+  const at = new Date('2026-12-29T10:00:00Z')
+  const got = await Promise.all(
+    LAST_DAYS.map(({ text, before = [], place }) =>
+      lastDayOf(({ state, questions }) => ask(state, questions), { text, before, at }, place)
+    )
+  )
+  const all = LAST_DAYS.map((one, n) => ({ ...one, got: got[n] ?? null }))
+  const plans = all.filter(one => one.want)
+  console.log(
+    `\nThe right day: ${pct(plans.filter(one => one.got === one.want).length, plans.length)}`
+  )
+  console.log(
+    `A wrong day: ${all.filter(one => one.got && one.got !== one.want).length} of ${all.length}`
+  )
+  for (const one of all)
+    if (one.got !== one.want) console.log(`  ${one.text} → ${one.got}, wanted ${one.want}`)
 }
 
 /** `done` and `answered`, in the words of the app's `noticing/questions.ts`. */
@@ -662,10 +767,18 @@ async function replaces() {
 const began = Date.now()
 try {
   await (
-    { answers, asked, facts: funnel, funnel, lines, settled, replaces, words } as Record<
-      string,
-      () => Promise<void>
-    >
+    {
+      answers,
+      asked,
+      decided,
+      facts: funnel,
+      funnel,
+      lines,
+      over,
+      settled,
+      replaces,
+      words,
+    } as Record<string, () => Promise<void>>
   )[what ?? '']?.()
 } finally {
   await proxy.dispose()

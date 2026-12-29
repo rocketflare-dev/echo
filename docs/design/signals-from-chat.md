@@ -86,6 +86,15 @@ Measured apart, on short invented chats and the live model: whether something is
 earlier find is settled by what was said later, 16 of 16. A question that has replies is judged with its thread, never in the channel alone.
 Both sets are small and were written with the wording.
 
+- **Decisions left this reading on 2026-12-29** and are asked of each message as it is sent. "We will go to the pub on Friday at 5pm" was 0.96 alone and 0.53 in a real
+  reading, beside an old open question and the other questions. `run.ts decided` measures the app's own call: 29 of 29 decisions at 0.6, and 1 wrong of 78 other lines ("we go with
+  the new queue", reversed later), with or without chatter before it; questions stay at 40 of 40. Three things mattered: saying what a yes and a no are, the writer's name before the
+  message (without it 24 of 29), and asking both questions even where only a decision is wanted (alone, 4 wrong). The set is small, and written by who wrote the question
+- **The other Clef models, on the same set**, each at the limit that suits it best. `clef` at 0.6: 29 of 29 decisions, 1 wrong. `clef-2`, at the same price: 28 of 29 and 1 wrong at 0.8
+  after chatter, 27 as said. `clef-flash`, at a sixth of the price: 27 of 29 and 5 or 6 wrong at 0.8. The words and the limit were tuned with `clef`, which favours it. At the app's
+  0.6, `clef-2` is wrong 5 or 6 times and `clef-flash` 8, so a change of model needs its own limit
+- **Until when a decision holds** (`run.ts over`, 24 decisions, 11 of them for one occasion): with a choice among 60 real days and at 0.3, no wrong day. What it is not sure of ("this week")
+  gets none, and stands until somebody changes it
 - **These numbers flatter it.** The wording for decisions was changed after the first run took "the office is closed on the 24th" for one, and tried on the same chats
 - **Cost**: $0.0004 a stretch for all three, so about $0.08 a day for 200 stretches, on top of about $0.12 for facts
 - **Replacing an earlier decision**: search finds the five nearest, Clef picks one or none. Right for 11 of 12. This is what failed when a decision was tried as a

@@ -13,7 +13,7 @@ import {
   type RecordDecision,
 } from '@rocketflare/shared/decisions/index'
 import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
-import { and, count, desc, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { and, count, desc, eq, getTableColumns, inArray, isNull, ne } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
   messagingChannelMembers,
@@ -26,12 +26,14 @@ import { personColumns } from '../channels/service'
 import { isGuest, knownTo, refuseGuest } from '../guests/rules'
 import { workspaceNoticing } from '../noticing/settings'
 import { mayBeShown, shownMessages } from '../noticing/shown'
+import { holdsNow, isOver } from './standing'
 
 const d = messagingDecisions
 const m = messagingMessages
 const c = messagingChannels
 
-type Row = typeof messagingDecisions.$inferSelect
+const columns = { ...getTableColumns(d), over: isOver }
+type Row = typeof messagingDecisions.$inferSelect & { over: boolean }
 
 const GUESTS_ONLY_READ = 'Guests cannot change the decisions of a channel'
 
@@ -113,6 +115,8 @@ async function toDecisions(ctx: RequestCtx, channelId: string, rows: Row[]): Pro
         recordedBy: (row.recordedByUserId && personById.get(row.recordedByUserId)) || null,
         replaces: before && said ? { id: before.id, text: before.words ?? said.text } : null,
         replaced: replaced.has(row.id),
+        lastDay: row.lastDay,
+        over: row.over,
       },
     ]
   })
@@ -129,11 +133,12 @@ export async function listDecisions(
     if (isGuest(ctx)) return { items: [], total: 0 }
     if (!(await workspaceNoticing(ctx.db, ctx.tenantId)).decisions) return { items: [], total: 0 }
   }
-  const where = and(inChannel(ctx, channel.id), eq(d.state, query.state), mayBeShown(ctx))
+  const state = query.state === 'holding' ? holdsNow(ctx.db) : eq(d.state, query.state)
+  const where = and(inChannel(ctx, channel.id), state, mayBeShown(ctx))
   const { limit, offset } = pageWindow(query)
   const [rows, totals] = await Promise.all([
     ctx.db
-      .select({ row: d })
+      .select({ row: columns })
       .from(d)
       .innerJoin(m, ofDecision)
       .innerJoin(c, and(eq(c.tenantId, m.tenantId), eq(c.id, m.channelId)))
@@ -229,7 +234,7 @@ export async function recordDecision(ctx: RequestCtx, input: RecordDecision): Pr
   // Echo's own, a deleted one and one hidden from the caller are all absent from `shown`.
   if (message?.channelId !== channel.id) ctx.notFound('Message not found')
   const ofMessage = and(inChannel(ctx, channel.id), eq(d.messageId, messageId))
-  const [existing] = await ctx.db.select().from(d).where(ofMessage)
+  const [existing] = await ctx.db.select(columns).from(d).where(ofMessage)
   if (existing?.state === 'recorded') return answer(ctx, channel.id, existing)
 
   // Left out, a suggestion keeps Echo's guess while it still holds.
@@ -245,6 +250,7 @@ export async function recordDecision(ctx: RequestCtx, input: RecordDecision): Pr
     words: input.words ?? null,
     recordedByUserId: ctx.userId,
     replacesId,
+    lastDay: input.lastDay === undefined ? (existing?.lastDay ?? null) : input.lastDay,
   }
   await ctx.db
     .insert(d)
@@ -262,14 +268,14 @@ export async function recordDecision(ctx: RequestCtx, input: RecordDecision): Pr
       setWhere: ne(d.state, 'recorded'),
     })
   await nudgeDecisions(ctx, channel)
-  const [row] = await ctx.db.select().from(d).where(ofMessage)
+  const [row] = await ctx.db.select(columns).from(d).where(ofMessage)
   return answer(ctx, channel.id, row)
 }
 
 /** The row, when it is in this channel, in one of `states`, and its message is the caller's to open. */
 async function ownRow(ctx: RequestCtx, channelId: string, states: Row['state'][]): Promise<Row> {
   const [found] = await ctx.db
-    .select({ row: d })
+    .select({ row: columns })
     .from(d)
     .innerJoin(m, ofDecision)
     .innerJoin(c, and(eq(c.tenantId, m.tenantId), eq(c.id, m.channelId)))
@@ -294,10 +300,11 @@ export async function changeDecision(ctx: RequestCtx, input: ChangeDecision): Pr
     .set({
       ...(input.words !== undefined && { words: input.words }),
       ...(input.replacesId !== undefined && { replacesId: replacesId ?? null }),
+      ...(input.lastDay !== undefined && { lastDay: input.lastDay }),
       updatedAt: new Date(),
     })
     .where(and(inChannel(ctx, channel.id), eq(d.id, row.id), eq(d.state, 'recorded')))
-    .returning()
+    .returning(columns)
   await nudgeDecisions(ctx, channel)
   return answer(ctx, channel.id, changed)
 }
@@ -312,6 +319,7 @@ export async function removeDecision(ctx: RequestCtx): Promise<void> {
       state: 'dismissed',
       words: null,
       replacesId: null,
+      lastDay: null,
       recordedByUserId: null,
       updatedAt: new Date(),
     })

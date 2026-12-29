@@ -22,7 +22,7 @@ import {
   messagingFactStretches,
   messagingMessages,
 } from '../../db/schema'
-import { recordJob } from '../background/record'
+import { type JobOutcome, recordJob } from '../background/record'
 import { type Db, inChannel } from '../store'
 import { apart, QUIET_MS, untilGap } from './gap'
 import { FACTS_FEATURE } from './settings'
@@ -180,7 +180,8 @@ export async function readChat(
   ctx: JobCtx,
   tenantId: string,
   channel: { name: string | null },
-  payload: ReadChatPayload
+  payload: ReadChatPayload,
+  say: (outcome: JobOutcome) => void = () => {}
 ): Promise<void> {
   const { channelId, rootId } = payload
   const place: Place = { ...payload, placeId: rootId ?? channelId, name: channel.name ?? '' }
@@ -200,6 +201,7 @@ export async function readChat(
     const fresh = await readNew(tx, tenantId, place)
     return { ...fresh, extract: [...changed, ...fresh.extract] }
   })
+  if (again && !extract.length) say({ later: true })
   const newest = new Map(extract.map(one => [one.documentId, one]))
   for (const { documentId, contentHash } of newest.values())
     await ctx.enqueue({
@@ -227,7 +229,7 @@ export const handleReadChat: JobHandler<typeof READ_CHAT_JOB> = async (job, raw)
     .where(eq(messagingChannels.id, job.payload.channelId))
   if (channel?.kind !== 'public') return
   const { tenantId } = channel
-  await recordJob(raw, READ_CHAT_JOB, { tenantId, channelId: job.payload.channelId }, () =>
-    readChat({ ...ctx, db: tenantDatabase(ctx.db, tenantId) }, tenantId, channel, job.payload)
+  await recordJob(raw, READ_CHAT_JOB, { tenantId, channelId: job.payload.channelId }, say =>
+    readChat({ ...ctx, db: tenantDatabase(ctx.db, tenantId) }, tenantId, channel, job.payload, say)
   )
 }

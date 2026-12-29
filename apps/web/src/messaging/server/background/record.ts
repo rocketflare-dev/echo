@@ -8,11 +8,19 @@ import { noopTracer, withAgentTrace } from '@rocketflare/kit-sdk/observability'
 
 type JobContext = Parameters<JobHandler<'document.index'>>[1]
 
+/** What a job says of itself, for the list of background work. Numbers and switches only, never words. */
+export interface JobOutcome {
+  /** How many decisions it suggested. */
+  decisions?: number
+  /** It read nothing yet, and looks again by itself. */
+  later?: boolean
+}
+
 export const recordJob = <T>(
   { tracer = noopTracer }: Pick<JobContext, 'tracer'>,
   type: string,
   { tenantId, channelId }: { tenantId: string; channelId?: string },
-  run: () => Promise<T>
+  run: (say: (outcome: JobOutcome) => void) => Promise<T>
 ): Promise<T> =>
   withAgentTrace(
     type,
@@ -24,5 +32,11 @@ export const recordJob = <T>(
       content: false,
       metadata: { channelId },
     },
-    run
+    trace =>
+      run(({ decisions, later }) =>
+        trace.setAttributes({
+          ...(decisions !== undefined && { 'rocketflare.decisions': decisions }),
+          ...(later && { 'rocketflare.later': true }),
+        })
+      )
   )
