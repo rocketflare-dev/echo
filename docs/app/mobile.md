@@ -54,7 +54,49 @@ the GitHub releases page, so until those phones have moved on every release carr
 - It takes a bundle, not an APK: `./gradlew :app:bundleRelease` in place of the last line below, which leaves
   `app/build/outputs/bundle/release/app-release.aab`. Each upload needs a higher `versionCode`
 
-## Build an APK to install
+## Build and submit on Expo's servers
+
+Anyone in the Expo organisation can do it, with no key and no Android tools on their machine. The profiles are in
+`apps/mobile/eas.json`, the job in `apps/mobile/.eas/workflows/android.yml`. Run everything from `apps/mobile`:
+
+```bash
+pnpm dlx eas-cli workflow:run .eas/workflows/android.yml   # builds, then puts it on Google Play's internal testing track
+pnpm dlx eas-cli build --platform android --profile apk    # an APK, for the GitHub Release
+```
+
+- Raise `version` in `app.config.ts` first. Expo counts `versionCode` itself and ignores the one there, which only a build on your own
+  machine uses: raise that too when you build a bundle here
+- From internal testing, promote it to production in Play Console
+- It builds what is in your checkout, changes not committed included. So build from `main`
+- The source goes to Expo. What `.gitignore` names does not
+
+**Set up once**, by the owner:
+
+1. Create an organisation on expo.dev and sign in: `pnpm dlx eas-cli login`
+2. `pnpm dlx eas-cli init`. Put the `owner` and `extra.eas.projectId` it prints in `app.config.ts`
+3. The signing key, which has to be the one Google Play knows: `pnpm dlx eas-cli credentials --platform android`, the `production` profile,
+   and give it `~/.config/echo-android/upload.keystore` with the passwords in `~/.gradle/gradle.properties`. **Never let it make a new one**
+4. Tell Expo the last `versionCode` Google Play has: `pnpm dlx eas-cli build:version:set --platform android`
+5. For submitting, a Google service account: in Google Cloud, enable the Google Play Android Developer API, create the account and a JSON
+   key. In Play Console, Users and permissions, invite its email address, for this app, to see app information, edit draft apps, release
+   to testing tracks and production, manage testing tracks and manage store presence. Upload the key in the menu of step 3, under Google
+   Service Account, then delete the file
+6. Check the first build's key against `androidCertificates` in `mobile.config.ts`: `keytool -printcert -jarfile <the .aab>`
+
+## Work on the app
+
+The development build (`expo-dev-client`) loads the JavaScript from this machine. With an emulator running or a phone plugged in:
+
+```bash
+echo 'EXPO_PUBLIC_ORIGIN=http://localhost:3140' > apps/mobile/.env
+adb reverse tcp:3140 tcp:3140
+cd apps/mobile && pnpm exec expo run:android --port 8082   # `--device` to choose a phone. Afterwards `expo start --port 8082` is enough
+```
+
+Run `pnpm exec expo prebuild --clean --platform android` before building again when a native library or `app.config.ts` changes.
+It cannot be installed over the signed app: remove that first.
+
+## Build an APK to install, on your own machine
 
 It is signed with the upload key: `~/.config/echo-android/upload.keystore`, whose passwords are in
 `~/.gradle/gradle.properties`. Keep a copy of both somewhere safe. An app signed with another key cannot update this one, and
