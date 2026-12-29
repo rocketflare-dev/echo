@@ -1,0 +1,7 @@
+# Read by app.config.ts for the name, scheme, ids and address, which are compared by what they come to. The rest of
+# them is for screens and the server, and changes no native code.
+identity.ts
+mobile.config.ts
+# How it is built, not what is in it.
+eas.json
+.gitignore

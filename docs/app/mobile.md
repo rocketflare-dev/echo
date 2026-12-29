@@ -80,6 +80,24 @@ Google service account that submits (`echo-play-submit`). To let somebody build,
   Echo project alone, make the key, and inherit the policy again. Delete the file once Expo has it. In Play Console the account needs, for
   this app: see app information, edit draft apps, release to testing tracks and production, manage testing tracks, manage store presence
 
+## Send an update over the air
+
+From 0.7.1 an installed app takes new JavaScript and pictures without the store: screens, words, rules. From `apps/mobile`, once it is on `main`:
+
+```bash
+pnpm dlx eas-cli workflow:run .eas/workflows/update.yml --ref main -F message="What changed"
+```
+
+- A phone downloads it when the app starts and shows it the next time it starts. With no connection it goes on with what it has
+- **It reaches only apps with the same native code**, which Expo tells by a fingerprint. A new native library, permission, icon, scheme or Expo
+  version changes it: raise `version`, build, and submit to the store. Changing a screen, `identity.ts`'s `api` or the version alone does not
+  (`fingerprint.config.js`, `.fingerprintignore`). To see it: `pnpm exec expo-updates runtimeversion:resolve --platform android`
+- **Release the server first** when the update calls something new, as with an app from the store
+- **It skips the store's review and reaches everyone at once.** So: from `main` only, tried in the development build first. Who may send one is who may
+  publish in the `rocketflare` organisation on expo.dev; keep that list short
+- **To take one back**: `pnpm dlx eas-cli update:rollback`. An update that crashes as it starts is dropped by the phone itself
+- A build made on your own machine names no channel, so it takes no updates. Give people the ones Expo builds
+
 ## Work on the app
 
 The development build (`expo-dev-client`) loads the JavaScript from this machine. With an emulator running or a phone plugged in:

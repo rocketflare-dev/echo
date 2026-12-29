@@ -7,28 +7,42 @@
     "base": {
       "node": "26.15.1",
       "pnpm": "10.34.9",
-      "env": { "EXPO_PUBLIC_ORIGIN": "https://echo.rocketflare.dev" }
+      "env": {
+        "EXPO_PUBLIC_ORIGIN": "https://echo.rocketflare.dev"
+      }
     },
     "production": {
       "extends": "base",
       "autoIncrement": true,
-      "android": { "buildType": "app-bundle" }
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "channel": "production",
+      "environment": "production"
     },
     "apk": {
       "extends": "base",
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "production",
+      "environment": "production"
     },
     "development": {
       "extends": "base",
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_ORIGIN": "http://localhost:3140" }
+      "env": {
+        "EXPO_PUBLIC_ORIGIN": "http://localhost:3140"
+      }
     }
   },
   "submit": {
     "production": {
-      "android": { "track": "internal" }
+      "android": {
+        "track": "internal"
+      }
     }
   }
 }

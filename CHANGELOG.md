@@ -3,6 +3,10 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
+## Unreleased
+
+- Android app 0.7.1: takes new versions of its screens by itself, without the store
+
 ## 0.24.0 (2026-12-29)
 
 - Your own emoji show as pictures in the message box too, however you put them there
