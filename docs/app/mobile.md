@@ -70,18 +70,15 @@ pnpm dlx eas-cli build --platform android --profile apk    # an APK, for the Git
 - It builds what is in your checkout, changes not committed included. So build from `main`
 - The source goes to Expo. What `.gitignore` names does not
 
-**Set up once**, by the owner:
+**Set up on 29 December 2026**: the project is `rocketflare-echo` in the `rocketflare` organisation on expo.dev, which holds the upload key and the
+Google service account that submits (`echo-play-submit`). To let somebody build, add them to that organisation; they run
+`pnpm dlx eas-cli login` first. To do it again, in `pnpm dlx eas-cli credentials --platform android`, profile `production`:
 
-1. Create an organisation on expo.dev and sign in: `pnpm dlx eas-cli login`
-2. `pnpm dlx eas-cli init`. Put the `owner` and `extra.eas.projectId` it prints in `app.config.ts`
-3. The signing key, which has to be the one Google Play knows: `pnpm dlx eas-cli credentials --platform android`, the `production` profile,
-   and give it `~/.config/echo-android/upload.keystore` with the passwords in `~/.gradle/gradle.properties`. **Never let it make a new one**
-4. Tell Expo the last `versionCode` Google Play has: `pnpm dlx eas-cli build:version:set --platform android`
-5. For submitting, a Google service account: in Google Cloud, enable the Google Play Android Developer API, create the account and a JSON
-   key. In Play Console, Users and permissions, invite its email address, for this app, to see app information, edit draft apps, release
-   to testing tracks and production, manage testing tracks and manage store presence. Upload the key in the menu of step 3, under Google
-   Service Account, then delete the file
-6. Check the first build's key against `androidCertificates` in `mobile.config.ts`: `keytool -printcert -jarfile <the .aab>`
+- **The upload key** has to be the one Google Play knows. **Never let Expo make a new one.** A build's key is right when
+  `keytool -printcert -jarfile <the .aab>` says what `androidCertificates` in `mobile.config.ts` does
+- **The service account's key**: Google's organisation policy `iam.managed.disableServiceAccountKeyCreation` refuses new ones. Override it for the
+  Echo project alone, make the key, and inherit the policy again. Delete the file once Expo has it. In Play Console the account needs, for
+  this app: see app information, edit draft apps, release to testing tracks and production, manage testing tracks, manage store presence
 
 ## Work on the app
 
