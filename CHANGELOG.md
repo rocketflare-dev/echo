@@ -3,7 +3,7 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
-## Unreleased
+## 0.21.0 (2026-12-29)
 
 - Community channels: a channel anyone on the internet can join, from a public page of its own that never changes, to link to from your website.
   Owners and admins create one (New channel → Community), write what its page says and can close it to new people. People join with an emailed
