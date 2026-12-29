@@ -20,8 +20,8 @@ listed one leaves only in the shape listed with it.
   and never called is a tool chosen wrongly
 - One span a request to a connected service: `integration.fetch <service>`, its product, whose connection, as whom and the
   status. Never its address, what it was asked or what it said
-- One span a typed question to a decision model: `decide <engine>`, the model, how many questions and the tokens. Nothing
-  for a private conversation or the search for an earlier answer: those jobs open no trace, since owners and admins can read one
+- One span a typed question to a decision model: `decide <engine>`, the model, how many questions and the tokens. Never what
+  was asked or answered. A private conversation's jobs are traced too, without saying which conversation
 - One trace an answer of Echo's, apart from the request that asked: `invoke_agent <agent>` at its top, then its steps,
   searches and model calls
 - Log lines at `LOG_LEVEL` and above, with their ids, counts and states. A request's own line reads

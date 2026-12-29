@@ -4,6 +4,7 @@ import { allTables } from '@rocketflare/kit-sdk/db'
 import { NotFoundError } from '@rocketflare/kit-sdk/errors'
 import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
 import { documents } from '@rocketflare/kit-sdk/schema-symbols'
+import { EARLIER_ANSWER_JOB } from '@rocketflare/shared/answered-before/index'
 import type { BackgroundWork, ReadNow } from '@rocketflare/shared/background-work/index'
 import { MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import {
@@ -12,6 +13,7 @@ import {
   READ_CHAT_JOB,
   UNREAD_MAX,
 } from '@rocketflare/shared/pause-reading/index'
+import { NOTICE_JOB } from '@rocketflare/shared/signals-reading/index'
 import {
   and,
   asc,
@@ -22,6 +24,7 @@ import {
   gt,
   inArray,
   isNull,
+  ne,
   not,
   notLike,
   type SQL,
@@ -129,6 +132,15 @@ export async function listBackgroundWork(ctx: RequestCtx, query: PaginationQuery
     eq(s.tenantId, tenantId),
     eq(s.kind, 'job'),
     isNull(s.parentSpanId),
+    // Asked of nearly every message, and nearly always comes to nothing: its trace is enough.
+    ne(s.name, `${JOB}${EARLIER_ANSWER_JOB}`),
+    // A reading of a private conversation, which names no channel (`noticing/job.ts`): in its trace, and not listed.
+    not(
+      and(
+        eq(s.name, `${JOB}${NOTICE_JOB}`),
+        sql`${s.attributes}->>'rocketflare.channelId' is null`
+      ) as SQL
+    ),
     not(and(eq(s.name, `${JOB}knowledge.extract`), exists(conversation)) as SQL)
   )
   const { limit, offset } = pageWindow(query)

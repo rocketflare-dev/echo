@@ -2,6 +2,7 @@
  * What Echo notices in conversations (`@rocketflare/shared/signals-reading`): what is read and by whom, who gets a row of
  * it and nobody else, the switches, and what an edit, a deletion, leaving, a failed call and the day's cap do.
  */
+import { allTables } from '@rocketflare/kit-sdk/db'
 import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import {
   createTestEnv,
@@ -208,6 +209,27 @@ async function guestOf(tenantId: string): Promise<Person> {
   const headers = sessionCookieHeader(await createTestSession(db, user.id, tenantId))
   return { id: user.id, name: user.name, headers }
 }
+
+describe('the trace of a reading', () => {
+  it('says that a private conversation was read and what was asked of Clef, never which or what', async () => {
+    const w = await world({ OBSERVABILITY_CAPTURE_CONTENT: 'true' })
+    const closed = await channel(w.tenantId, 'private', [w.ann, w.ben], w.ann)
+    w.clef.says({ promise: ['call them'] })
+    await w.say(w.ann, closed, 'I will call them today')
+    await w.quiet()
+    const { aiSpans } = allTables(db)
+    const spans = await db.select().from(aiSpans).where(eq(aiSpans.tenantId, w.tenantId))
+    const root = spans.find(one => one.name === `invoke_workflow ${NOTICE_JOB}`)
+    const asked = spans.filter(one => one.name === 'decide workers_ai')
+    expect(root).toBeDefined()
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.every(one => one.parentSpanId === root?.spanId && one.inputTokens === 100)).toBe(
+      true
+    )
+    expect([root, ...asked].map(one => one?.content)).toEqual(Array(asked.length + 1).fill(null))
+    expect(JSON.stringify([root, ...asked])).not.toMatch(new RegExp(`call them|${closed}`))
+  })
+})
 
 describe('what is read, and who it is for', () => {
   it('R2: a private channel and a direct message are read, and only the right person has a row', async () => {

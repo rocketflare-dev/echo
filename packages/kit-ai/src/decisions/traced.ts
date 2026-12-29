@@ -1,7 +1,6 @@
 /**
  * App edit (Echo): typed questions asked outside an agent run, as a span under the job's trace: `decide <engine>`, the model,
- * how many questions and what it read in tokens. Never what was asked or answered, which quotes people. Where a job opens
- * no trace, as for a private conversation, nothing is recorded.
+ * how many questions and what it read in tokens. Never what was asked or answered, which quotes people.
  */
 import type { DecisionRequest } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { traceStep } from '@rocketflare/kit-core/observability/internal/context'
