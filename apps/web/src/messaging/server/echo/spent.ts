@@ -3,18 +3,17 @@
  * once, so an event delivered twice changes nothing, and reading a channel asks nothing of the runs.
  */
 import { allTables, transaction } from '@rocketflare/kit-sdk/db'
+import type { Spent } from '@rocketflare/shared/at-echo/index'
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { messagingChannels, messagingMessages } from '../../db/schema'
 import { inChannel } from '../store'
 import { nudgeFromRun, type ReplyContext } from './reply'
 
-export async function keepSpent(
-  ctx: ReplyContext,
-  channelId: string,
-  questionId: string,
+/** What the run has spent so far; null before its first call. */
+export async function spentBy(
+  { db, tenantId }: Pick<ReplyContext, 'db' | 'tenantId'>,
   runId: string
-): Promise<void> {
-  const { db, tenantId } = ctx
+): Promise<Spent | null> {
   const { aiUsage: u } = allTables(db)
   const [sum] = await db
     .select({
@@ -25,8 +24,19 @@ export async function keepSpent(
     .from(u)
     .where(and(eq(u.tenantId, tenantId), eq(u.agentRunId, runId)))
   const tokens = Number(sum?.tokens ?? 0)
-  if (!tokens) return
-  const echoSpent = { tokens, costMicrocents: sum?.cost == null ? null : Number(sum.cost) }
+  if (!tokens) return null
+  return { tokens, costMicrocents: sum?.cost == null ? null : Number(sum.cost) }
+}
+
+export async function keepSpent(
+  ctx: ReplyContext,
+  channelId: string,
+  questionId: string,
+  runId: string
+): Promise<void> {
+  const { db, tenantId } = ctx
+  const echoSpent = await spentBy(ctx, runId)
+  if (!echoSpent) return
 
   const c = messagingChannels
   const m = messagingMessages

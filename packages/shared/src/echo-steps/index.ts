@@ -4,6 +4,7 @@
  * app opened halfway shows the steps from the next one on. Everyone else sees that Echo is at work.
  */
 import { z } from 'zod'
+import { spentSchema } from '../at-echo/index'
 
 /** As many as are shown at a time. */
 export const ECHO_STEPS_SHOWN = 3
@@ -22,6 +23,8 @@ export const echoStepsHintSchema = z.object({
   /** Echo's reply, still `thinking`. */
   messageId: z.uuid(),
   steps: z.array(echoStepSchema),
+  /** What it has spent so far, after each of the model's turns. Left out before the first. */
+  spent: spentSchema.optional(),
 })
 export type EchoStepsHint = z.infer<typeof echoStepsHintSchema>
 

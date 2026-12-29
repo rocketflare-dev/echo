@@ -5,6 +5,7 @@ import { authorName } from '@rocketflare/shared/messages/words'
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { TARGET } from '../theme'
+import { EchoSpent } from './EchoSpent'
 import { Picture } from './Picture'
 import { timeOf } from './when'
 
@@ -19,12 +20,15 @@ export function RowFrame({
   at,
   grouped,
   target,
+  spentOn,
   onLongPress,
   children,
 }: By & {
   grouped: boolean
   /** The message a link points at. */
   target?: boolean
+  /** An answer of Echo's, to say what it cost. */
+  spentOn?: Message
   onLongPress?: () => void
   children: ReactNode
 }) {
@@ -49,7 +53,14 @@ export function RowFrame({
         {grouped ? null : <Picture author={author} echo={echo} size={GUTTER} />}
       </View>
       <View style={{ flex: 1 }}>
-        {grouped ? null : <Name author={author} echo={echo} at={at} />}
+        {grouped ? null : (
+          <View
+            style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 }}
+          >
+            <Name author={author} echo={echo} at={at} />
+            {spentOn ? <EchoSpent message={spentOn} /> : null}
+          </View>
+        )}
         {children}
       </View>
     </Pressable>
@@ -63,7 +74,7 @@ function Name({ author, echo, at }: By) {
     <View
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}
+      style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 }}
     >
       <Text
         numberOfLines={1}

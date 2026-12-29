@@ -20,6 +20,7 @@ import { SuggestionBox } from '../../decisions/SuggestionBox'
 import { AboutLink } from '../../echo/AboutLine'
 import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
+import { EchoSpent } from '../../echo/EchoSpent'
 import type { MentionChannel } from '../../editor/useSuggestions'
 import { MessageFiles } from '../../files/MessageFiles'
 import { GuestBadge } from '../../guests/GuestBadge'
@@ -43,6 +44,7 @@ function Frame({
   at,
   grouped,
   guest = false,
+  spentOn,
 }: {
   author: Author | null
   echo?: object | null
@@ -50,11 +52,13 @@ function Frame({
   grouped: boolean
   /** The author is a guest in this conversation. */
   guest?: boolean
+  /** An answer of Echo's, to say what it cost. */
+  spentOn?: Message
 }) {
   if (grouped) return null
   const name = authorName({ author, echo })
   return (
-    <div className="relative flex items-baseline gap-2 pt-2 pl-9">
+    <div className="relative flex flex-wrap items-baseline gap-x-2 pt-2 pl-9">
       {/* Picture and name are one button, so one stop for the keyboard. Echo has no profile. */}
       <PersonButton userId={echo ? null : author?.id} className="text-sm font-semibold">
         {/* Hung beside the text, its top level with the top of the name's capitals. */}
@@ -76,6 +80,7 @@ function Frame({
       <time className="text-muted text-xs tabular-nums" dateTime={at.toISOString()}>
         {formatDateTime(at)}
       </time>
+      {spentOn && <EchoSpent message={spentOn} />}
     </div>
   )
 }
@@ -232,7 +237,9 @@ export const MessageRow = memo(function MessageRow({
         author={message.author}
         echo={message.echo}
         at={message.createdAt}
-        grouped={grouped && !blocked}
+        // Each answer has its own cost, so its own first line.
+        grouped={grouped && !blocked && !message.echo}
+        spentOn={message.echo && !deleted ? message : undefined}
         guest={!message.echo && channel.guestIds?.includes(message.author?.id ?? '')}
       />
       {!deleted && message.about && (

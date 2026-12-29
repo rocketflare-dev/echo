@@ -149,8 +149,8 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
   (`aboutTools` in `echo/services.ts`), pinned in `echo-tool-cards.test.ts`. To compare it with sending every tool, with the live
   model: `apps/evals/scripts/tool-cards/run.ts`
 
-- **What an answer cost** is under it, with its tokens: `echo_spent`, written once when the run has ended (`echo/spent.ts`), so it appears a
-  moment after the answer. Everyone who may read the answer sees it but a guest. An answer with no run behind it (an earlier answer) has
+- **What an answer cost** is at the right of Echo's name, with its tokens. The asker sees it grow: after each of the model's turns the total so far
+  is sent with the steps. `echo_spent` is written once, when the run has ended (`echo/spent.ts`). Everyone who may read the answer sees it but a guest. An answer with no run behind it (an earlier answer) has
   none, and a model with no known price shows its tokens alone. Pinned in `echo-spent.test.ts`
 - **Runs, for owners and admins** (`/agents/runs`): everyone's are listed, with who asked. Somebody else's opens as an outline: when, how
   it ended, the model, tokens, cost, which tools it called, which failed and which it loaded and never used. The server leaves out what was asked,

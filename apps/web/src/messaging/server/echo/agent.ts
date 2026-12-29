@@ -230,7 +230,7 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     const signal = AbortSignal.any([ctx.signal, deadline])
     const search = searchTool(searcher, ctx.input, signal, question.own, withGuest)
     const context = replyContext(ctx)
-    const steps = await stepTeller(context, ctx.input, userId, ctx.logger)
+    const steps = await stepTeller(context, ctx.input, ctx.runId, userId, ctx.logger)
     const looping = agentCtx(ctx).toolLoop({
       maxTurns: ctx.cfg.AGENT_MAX_TURNS,
       maxTokens: TURN_MAX_TOKENS,
@@ -292,7 +292,10 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
       },
       ...(resume ? { resume } : {}),
       onCheckpoint: checkpoint => ctx.checkpoint.save(checkpoint),
-      onStep: () => ctx.checkCancelled(),
+      onStep: () => {
+        steps.turned()
+        return ctx.checkCancelled()
+      },
       signal,
     })
     const loop = await looping.finally(steps.told).catch(err => {

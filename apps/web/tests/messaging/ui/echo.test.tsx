@@ -303,6 +303,34 @@ it('shows the asker what it is doing, and stops when told to', async () => {
   expect(within(aside).queryByRole('list', { name: 'What Echo is doing' })).toBeNull()
 })
 
+it('counts up what it has spent while it works, and ends on the true amount', async () => {
+  const working = echoed(1, 'thinking')
+  const view = openThread([working])
+  const aside = await thread()
+  await within(aside).findByText(/looking for an answer/)
+  expect(within(aside).queryByText(/tokens/)).toBeNull()
+  const hear = (tokens: number, costMicrocents: number) =>
+    act(async () => {
+      takeSteps(
+        {
+          type: 'entity.changed',
+          payload: {
+            entity: MESSAGING_ECHO_STEPS_ENTITY,
+            messageId: working.id,
+            steps: [],
+            spent: { tokens, costMicrocents },
+          },
+        },
+        { queryClient: view.queryClient }
+      )
+    })
+  await hear(9000, 300_000)
+  const slow = { timeout: 4000 }
+  expect(await within(aside).findByText('$0.0030 · 9k tokens', {}, slow)).toBeInTheDocument()
+  await hear(149_080, 4_590_000)
+  expect(await within(aside).findByText('$0.0459 · 149k tokens', {}, slow)).toBeInTheDocument()
+})
+
 it('has no Stop for anyone else', async () => {
   openThread([echoed(1, 'thinking')])
   await within(await thread()).findByText(/looking for an answer/)

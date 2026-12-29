@@ -1,6 +1,6 @@
 /** What is said of a message where it is not drawn: to a screen reader, and in a line of a list. */
 import { ABOUT_TEXT_MAX, type About } from '../ask-about/index'
-import { ECHO_NAME, type EchoReply } from '../at-echo/index'
+import { ECHO_NAME, type Spent } from '../at-echo/index'
 import { plainText } from './format'
 import type { Message } from './index'
 
@@ -40,10 +40,10 @@ function shortCount(count: number): string {
   return count < 999_500 ? `${short(count / 1000)}k` : `${short(count / 1_000_000)}M`
 }
 
-/** "$0.0459 · 149k tokens", or nothing. */
-export function spentWords(spent: EchoReply['spent']): string {
+/** "$0.0459 · 149k tokens", or nothing. `exact`: every digit of the tokens. */
+export function spentWords(spent: Spent | null | undefined, exact = false): string {
   if (!spent) return ''
-  const tokens = `${shortCount(spent.tokens)} ${spent.tokens === 1 ? 'token' : 'tokens'}`
+  const tokens = `${exact ? spent.tokens.toLocaleString('en') : shortCount(spent.tokens)} ${spent.tokens === 1 ? 'token' : 'tokens'}`
   if (spent.costMicrocents === null) return tokens
   return `$${(spent.costMicrocents / 100_000_000).toFixed(4)} · ${tokens}`
 }

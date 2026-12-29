@@ -5,7 +5,7 @@
 import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { AgentContext, Tool } from '@rocketflare/kit-sdk/ai'
 import { stepRealtime } from '@rocketflare/kit-sdk/realtime-step'
-import type { AskEchoPayload } from '@rocketflare/shared/at-echo/index'
+import type { AskEchoPayload, Spent } from '@rocketflare/shared/at-echo/index'
 import {
   ECHO_STEP_MAX,
   ECHO_STEPS_SHOWN,
@@ -18,6 +18,7 @@ import { inChannel } from '../store'
 import type { ReplyContext } from './reply'
 import { SEARCH_TOOL } from './search'
 import { PEOPLE_TOOL } from './services'
+import { spentBy } from './spent'
 
 const field = (input: unknown, name: string) => {
   const value = (input as Record<string, unknown> | null)?.[name]
@@ -53,6 +54,7 @@ export function stepWords(tool: Tool, input: unknown): string {
 export async function stepTeller(
   ctx: ReplyContext | null,
   { channelId, messageId }: AskEchoPayload,
+  runId: string,
   userId: string,
   logger: AgentContext['logger']
 ) {
@@ -70,18 +72,21 @@ export async function stepTeller(
         )
     : []
   let steps: EchoStep[] = []
+  let spent: Spent | null = null
   // One after the other, so an older list never lands on a newer one.
   let telling = Promise.resolve()
-  const tell = (next: EchoStep[]) => {
+  const tell = (next: EchoStep[], turned = false) => {
     steps = next
     if (!ctx || !reply) return
     const shown = steps.slice(-ECHO_STEPS_SHOWN)
     telling = telling
       .then(async () => {
+        if (turned) spent = await spentBy(ctx, runId)
         const step = stepRealtime(ctx.platform.realtime)
         nudgeSteps({ realtime: step.realtime, tenantId: ctx.tenantId }, userId, {
           messageId: reply.id,
           steps: shown,
+          ...(spent && { spent }),
         })
         await step.settle()
       })
@@ -104,6 +109,8 @@ export async function stepTeller(
         },
       })
     },
+    /** The model has answered once more: what it has spent goes with the steps. */
+    turned: () => tell(steps, true),
     /** Until the last of them is sent: a run's step may end no sooner. */
     told: () => telling,
   }

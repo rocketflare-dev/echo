@@ -98,6 +98,13 @@ export type EchoOutput = z.infer<typeof echoOutputSchema>
 export const echoStateSchema = z.enum(['thinking', 'asking', 'answered', 'failed', 'limit'])
 export type EchoState = z.infer<typeof echoStateSchema>
 
+/** What an answer spent. `costMicrocents` (1e-8 USD) is null where the model has no known price. */
+export const spentSchema = z.object({
+  tokens: z.number().int().nonnegative(),
+  costMicrocents: z.number().int().nonnegative().nullable(),
+})
+export type Spent = z.infer<typeof spentSchema>
+
 /** On a message Echo wrote; its `author` is `null`. */
 export const echoReplySchema = z.object({
   state: echoStateSchema,
@@ -121,15 +128,10 @@ export const echoReplySchema = z.object({
   /** The connected services the answer used. */
   services: z.array(z.string()).optional(),
   /**
-   * What the run behind it spent in all, whatever its end: set a moment after the answer. `costMicrocents` (1e-8 USD) is
-   * null where the model has no known price. Left out for a guest, and where no run answered.
+   * What the run behind it spent in all, whatever its end: set a moment after the answer, and told to the asker as it
+   * grows (`../echo-steps`). Left out for a guest, and where no run answered.
    */
-  spent: z
-    .object({
-      tokens: z.number().int().nonnegative(),
-      costMicrocents: z.number().int().nonnegative().nullable(),
-    })
-    .optional(),
+  spent: spentSchema.optional(),
   /** What waits for the caller's approval, while `asking`. */
   ask: echoAskSchema.optional(),
   /** While `thinking`: the caller asked, so they may stop it. */

@@ -24,7 +24,7 @@ import {
   timestamps,
   users,
 } from '@rocketflare/kit-sdk/schema-symbols'
-import type { EchoReply } from '@rocketflare/shared/at-echo/index'
+import type { Spent } from '@rocketflare/shared/at-echo/index'
 import type { EchoAsk } from '@rocketflare/shared/echo-tools/index'
 import { HOME_KINDS } from '@rocketflare/shared/home/index'
 import type { Report, ReportReason } from '@rocketflare/shared/reports/index'
@@ -235,7 +235,7 @@ export const messagingMessages = pgTable(
     /** The connected services an answer used, by name. */
     echoServices: text('echo_services').array(),
     /** What its run spent, written once the run has ended (`../server/echo/spent.ts`). */
-    echoSpent: jsonb('echo_spent').$type<NonNullable<EchoReply['spent']>>(),
+    echoSpent: jsonb('echo_spent').$type<Spent>(),
     ...timestamps(),
   },
   table => [

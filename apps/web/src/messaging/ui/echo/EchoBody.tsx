@@ -4,7 +4,7 @@ import { ECHO_NAME, type EchoReply } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { PRIVATE_NOTE } from '@rocketflare/shared/echo-tools/index'
 import type { Message } from '@rocketflare/shared/messages/index'
-import { ECHO_ASKS, echoSays, spentWords, usedWords } from '@rocketflare/shared/messages/words'
+import { ECHO_ASKS, echoSays, usedWords } from '@rocketflare/shared/messages/words'
 import { messageHref } from '@rocketflare/shared/search/index'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -120,7 +120,6 @@ export function EchoBody({
   const privateTo = message.echo?.privateTo
   const ask = message.echo?.ask
   const used = usedWords(message.echo?.services)
-  const spent = spentWords(message.echo?.spent)
   // Only an answer that arrived while this was on screen is said aloud again.
   const [waited] = useState(thinking)
   const guest = useIsGuest()
@@ -160,8 +159,7 @@ export function EchoBody({
       {ask && <AskCard key={ask.id} message={message} ask={ask} />}
       {/* What was kept is corrected in the Knowledge base, which no guest opens. */}
       {!guest && state === 'answered' && <KeptLinks kept={message.echo?.kept ?? []} />}
-      {/* One line where it fits: what it used and came from, and what it cost at the right. */}
-      {(used || spent || state === 'answered') && !thinking && (
+      {(used || state === 'answered') && !thinking && (
         <div className="flex flex-wrap items-center gap-x-3 pl-9 text-muted text-xs">
           {used && <span className="pt-1">{used}</span>}
           {state === 'answered' && (
@@ -170,14 +168,6 @@ export function EchoBody({
               documents={message.echo?.documents ?? []}
               channel={channel}
             />
-          )}
-          {spent && (
-            <span
-              className="ml-auto whitespace-nowrap pt-1 tabular-nums"
-              title={`${message.echo?.spent?.tokens.toLocaleString()} tokens`}
-            >
-              {spent}
-            </span>
           )}
         </div>
       )}

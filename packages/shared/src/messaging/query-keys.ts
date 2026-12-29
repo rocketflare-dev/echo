@@ -49,6 +49,7 @@ export const typingKeys = {
 export const echoStepKeys = {
   all: [MESSAGING_ECHO_STEPS_ENTITY] as const,
   of: (messageId: string) => [MESSAGING_ECHO_STEPS_ENTITY, messageId] as const,
+  spent: (messageId: string) => [MESSAGING_ECHO_STEPS_ENTITY, messageId, 'spent'] as const,
 }
 
 const NOTIFICATIONS = 'messaging:notifications'

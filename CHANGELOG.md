@@ -5,7 +5,7 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
-- Under each of Echo's answers: what it cost and how many tokens it took. Guests are not shown it
+- Beside Echo's name on each answer: what it cost and how many tokens it took. It counts up as Echo works on your question. Guests are not shown it
 - Agents → Runs lists everyone's Echo runs for owners and admins: who asked, when, how it ended, the tools it called, tokens and cost.
   What was asked and answered, and where, stays with the person who asked
 - Echo answers faster when services such as Google are connected. It is told of each tool in a line and looks up the ones it needs, where it was
