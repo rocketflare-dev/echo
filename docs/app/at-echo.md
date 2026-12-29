@@ -144,7 +144,10 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
   gets a 409 `choose_one` where there are several, and nothing is done. Pinned in `apps/web/tests/messaging/api/echo-google.test.ts`
 - An admin chooses for each tool. Off is final. Needs approval and Always allow are where it starts: each person may choose any of the
   three for their own connection. One on Always allow runs without asking, changes included. `trusted_only` still makes every tool ask
-- The kit edit is `Tool.service`, the name a person knows a service by (`agent-loop.ts`, `client/tools.ts`, `client/mcp-tools.ts`)
+- Many connected tools are sent as a line each, and the model loads the ones it needs with the kit's `load_tools` (`toolCards` in
+  `echo/agent.ts`). Web search is always sent in full. Loading reads nobody's data, so it never makes an answer private
+  (`aboutTools` in `echo/services.ts`), pinned in `echo-tool-cards.test.ts`. To compare it with sending every tool, with the live
+  model: `apps/evals/scripts/tool-cards/run.ts`
 
 ### Owners reading it ("family mode")
 

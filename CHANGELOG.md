@@ -5,6 +5,16 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Echo answers faster when services such as Google are connected. It is told of each tool in a line and looks up the ones it needs, where it was
+  sent all of them with every question. It no longer waits for a service's list of tools before it starts
+- Settings → Integrations has "MCP tool cache": how long a service's list of tools is kept before it is asked for again. An hour, unless you
+  change it
+- An answer in a channel is no longer shown only to you because Echo read how a tool works. It still is when it used your own account
+- The notification count changes in every window as you read, and an open window no longer asks for it every minute
+- Echo notices sooner that its connection was lost, after the computer sleeps or changes network, and catches up
+- Signing in, and opening the phone app, start faster
+- The list of channels, a channel and a thread open with fewer waits
+
 ## 0.18.0 (2026-12-29)
 
 - Guests: any member of a private channel can invite someone from outside to it (the channel's member list → Invite someone from outside).
