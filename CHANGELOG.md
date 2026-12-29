@@ -3,7 +3,7 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
-## Unreleased
+## 0.19.0 (2026-12-29)
 
 - Beside Echo's name on each answer: what it cost and how many tokens it took. It counts up as Echo works on your question. Guests are not shown it
 - Agents → Runs lists everyone's Echo runs for owners and admins: who asked, when, how it ended, the tools it called, tokens and cost.

@@ -1,5 +1,5 @@
 /**
- * Whether Echo's model picks the right tools from cards as well as from every tool in full (docs/design/tools-at-scale.md):
+ * Whether Echo's model picks the right tools from cards as well as from every tool in full (docs/app/at-echo.md):
  *
  *   cd apps/web && pnpm exec tsx ../evals/scripts/tool-cards/run.ts <lists.json> [--only 3,7] [--verbose]
  *

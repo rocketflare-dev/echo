@@ -6,7 +6,7 @@
     "name": "rocketflare",
     "repo": "https://github.com/rocketflare-dev/rocketflare.git",
     "version": "1.27.0",
-    "commit": "d7dabd43de091abc3742f1c812e74e50c6b15c38"
+    "commit": "847d4b84762bc8112b87b3dcf7d8dd5c6916392f"
   },
   "app": {
     "slug": "echo",
@@ -92,7 +92,7 @@
     },
     {
       "from": "5ced99b6323d9bd3a739d0c84ed22ce74dee916c",
-      "to": "d7dabd43de091abc3742f1c812e74e50c6b15c38",
+      "to": "847d4b84762bc8112b87b3dcf7d8dd5c6916392f",
       "at": "2026-12-29",
       "versions": "1.25.0 → 1.27.0"
     }
