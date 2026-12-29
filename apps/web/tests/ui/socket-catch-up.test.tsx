@@ -10,7 +10,11 @@ import { useQuery } from '@tanstack/react-query'
 import { act, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
-/** The kit's one socket client stays connected between tests; another tenant opens a new socket. */
+/**
+ * The kit's one socket client stays connected between tests, and between the files a worker runs; a tenant
+ * no other test uses opens a new socket.
+ */
+const OWN_TENANT = '00000000-0000-4000-8000-0000000000b1'
 const OTHER_TENANT = '00000000-0000-4000-8000-0000000000b2'
 
 /** The first connection waits for the page to load, which takes over a second on a busy machine. */
@@ -56,7 +60,7 @@ it('refetches only the marked queries each time the live connection opens', asyn
     <WebSocketProvider>
       <Page />
     </WebSocketProvider>,
-    { session: { ...makeSession(), tenant: makeTenant() } }
+    { session: { ...makeSession(), tenant: makeTenant({ id: OWN_TENANT }) } }
   )
   await waitFor(() => expect(sockets).toHaveLength(1), CONNECTING)
   await waitFor(() => expect(plain).toHaveBeenCalledTimes(1))

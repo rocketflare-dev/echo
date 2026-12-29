@@ -6,17 +6,22 @@ import {
   channelPictureUrl,
   type UpdateChannel,
 } from '@rocketflare/shared/channel-settings/index'
+import { isGuestRole } from '@rocketflare/shared/guests/index'
 import { MESSAGING_CHANNELS_ENTITY } from '@rocketflare/shared/messaging/index'
 import { and, eq, isNull } from 'drizzle-orm'
 import { type MessagingChannelRow, messagingChannels, messagingMessages } from '../../db/schema'
 import { type ChannelAccess, readableChannel } from '../access'
+import { refuseGuest } from '../guests/rules'
 import { nudgeMembership } from '../nudges'
 import { inChannel, lockChannel, takeNext, workspaceRole } from '../store'
 import { refuseDirectMessage, removersOf } from './service'
 
+const GUESTS_EDIT_NOTHING = 'Guests cannot change a channel'
+
 /** What the caller may change here. */
 async function rightsIn(ctx: RequestCtx, { channel, membership }: ChannelAccess) {
   const role = await workspaceRole(ctx.db, ctx)
+  if (isGuestRole(role)) return { canEdit: false, canChangePicture: false, canSetStarting: false }
   const runs = role === 'owner' || role === 'admin'
   const canEdit =
     channel.kind === 'public'
@@ -32,6 +37,7 @@ async function rightsIn(ctx: RequestCtx, { channel, membership }: ChannelAccess)
 
 /** The channel, for someone who may change its picture: else 404 or 403. */
 export async function picturableChannel(ctx: RequestCtx, channelId: string) {
+  refuseGuest(ctx, GUESTS_EDIT_NOTHING)
   const access = await readableChannel(ctx, channelId)
   refuseDirectMessage(ctx, access.channel)
   const rights = await rightsIn(ctx, access)
@@ -69,6 +75,7 @@ export async function updateChannel(
   channelId: string,
   { name, echoContext, isStarting }: UpdateChannel
 ): Promise<ChannelSettings> {
+  refuseGuest(ctx, GUESTS_EDIT_NOTHING)
   const access = await readableChannel(ctx, channelId)
   const { channel } = access
   refuseDirectMessage(ctx, channel)

@@ -1,6 +1,10 @@
+import { messagingDecisionsEntity } from '@rocketflare/shared/decisions/index'
+import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
+import { MESSAGING_HOME_ENTITY } from '@rocketflare/shared/home/index'
 import { channelKeys } from '@rocketflare/shared/messaging/query-keys'
 import { MESSAGING_CHAT_FACTS_ENTITY } from '@rocketflare/shared/pause-reading/index'
 import { MESSAGING_REPORTS_ENTITY } from '@rocketflare/shared/reports/index'
+import { MESSAGING_NOTICING_ENTITY } from '@rocketflare/shared/signals-reading/index'
 
 export {
   blockKeys,
@@ -10,6 +14,7 @@ export {
   messageKeys,
   messagingQueryKeys,
   notificationKeys,
+  presenceKeys,
   typingKeys,
 } from '@rocketflare/shared/messaging/query-keys'
 
@@ -46,4 +51,28 @@ export const reportKeys = {
   all: [MESSAGING_REPORTS_ENTITY] as const,
   list: (scope: string, status: string, page: number) =>
     [MESSAGING_REPORTS_ENTITY, scope, status, page] as const,
+}
+
+/** Invitations to people outside. The root is the entity a change to them nudges. */
+export const guestKeys = {
+  all: [MESSAGING_GUESTS_ENTITY] as const,
+  waiting: (channelId: string) => [MESSAGING_GUESTS_ENTITY, channelId] as const,
+}
+
+/** The reader's Home. The root is the entity nudged when their page has changed. */
+export const homeKeys = {
+  all: [MESSAGING_HOME_ENTITY] as const,
+}
+
+/** What Echo notices, and the switches. The root is the entity a moved switch nudges. */
+export const noticingKeys = {
+  all: [MESSAGING_NOTICING_ENTITY] as const,
+}
+
+/** A channel's decisions. The root is the entity the server nudges for that channel. */
+export const decisionKeys = {
+  all: (channelId: string) => [messagingDecisionsEntity(channelId)] as const,
+  list: (channelId: string, page: number, size: number) =>
+    [messagingDecisionsEntity(channelId), 'recorded', page, size] as const,
+  suggested: (channelId: string) => [messagingDecisionsEntity(channelId), 'suggested'] as const,
 }

@@ -7,6 +7,7 @@
  */
 
 import { BookOpenIcon } from '@heroicons/react/24/outline'
+import type { KnowledgeSettings as KnowledgeSettingsData } from '@rocketflare/kit-contracts/ai/knowledge-settings'
 import {
   ConfirmModal,
   EmptyState,
@@ -18,6 +19,7 @@ import { formatCost } from '@rocketflare/kit-ui/hooks/useAiUsage'
 import {
   useKnowledgeSettings,
   useReadStoredDocuments,
+  useReindexFacts,
   useUpdateKnowledgeFacts,
 } from '@rocketflare/kit-ui/hooks/useKnowledgeSettings'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
@@ -32,7 +34,10 @@ const about = (microcents: number | null) =>
 const words = (key: string) => key.replace(/_/g, ' ')
 
 export default function KnowledgeSettings() {
-  const { data, isLoading, isError } = useKnowledgeSettings()
+  // Set once this reader starts it: the count is asked for again until none is left.
+  const [reindexing, setReindexing] = useState(false)
+  const { data, isLoading, isError } = useKnowledgeSettings({ reindexing })
+  const reindex = useReindexFacts()
   const update = useUpdateKnowledgeFacts()
   const readStored = useReadStoredDocuments()
   const org = useOrgWords()
@@ -128,6 +133,14 @@ export default function KnowledgeSettings() {
             </div>
           </div>
         )}
+        {facts.enabled && facts.index.total > 0 && (
+          <FactIndex
+            index={facts.index}
+            reindexing={reindexing && facts.index.stale > 0}
+            pending={reindex.isPending}
+            onReindex={again => reindex.mutate({ again }, { onSuccess: () => setReindexing(true) })}
+          />
+        )}
       </SectionPanel>
 
       <SectionPanel title="What facts are collected about">
@@ -190,6 +203,49 @@ export default function KnowledgeSettings() {
         }}
         onCancel={() => setAsking(null)}
       />
+    </div>
+  )
+}
+
+/** Search by meaning: how many facts it finds, and having them indexed again. */
+function FactIndex({
+  index: { total, stale, embeddingModel },
+  reindexing,
+  pending,
+  onReindex,
+}: {
+  index: KnowledgeSettingsData['facts']['index']
+  reindexing: boolean
+  pending: boolean
+  onReindex: (again: boolean) => void
+}) {
+  const facts = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'fact' : 'facts'}`
+  const status =
+    embeddingModel === null
+      ? 'No embeddings model is set up, so facts are found by name only.'
+      : reindexing
+        ? `Indexing ${facts(stale)}. This carries on if you leave the page.`
+        : stale > 0
+          ? `${facts(stale)} of ${total.toLocaleString()} not indexed yet. The next search does the first of them.`
+          : `${total === 1 ? 'The one fact is' : `All ${facts(total)} are`} indexed.`
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+      <div>
+        <p className="font-medium text-sm">Finding facts by meaning</p>
+        <p className="text-secondary text-sm" role="status">
+          {status}
+        </p>
+      </div>
+      {embeddingModel !== null && !reindexing && (
+        <button
+          type="button"
+          className={`btn btn-sm ${stale > 0 ? 'btn-primary' : 'btn-ghost'}`}
+          disabled={pending}
+          onClick={() => onReindex(stale === 0)}
+        >
+          {stale > 0 ? `Index ${facts(stale)}` : 'Re-index all'}
+        </button>
+      )}
     </div>
   )
 }

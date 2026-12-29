@@ -61,6 +61,22 @@ types in `apps/web/src/ask-echo/server/facts.ts`: customers, partners, projects,
   5.3 on low made the same mistake about places, at about four times the price. Cloudflare retires models: check the id
 - `KNOWLEDGE_TENANT_DAILY_COST_USD` caps a workspace's day. What is left goes on the next day
 
+## Finding facts by meaning
+
+Each fact that may answer something has a vector (`knowledge_fact_vectors`, kit edit; kit-ai's `knowledge/facts/nearest.ts`), of its words as a sentence:
+"Tessel (partner), chief executive: Nora Field. Nora Field is the CEO of Tessel". So "who runs Tessel?" finds it. Pinned in
+`apps/web/tests/messaging/api/facts-by-meaning.test.ts` and `apps/web/tests/ui/settings-facts.test.tsx`.
+
+- **Used by** Echo's `search_knowledge` (beside the facts about whatever the question names), earlier answers (`docs/app/noticing.md`), and the Facts
+  list in search, from three words on. `lookup_facts` still goes by name
+- **Made** as soon as a reading ends. A search first does up to 100 that have none: a value a person typed, a renamed customer, facts from before this
+- **Again**: Settings → Facts → Finding facts by meaning says how many are not indexed, and has those or all of them indexed (`knowledge.reindex-facts`).
+  Changing the embeddings model does it too, as for documents. An old vector goes on finding its fact until the new one is there
+- Every read goes through the fact's document, as any read of facts does
+- The kit's own tests run on a database of the test kit: `packages/kit-testkit/migrations/0039_echo_fact_vectors.sql` gives it the table. A later kit release
+  with a migration of that number conflicts in `meta/_journal.json`: put ours after it
+- Measured on 22 invented facts and 36 questions (`apps/evals/scripts/chat-signals/run.ts facts`): `docs/design/signals-from-chat.md`
+
 ## Facts from chat
 
 Facts are kept from public channels too, where the flag is on: `apps/web/src/messaging/server/facts/`, pinned in
@@ -85,6 +101,6 @@ Facts are kept from public channels too, where the flag is on: `apps/web/src/mes
   the later one replaces the earlier (kit edit in `facts/state.ts`)
 - Never read: private channels, direct messages, Ask Echo, Echo's own answers, and an answer private to one person
 - What was said before this was on is not read
-- **Owners and admins turn it off** in Settings → Facts from chat, which deletes what was kept from chat. Members are told in each public
+- **Owners and admins turn it off** in Settings → Ask Echo, which deletes what was kept from chat. Members are told in each public
   channel until they press Got it, and in its settings for as long as it is on. The phone app does not say it yet
 - Someone who deletes their account leaves no name in the stretches. A fact others know about them, such as whose customer it is, stays

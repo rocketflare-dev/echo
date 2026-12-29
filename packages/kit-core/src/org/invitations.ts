@@ -143,6 +143,8 @@ export interface InviteInput {
   /** Whose authority the invitation is issued under; only owner-level may issue `owner`. */
   actor: RoleView
   realtime?: Realtime
+  /** App edit (Echo): more to write with the row, in its transaction. A throw undoes both. */
+  inTransaction?: (tx: KitDatabase, invitationId: string) => Promise<void>
 }
 
 /** `owner` is assigned only by an owner-level actor, the same rule as a role change. */
@@ -164,6 +166,7 @@ function roleMayIssue(
   role: InvitationRole
 ): boolean {
   if (!issuerRole || roleProperties(roles, issuerRole).platform) return false
+  if (membersMayInviteTo(roles, role)) return roleProperties(roles, issuerRole).countsAsMember
   if (!isAssignable(roles, role)) return false
   if (!roleHolds(roles, issuerRole, 'manage', 'Invitation')) return false
   return role !== 'owner' || issuerRole === 'owner'
@@ -178,10 +181,17 @@ function isAssignable(roles: RoleMatrix<string>, role: string): boolean {
   return !!contract && contract.invite && !contract.platform
 }
 
+/** App edit (Echo): `AddedRole.membersInvite`. A confined person counts as nobody's member, so issues none. */
+function membersMayInviteTo(roles: RoleMatrix<string>, role: string): boolean {
+  return roleIn(roleContractsOf(roles), role)?.membersInvite === true
+}
+
 /** The invitation roles a member holding `role` could no longer issue — what a demotion ends. */
 export function rolesNotIssuableBy(roles: RoleMatrix<string>, role: string): InvitationRole[] {
   return roleContractsOf(roles).keys.filter(
-    r => isAssignable(roles, r) && !roleMayIssue(roles, role, r as InvitationRole)
+    r =>
+      (isAssignable(roles, r) || membersMayInviteTo(roles, r)) &&
+      !roleMayIssue(roles, role, r as InvitationRole)
   ) as InvitationRole[]
 }
 
@@ -332,6 +342,7 @@ export async function createInvitation(
       })
       .returning()
     if (!row) throw new Error('createInvitation: insert returned no row')
+    await input.inTransaction?.(tx, row.id)
     const queued = await writeInvitationEmail(tx, cfg, {
       to: email,
       tenantId: input.tenantId,

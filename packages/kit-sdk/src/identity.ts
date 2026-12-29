@@ -59,7 +59,7 @@
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { IdpAppRole } from '@rocketflare/kit-contracts/identity/internal/idp'
-import type { MembershipSource } from '@rocketflare/kit-contracts/org/tenants'
+import type { MembershipSource, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
 import { ownerDatabase } from '@rocketflare/kit-core/db/client'
 import {
   ConflictError,
@@ -104,6 +104,12 @@ import {
   unfinishedDeletions,
   workspacesEverOf,
 } from '@rocketflare/kit-core/identity/delete-own-account'
+import {
+  inviteAsMember,
+  type MemberInvitationDeps,
+  resendAsMember,
+  revokeAsMember,
+} from '@rocketflare/kit-core/org/member-invitations'
 import { deleteFormerExternal } from '@rocketflare/kit-core/identity/internal/former-external'
 import {
   findProviderLink,
@@ -148,6 +154,7 @@ import {
 import { and, eq, inArray, notInArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { MembershipRole } from './auth'
+import type { PersonCtx } from './person'
 import type { PluginContext } from './types'
 
 export type { IdpAppRole } from '@rocketflare/kit-contracts/identity/internal/idp'
@@ -1005,5 +1012,58 @@ export function accountDeletion(ctx: PluginContext, realtime: Realtime): Account
     leave: (tenantId, userId) => leaveWorkspace(deps, tenantId, userId),
     erase: (userId, stillThere) =>
       eraseAccount(deps, userId, tx => stillThere(tx as PluginContext['db'])),
+  }
+}
+
+/** App edit (Echo): what {@link memberInvitations} does for the signed-in person. */
+export interface MemberInvitations {
+  /**
+   * Invite `email` to `role`, one the app declares with `membersInvite`: 409 `already_member` or
+   * `already_invited`, 429 past the sending limits. `keep` saves what the unit holds of it, on the same
+   * transaction.
+   */
+  invite(input: {
+    email: string
+    role: TenantRole
+    keep: (tx: PluginContext['db'], invitationId: string) => Promise<void>
+  }): Promise<{ id: string }>
+  /** Send it again; the earlier link stops working. */
+  resend(id: string): Promise<void>
+  /** Withdraw one not accepted yet. */
+  revoke(id: string): Promise<void>
+}
+
+/**
+ * App edit (Echo). Invitations a unit sends for any of the organisation's own people, not only its admins.
+ * **The caller asks first whether this person may**: the kit checks that they count as a member and that the
+ * role is one members invite to, and nothing of the unit's.
+ */
+export function memberInvitations(ctx: PersonCtx): MemberInvitations {
+  const deps = {
+    db: ctx.db,
+    cfg: ctx.config,
+    logger: ctx.logger,
+    jobs: ctx.platform.jobs,
+    defer: ctx.defer,
+    realtime: ctx.realtime,
+    units: ctx.units,
+    tenantId: ctx.tenantId,
+    auth: {
+      user: ctx.user,
+      isGlobalAdmin: ctx.isGlobalAdmin,
+      tenantUser: ctx.role ? { role: ctx.role } : null,
+      domainRoles: {},
+      actor: ctx.actor,
+    },
+  } as unknown as MemberInvitationDeps
+  return {
+    invite: ({ email, role, keep }) =>
+      inviteAsMember(deps, {
+        email,
+        role,
+        inTransaction: (tx, id) => keep(tx as PluginContext['db'], id),
+      }),
+    resend: id => resendAsMember(deps, id),
+    revoke: id => revokeAsMember(deps, id),
   }
 }

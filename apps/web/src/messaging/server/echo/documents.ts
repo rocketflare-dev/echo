@@ -31,22 +31,25 @@ const UNITS = new Set(['kit:knowledge', ASK_ECHO_ID])
 /** Of one document in one go: enough for most, and a long one is read on. */
 const DOCUMENT_MAX_CHARS = 20_000
 
+/** What every member may read, whoever asks: for an answer the whole workspace may see. */
+export const workspaceReach = (tenantId: string) => ({
+  tenantId,
+  userId: null,
+  groupIds: [],
+  bypass: false,
+  // Of the units' own collections, only the facts' one: `messaging`'s is every thread.
+  domains: [ASK_ECHO_ID],
+  // Only the workspace's members read a channel, so what is kept from the public ones is open here.
+  forMembers: true as const,
+})
+
 /** `own`: asked in the person's own conversation, where only they read the answer. */
 export async function documentReach(
   { db, tenantId, userId }: Pick<Searcher, 'db' | 'tenantId' | 'userId'>,
   own: boolean,
   channelId: string
 ): Promise<AccessScope> {
-  // Of the units' own collections, only the facts' one: `messaging`'s is every thread.
-  const everyone = {
-    tenantId,
-    userId: null,
-    groupIds: [],
-    bypass: false,
-    domains: [ASK_ECHO_ID],
-    // Only the workspace's members read a channel, so what is kept from the public ones is open here.
-    forMembers: true as const,
-  }
+  const everyone = workspaceReach(tenantId)
   if (!own) {
     const [channel] = await db
       .select({ kind: messagingChannels.kind })

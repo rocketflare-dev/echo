@@ -1,16 +1,19 @@
 /**
  * `/api/ai/knowledge`: Settings → Knowledge. `GET /` reads whether facts are on, what they are
  * collected about and what they cost; `PUT /facts` is the organisation's own switch, and
- * `POST /facts/read` reads the documents already stored, with `again` those read before too. Thin:
+ * `POST /facts/read` reads the documents already stored, with `again` those read before too;
+ * `POST /facts/reindex` indexes the facts for search by meaning. Thin:
  * `@rocketflare/kit-ai/knowledge/settings` asserts `manage AiConfig` and who may decide.
  */
 import {
   knowledgeSettingsAs,
   readStoredDocumentsAs,
+  reindexFactsAs,
   updateKnowledgeFactsAs,
 } from '@rocketflare/kit-ai/knowledge/settings'
 import {
   readStoredDocumentsRequestSchema,
+  reindexFactsRequestSchema,
   updateKnowledgeFactsRequestSchema,
 } from '@rocketflare/kit-contracts/ai/knowledge-settings'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
@@ -38,6 +41,13 @@ aiKnowledgeRouter.post(
     return c.json(await readStoredDocumentsAs(scope, c.req.valid('json').again), 202)
   }
 )
+
+aiKnowledgeRouter.post('/facts/reindex', validate('json', reindexFactsRequestSchema), async c => {
+  const { db, cfg, tenantId, auth, defer } = withAuthAndDb(c)
+  const platform = platformOf(c)
+  const scope = { db, cfg, host: hostOf(c), tenantId, auth, defer, platform, jobs: platform.jobs }
+  return c.json(await reindexFactsAs(scope, c.req.valid('json').again), 202)
+})
 
 aiKnowledgeRouter.put('/facts', validate('json', updateKnowledgeFactsRequestSchema), async c => {
   const { db, cfg, tenantId, auth, defer, realtime } = withAuthAndDb(c)

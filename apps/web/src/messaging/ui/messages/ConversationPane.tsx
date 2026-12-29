@@ -10,6 +10,7 @@ import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import type { About } from '@rocketflare/shared/ask-about/index'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import type { Decision } from '@rocketflare/shared/decisions/index'
 import { OWNERS_READ } from '@rocketflare/shared/echo-oversight/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
@@ -22,11 +23,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ClosedBox } from '../blocking/ClosedBox'
 import { useBlockedIds } from '../blocking/useBlocks'
+import { RecordDialog } from '../decisions/DecisionDialog'
+import { useRemoveDecision, useSuggestions } from '../decisions/useDecisions'
 import { EchoStart } from '../echo/EchoStart'
 import type { MessageBox } from '../editor/MessageInput'
 import { FactsNotice } from '../facts/FactsNotice'
 import { addFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
+import { useIsGuest } from '../guests/useIsGuest'
 import { OutsiderNotice } from '../mentions/OutsiderNotice'
 import { EmojiPicker } from '../reactions/EmojiPicker'
 import { ReactionPeople } from '../reactions/ReactionPeople'
@@ -62,6 +66,8 @@ export interface ConversationPaneProps {
   onGone?: () => void
   /** Told whether anything has been said here. */
   onContent?: (some: boolean) => void
+  /** Opens the channel's list of decisions. */
+  onShowDecisions?: () => void
 }
 
 const asksEcho = (body: string) => splitMentions(body).some(part => part.kind === 'echo')
@@ -89,6 +95,7 @@ export function ConversationPane({
   onReply,
   onContent,
   onGone,
+  onShowDecisions,
 }: ConversationPaneProps) {
   const rootId = openRoot ?? null
   const { user, tenant } = useAuth()
@@ -126,6 +133,16 @@ export function ConversationPane({
 
   const messages = useMemo(() => messagesOf(pages.data), [pages.data])
 
+  // A guest reads a channel's decisions, and records none. A direct message has none.
+  const guest = useIsGuest()
+  const mayDecide = !guest && channel.isMember && channel.kind !== 'dm' && !channel.withEcho
+  const isPublic = channel.kind === 'public' && !channel.withEcho
+  // Echo notices decisions in public channels only.
+  const suggestions = useSuggestions(channel.id, mayDecide && isPublic)
+  const { mutate: dismiss } = useRemoveDecision(channel.id)
+  const onNotADecision = useCallback((one: Decision) => dismiss(one.id), [dismiss])
+  const [deciding, setDeciding] = useState<Message | null>(null)
+
   const saved = useMemo(() => savedClientIds(messages, me), [messages, me])
   const waiting = useMemo(() => stillUnsent(unsent, saved), [unsent, saved])
   useEffect(() => {
@@ -151,7 +168,11 @@ export function ConversationPane({
     if (isLoaded && lastOnOpen !== null) markSeen(lastOnOpen)
   }, [isLoaded, markSeen, lastOnOpen])
   useEffect(markOpened, [markOpened])
-  const rows = useMemo(() => [messages, pending.length], [messages, pending.length])
+  // A box that appears under a message moves the rows as a new message does: the reader's place is kept.
+  const rows = useMemo(
+    () => [messages, pending.length, suggestions],
+    [messages, pending.length, suggestions]
+  )
   const scroll = useScrollPlace({
     atBottom,
     loaded: isLoaded,
@@ -205,7 +226,8 @@ export function ConversationPane({
     }
   }, [])
   // A question to Echo is answered in its thread, which opens beside it.
-  const echoOn = useNavGuard()({ domain: ASK_ECHO_ID })
+  // A guest cannot ask Echo: their "@echo" posts as any message does.
+  const echoOn = useNavGuard()({ domain: ASK_ECHO_ID }) && !guest
   const onSend = useCallback(
     (
       body: string,
@@ -299,10 +321,10 @@ export function ConversationPane({
 
   // The same object until one of these moves: a new message changes the channel's numbers, and must not
   // draw every row again.
-  const { id, kind, isMember, canMentionChannel, withEcho } = channel
+  const { id, kind, isMember, canMentionChannel, withEcho, guestIds } = channel
   const rowChannel = useMemo(
-    () => ({ id, kind, isMember, canMentionChannel, withEcho }),
-    [id, kind, isMember, canMentionChannel, withEcho]
+    () => ({ id, kind, isMember, canMentionChannel, withEcho, guestIds }),
+    [id, kind, isMember, canMentionChannel, withEcho, guestIds]
   )
 
   const myself = { id: me ?? '', name: user?.name ?? null, avatarUrl: user?.avatarUrl ?? null }
@@ -337,6 +359,9 @@ export function ConversationPane({
             : setReporting
         }
         onWho={setWho}
+        onDecide={mayDecide && !message.deletedAt && !message.echo ? setDeciding : undefined}
+        suggestion={suggestions.get(message.id)}
+        onNotADecision={onNotADecision}
       />
     )
   }
@@ -441,7 +466,13 @@ export function ConversationPane({
                   return (
                     <Fragment key={one.clientId}>
                       {newDay && <DayLine at={one.createdAt} />}
-                      <UnsentRow unsent={one} author={myself} grouped={grouped} onRetry={retry} />
+                      <UnsentRow
+                        unsent={one}
+                        author={myself}
+                        grouped={grouped}
+                        guest={guestIds?.includes(myself.id)}
+                        onRetry={retry}
+                      />
                     </Fragment>
                   )
                 })}
@@ -528,7 +559,21 @@ export function ConversationPane({
         />
       )}
       {who && (
-        <ReactionPeople channelId={channel.id} messageId={who} onClose={() => setWho(null)} />
+        <ReactionPeople
+          channelId={channel.id}
+          messageId={who}
+          guestIds={guestIds}
+          onClose={() => setWho(null)}
+        />
+      )}
+      {deciding && (
+        <RecordDialog
+          channelId={channel.id}
+          message={deciding}
+          guess={suggestions.get(deciding.id)?.replaces ?? null}
+          onClose={() => setDeciding(null)}
+          onShowAll={onShowDecisions}
+        />
       )}
       {reporting && (
         <ReportModal

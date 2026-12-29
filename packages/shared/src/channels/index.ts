@@ -23,6 +23,7 @@
  *   themselves that way: they leave
  * - A channel's name, picture and what Echo knows of it are changed in `../channel-settings`
  * - The conversation with Echo is served by its own two routes (`../at-echo`)
+ * - Guests, and what they may not do: `../guests`
  * - A direct message has a fixed set of people: nobody is added, removed, or leaves
  */
 import { paginatedResponse, paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
@@ -53,6 +54,7 @@ export const channelNameSchema = z
 export const personSchema = z.object({
   id: z.uuid(),
   name: z.string().nullable(),
+  /** Empty for a guest who reads it (`../guests`). */
   email: z.string(),
   avatarUrl: z.string().nullable(),
 })
@@ -88,6 +90,8 @@ export const channelSchema = z.object({
   people: z.array(personSchema),
   /** Its picture (`../channel-settings`); absent when it has none. */
   pictureUrl: z.string().optional(),
+  /** Who in it is a guest (`../guests`), the caller included; absent when nobody is. */
+  guestIds: z.array(z.uuid()).optional(),
 })
 export type Channel = z.infer<typeof channelSchema>
 

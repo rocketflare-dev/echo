@@ -80,6 +80,12 @@ export interface AddedRole {
    * The organisation's roster leaves its holders out for everyone without `read ExternalMember`.
    */
   readonly external?: boolean
+  /**
+   * App edit (Echo). Any of the organisation's own people may invite somebody to this role, through the
+   * unit that offers it, and to no other. Only on a confined role with `invite: false`: the People page
+   * and an approval never give it.
+   */
+  readonly membersInvite?: boolean
 }
 
 /**
@@ -103,6 +109,10 @@ export const CONFINED_ROLE_SESSION_PATHS = [
 export const CONFINABLE_KIT_PREFIXES: readonly string[] = Object.freeze([
   '/api/notifications',
   '/api/me',
+  // App edit (Echo). Their services narrow a confined role further: an upload to a target of a unit it is
+  // confined to, a download of a file such a unit owns (kit-core's `files/confined.ts`). Nothing else.
+  '/api/uploads',
+  '/api/files',
 ])
 
 /** One role, resolved: every role, built-in or added, has every field. */
@@ -124,6 +134,8 @@ export interface RoleContract {
   readonly confinedTo: readonly string[] | null
   /** An outside person's role (`AddedRole.external`); absent reads as false. */
   readonly external?: boolean
+  /** App edit (Echo). Any of the organisation's own people may invite to it (`AddedRole.membersInvite`). */
+  readonly membersInvite?: boolean
 }
 
 /** The kit's four. `owner` is never mapped from an issuer; `support` is never given at all. */
@@ -233,6 +245,7 @@ const DECLARATION_KEYS = {
   unitGrantsAs: true,
   confinedTo: true,
   external: true,
+  membersInvite: true,
 } as const satisfies Record<keyof AddedRole, true>
 
 /** A confined role's prefix: below `/api`, whole safe segments, no `.` segment or trailing `/`. */
@@ -363,6 +376,10 @@ export function buildRoleContracts<const A extends AddedRoles = Record<never, Ad
     }
     if (external) problems.push(...externalProblems(key, decl))
     else if (decl.confinedTo !== undefined) problems.push(...confinementProblems(key, decl))
+    // App edit (Echo).
+    if (decl.membersInvite && (external || !decl.confinedTo?.length || decl.invite !== false)) {
+      problems.push(`${key}: membersInvite is for a confined role with invite: false`)
+    }
     if (!base) continue
     definitions[key] = {
       label: decl.label,
@@ -377,6 +394,7 @@ export function buildRoleContracts<const A extends AddedRoles = Record<never, Ad
       unitGrantsAs: decl.unitGrantsAs === undefined ? decl.like : decl.unitGrantsAs,
       confinedTo: decl.confinedTo ? [...decl.confinedTo] : null,
       external,
+      ...(decl.membersInvite === true && { membersInvite: true }),
       // Fixed, whatever was written (a different value is refused above).
       ...(external && { ...EXTERNAL_FIXED, confinedTo: [] }),
     }

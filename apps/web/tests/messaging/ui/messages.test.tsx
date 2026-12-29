@@ -202,6 +202,38 @@ describe('conversation', () => {
     expect(sentRead(calls('POST', `${BASE}/read`)[0]?.[1])).toEqual({ seq: 400 })
   })
 
+  it('in a busy channel, tells the server of the first message at once and of the rest together', async () => {
+    const { calls, nudge } = show({ items: [message(1)], props: { lastReadSeq: 1 } })
+    await list()
+    const read = () => calls('POST', `${BASE}/read`).map(call => sentRead(call[1]))
+    const arrived: Message[] = []
+    const arrives = async (seq: number) => {
+      arrived.push(message(seq))
+      await nudge(...arrived)
+      await screen.findByText(`message ${seq}`)
+    }
+    await arrives(2)
+    await waitFor(() => expect(read()).toEqual([{ seq: 2 }]))
+    for (const seq of [3, 4, 5]) await arrives(seq)
+    await new Promise(resolve => setTimeout(resolve, 600))
+    expect(read()).toEqual([{ seq: 2 }])
+    await waitFor(() => expect(read()).toEqual([{ seq: 2 }, { seq: 5 }]), { timeout: 3500 })
+  })
+
+  it('tells the server before the tab is hidden, whatever is still waiting', async () => {
+    const { calls, nudge } = show({ items: [message(1)], props: { lastReadSeq: 1 } })
+    await list()
+    const read = () => calls('POST', `${BASE}/read`).map(call => sentRead(call[1]))
+    await nudge(message(2))
+    await waitFor(() => expect(read()).toEqual([{ seq: 2 }]))
+    await nudge(message(2), message(3))
+    await screen.findByText('message 3')
+    const visible = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    fireEvent(document, new Event('visibilitychange'))
+    visible.mockRestore()
+    expect(read()).toEqual([{ seq: 2 }, { seq: 3 }])
+  })
+
   // The refetch itself, an edit to the kit's socket provider: tests/ui/socket-catch-up.test.tsx.
   it('R4 the changes are asked for again whenever the live connection opens', async () => {
     const { queryClient } = show({ items: [message(1)] })

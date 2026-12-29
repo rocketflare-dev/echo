@@ -31,7 +31,7 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 
 ## Layout
 
-- Three columns: the navigation panel, the conversation, and the open thread or profile. On a phone, one at a time,
+- Three columns: the navigation panel, the conversation, and the open thread, profile or list of decisions. On a phone, one at a time,
   and the panel opens from the menu button.
 - A channel's settings are a page in the conversation's column, opened from the cog in its head. In a narrow column
   the head's buttons are icons alone, each still named. A channel's picture stands where its `#` or lock was: at the
@@ -56,10 +56,15 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
   fills the area. The width is remembered in the browser.
 - A person's name, picture or mention opens their profile in the thread's place, at its width. Over a thread, Back and
   `Esc` return to it. Names look as they did, and are underlined under the pointer. Echo has no profile.
+- Someone active has a filled green dot, someone away a ring, each named. In Direct messages it stands where the icon was. A status is
+  its emoji beside the name, and in full under the name at the head of a direct message and on a profile.
 - Consecutive messages from one person within five minutes share one name and time.
 - The message box stays at the bottom and keeps its draft per channel.
 - Opening a channel lands on the first unread message, under a "New" line. New messages never move what
   someone is reading; a "New messages" button appears instead.
+- A decision Echo noticed is a quiet box under its message, never a message of its own. It says who can see it. An earlier answer is an ordinary
+  reply of Echo's; its eyes are on the question while it looks.
+- Home lists other people's messages in lines, not cards, each with Open and Done. An empty heading is not drawn.
 - The channel, thread, profile and message are in the URL, so any message can be linked.
 
 ## Keyboard

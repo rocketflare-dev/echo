@@ -10,4 +10,6 @@ export const HUB_HEADERS = {
   tenantId: 'X-Tenant-Id',
   userId: 'X-User-Id',
   sessionId: 'X-Session-Id',
+  /** App edit (Echo): `RealtimeMember.namedOnly`. */
+  namedOnly: 'X-Named-Only',
 } as const

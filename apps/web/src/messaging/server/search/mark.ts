@@ -1,5 +1,5 @@
 /** Marking a thread as changed since it was last indexed, and queueing the job that indexes it. */
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { INDEX_THREAD_JOB } from '@rocketflare/shared/messaging/index'
 import { and, eq } from 'drizzle-orm'
 import { messagingMessages } from '../../db/schema'
@@ -27,7 +27,7 @@ export async function markThreadDue(
 export const INDEX_DELAY_SECONDS = 30
 
 /** After the commit. A failure is logged, never the sender's problem: the hourly sweep finds the mark. */
-export function queueThread(ctx: RequestCtx, channelId: string, rootId: string): void {
+export function queueThread(ctx: PersonCtx, channelId: string, rootId: string): void {
   ctx.defer(() =>
     ctx.enqueue(
       { type: INDEX_THREAD_JOB, payload: { channelId, rootId } },

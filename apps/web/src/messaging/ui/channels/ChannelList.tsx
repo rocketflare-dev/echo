@@ -10,6 +10,9 @@ import { SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { type ComponentType, useEffect, useId, useState } from 'react'
 import { Link, useMatch } from 'react-router'
+import { GuestBadge } from '../guests/GuestBadge'
+import { useIsGuest } from '../guests/useIsGuest'
+import { PersonDot, StatusEmoji } from '../presence/Presence'
 import { recall, remember } from '../remember'
 import { ChannelIcon } from './ChannelIcon'
 import { useChannelList } from './hooks/useChannels'
@@ -42,6 +45,8 @@ function Row({
   // Muted looks muted: dimmed, never bold or dotted. A mention still shows its count.
   const muted = channel.notify === 'muted'
   const unread = channel.unread && !muted
+  // One other person: whether they are active stands where the icon would.
+  const only = channel.kind === 'dm' && channel.people.length === 1 ? channel.people[0] : undefined
   return (
     <li>
       <Link
@@ -54,8 +59,20 @@ function Row({
           unread ? 'font-semibold' : ''
         }`}
       >
-        <ChannelIcon kind={channel.kind} pictureUrl={channel.pictureUrl} />
-        <span className="min-w-0 flex-1 truncate">{channelTitle(channel)}</span>
+        {only ? (
+          <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+            <PersonDot userId={only.id} />
+          </span>
+        ) : (
+          <ChannelIcon kind={channel.kind} pictureUrl={channel.pictureUrl} />
+        )}
+        <span className="min-w-0 flex-1 truncate">
+          {channelTitle(channel)}
+          {only && <StatusEmoji userId={only.id} className="ml-1" />}
+        </span>
+        {channel.kind === 'dm' && channel.people.some(p => channel.guestIds?.includes(p.id)) && (
+          <GuestBadge />
+        )}
         {muted && (
           <span role="img" aria-label="Muted" className="shrink-0">
             <BellSlashIcon aria-hidden="true" className="h-4 w-4 text-muted" />
@@ -183,6 +200,7 @@ export function ChannelList({
 }) {
   const currentId = useMatch('/channels/:channelId/*')?.params.channelId
   const list = useChannelList()
+  const guest = useIsGuest()
   const { over, ...pointer } = usePointerOver()
   const { channels, directs } = useUnreadFirst(list.data?.items ?? [], currentId, hold || over)
 
@@ -204,8 +222,9 @@ export function ChannelList({
             title="Channels"
             channels={channels}
             currentId={currentId}
-            empty="No channels yet."
-            actions={CHANNEL_ACTIONS}
+            empty={guest ? 'You are not in any channel now.' : 'No channels yet.'}
+            // A guest cannot browse or create one.
+            actions={guest ? [] : CHANNEL_ACTIONS}
             onChoose={onChoose}
           />
           <Section

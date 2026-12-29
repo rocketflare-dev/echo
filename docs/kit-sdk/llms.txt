@@ -4,12 +4,12 @@ Generated. Do not edit. A location is `<page>:<from>-<to>`: lines of `docs/kit-s
 Find a name, then read its lines: `grep -w <Name> docs/kit-sdk/llms.txt`, then `sed -n '<from>,<to>p' docs/kit-sdk/<page>.md`.
 The other references: `docs/kit-testkit/llms.txt` (`@rocketflare/kit-testkit`). Every package at once: `grep -w <Name> docs/kit-sdk/llms.txt docs/kit-testkit/llms.txt`.
 
-AccessScope access:11-25 interface
-ResourceGrantRow access:26-40 interface — One row of `grantsForResources`, before it is grouped by resource.
-rolesThatCan access:41-50 function — The roles of the app's matrix that may do `action` on `subject` in a tenant.
-SetResourceGroupsInput access:51-61 interface
-sharedWithMyGroups access:62-71 function — `exists (select 1 from <junction> j where j.<fk> = <resource>.id and j.group_id = any($ids))`.
-VisibilityResource access:72-88 interface — What it takes to be a resource a group can restrict.
+AccessScope access:11-27 interface
+ResourceGrantRow access:28-42 interface — One row of `grantsForResources`, before it is grouped by resource.
+rolesThatCan access:43-52 function — The roles of the app's matrix that may do `action` on `subject` in a tenant.
+SetResourceGroupsInput access:53-63 interface
+sharedWithMyGroups access:64-73 function — `exists (select 1 from <junction> j where j.<fk> = <resource>.id and j.group_id = any($ids))`.
+VisibilityResource access:74-90 interface — What it takes to be a resource a group can restrict.
 AgentRunSettler agent-runs:13-24 interface — What `settleAgentRun` is handed.
 agentRunStarter agent-runs:25-34 function — Build `startAgentRun` for one background context.
 eventBinding agent-runs:35-44 function — Declare an OPT-IN.
@@ -249,17 +249,19 @@ ExternalRegistration identity:53-64 interface — What `register` answers, the s
 identityFor identity:65-74 function — Both halves, bound to this request and this plugin's namespace.
 IdpAppRole identity:75-84 type — An app role an issuer role may map to.
 InviteExternalInput identity:85-100 interface — `identityFor(c, id).invite(…)`.
-PluginDeprovisionResult identity:101-115 interface — What `provision.deprovision` did in the tenant.
-PluginIdentity identity:116-133 interface — `identityFor(c, pluginId)`.
-PluginIdentityUser identity:134-149 interface — A person as this module answers them.
-PluginLoginMethodDeclaration identity:150-165 interface — What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire.
-PluginMember identity:166-183 interface — One row of `listMembers`.
-PluginProvision identity:184-202 interface — Tenant-explicit user and membership writes with no session.
-PluginSignInInput identity:203-223 interface — What a plugin's IdP proved about the person, handed to `signIn`.
-provisionFor identity:224-233 function — The cookie-free half.
-RegisterExternalInput identity:234-248 interface — `identityFor(c, id).register(…)`.
-resolveOwnerTenant identity:249-259 function — The tenant that owns a public surface.
-SsoRequirement identity:260-274 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
+memberInvitations identity:101-110 function — App edit (Echo).
+MemberInvitations identity:111-124 interface — App edit (Echo).
+PluginDeprovisionResult identity:125-139 interface — What `provision.deprovision` did in the tenant.
+PluginIdentity identity:140-157 interface — `identityFor(c, pluginId)`.
+PluginIdentityUser identity:158-173 interface — A person as this module answers them.
+PluginLoginMethodDeclaration identity:174-189 interface — What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire.
+PluginMember identity:190-207 interface — One row of `listMembers`.
+PluginProvision identity:208-226 interface — Tenant-explicit user and membership writes with no session.
+PluginSignInInput identity:227-247 interface — What a plugin's IdP proved about the person, handed to `signIn`.
+provisionFor identity:248-257 function — The cookie-free half.
+RegisterExternalInput identity:258-272 interface — `identityFor(c, id).register(…)`.
+resolveOwnerTenant identity:273-283 function — The tenant that owns a public surface.
+SsoRequirement identity:284-298 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
 alwaysAllowOwnTool integrations:17-26 function — The person always allows this tool of the account they connected.
 apiKeyAuth integrations:27-36 function — `apiKeyAuth({ fields, place })`.
 ApiKeyAuth integrations:37-53 interface — An API-key credential.
@@ -343,29 +345,29 @@ defaultEntityResolver knowledge:27-36 function — The resolver a registration w
 deleteIngestedDocument knowledge:37-46 function — The item is gone upstream.
 EntityResolver knowledge:47-56 type — Maps a mention ("Brightside", "order 1042") to candidate rows of the type, best first, every one in `scope.access.tenantId`.
 EntityResolveScope knowledge:57-70 interface — What a resolver is given besides the mention.
-EntityTypeRegistration knowledge:71-94 interface — One registered entity type.
-ingestDocument knowledge:95-104 function — Index text.
-ingestDocumentFile knowledge:105-114 function — Store a file in R2 and index it — text-like types now, binary ones (PDF, Office…) through the `document.convert` job.
-ingestPlatformDocument knowledge:115-124 function — Write (or re-write) a PLATFORM document — one every tenant can read, describing the app itself.
-KnowledgeDocumentSummary knowledge:125-141 interface — One knowledge document as a list shows it.
-KnowledgeFilter knowledge:142-153 interface — What a caller on the server may narrow a search by.
-knowledgeSearchTool knowledge:154-163 function — The kit's `search_knowledge` tool, narrowed to the documents `filters` matches on every call.
-KnowledgeSearchToolOptions knowledge:164-177 interface — What `knowledgeSearchTool` builds a tool from.
-listKnowledgeDocuments knowledge:178-187 function — The caller's tenant documents whose `source` starts with `sourcePrefix`, as its `AccessScope` may read them (the same predicate as the document viewer, so a hidden document is simply absent), by title.
-ListKnowledgeDocumentsInput knowledge:188-198 interface
-PlatformDocumentInput knowledge:199-211 interface
-PlatformDocumentResult knowledge:212-223 interface
-PlatformEmbeddingsError knowledge:224-235 class — 503 `platform_embeddings_not_configured`.
-PluginIngestFileInput knowledge:236-259 interface
-PluginIngestResult knowledge:260-274 interface — What an ingest answers.
-PluginIngestTextInput knowledge:275-299 interface
-prunePlatformDocuments knowledge:300-309 function — Delete the platform documents of `source` whose `externalId` is not in `keepExternalIds` — what a sync calls after ingesting the current set.
-readKnowledgeDocumentText knowledge:310-319 function — One document's whole text, read window by window through the kit's one reader under the caller's scope.
-searchKnowledge knowledge:320-329 function — The kit's hybrid knowledge search, for a plugin.
-SearchKnowledgeContext knowledge:330-345 type — What `searchKnowledge` reads of its context.
-SearchKnowledgeHit knowledge:346-368 interface
-SearchKnowledgeInput knowledge:369-383 interface
-SearchKnowledgeResult knowledge:384-394 interface
+EntityTypeRegistration knowledge:71-96 interface — One registered entity type.
+ingestDocument knowledge:97-106 function — Index text.
+ingestDocumentFile knowledge:107-116 function — Store a file in R2 and index it — text-like types now, binary ones (PDF, Office…) through the `document.convert` job.
+ingestPlatformDocument knowledge:117-126 function — Write (or re-write) a PLATFORM document — one every tenant can read, describing the app itself.
+KnowledgeDocumentSummary knowledge:127-143 interface — One knowledge document as a list shows it.
+KnowledgeFilter knowledge:144-155 interface — What a caller on the server may narrow a search by.
+knowledgeSearchTool knowledge:156-165 function — The kit's `search_knowledge` tool, narrowed to the documents `filters` matches on every call.
+KnowledgeSearchToolOptions knowledge:166-179 interface — What `knowledgeSearchTool` builds a tool from.
+listKnowledgeDocuments knowledge:180-189 function — The caller's tenant documents whose `source` starts with `sourcePrefix`, as its `AccessScope` may read them (the same predicate as the document viewer, so a hidden document is simply absent), by title.
+ListKnowledgeDocumentsInput knowledge:190-200 interface
+PlatformDocumentInput knowledge:201-213 interface
+PlatformDocumentResult knowledge:214-225 interface
+PlatformEmbeddingsError knowledge:226-237 class — 503 `platform_embeddings_not_configured`.
+PluginIngestFileInput knowledge:238-261 interface
+PluginIngestResult knowledge:262-276 interface — What an ingest answers.
+PluginIngestTextInput knowledge:277-301 interface
+prunePlatformDocuments knowledge:302-311 function — Delete the platform documents of `source` whose `externalId` is not in `keepExternalIds` — what a sync calls after ingesting the current set.
+readKnowledgeDocumentText knowledge:312-321 function — One document's whole text, read window by window through the kit's one reader under the caller's scope.
+searchKnowledge knowledge:322-331 function — The kit's hybrid knowledge search, for a plugin.
+SearchKnowledgeContext knowledge:332-347 type — What `searchKnowledge` reads of its context.
+SearchKnowledgeHit knowledge:348-370 interface
+SearchKnowledgeInput knowledge:371-385 interface
+SearchKnowledgeResult knowledge:386-396 interface
 AgentTraceContext observability:15-24 interface
 noopTracer observability:25-34 const — What a context carries when no sink is reachable (a unit test, a bare router).
 SpanKind observability:35-44 type — What a span IS — it picks the GenAI operation name and the backend's observation type.
@@ -465,12 +467,13 @@ integrationConnections schema-symbols:67-74 const
 integrationInstallations schema-symbols:75-82 const
 membershipIsolation schema-symbols:83-92 function — `users` has no `tenant_id` — a user is global and belongs to MANY tenants through `tenant_users` — so it is scoped by MEMBERSHIP of the active tenant instead.
 RESOURCE_VISIBILITY_VALUES schema-symbols:93-102 const — The values of a resource's `visibility` column.
-tenantIsolation schema-symbols:103-112 function — ONE policy predicate, shared by every table.
-tenantRef schema-symbols:113-122 function — `tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE`.
-tenants schema-symbols:123-130 const
-tenantUsers schema-symbols:131-138 const
-timestamps schema-symbols:139-148 function — `created_at` / `updated_at` as `timestamptz`, both defaulting to now().
-users schema-symbols:149-155 const
+teamInvitations schema-symbols:103-110 const
+tenantIsolation schema-symbols:111-120 function — ONE policy predicate, shared by every table.
+tenantRef schema-symbols:121-130 function — `tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE`.
+tenants schema-symbols:131-138 const
+tenantUsers schema-symbols:139-146 const
+timestamps schema-symbols:147-156 function — `created_at` / `updated_at` as `timestamptz`, both defaulting to now().
+users schema-symbols:157-163 const
 currentKeyId secrets:11-20 function — The id of the key new values are sealed under (`OAUTH_ENCRYPTION_KEY`).
 isSealedWithCurrentKey secrets:21-30 function — Whether `sealed` is already what `sealSecret` would write now.
 openSecret secrets:31-40 function — Decrypt what `sealSecret` produced, with the current key or the previous one.

@@ -1,20 +1,29 @@
-/** The welcome page at `/home`, and `/`, which sends a person on. */
+/** Home at `/home`, the welcome for someone in no channel, and `/`, which sends a person on. */
 import {
   errorResponse,
   IDS,
   makeSession,
+  makeTenant,
   paged,
   type RouteTable,
   renderWithProviders,
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
 import type { Channel } from '@rocketflare/shared/channels/index'
-import { screen, waitFor } from '@testing-library/react'
+import {
+  type Home as HomeData,
+  type HomeItem,
+  MESSAGING_HOME_ENTITY,
+} from '@rocketflare/shared/home/index'
+import { MESSAGING_MENTIONS_ENTITY } from '@rocketflare/shared/messaging/index'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation, useNavigationType } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { rememberConversation } from '@/messaging/ui/channels/lastConversation'
+import { UNDO_MS } from '@/messaging/ui/home/HomeRow'
 import Landing from '@/messaging/ui/home/Landing'
+import { noteForHome } from '@/messaging/ui/home/live'
 import Home from '@/messaging/ui/home/WelcomePage'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -50,19 +59,47 @@ const listed = (n: number, isMember: boolean) => ({
   memberCount: n,
 })
 
+const sam = { id: id(50), name: 'Sam Other', email: 's@example.test', avatarUrl: null }
+function item(n: number, over: Partial<HomeItem> = {}): HomeItem {
+  return {
+    kind: 'asked',
+    channelId: id(1),
+    messageId: id(100 + n),
+    rootId: null,
+    seq: n,
+    author: sam,
+    text: `words ${n}`,
+    sentAt: new Date('2026-03-03T12:00:00Z'),
+    ...over,
+  }
+}
+const homeOf = (over: Partial<HomeData> = {}): HomeData => ({
+  reading: true,
+  needsYou: [],
+  promised: [],
+  waiting: [],
+  ...over,
+})
+
 function Location() {
   const { pathname } = useLocation()
   const type = useNavigationType()
   return <output data-testid="location">{`${type} ${pathname}`}</output>
 }
 
-function show(route: string, routes: RouteTable = {}, mine: Channel[] = []) {
-  stubFetch({
+function show(
+  route: string,
+  routes: RouteTable = {},
+  mine: Channel[] = [],
+  role: 'member' | 'guest' = 'member'
+) {
+  const fetchMock = stubFetch({
+    [`${API}/home`]: homeOf(),
     [`${API}/channels`]: { items: mine },
     [`${API}/channels/browse`]: paged([]),
     ...routes,
   })
-  renderWithProviders(
+  const view = renderWithProviders(
     <>
       <Routes>
         <Route path="/" element={<Landing />} />
@@ -71,9 +108,14 @@ function show(route: string, routes: RouteTable = {}, mine: Channel[] = []) {
       </Routes>
       <Location />
     </>,
-    { route, session: makeSession() }
+    { route, session: makeSession({ tenant: makeTenant({ role }) }) }
   )
-  return userEvent.setup()
+  const calls = (method: string, path: string) =>
+    fetchMock.mock.calls.filter(
+      ([url, init]) =>
+        (init?.method ?? 'GET') === method && new URL(String(url), 'http://x').pathname === path
+    )
+  return Object.assign(userEvent.setup(), { ...view, calls })
 }
 
 const at = (where: string) =>
@@ -82,6 +124,7 @@ const welcome = () => screen.queryByRole('heading', { name: /^Welcome to/ })
 
 afterEach(() => {
   localStorage.clear()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -89,7 +132,9 @@ afterEach(() => {
 describe('the welcome page', () => {
   it('R4: welcomes to the workspace, lists public channels and offers both ways to start', async () => {
     show('/home', { [`${API}/channels/browse`]: paged([listed(1, false), listed(2, true)]) })
-    expect(welcome()).toHaveTextContent(`Welcome to ${makeSession().tenant?.name}`)
+    expect(await screen.findByRole('heading', { name: /^Welcome to/ })).toHaveTextContent(
+      `Welcome to ${makeSession().tenant?.name}`
+    )
     expect(await screen.findByRole('button', { name: 'Join channel-1' })).toBeEnabled()
     expect(screen.queryByRole('button', { name: 'Join channel-2' })).not.toBeInTheDocument()
     expect(screen.getByText('Joined')).toBeInTheDocument()
@@ -170,6 +215,183 @@ describe('the landing', () => {
   it('R6: only someone in no conversation lands on the welcome page', async () => {
     show('/')
     await at('REPLACE /home')
-    expect(welcome()).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Welcome to/ })).toBeInTheDocument()
+  })
+
+  const unread = [channel(1), channel(2, { unread: true })]
+
+  it('R1: opens Home when something there needs the person', async () => {
+    show('/', { [`${API}/home`]: homeOf({ needsYou: [item(1)] }) }, unread)
+    await at('REPLACE /home')
+    expect(await screen.findByRole('region', { name: 'Needs you' })).toBeInTheDocument()
+  })
+
+  it('R1: opens the last conversation when nothing needs them, whatever else Home holds', async () => {
+    show('/', { [`${API}/home`]: homeOf({ waiting: [item(1, { kind: 'waiting' })] }) }, unread)
+    await at(`REPLACE /channels/${id(2)}`)
+  })
+
+  it('R1: a Home that fails keeps nobody out', async () => {
+    show('/', { [`${API}/home`]: () => errorResponse(500, 'Broke') }, unread)
+    await at(`/channels/${id(2)}`)
+  })
+
+  it('R1: a slow Home keeps nobody out', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    show('/', { [`${API}/home`]: () => new Promise<never>(() => {}) }, unread)
+    expect(screen.getByTestId('location')).toHaveTextContent('POP /')
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1600)))
+    await at(`REPLACE /channels/${id(2)}`)
+  })
+
+  it('R1: a guest goes to their conversation and Home is never asked for', async () => {
+    const user = show('/', {}, unread, 'guest')
+    await at(`/channels/${id(2)}`)
+    expect(user.calls('GET', `${API}/home`)).toEqual([])
+  })
+
+  it('R1: a guest at /home is sent on, and Home is never asked for', async () => {
+    const user = show('/home', {}, unread, 'guest')
+    await at(`/channels/${id(2)}`)
+    expect(user.calls('GET', `${API}/home`)).toEqual([])
+  })
+})
+
+describe('Home', () => {
+  const mine = [channel(1), channel(2, { kind: 'dm', name: null, people: [sam] })]
+  const full = homeOf({
+    needsYou: [
+      item(1),
+      item(2, { kind: 'mention', rootId: id(7) }),
+      item(3, { kind: 'direct', channelId: id(2) }),
+    ],
+    promised: [item(4, { kind: 'promise' })],
+    waiting: [item(5, { kind: 'waiting' })],
+  })
+  const section = async (name: string) => within(await screen.findByRole('region', { name }))
+  const row = async (text: string) =>
+    within((await screen.findByText(text)).closest('li') as HTMLElement)
+  const done = { [`PUT ${API}/home/items`]: () => new Response(null, { status: 204 }) }
+
+  it('R1: says who, where, why and leads to the message', async () => {
+    show('/home', { [`${API}/home`]: full }, mine)
+    const needs = await section('Needs you')
+    expect(needs.getAllByRole('listitem')).toHaveLength(3)
+    expect((await row('words 1')).getByText('Asks you')).toBeInTheDocument()
+    expect((await row('words 1')).getByText('# channel-1')).toBeInTheDocument()
+    expect((await row('words 1')).getByText('Sam Other')).toBeInTheDocument()
+    expect((await row('words 1')).getByRole('link', { name: 'Open' })).toHaveAttribute(
+      'href',
+      `/channels/${id(1)}?message=1`
+    )
+    expect((await row('words 2')).getByText('Mentions you')).toBeInTheDocument()
+    expect((await row('words 2')).getByRole('link', { name: 'Open' })).toHaveAttribute(
+      'href',
+      `/channels/${id(1)}?thread=${id(7)}&message=2`
+    )
+    expect((await row('words 3')).getByText('Unread message')).toBeInTheDocument()
+    expect((await row('words 3')).getByText('Direct message')).toBeInTheDocument()
+    await section('You said you would')
+    await section('Waiting on others')
+    expect(screen.getByText('3 things need you.')).toBeInTheDocument()
+  })
+
+  it('R2: says only the reader sees it, and where to turn reading off', async () => {
+    show('/home', { [`${API}/home`]: full }, mine)
+    expect(await screen.findByText(/Only you see this page/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Choose what Echo reads' })).toHaveAttribute(
+      'href',
+      '/profile?tab=privacy'
+    )
+  })
+
+  it('R5: with reading off shows what needs no reading and offers to turn it on', async () => {
+    show(
+      '/home',
+      { [`${API}/home`]: homeOf({ reading: false, needsYou: [item(1, { kind: 'mention' })] }) },
+      mine
+    )
+    await section('Needs you')
+    expect(screen.getByText(/Echo is not reading your conversations/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Turn reading on' })).toHaveAttribute(
+      'href',
+      '/profile?tab=privacy'
+    )
+  })
+
+  it('R1: draws no empty section, and says so kindly when there is nothing', async () => {
+    show('/home', {}, mine)
+    expect(await screen.findByText(/all caught up/)).toBeInTheDocument()
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+  })
+
+  it('R1: Done leaves Undo in its place, and a stale answer does not bring it back', async () => {
+    const user = show('/home', { [`${API}/home`]: full, ...done }, mine)
+    await user.click((await row('words 1')).getByRole('button', { name: 'Done' }))
+    expect(screen.queryByText('words 1')).not.toBeInTheDocument()
+    const needs = await section('Needs you')
+    expect(within(needs.getAllByRole('listitem')[0]).getByText('Done.')).toBeInTheDocument()
+    await waitFor(() => expect(user.calls('GET', `${API}/home`).length).toBeGreaterThan(1))
+    expect(screen.queryByText('words 1')).not.toBeInTheDocument()
+    const [, init] = user.calls('PUT', `${API}/home/items`)[0]
+    expect(JSON.parse(String(init?.body))).toEqual({
+      kind: 'asked',
+      messageId: id(101),
+      done: true,
+    })
+    await user.click(needs.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('words 1')).toBeInTheDocument()
+    expect(screen.queryByText('Done.')).not.toBeInTheDocument()
+    expect(JSON.parse(String(user.calls('PUT', `${API}/home/items`)[1][1]?.body))).toMatchObject({
+      done: false,
+    })
+  })
+
+  it('R1: Undo goes after a while, and the item stays gone', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = show('/home', { [`${API}/home`]: homeOf({ needsYou: [item(1)] }), ...done }, mine)
+    await act(async () => void (await vi.advanceTimersByTimeAsync(50)))
+    const button = (await row('words 1')).getByRole('button', { name: 'Done' })
+    act(() => button.click())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled())
+    await act(async () => void (await vi.advanceTimersByTimeAsync(UNDO_MS + 100)))
+    expect(screen.queryByText('Done.')).not.toBeInTheDocument()
+    expect(screen.queryByText('words 1')).not.toBeInTheDocument()
+    expect(screen.getByText(/all caught up/)).toBeInTheDocument()
+    expect(user.calls('PUT', `${API}/home/items`)).toHaveLength(1)
+  })
+
+  it('R1: a Done that does not save comes back and says so', async () => {
+    const user = show(
+      '/home',
+      { [`${API}/home`]: full, [`PUT ${API}/home/items`]: () => errorResponse(500, 'Broke') },
+      mine
+    )
+    await user.click((await row('words 1')).getByRole('button', { name: 'Done' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("That didn't save")
+    expect(screen.getByText('words 1')).toBeInTheDocument()
+  })
+
+  it('R1: a nudge of its own or of mentions reads it again, a channel message does not', async () => {
+    const view = show('/home', { [`${API}/home`]: full }, mine)
+    await section('Needs you')
+    const asked = () => view.calls('GET', `${API}/home`).length
+    const before = asked()
+    const hear = (payload: object) =>
+      act(async () => {
+        noteForHome(
+          { type: 'entity.changed', payload },
+          { queryClient: view.queryClient, userId: IDS.user }
+        )
+      })
+    await hear({
+      entity: 'messaging:channels',
+      arrived: { channelId: id(1), seq: 9, authorId: sam.id },
+    })
+    expect(asked()).toBe(before)
+    await hear({ entity: MESSAGING_MENTIONS_ENTITY })
+    await waitFor(() => expect(asked()).toBe(before + 1))
+    await act(() => view.queryClient.invalidateQueries({ queryKey: [MESSAGING_HOME_ENTITY] }))
+    expect(asked()).toBe(before + 2)
   })
 })

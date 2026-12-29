@@ -52,6 +52,7 @@ function show({
     '/api/health': { status: 'ok', version: '1.2.3', env: 'production' },
     '/api/messaging/channels': () => ({ items: server.items }),
     '/api/messaging/mentions/unread': { unreadCount: 3 },
+    '/api/messaging/presence': { mine: { hidden: false, status: null }, items: [] },
   })
   const view = renderWithProviders(
     <Layout workspace navPanel={drawer => <EchoPanel drawer={drawer} footer="Acme" />}>
@@ -96,6 +97,16 @@ afterEach(() => {
 })
 
 describe('one panel', () => {
+  it('keeps the hidden words of its rows inside its own scrolling list, so the page never scrolls', async () => {
+    show()
+    await section('Channels')
+    // No layout here: `sr-only` is `absolute`, so the list that scrolls has to be what it is placed in.
+    expect(screen.getByRole('navigation', { name: 'Main' })).toHaveClass(
+      'relative',
+      'overflow-y-auto'
+    )
+  })
+
   it('R1 holds every place by name, in order, with its unread count', async () => {
     show()
     await section('Channels')

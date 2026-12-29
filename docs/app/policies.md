@@ -24,6 +24,8 @@ Ours are pages of the website (`rocketflare-www`, `/echo/…`). **When the terms
   turn the asking off, in Settings → General (`messaging_agreement_settings`). What was agreed is kept
 - Asked are the terms, and apart from them that messages and documents go to the AI company. The company is the one this workspace uses
   (`aiDestinations`), so choosing another provider asks again. So does another terms link
+- Cloudflare is named beside another company wherever its small model Clef is there, since it reads for Home (`docs/app/noticing.md`). So is the company of the workspace's decision
+  model, TypeSafe where it is set, since it judges what is said in public channels, and of the model that words an earlier answer
 - **Not asked, people's words still go to the AI company, which Apple's 5.1.2 wants agreed first.** Leave it on in a workspace that a
   store's reviewer signs in to
 - The server records it and does not refuse a message without it: phones with an app older than 0.6.0 have no such

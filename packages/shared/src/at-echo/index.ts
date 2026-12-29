@@ -23,6 +23,8 @@
  *   as nobody else has posted since and the message mentions nobody
  * - It reads public channels and the conversation it was asked in, whoever asked, and only what the
  *   asker may read
+ * - A guest (`../guests`) never asks it. Where a guest is in the conversation it reads that one alone,
+ *   no document and no fact
  *
  * Either way:
  *
@@ -84,6 +86,8 @@ export const echoOutputSchema = z.object({
   services: z.array(z.string()).max(ECHO_SERVICES_MAX).default([]),
   /** It used something not everyone in the conversation can read. */
   private: z.boolean().default(false),
+  /** A guest was in the conversation as it started, so it was made from that conversation alone. */
+  withGuest: z.boolean().optional(),
 })
 export type EchoOutput = z.infer<typeof echoOutputSchema>
 
@@ -120,5 +124,7 @@ export const echoReplySchema = z.object({
   ask: echoAskSchema.optional(),
   /** While `thinking`: the caller asked, so they may stop it. */
   mayStop: z.boolean().optional(),
+  /** An earlier answer (`../answered-before`) to the caller's question, which they have not judged. */
+  mayJudge: z.boolean().optional(),
 })
 export type EchoReply = z.infer<typeof echoReplySchema>

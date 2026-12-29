@@ -6,7 +6,7 @@ The schema kit — the build-time symbols a plugin's table file needs at MODULE 
 
 **Functions:** [`membershipIsolation`](#membershipisolation) · [`tenantIsolation`](#tenantisolation) · [`tenantRef`](#tenantref) · [`timestamps`](#timestamps)
 
-**Constants:** [`activityEvents`](#activityevents) · [`agentRuns`](#agentruns) · [`documents`](#documents) · [`files`](#files) · [`groupMembers`](#groupmembers) · [`groups`](#groups) · [`groupTypes`](#grouptypes) · [`integrationConnections`](#integrationconnections) · [`integrationInstallations`](#integrationinstallations) · [`RESOURCE_VISIBILITY_VALUES`](#resource_visibility_values) · [`tenants`](#tenants) · [`tenantUsers`](#tenantusers) · [`users`](#users)
+**Constants:** [`activityEvents`](#activityevents) · [`agentRuns`](#agentruns) · [`documents`](#documents) · [`files`](#files) · [`groupMembers`](#groupmembers) · [`groups`](#groups) · [`groupTypes`](#grouptypes) · [`integrationConnections`](#integrationconnections) · [`integrationInstallations`](#integrationinstallations) · [`RESOURCE_VISIBILITY_VALUES`](#resource_visibility_values) · [`teamInvitations`](#teaminvitations) · [`tenants`](#tenants) · [`tenantUsers`](#tenantusers) · [`users`](#users)
 
 ## activityEvents
 
@@ -98,6 +98,14 @@ The values of a resource's `visibility` column.
 
 ```ts
 const RESOURCE_VISIBILITY_VALUES = [ 'tenant', 'groups', ] as const satisfies readonly ResourceVisibility[]
+```
+
+## teamInvitations
+
+const. Declared in `packages/kit-core/src/org/tables/team-invitations.ts`.
+
+```ts
+const teamInvitations = pgTable(…)
 ```
 
 ## tenantIsolation

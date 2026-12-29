@@ -1,0 +1,1 @@
+ALTER TABLE "messaging_noticing" ADD COLUMN "answer_sureness" text DEFAULT 'balanced' NOT NULL;

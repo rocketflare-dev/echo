@@ -3,7 +3,7 @@
  * (`@rocketflare/shared/pause-reading`). `count…`, `note…` and `forget…` run in the transaction that makes the
  * change, under the channel's lock; the reading itself is a job's (`read-chat.ts`).
  */
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { documents } from '@rocketflare/kit-sdk/schema-symbols'
 import { QUIET_MINUTES, READ_CHAT_JOB, UNREAD_MAX } from '@rocketflare/shared/pause-reading/index'
 import { and, eq, sql } from 'drizzle-orm'
@@ -114,7 +114,7 @@ export async function forgetMessage(
 }
 
 /** After the commit. A failure is logged, never the sender's problem: the hourly sweep finds it. */
-export function queueReading(ctx: RequestCtx, place: Place, when: 'pause' | 'now' | null): void {
+export function queueReading(ctx: PersonCtx, place: Place, when: 'pause' | 'now' | null): void {
   if (!when) return
   ctx.defer(() =>
     ctx.enqueue(

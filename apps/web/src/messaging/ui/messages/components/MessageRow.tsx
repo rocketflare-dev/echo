@@ -1,5 +1,6 @@
 import {
   ChatBubbleLeftRightIcon,
+  CheckBadgeIcon,
   ChevronRightIcon,
   ExclamationCircleIcon,
   FaceSmileIcon,
@@ -9,19 +10,23 @@ import {
 } from '@heroicons/react/24/outline'
 import { formatDateTime, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import type { Decision } from '@rocketflare/shared/decisions/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { aboutWords, authorName } from '@rocketflare/shared/messages/words'
 import { memo, useState } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { BLOCKED_TOGGLE, BlockedLine } from '../../blocking/BlockedLine'
+import { SuggestionBox } from '../../decisions/SuggestionBox'
 import { AboutLink } from '../../echo/AboutLine'
 import { EchoBody } from '../../echo/EchoBody'
 import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
 import type { MentionChannel } from '../../editor/useSuggestions'
 import { MessageFiles } from '../../files/MessageFiles'
+import { GuestBadge } from '../../guests/GuestBadge'
 import { MessageText } from '../../mentions/MessageText'
 import { PersonAvatar } from '../../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../../people/PersonButton'
+import { StatusEmoji } from '../../presence/Presence'
 import { ReactionChips } from '../../reactions/ReactionChips'
 import type { Unsent } from '../hooks/useLocalState'
 
@@ -37,11 +42,14 @@ function Frame({
   echo = null,
   at,
   grouped,
+  guest = false,
 }: {
   author: Author | null
   echo?: object | null
   at: Date
   grouped: boolean
+  /** The author is a guest in this conversation. */
+  guest?: boolean
 }) {
   if (grouped) return null
   const name = authorName({ author, echo })
@@ -63,6 +71,8 @@ function Frame({
         <span className={PERSON_NAME}>{name}</span>
       </PersonButton>
       {echo && <AssistantLabel />}
+      {guest && <GuestBadge />}
+      {!echo && <StatusEmoji userId={author?.id} />}
       <time className="text-muted text-xs tabular-nums" dateTime={at.toISOString()}>
         {formatDateTime(at)}
       </time>
@@ -100,6 +110,11 @@ interface MessageRowProps {
   /** Absent for one's own message. */
   onReport?: (message: Message) => void
   onWho: (id: string) => void
+  /** Absent where this message cannot be recorded as a decision. */
+  onDecide?: (message: Message) => void
+  /** Echo noticed a decision in it, and nobody has answered. */
+  suggestion?: Decision
+  onNotADecision?: (decision: Decision) => void
 }
 
 const TOOL = 'btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11'
@@ -172,6 +187,9 @@ export const MessageRow = memo(function MessageRow({
   onAsk,
   onReport,
   onWho,
+  onDecide,
+  suggestion,
+  onNotADecision,
 }: MessageRowProps) {
   const deleted = message.deletedAt !== null
   const canReact = channel.isMember
@@ -215,6 +233,7 @@ export const MessageRow = memo(function MessageRow({
         echo={message.echo}
         at={message.createdAt}
         grouped={grouped && !blocked}
+        guest={!message.echo && channel.guestIds?.includes(message.author?.id ?? '')}
       />
       {!deleted && message.about && (
         <AboutLink about={message.about} channelId={message.channelId} threadId={message.rootId} />
@@ -248,11 +267,18 @@ export const MessageRow = memo(function MessageRow({
           </button>
         </div>
       )}
+      {!deleted && suggestion && onDecide && onNotADecision && (
+        <SuggestionBox
+          decision={suggestion}
+          onRecord={() => onDecide(message)}
+          onNo={onNotADecision}
+        />
+      )}
       {replies}
       {/* Hidden, it takes no tap: a finger on the corner of a message must not delete it. */}
       {!deleted &&
         !editing &&
-        (canReact || onAsk || onReport || canReply || canEdit || canDelete) && (
+        (canReact || onAsk || onDecide || onReport || canReply || canEdit || canDelete) && (
           <div
             className={`message-tools floating-tools surface-panel pointer-events-none absolute right-2 z-10 flex rounded-lg! p-0.5! opacity-0 pointer-coarse:top-0 ${isRoot ? 'top-0' : '-top-4'}`}
           >
@@ -287,6 +313,17 @@ export const MessageRow = memo(function MessageRow({
                 onClick={() => onReply(message.id)}
               >
                 <ChatBubbleLeftRightIcon className="size-5" />
+              </button>
+            )}
+            {onDecide && (
+              <button
+                type="button"
+                className={TOOL}
+                aria-label="Record as a decision"
+                title="Record as a decision"
+                onClick={() => onDecide(message)}
+              >
+                <CheckBadgeIcon className="size-5" />
               </button>
             )}
             {canEdit && (
@@ -333,16 +370,18 @@ export const UnsentRow = memo(function UnsentRow({
   unsent,
   author,
   grouped,
+  guest = false,
   onRetry,
 }: {
   unsent: Unsent
   author: Author
   grouped: boolean
+  guest?: boolean
   onRetry: (unsent: Unsent) => void
 }) {
   return (
     <li data-row={unsent.clientId} className="px-3 py-0.5">
-      <Frame author={author} at={unsent.createdAt} grouped={grouped} />
+      <Frame author={author} at={unsent.createdAt} grouped={grouped} guest={guest} />
       {unsent.about && (
         <p className="truncate pl-9 text-muted text-xs">{aboutWords(unsent.about)}</p>
       )}

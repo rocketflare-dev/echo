@@ -67,10 +67,25 @@ rules for the screens (`DESIGN.md`). Read it before building.
   - kit-agents `runs/run-actions.ts` lists Echo to owners and admins, who see their own runs of it alone (`background-work.test.ts`);
     `runs/internal/visibility.ts` and `evals/evals.ts`: a run in `messaging` is its requester's alone, and only
     the asker may export an assistant answer
+- **Guests** (`docs/app/guests.md`): a person from outside, in private channels only, by the confined role `guest`. A guest opens a
+  public channel never, so a check of `kind === 'public'` also asks `messaging/server/guests/rules.ts`. Where a guest reads the answer Echo uses that
+  conversation alone. Kit edits, listed there: live updates, files and member-sent invitations for a confined role. Pinned in
+  `apps/web/tests/messaging/api/{guests,guest-kit,echo-guests}.test.ts`
+- **Who is active, and statuses** (`docs/app/presence.md`): a guest is told only of people they share a conversation with, and someone who appears
+  offline is told of as anyone away is. Rows read what `PresenceKeeper` holds and never fetch. Pinned in `apps/web/tests/messaging/{api,ui}/presence.test.ts*`
+- **Echo from other apps**, over the kit's MCP server (`docs/app/mcp.md`): messaging's tools call the services the pages call, which take a
+  `PersonCtx` and ids as arguments for that. A post from an app is refused where a guest reads and never asks Echo (`fromApp`). Pinned in
+  `apps/web/tests/messaging/api/mcp.test.ts`
 - **Search** is the kit's (`/api/search`, ⌘K and `/search`). Messaging's lists are `messaging/server/search/lists.ts`; `src/kit.ts` puts its
   people in the place of the kit's and keeps agents for admins. Threads are found as messages, never as documents. Installed phones ask
   `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons in
   `search-parts.tsx`. Pinned in `apps/web/tests/messaging/{api,ui}/search.test.ts*`
+- **Home, decisions and earlier answers** (`docs/app/noticing.md`): Clef answers typed questions about what is said and writes nothing. Home reads
+  private conversations too, for each of their members alone, until they turn it off: no admin, tool, search or log may read `messaging_home_items`. Words
+  reach a person only through `messaging/server/noticing/shown.ts`. How sure Echo must be before it answers from an earlier answer or a fact,
+  and how often a day, are settings (`earlier-answers/steps.ts`): measure before changing a limit. Kit edit: `clef-only.ts` in kit-ai, so private text goes to Cloudflare and no other company. Earlier answers read public channels
+  alone, so they ask the workspace's own decision model (`decisions/workspace.ts`) and its chat model words them: name no model there.
+  Pinned in `apps/web/tests/messaging/api/{noticing,home,decisions,earlier-answers}.test.ts`
 - `Layout`'s `navPanel` draws Echo's one navigation panel (`apps/web/src/ui/shell/EchoPanel.tsx`) in place of the kit's
   side nav. Pinned in `apps/web/tests/ui/shell/panel.test.tsx`
 - **Echo, the assistant** (`docs/app/at-echo.md`) is an agent of `messaging` that replies in the thread. Ask Echo is a
@@ -91,6 +106,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - **Echo reads the Knowledge base** and the facts kept from its documents, only what is open to the whole workspace where others
   read the answer: `docs/app/knowledge.md`. What facts are kept about is `apps/web/src/ask-echo/server/facts.ts`; never from a private conversation. The kit's new document reads leave conversations out by `libraryScope` and `readable` in kit-ai (kit edits).
   Pinned in `apps/web/tests/messaging/api/echo-documents.test.ts`
+- **Facts are found by meaning** (kit edits: kit-ai's `facts/nearest.ts`, table `knowledge_fact_vectors`, job `knowledge.reindex-facts`, the button in Settings →
+  Facts): `docs/app/knowledge.md`. Pinned in `apps/web/tests/messaging/api/facts-by-meaning.test.ts`
 - **Facts from public channels** (`messaging/server/facts/`): read after 15 quiet minutes or at 50 unread, or when asked ("@echo remember
   this"), which saves at once and links to where the asker or an admin can correct it. The stretch read is a document that nobody can open: only readers of facts see it. Never private
   channels or direct messages. Kit edits, pinned in `apps/web/tests/messaging/api/chat-facts.test.ts`: kit-core's `AccessScope.chatFacts` and

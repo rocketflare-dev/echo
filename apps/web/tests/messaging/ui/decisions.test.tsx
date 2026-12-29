@@ -1,0 +1,312 @@
+/** Decisions: the box under a noticed message, the menu, the dialog and the channel's list. */
+import {
+  errorResponse,
+  IDS,
+  jsonResponse,
+  type RouteTable,
+} from '@rocketflare/kit-testkit/integration'
+import type { Channel } from '@rocketflare/shared/channels/index'
+import { type Decision, messagingDecisionsEntity } from '@rocketflare/shared/decisions/index'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  API,
+  BASE,
+  body,
+  CHANNEL,
+  message,
+  messages,
+  mine,
+  SAM,
+  show,
+  thread,
+  uuid,
+} from './harness'
+
+afterEach(() => vi.unstubAllGlobals())
+
+const SUGGESTED = uuid(700_001)
+const EARLIER = uuid(700_002)
+const LATER = uuid(700_003)
+const URL_ = `${BASE}/decisions`
+
+const decision = (id: string, seq: number, patch: Partial<Decision> = {}): Decision => ({
+  id,
+  channelId: CHANNEL,
+  state: 'recorded',
+  message: {
+    id: uuid(seq),
+    rootId: null,
+    seq,
+    author: SAM,
+    text: `message ${seq}`,
+    sentAt: new Date(Date.UTC(2026, 0, 1, 10, seq)),
+  },
+  words: null,
+  recordedBy: { id: IDS.user, name: 'Me', avatarUrl: null, email: 'me@example.test' },
+  replaces: null,
+  replaced: false,
+  ...patch,
+})
+
+const old = decision(EARLIER, 20, { words: 'Launch is on 7 January' })
+const noticed = decision(SUGGESTED, 2, {
+  state: 'suggested',
+  recordedBy: null,
+  replaces: { id: EARLIER, text: 'Launch is on 7 January' },
+})
+
+const listed = (items: Decision[]) => ({
+  items,
+  pagination: { page: 1, pageSize: 20, total: items.length, totalPages: 1 },
+})
+
+/** The decisions routes, over what is recorded and what is noticed. */
+function server(recorded: Decision[] = [old], suggested: Decision[] = []) {
+  const held = { recorded, suggested }
+  const routes: RouteTable = {
+    [`GET ${URL_}`]: (_init: RequestInit | undefined, url: URL) =>
+      listed(held[url.searchParams.get('state') as 'recorded' | 'suggested']),
+    [`POST ${URL_}`]: (init: RequestInit | undefined) => {
+      held.suggested = []
+      return jsonResponse(
+        decision(SUGGESTED, 2, { words: JSON.parse(String(init?.body)).words }),
+        201
+      )
+    },
+    [`DELETE ${URL_}/${SUGGESTED}`]: () => {
+      held.suggested = []
+      return new Response(null, { status: 204 })
+    },
+  }
+  return { held, routes }
+}
+
+const open = (options: Parameters<typeof show>[0] = {}, items = [message(1), message(2)]) =>
+  show({ items, ...options })
+
+const box = () => screen.queryByRole('group', { name: /Suggested decision/ })
+const row = (words: string) =>
+  within(screen.getByRole('list', { name: 'Messages' }))
+    .getByText(words)
+    .closest('li') as HTMLElement
+
+describe('the suggestion', () => {
+  it('R3: stands under its message only, asked for once for the channel', async () => {
+    const { routes } = server([old], [noticed])
+    const { sent } = open({ routes })
+    await messages()
+    await waitFor(() => expect(box()).toBeInTheDocument())
+    expect(row('message 2')).toContainElement(box())
+    expect(row('message 1')).not.toContainElement(box())
+    expect(box()).toHaveTextContent('Looks like a decision.')
+    expect(sent('GET', URL_)).toHaveLength(1)
+  })
+
+  it('R3: recorded with own words and the guessed earlier one chosen', async () => {
+    const { routes } = server([old], [noticed])
+    const { sent, user } = open({ routes })
+    await messages()
+    await user.click(await screen.findByRole('button', { name: 'Record it' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Record as a decision' })
+    expect(dialog).toHaveTextContent('message 2')
+    await waitFor(() =>
+      expect(within(dialog).getByRole('combobox', { name: 'Takes the place of' })).toHaveValue(
+        EARLIER
+      )
+    )
+    await user.type(within(dialog).getByLabelText(/In your own words/), 'Launch is on 14 January')
+    await user.click(within(dialog).getByRole('button', { name: 'Record' }))
+    await waitFor(() => expect(box()).not.toBeInTheDocument())
+    expect(body(sent('POST', URL_)[0]?.[1])).toEqual({
+      messageId: uuid(2),
+      words: 'Launch is on 14 January',
+      replacesId: EARLIER,
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('R5: No takes it away, for good', async () => {
+    const { routes } = server([old], [noticed])
+    const { sent, user } = open({ routes })
+    await messages()
+    await user.click(await screen.findByRole('button', { name: 'No' }))
+    await waitFor(() => expect(box()).not.toBeInTheDocument())
+    expect(sent('DELETE', `${URL_}/${SUGGESTED}`)).toHaveLength(1)
+  })
+
+  it('R5: with nothing noticed (switched off, or a failure) there is no box', async () => {
+    const { sent } = open({ routes: { [`GET ${URL_}`]: () => errorResponse(500, 'no') } })
+    await messages()
+    await waitFor(() => expect(sent('GET', URL_)).toHaveLength(1))
+    expect(box()).not.toBeInTheDocument()
+  })
+
+  it('R3: a new one arrives with the channel’s nudge', async () => {
+    const { held, routes } = server()
+    const { queryClient, sent } = open({ routes })
+    await messages()
+    await waitFor(() => expect(sent('GET', URL_)).toHaveLength(1))
+    held.suggested = [noticed]
+    await act(() =>
+      queryClient.invalidateQueries({ queryKey: [messagingDecisionsEntity(CHANNEL)] })
+    )
+    await waitFor(() => expect(box()).toBeInTheDocument())
+  })
+
+  it.each<[string, Partial<Channel>, 'guest' | 'member']>([
+    ['a guest', { kind: 'private', name: 'deals', guestIds: [IDS.user] }, 'guest'],
+    ['a private channel', { kind: 'private', name: 'deals' }, 'member'],
+    ['a direct message', { kind: 'dm', name: null, people: [SAM] }, 'member'],
+    ['someone who has not joined', { isMember: false }, 'member'],
+  ])('R3: none is asked for by %s', async (_who, props, role) => {
+    const { routes } = server([old], [noticed])
+    const { sent } = open({ routes, props, role })
+    await messages()
+    await screen.findByText('message 2')
+    expect(sent('GET', URL_)).toHaveLength(0)
+    expect(box()).not.toBeInTheDocument()
+  })
+})
+
+describe('the message’s menu', () => {
+  const record = (words: string) =>
+    within(row(words)).queryByRole('button', { name: 'Record as a decision' })
+
+  it('R3: offers it on a person’s message, not on Echo’s or a deleted one', async () => {
+    open({ props: { kind: 'private', name: 'deals' } }, [
+      message(1),
+      message(2, { deletedAt: new Date(), body: '' }),
+      message(3, { author: null, echo: { state: 'answered', sources: [] } }),
+    ])
+    await messages()
+    await screen.findByText('message 1')
+    expect(screen.getAllByRole('button', { name: 'Record as a decision' })).toHaveLength(1)
+    expect(record('message 1')).toBeInTheDocument()
+  })
+
+  it.each<[string, Partial<Channel>, 'guest' | 'member']>([
+    ['a direct message', { kind: 'dm', name: null, people: [SAM] }, 'member'],
+    ['a guest', { kind: 'private', name: 'deals', guestIds: [IDS.user] }, 'guest'],
+    ['someone who has not joined', { isMember: false }, 'member'],
+  ])('R3: not for %s', async (_who, props, role) => {
+    open({ props, role })
+    await messages()
+    await screen.findByText('message 1')
+    expect(screen.queryByRole('button', { name: 'Record as a decision' })).not.toBeInTheDocument()
+  })
+
+  it('R3: records from the menu, in a thread too, with nothing replaced', async () => {
+    const { routes } = server()
+    const root = message(1, {
+      thread: {
+        replyCount: 1,
+        lastSeq: 1,
+        lastReplyAt: new Date(),
+        repliers: [],
+        unread: false,
+      },
+    })
+    const { sent, user } = show({
+      route: `/channels/${CHANNEL}?thread=${root.id}`,
+      items: [root],
+      replies: [mine(5, { rootId: root.id })],
+      routes,
+    })
+    const panel = await thread()
+    const reply = (await within(panel).findByText('message 5')).closest('li') as HTMLElement
+    await user.click(within(reply).getByRole('button', { name: 'Record as a decision' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Record as a decision' })
+    await user.click(within(dialog).getByRole('button', { name: 'Record' }))
+    await waitFor(() => expect(sent('POST', URL_)).toHaveLength(1))
+    expect(body(sent('POST', URL_)[0]?.[1])).toEqual({
+      messageId: uuid(5),
+      words: null,
+      replacesId: null,
+    })
+  })
+})
+
+describe('the list', () => {
+  const later = decision(LATER, 30, {
+    words: 'Launch is on 14 January',
+    replaces: { id: EARLIER, text: 'Launch is on 7 January' },
+  })
+  const replaced = { ...old, replaced: true }
+  const panel = () => screen.findByRole('complementary', { name: 'Decisions' })
+
+  it('R3: opens from the head, newest first, a replaced one struck through with a link', async () => {
+    const { routes } = server([later, replaced])
+    const { user } = open({ routes })
+    await user.click(await screen.findByRole('button', { name: 'Decisions' }))
+    const list = await within(await panel()).findByRole('list', { name: 'Decisions' })
+    const [first, second] = within(list).getAllByRole('listitem') as [HTMLElement, HTMLElement]
+    expect(first).toHaveTextContent('Launch is on 14 January')
+    expect(first).toHaveTextContent('said by Sam Other, recorded by Me')
+    expect(within(second).getByText('Launch is on 7 January').tagName).toBe('S')
+    expect(within(second).getByRole('link', { name: 'See the later one' })).toHaveAttribute(
+      'href',
+      `/channels/${CHANNEL}?message=30`
+    )
+    expect(within(first).getByRole('link', { name: 'See the message' })).toHaveAttribute(
+      'href',
+      `/channels/${CHANNEL}?message=30`
+    )
+  })
+
+  it('R3: its words are changed and it is removed by people in the channel', async () => {
+    const { routes } = server([old])
+    const { sent, user } = open({
+      route: `/channels/${CHANNEL}?decisions=`,
+      routes: {
+        ...routes,
+        [`PATCH ${URL_}/${EARLIER}`]: old,
+        [`DELETE ${URL_}/${EARLIER}`]: () => new Response(null, { status: 204 }),
+      },
+    })
+    await user.click(await screen.findByRole('button', { name: /^Edit decision/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Change decision' })
+    const words = within(dialog).getByLabelText(/In your own words/)
+    await user.clear(words)
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent('PATCH', `${URL_}/${EARLIER}`)).toHaveLength(1))
+    expect(body(sent('PATCH', `${URL_}/${EARLIER}`)[0]?.[1])).toEqual({
+      words: null,
+      replacesId: null,
+    })
+    await user.click(screen.getByRole('button', { name: /^Remove decision/ }))
+    await user.click(await screen.findByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(sent('DELETE', `${URL_}/${EARLIER}`)).toHaveLength(1))
+  })
+
+  it('R3: says how to record one when there are none', async () => {
+    const { routes } = server([])
+    open({ route: `/channels/${CHANNEL}?decisions=`, routes })
+    expect(await within(await panel()).findByText('No decisions yet')).toBeInTheDocument()
+    expect(await panel()).toHaveTextContent('Record as a decision')
+  })
+
+  it('R3: a guest reads it and changes nothing', async () => {
+    const { routes } = server([old])
+    open({
+      route: `/channels/${CHANNEL}?decisions=`,
+      props: { kind: 'private', name: 'deals', guestIds: [IDS.user] },
+      role: 'guest',
+      routes,
+    })
+    expect(await within(await panel()).findByText('Launch is on 7 January')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /decision:/ })).not.toBeInTheDocument()
+  })
+
+  it('R3: a direct message has no list and asks for none', async () => {
+    const { sent } = open({
+      route: `/channels/${CHANNEL}?decisions=`,
+      props: { kind: 'dm', name: null, people: [SAM] },
+      routes: { [`GET ${API}/presence`]: { mine: { hidden: false, status: null }, items: [] } },
+    })
+    await messages()
+    expect(screen.queryByRole('button', { name: 'Decisions' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    expect(sent('GET', URL_)).toHaveLength(0)
+  })
+})

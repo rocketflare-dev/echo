@@ -4,7 +4,8 @@
  */
 import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline'
 import { EmptyState } from '@rocketflare/kit-sdk/ui-kit'
-import { useMatch, useParams, useSearchParams } from 'react-router'
+import { Navigate, useMatch, useParams, useSearchParams } from 'react-router'
+import { useIsGuest } from '../guests/useIsGuest'
 import { DirectMessageWith } from '../search/DirectMessageWith'
 import { BrowseChannels } from './BrowseChannels'
 import { ChannelSettingsView } from './ChannelSettingsView'
@@ -21,6 +22,12 @@ export default function ChannelsPage() {
   const view = params.get('view')
   const View = view && Object.hasOwn(VIEWS, view) ? VIEWS[view as keyof typeof VIEWS] : null
   const withUser = params.get('with')
+  const guest = useIsGuest()
+
+  // Typed by hand: a guest has no settings, browsing or creating.
+  if (guest && channelId && settings) return <Navigate to={`/channels/${channelId}`} replace />
+  if (guest && !channelId && (view === 'browse' || view === 'new'))
+    return <Navigate to="/" replace />
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-[color:var(--surface-panel)]">
@@ -36,7 +43,11 @@ export default function ChannelsPage() {
         <EmptyState
           icon={ChatBubbleLeftRightIcon}
           message="Pick a conversation"
-          description="Choose one from the list, browse public channels, or start a direct message."
+          description={
+            guest
+              ? 'Choose one from the list, or start a direct message.'
+              : 'Choose one from the list, browse public channels, or start a direct message.'
+          }
           className="my-auto"
           action={
             // Where the panel is a drawer. A click on the shell's checkbox fires its `change`.

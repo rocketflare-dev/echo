@@ -1,0 +1,3 @@
+ALTER TABLE "messaging_earlier_answers" ALTER COLUMN "answer_channel_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "messaging_earlier_answers" ALTER COLUMN "answer_message_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "messaging_earlier_answers" ADD CONSTRAINT "messaging_earlier_answers_whole" CHECK (("messaging_earlier_answers"."answer_channel_id" is null) = ("messaging_earlier_answers"."answer_message_id" is null));

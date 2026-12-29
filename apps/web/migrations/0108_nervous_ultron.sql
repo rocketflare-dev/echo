@@ -1,0 +1,1 @@
+ALTER TABLE "messaging_earlier_answers" ADD COLUMN "answer_words" text;

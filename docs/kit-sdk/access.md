@@ -22,6 +22,8 @@ interface AccessScope
 - `bypass: boolean` — Admin-level readers see every row in the tenant.
 - `domains?: readonly string[]` — The units whose COLLECTIONS this reader may read (`documents.domain` other than `core`).
 - `conversationFiles?: true | string` — App edit (Echo).
+- `chatFacts?: true` — App edit (Echo).
+- `forMembers?: true` — App edit (Echo).
 
 ## ResourceGrantRow
 

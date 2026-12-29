@@ -1,5 +1,5 @@
 /** Who may use `@channel`: the one answer for sending and for `canMentionChannel`. */
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { CHANNEL_MENTION_OPEN_MAX } from '@rocketflare/shared/mentions/index'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import {
@@ -17,7 +17,7 @@ type Asked = Pick<MessagingChannelRow, 'id' | 'kind' | 'createdByUserId'>
  */
 export async function mentionableChannels(
   db: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channels: Asked[]
 ): Promise<Set<string>> {
   const allowed = new Set<string>()
@@ -54,7 +54,7 @@ export async function mentionableChannels(
   return allowed
 }
 
-export async function requireChannelMention(db: Db, ctx: RequestCtx, channel: Asked) {
+export async function requireChannelMention(db: Db, ctx: PersonCtx, channel: Asked) {
   if (!(await mentionableChannels(db, ctx, [channel])).has(channel.id))
     ctx.forbidden(
       'Only the channel’s creator, owners and admins can use @channel here',

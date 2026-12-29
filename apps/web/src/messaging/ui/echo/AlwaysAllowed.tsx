@@ -4,12 +4,15 @@ import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { echoAlwaysListSchema } from '@rocketflare/shared/echo-tools/index'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MESSAGING_GUARD } from '..'
+import { useIsGuest } from '../guests/useIsGuest'
 import { echoAlwaysKey } from '../query-keys'
 
 const URL = '/api/messaging/echo-always'
 
 export function AlwaysAllowed() {
-  const mayRead = useNavGuard()(MESSAGING_GUARD)
+  // A guest cannot ask Echo, so it does nothing for them.
+  const guest = useIsGuest()
+  const mayRead = useNavGuard()(MESSAGING_GUARD) && !guest
   const client = useQueryClient()
   const { data } = useQuery({
     queryKey: echoAlwaysKey,

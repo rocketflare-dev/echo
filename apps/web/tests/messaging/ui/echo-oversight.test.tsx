@@ -1,10 +1,11 @@
 /** Settings → Ask Echo for owners, and what a member is told in Ask Echo. */
 import { renderWithProviders, stubFetch } from '@rocketflare/kit-testkit/integration'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { messagingUi } from '@/messaging/ui'
+import EchoSettings from '@/messaging/ui/echo/EchoSettings'
 import OversightSection from '@/messaging/ui/oversight/OversightSection'
 import RecordPage from '@/messaging/ui/oversight/RecordPage'
 import { paginated, SAM, show, uuid } from './harness'
@@ -41,6 +42,38 @@ it('R2: the settings tab is there for owners only', () => {
     }) ?? []
   expect(tabs(true).map(t => t.label)).toEqual(['Ask Echo'])
   expect(tabs(false)).toEqual([])
+})
+
+it('one page holds the choices about Echo, and an admin is not shown the owners’ one', async () => {
+  stubFetch({
+    [URL]: { on: false, since: null, by: null, notice: true },
+    '/api/messaging/chat-facts': { available: true, on: true, mayChange: true },
+    '/api/messaging/noticing': {
+      available: true,
+      workspace: {
+        decisions: true,
+        earlierAnswers: true,
+        answerSureness: 'balanced',
+        answersADay: 20,
+        mayChange: true,
+      },
+      mine: { home: true, earlierAnswers: true },
+    },
+  })
+  const switches = async (count: number) => {
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(count))
+    return screen.getAllByRole('checkbox').map(box => box.id)
+  }
+  const { unmount } = renderWithProviders(<EchoSettings facts noticing oversight />)
+  expect(await switches(4)).toEqual([
+    'chat-facts',
+    'noticing-decisions',
+    'noticing-answers',
+    'echo-oversight',
+  ])
+  unmount()
+  renderWithProviders(<EchoSettings facts noticing oversight={false} />)
+  expect(await switches(3)).not.toContain('echo-oversight')
 })
 
 it('R3: turning it on says that everyone is told, and that nothing before is shown', async () => {

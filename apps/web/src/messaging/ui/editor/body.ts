@@ -10,6 +10,7 @@ import {
   writeMessage,
 } from '@rocketflare/shared/messages/format'
 import type { JSONContent } from '@tiptap/core'
+import { LINK } from './link'
 
 /** What is being written. */
 export interface Draft {
@@ -36,8 +37,13 @@ export function toDoc(body: string, names: readonly Named[]): JSONContent {
   const label = labelOf(names)
   const inline = (content: readonly Inline[]) =>
     content.map((part): JSONContent => {
-      const marks = part.marks.map(type => ({ type }))
-      if (part.kind === 'text') return { type: 'text', text: part.text, marks }
+      const marks: { type: string; attrs?: { href?: string } }[] = part.marks.map(type => ({
+        type,
+      }))
+      if (part.kind === 'text') {
+        if (part.named) marks.push({ type: LINK, attrs: { href: part.href } })
+        return { type: 'text', text: part.text, marks }
+      }
       const target = part.kind === 'person' ? part.userId : part.kind
       return { type: 'mention', attrs: { target, label: label(part).slice(1) }, marks }
     })
@@ -71,7 +77,15 @@ function linesOf(paragraph: JSONContent): Inline[][] {
     if (node.type === 'hardBreak') lines.push([])
     else if (node.type === 'mention')
       lines.at(-1)?.push({ ...mentionOf(String(node.attrs?.target)), marks })
-    else lines.at(-1)?.push({ kind: 'text', text: node.text ?? '', marks })
+    else {
+      const href = node.marks?.find(one => one.type === LINK)?.attrs?.href
+      lines.at(-1)?.push({
+        kind: 'text',
+        text: node.text ?? '',
+        marks,
+        ...(href && { href: String(href), named: true }),
+      })
+    }
   }
   return lines
 }

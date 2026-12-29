@@ -58,6 +58,8 @@ export { membershipIsolation, tenantIsolation } from '@rocketflare/kit-core/db/i
 export { files } from '@rocketflare/kit-core/files/internal/tables/files'
 export { users } from '@rocketflare/kit-core/identity/tables/users'
 export { groupMembers, groups, groupTypes } from '@rocketflare/kit-core/org/internal/tables/groups'
+// App edit (Echo): what an invitation a unit sent (`memberInvitations`, `./identity`) is read by.
+export { teamInvitations } from '@rocketflare/kit-core/org/tables/team-invitations'
 export { tenantUsers } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 export { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 /**

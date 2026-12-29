@@ -180,7 +180,7 @@ export const handlePushMessage: JobHandler<typeof PUSH_MESSAGE_JOB> = async (job
     .from(messagingFiles)
     .where(and(eq(messagingFiles.tenantId, tenantId), eq(messagingFiles.messageId, messageId)))
     .orderBy(asc(messagingFiles.position))
-  const asText = await plainText(ctx.db, tenantId, [said.body])
+  const asText = await plainText(ctx.db, tenantId, [said.body], undefined, false)
   const payload = new TextEncoder().encode(
     JSON.stringify(
       pushPayload({

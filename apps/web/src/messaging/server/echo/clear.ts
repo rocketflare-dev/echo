@@ -14,6 +14,7 @@ import { assertEchoOn } from '../../../ask-echo/public'
 import { messagingChannelMembers, messagingChannels, messagingMessages } from '../../db/schema'
 import { requireWorkspaceMember } from '../access'
 import { deleteBytes, removeSentFiles } from '../files/service'
+import { refuseGuest } from '../guests/rules'
 import { nudgeMessages } from '../nudges'
 import { inChannel, ownMembership } from '../store'
 import { echoDmKey } from './conversation'
@@ -28,6 +29,7 @@ export const clearedBetween = (since: number, lastRev: number) =>
 export async function clearEchoConversation(ctx: RequestCtx): Promise<void> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   await requireWorkspaceMember(ctx)
+  refuseGuest(ctx, 'Guests cannot ask Echo')
   await assertEchoOn(ctx)
 
   const cleared = await transaction(ctx.db, async tx => {

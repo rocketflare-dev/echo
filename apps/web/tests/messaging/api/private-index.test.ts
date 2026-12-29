@@ -36,6 +36,7 @@ import {
 } from '@rocketflare/kit-testkit/integration'
 import { ECHO_AGENT } from '@rocketflare/shared/at-echo/index'
 import { channelSchema } from '@rocketflare/shared/channels/index'
+import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import { MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import { threadSource } from '@rocketflare/shared/search/index'
 import { and, eq, isNotNull } from 'drizzle-orm'
@@ -283,6 +284,24 @@ describe('who finds a conversation', () => {
   it('R5: a platform admin who is a member finds only what is public', async () => {
     const who = await person(w.tenantId, 'member', true)
     expect(await finds(who, w.all)).toEqual([w.docs.open])
+  })
+
+  it('R3: a guest is refused by every way into the index, their own conversations’ too', async () => {
+    const x = await indexed()
+    const guest = await person(x.tenantId, GUEST_ROLE as 'member')
+    const joined = await call(x.ann, 'POST', `/api/messaging/channels/${x.secret}/members`, {
+      userIds: [guest.id],
+    })
+    expect(joined.status).toBeLessThan(300)
+    const paths = [
+      DOCS,
+      `/api/search?q=${WORD}`,
+      `/api/global-search?q=${WORD}`,
+      '/api/groups/mine',
+      ...x.all.map(id => `${DOCS}/${id}`),
+    ]
+    for (const path of paths) expect((await get(guest, path)).status, path).toBe(403)
+    await expect(toolsFind(guest, x.tenantId, x.all)).rejects.toThrow()
   })
 
   it('R5: a visiting platform admin finds nothing, public channels included', async () => {

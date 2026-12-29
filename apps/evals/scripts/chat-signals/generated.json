@@ -1,0 +1,1132 @@
+[
+  {
+    "id": "api-limit",
+    "near": [
+      [
+        "Mira: the Bergen customs webhook is retrying way too often, can we back off a bit",
+        "Tomas: yeah I'll cap the retry interval to once a minute"
+      ],
+      [
+        "Ola: the Oslo pilot sandbox key expired again",
+        "Priya: issuing a new one now, sorry about that"
+      ],
+      [
+        "Sam: does the Trackline usage dashboard show calls per customer per day?",
+        "Nina: one row per day, not per minute, if that's what you mean"
+      ],
+      [
+        "Dev: Northwind's manifest endpoint is timing out on the big uploads",
+        "Ruth: tell them to compress, we're not raising the timeout"
+      ]
+    ],
+    "answered": [
+      "How many calls can one credential make in a minute before we start getting throttled?",
+      "Trying to size a nightly batch job — need the per-credential ceiling per minute before throttling kicks in."
+    ],
+    "notAnswered": [
+      "Are we still seeing throttling on the customs endpoint this morning? My sync has been failing since 09:10.",
+      "How long does the cooldown last once you get throttled?"
+    ]
+  },
+  {
+    "id": "backup",
+    "near": [
+      [
+        "Priya: auditor for the Norwegian contract wants the audit trail window for Manifest",
+        "Tomas: 90 days as standard, 12 months if they take the archive add-on",
+        "Priya: ok, sending that over today"
+      ],
+      [
+        "Sam: can we pull a snapshot of the Dock Scheduler DB from before the Tuesday deploy",
+        "Elif: we take one every 6 hours, so the 02:00 one should still be there",
+        "Sam: perfect, restoring that to staging now"
+      ],
+      [
+        "Nina: what happens to customer data when a contract ends in Canada",
+        "Owen: purged within 30 days of termination, certificate of deletion issued after",
+        "Nina: and the driver docs, same timeline",
+        "Owen: yes, same run"
+      ],
+      [
+        "Daan: Port of Rotterdam customer asked how long gate camera footage sticks around",
+        "Lena: 14 days rolling on the terminal edge box, then it's gone",
+        "Daan: good, I'll confirm with them"
+      ]
+    ],
+    "answered": [
+      "Ravi: an external reviewer is asking how far back our nightly prod copies go and where they sit — can you confirm?",
+      "Kim: same topic came up with our ISO assessor, I need the window and the site for those nightly copies in writing."
+    ],
+    "notAnswered": [
+      "Tessa: do we hold signed PODs for the UK entity for the full 7 years, or is it shorter?",
+      "Marco: last night's copy job is still stuck at 60% — anyone know if it'll finish before the maintenance window?"
+    ]
+  },
+  {
+    "id": "browser",
+    "near": [
+      [
+        "Priya: does the driver app still run on Android 9?",
+        "Tom: min is 11 now, and 15 on the other side",
+        "Priya: ok, one of the Baltic carriers has old handsets",
+        "Tom: they'll have to upgrade before the April rollout"
+      ],
+      [
+        "Ana: is the manifest PDF fine in the old viewer?",
+        "Ben: embedded fonts break in anything before Acrobat 8",
+        "Ana: so we tell them to use a modern reader",
+        "Ben: yeah, or just the web preview"
+      ],
+      [
+        "Sofia: Nordfjord Spedition asked what machine spec the portal needs",
+        "Kai: any laptop from the last four years, 8GB RAM",
+        "Sofia: they've got ancient terminals in the warehouse",
+        "Kai: those won't cut it, point them at the shared PCs"
+      ],
+      [
+        "Dan: does the Sage connector need a specific Java runtime?",
+        "Ruth: JRE 17 or newer, older ones fail the auth handshake",
+        "Dan: and the on-prem customers?",
+        "Ruth: they need to update before we ship it"
+      ]
+    ],
+    "answered": [
+      "Can I tell the Rotterdam team they don't need to keep a legacy machine around for testing the portal?",
+      "Dublin customer wants the short list of what we officially test the portal against before they sign the security questionnaire."
+    ],
+    "notAnswered": [
+      "Are we still ok with the old PDF renderer for the customs forms, or does that need its own compatibility note?",
+      "Anyone know if the freight portal loads on the warehouse tablets? Gothenburg are testing right now and getting a blank screen."
+    ]
+  },
+  {
+    "id": "calder-owner",
+    "near": [
+      [
+        "Priya: Nordic Reefer account is moving to my desk next week — Jonas is passing it across",
+        "Jonas: yep, handover call Thursday"
+      ],
+      [
+        "Dan: Anyone know who's picking up the Baltic rail product while Marta's on leave?",
+        "Marta: I'm still on it till the 30th, then it goes to Dan"
+      ],
+      [
+        "Aisha: Kestrel Logistics renewal now sits with the Dublin team, just a heads up",
+        "Ben: ta, I'll update the owner field in the CRM"
+      ],
+      [
+        "Luca: I've taken on the port fees sheet as of Friday — Marco passed it to me",
+        "Marco: confirmed, it's all yours"
+      ]
+    ],
+    "answered": [
+      "Priya: Who's looking after the account that came over from the other desk this week?",
+      "Ben: Need to know who to copy in on the renewal for the account that changed desks."
+    ],
+    "notAnswered": [
+      "Dan: Has the CRM owner field been updated for that account yet?",
+      "Aisha: Is the previous owner staying on for a few weeks to help with the transition?"
+    ]
+  },
+  {
+    "id": "contract-sign",
+    "near": [
+      [
+        "Marek: do we need a legal read on the NDA before it goes to Nordfrakt?",
+        "Ines: yeah, send it across, turnaround is usually two days"
+      ],
+      [
+        "Sofia: the Rotterdam depot lease annex needs a countersignature before Friday",
+        "Priya: I can take that, just tell me which version is final"
+      ],
+      [
+        "Dan: is the customs power of attorney template still valid for the Norway setup?",
+        "Ines: should be, but let me check the last revision date"
+      ],
+      ["Amara: the rate card amendment for the Baltic lanes is drafted, who reviews it?"]
+    ],
+    "answered": [
+      "Need to get the Vantix deal executed before Thursday, so just tell me whether I can put my name on it myself or whether it has to go higher.",
+      "Halden Freight sent back the signature pages — whose name should be on our side, can you confirm?"
+    ],
+    "notAnswered": [
+      "Who's allowed to approve the new carrier rate cards for the Baltic lanes?",
+      "Priya's out until Tuesday, so who's picking up her signature queue today?"
+    ]
+  },
+  {
+    "id": "demo-data",
+    "near": [
+      [
+        "Sanne: is there a build of the driver app I can stick on my own phone",
+        "Tobias: yeah, the beta track — but it only talks to the Aarhus depot",
+        "Sanne: and it won't touch live jobs",
+        "Tobias: nope, separate backend completely"
+      ],
+      [
+        "Grant: Pacific Rim Freight want a play with the customs module before they sign",
+        "Lena: I can stand them up a trial org, takes ten minutes or so",
+        "Grant: with their own tariff codes in it",
+        "Lena: that bit's manual, I'll need the file off them first"
+      ],
+      [
+        "Marco: what's the test card for the invoice portal again",
+        "Jess: the 4242 one, anything over 500 gets declined on purpose",
+        "Marco: perfect, that's exactly what I want to show them"
+      ],
+      [
+        "Katrin: legal are asking how long we hold uploaded PODs for the German customers",
+        "Ben: seven years, then the archive job sweeps them",
+        "Katrin: does that cover the scans attached to claims as well",
+        "Ben: no, claims sit in a separate store"
+      ]
+    ],
+    "answered": [
+      "Niamh: I'm walking the Øresund team through a populated tenant at 3, so I need the login I can hand them — nothing they click should end up in front of a real customer",
+      "Idris: onboarding want somewhere a new starter can practise on without touching real consignments — what do I give them, and does anything they do stick around till tomorrow?"
+    ],
+    "notAnswered": [
+      "Freya: how far back does the history in demo-harbour go — someone wants to try a year-end report on it",
+      "Callum: demo-harbour is throwing 502s for me since about ten minutes ago, is anyone else getting that?"
+    ]
+  },
+  {
+    "id": "deploy",
+    "near": [
+      [
+        "Priya: Nordfjord want the EDI connector switched on before their Monday morning cutoff",
+        "Tom: their IT only has a window 06:00-08:00 CET, so it's that or nothing",
+        "Priya: ok I'll book the 6am slot and sit with it"
+      ],
+      [
+        "Ana: the scanner firmware update for the Antwerp site keeps dying at 80%",
+        "Jules: did they pull the battery pack before starting it? that's usually the culprit",
+        "Ana: ...yes. redoing it now"
+      ],
+      [
+        "Sam: Monday's a public holiday in Ireland so the Dublin on-call rota is empty",
+        "Ruth: I can cover the morning but not past 1",
+        "Sam: grand, I'll take the afternoon then"
+      ],
+      [
+        "Dan: Bramley's are asking for a maintenance window on their side Thursday night",
+        "Ollie: Thursday's fine, just don't let it run past midnight, their night shift starts at 12",
+        "Dan: noted, I'll tell them 21:00-23:30"
+      ]
+    ],
+    "answered": [
+      "Quick one before I log off — it's gone half three, end of the week, and the route-planner patch is still sitting there ready. Send it out now or park it till Monday?",
+      "Going to push the Grimsby customs fix at 4:30 — Tom's offered to sit on the graphs with me till 7."
+    ],
+    "notAnswered": [
+      "Anyone know if the staging cluster is still on Postgres 13? Getting weird timeouts on the reporting jobs",
+      "Bramley's want the new invoicing screen live Saturday morning before their demo — that's fine, right?"
+    ]
+  },
+  {
+    "id": "discount-new",
+    "near": [
+      [
+        "Tomas: on the Nordwind renewal — can we bundle the customs module in at no charge to sweeten it?",
+        "Priya: free line items still need finance sign-off, I can't just wave those through",
+        "Tomas: fair enough, I'll send the quote as it stands and mention the add-on separately"
+      ],
+      [
+        "Marek: the Polish carrier pilot is pushing for three months at half rate",
+        "Nadia: that's a commercial exception, not something we'd put on a standard order form",
+        "Marek: ok, I'll log it with the deal desk and see what they come back with"
+      ],
+      [
+        "Ines: quick one on the new tariff screen — does the surcharge breakdown sit above or below the fuel adjustment line?",
+        "Dev: below it, always has",
+        "Ines: thanks, fixing the help doc now"
+      ],
+      [
+        "Owen: container tracking API — the Rotterdam prospect wants 500 calls a minute",
+        "Sam: that's well past our standard tier, platform team would have to review the limits",
+        "Owen: got it, I'll flag it with them before the call on Thursday"
+      ]
+    ],
+    "answered": [
+      "Jonas: quoting a renewal for Baltic Freight this week — I'd like to take 10 points off the linehaul to get it over the line, do I need to loop anyone in?",
+      "Lena: putting the Meridian offer together, planning to shave 12 points off the annual fee and send it myself this afternoon — just confirming that's fine to do without escalating."
+    ],
+    "notAnswered": [
+      "Ana: the customer wants whatever we agreed applied retroactively to the last two invoices — is that something I can just do on my side?",
+      "Priya: I'm out Thursday and Friday for the offsite, who's picking up commercial escalations while I'm away?"
+    ]
+  },
+  {
+    "id": "expenses",
+    "near": [
+      [
+        "Priya: do contractor invoices go via the portal or straight to accounts?",
+        "Tomas: portal, tagged to the Gothenburg job",
+        "Priya: cheers"
+      ],
+      [
+        "Dev: fuel card statements, where do those go now?",
+        "Marta: spend tab, same as last quarter",
+        "Dev: got it"
+      ],
+      [
+        "Kev: per diem for the Dublin runs — form or app?",
+        "Lena: app, under travel",
+        "Kev: nice one"
+      ],
+      [
+        "Ola: who signs off POs under 2k at the moment",
+        "Ben: me, until end of the month",
+        "Ola: ok, sending them your way"
+      ]
+    ],
+    "answered": [
+      "Tomas: quick one — where do I drop my taxi dockets from the Berlin trip?",
+      "Priya: I'm filing my mileage claim on the 28th, so am I waiting for the next payout run"
+    ],
+    "notAnswered": [
+      "Dev: I filed on the 19th and still nothing's shown up — is there a hold-up this month?",
+      "Kev: which cost centre do I put the Rotterdam ferry crossing against?"
+    ]
+  },
+  {
+    "id": "export-down",
+    "near": [
+      [
+        "Priya: anyone know why the Bergen invoice batch never landed on the sftp?",
+        "Inger: quota was hit on the receiver side, cleared it around 11:20",
+        "Priya: nice one, it's all there now"
+      ],
+      [
+        "Tomasz: manifest PDFs for Orlen are coming out blank since lunch",
+        "Nadia: stale template cache, restarted the render worker",
+        "Tomasz: perfect, back to normal"
+      ],
+      [
+        "Kofi: we getting 429s from the Ghana customs gateway or is it just me",
+        "Bea: their sandbox is throttling, nothing on our side",
+        "Kofi: ok good to know"
+      ],
+      [
+        "Sam: Rotterdam tracking page is taking about 20s to load",
+        "Dan: index rebuild is running, should finish by 16:00",
+        "Sam: noted, I'll tell the customer"
+      ]
+    ],
+    "answered": [
+      "Ana: Acme are chasing their nightly file push — is it back up?",
+      "Ben: just had a customer ask whether the afternoon batch has run yet, said I'd confirm"
+    ],
+    "notAnswered": [
+      "Gita: the Mexico customs feed is throwing 502s since 15:00, anyone on it?",
+      "Ravi: customer wants to know how far behind the queue is after this morning's issue"
+    ]
+  },
+  {
+    "id": "export-size",
+    "near": [
+      [
+        "Marta: Norwegian customer wants a csv of last quarter's invoices, do we include the VAT column by default?",
+        "Priya: yep it's there, column F, unless they've customised the template",
+        "Marta: perfect thanks"
+      ],
+      [
+        "Owen: can the depot report go out as xlsx? Customer keeps asking for it",
+        "Jess: xlsx and csv both fine, they just pick from the dropdown",
+        "Owen: nice one"
+      ],
+      [
+        "Sam: customer asking about PODs going back to 2021 — do we still hold those or is it archived",
+        "Nadia: archived after 18 months, you'd have to raise it with ops",
+        "Sam: ok thought so, will pass that on",
+        "Nadia: tell them it's usually 3-5 days to pull from archive"
+      ],
+      [
+        "Bec: UK account wants their delivery history in one go and is worried it'll time out or come back half-empty",
+        "Kai: we chunk it automatically, they won't lose anything",
+        "Bec: cheers, I'll let them know"
+      ]
+    ],
+    "answered": [
+      "quick one — a client's trying to pull their whole consignment history into a single spreadsheet, is there a ceiling on how many lines we'll give them?",
+      "Someone on the EU account wants a full download of their freight records since 2023 and is worried it'll come back truncated. I told them it just gets chunked automatically, they seemed happy with that."
+    ],
+    "notAnswered": [
+      "Hugo: does the shipment download include cancelled loads or only active ones?",
+      "We're getting timeouts on the reporting page for a couple of accounts right now — anyone else seeing that?"
+    ]
+  },
+  {
+    "id": "font",
+    "near": [
+      [
+        "Priya: is the Antwerp onboarding deck still on the old layout?",
+        "Jonas: yeah nobody swapped the master over yet",
+        "Priya: ok I'll duplicate it and redo the header pages"
+      ],
+      [
+        "Marta: Q4 roadmap deck — keeping the three column thing?",
+        "Oli: I'd drop the third one, it's half empty anyway",
+        "Marta: fine, trimming before Thursday"
+      ],
+      [
+        "Ben: the German pitch PDF exported at the wrong page size?",
+        "Sofia: looks fine here, check your print settings",
+        "Ben: ah, A4 vs Letter. sorted"
+      ],
+      [
+        "Dana: who owns the master file for the warehouse product deck",
+        "Karl: shared drive, brand/2026 I think",
+        "Dana: found it. footer logo is stretched btw"
+      ]
+    ],
+    "answered": [
+      "What typeface is the presentation set in? I need to match a chart image I'm dropping in.",
+      "I'm rebuilding the title page for the customer review and want the lettering to match everything else — can someone confirm what we're standardising on."
+    ],
+    "notAnswered": [
+      "Where does the deck actually live? The wiki link just 404s for me.",
+      "Are we cleared to use the same type on customer-facing PDFs, or internal only?"
+    ]
+  },
+  {
+    "id": "gdpr-delete",
+    "near": [
+      [
+        "Priya: Nordkyst in Oslo want their old customs declarations pulled out of the archive",
+        "Marek: that's the retention job, 24 months, we can't shorten it per tenant",
+        "Priya: right, I'll tell them it's contractual"
+      ],
+      [
+        "Tobias: driver offboarding — deactivate the login or hard remove it?",
+        "Lena: deactivate. audit trail has to stay, removal only through the legal route",
+        "Tobias: got it"
+      ],
+      [
+        "Chidi: Sydney trial tenant hit day 30 today, does the purge fire automatically",
+        "Sofia: nightly cron does it, billing record stays behind",
+        "Chidi: they're asking for an export before it goes"
+      ],
+      [
+        "Hanne: RheinCargo works council won't sign off on anonymising driver names in the incident log",
+        "Ola: it's a config flag but legal has to approve it per tenant",
+        "Hanne: ok routing it now"
+      ]
+    ],
+    "answered": [
+      "Kai: Client in Rotterdam wants their whole tenant wiped — can I do that from my side or does it have to go through platform ops?",
+      "Dana: Got a Danish carrier on the phone demanding every trace of their account is removed by Friday. I've told them it won't be instant."
+    ],
+    "notAnswered": [
+      "Sanne: Someone in the Lisbon office is asking where the privacy sheet actually lives — shared drive or the wiki?",
+      "Ravi: Just off a call, a prospect wants their pilot tenant's data migrated into a production one before signature. Anyone done that before?"
+    ]
+  },
+  {
+    "id": "holidays",
+    "near": [
+      [
+        "Tomas: heads up, our Norwegian customers are all off on the 17th May, so don't plan any demos that week",
+        "Lena: all of them or just the public sector lot?",
+        "Tomas: mostly public sector, but a couple of the freight ops teams too. Bergen office is shut the whole week"
+      ],
+      [
+        "Priya: reminder that the training pot resets in April, so get anything you want signed off before then",
+        "Owen: does whatever's left roll into the next quarter?",
+        "Priya: nope, use it or lose it"
+      ],
+      [
+        "Dev: trial accounts now get 14 days instead of 30, live as of this morning",
+        "Marta: does the clock start at signup or first login?",
+        "Dev: signup. can't be paused either"
+      ],
+      [
+        "Gus: quick one, TOIL has to be taken within 60 days of the overtime being worked",
+        "Ruth: and that's counted from the day itself, not end of month?",
+        "Gus: yep, from the day"
+      ]
+    ],
+    "answered": [
+      "Ravi: I've still got 3 days of 2025 leave unused — how long have I got before they disappear? Trying to work out whether to book something in Feb or if I can leave it",
+      "Ines: planning to use my leftover days from last year in mid-February, so assuming they're still valid by then."
+    ],
+    "notAnswered": [
+      "Bea: I've got a load of flexi time banked from December — is there a use-by date on that too or does it just sit there?",
+      "Hana: someone in the Leeds office said we're getting an extra day this year for long service, any truth in that?"
+    ]
+  },
+  {
+    "id": "invoice-date",
+    "near": [
+      [
+        "Dara: when do credit notes get issued to customers",
+        "Fiona: usually within a week of the return being booked in",
+        "Dara: ok and is that per depot or centralised"
+      ],
+      [
+        "Lena: statements for the Spanish hauliers, are those sent monthly?",
+        "Miguel: yeah, mid-month, separate batch from the rest",
+        "Lena: got it, so they don't ride along with anything else"
+      ],
+      [
+        "Owen: does the new billing portal email the customer by itself?",
+        "Priya: only if they've opted into notifications",
+        "Owen: right, and the PDFs are still manual then"
+      ],
+      [
+        "Sofia: dunning reminders for overdue accounts, who triggers those?",
+        "Tom: finance does it by hand every Friday",
+        "Sofia: and the Dutch ones too?",
+        "Tom: same list, yeah"
+      ]
+    ],
+    "answered": [
+      "Priya: quick one — is the monthly billing run at the top of the month or mid-month? I need to set the cut-off for our freight desk.",
+      "Callum: Leeds depot keeps chasing their paperwork, so I just need to tell them it lands right at the start of the month rather than halfway through."
+    ],
+    "notAnswered": [
+      "Marek: when do the credit notes for the damaged pallets go out? Customer's asking again.",
+      "Nadia: has the run kicked off yet? Nothing in my queue this morning and it's nearly ten."
+    ]
+  },
+  {
+    "id": "kestrel",
+    "near": [
+      [
+        "Priya: the Osprey data migration got pushed a week, cutover now lands on the 14th",
+        "Tom: cool, do we need to tell Northwind before the call?",
+        "Priya: yeah I'll ping their ops lead"
+      ],
+      [
+        "Ana: Brazil customs module is behind, we're reforecasting into March",
+        "Ben: does that drag the invoice date with it?",
+        "Ana: probably, checking with finance"
+      ],
+      [
+        "Sam: Halyard dry-run is now the 3rd instead of this Friday",
+        "Nina: fine by me, does the training slot move too?"
+      ],
+      [
+        "Owen: the RFP response deadline shifted to the 12th, just a heads up",
+        "Rita: noted, I'll fix the shared calendar"
+      ]
+    ],
+    "answered": [
+      "Rita: quick one — has the Kestrel date moved at all, or are we still on the original plan?",
+      "Marta: I need the revised go-live window for the freight forwarding rollout so I can book the customer comms, can someone confirm."
+    ],
+    "notAnswered": [
+      "Jules: will the beta feedback doc be going out before Friday, or are we holding it?",
+      "Priya: has anyone told the customer yet, or is that still on me?"
+    ]
+  },
+  {
+    "id": "laptop",
+    "near": [
+      [
+        "Jonas: the handheld scanners in Rotterdam are falling apart",
+        "Priya: those get swapped every two years, raise it with the depot team"
+      ],
+      [
+        "Tom: contract's up on my work phone, can I order the newer model?",
+        "Elena: carrier does a refresh every 24 months, go through the telecom portal"
+      ],
+      [
+        "Sam: Meridian Freight's old tracking portal is really showing its age",
+        "Leah: they're due a rebuild next quarter, I'll open a ticket with product"
+      ],
+      [
+        "Aiko: the monitors at the Osaka office are ancient",
+        "Ben: facilities replaces those on a five-year cycle, use the asset request form"
+      ]
+    ],
+    "answered": [
+      "Owen: Been on the same machine since I started in 2022 and it's crawling. Figure I'm overdue for a swap.",
+      "Dev: How do I go about getting a newer machine? Mine's getting slow."
+    ],
+    "notAnswered": [
+      "Priya: is the IT form down for anyone else? I keep getting a 500 error.",
+      "Marco: my monitor has a dead pixel, is that covered under the refresh cycle?"
+    ]
+  },
+  {
+    "id": "logo",
+    "near": [
+      [
+        "Priya: Bergstrøm's packaging proof is back from the printer, they want the wordmark as vector",
+        "Jonas: we only ship the outlined version now, that's the rule",
+        "Priya: right, I'll send them the outlined one"
+      ],
+      [
+        "Marco: the freight tracker app icons look soft on Android",
+        "Marco: think we're exporting at the wrong size again",
+        "Lena: I'll re-export from the source art tonight"
+      ],
+      [
+        "Sofia: the stand banner for Rotterdam is still using the old lockup",
+        "Sofia: can someone check which file the print shop actually got?",
+        "Ben: on it, digging through the shared drive now"
+      ],
+      [
+        "Danny: Tasfreight asked if they can put our mark on their own brochures",
+        "Danny: legal says no, but the partner lockup is fine",
+        "Kirsty: ok, I'll send them the partner kit"
+      ]
+    ],
+    "answered": [
+      "Which one should I pull for the deck on Thursday, the scalable version or the PNG?",
+      "Grabbing the header graphic for the client pack now — need the sharpest source we have, the raster one goes fuzzy when I scale it up."
+    ],
+    "notAnswered": [
+      "Who has edit rights on the brand folder? I'm getting a permission error on the subfolder.",
+      "Is the old mark still fine on the invoices going out this afternoon, or do we hold them?"
+    ]
+  },
+  {
+    "id": "lunch",
+    "near": [
+      [
+        "Priya: anyone up for the warehouse walkthrough at half one?",
+        "Dev: I'm in",
+        "Priya: meet by bay 3"
+      ],
+      [
+        "Jonas: who's covering the Oslo customs demo on Friday?",
+        "Elif: I can take it",
+        "Jonas: starts at 09:00"
+      ],
+      [
+        "Nadia: anyone want the spare seat on the Rotterdam pilot call?",
+        "Ben: yes please",
+        "Nadia: it's at quarter past four"
+      ],
+      [
+        "Ollie: is the depot tablet refresh still on for Thursday?",
+        "Grace: yep, I'm bringing the spares",
+        "Ollie: 3pm okay?"
+      ]
+    ],
+    "answered": [
+      "Jess: What time are we heading out for the food run?",
+      "Arun: Let me know if Mia's coming to the food run."
+    ],
+    "notAnswered": ["Rosa: Are we walking over or driving?", "Ibrahim: Is Priya coming too?"]
+  },
+  {
+    "id": "nda",
+    "near": [
+      [
+        "Mikkel: who countersigns the mutual NDA for a Danish customer if Legal is offsite?",
+        "Priya: route it to contracts@harbourline, they handle the Nordic entities",
+        "Mikkel: cheers, and is e-sign fine or do they want a wet signature?"
+      ],
+      [
+        "Tomas: the demo tenant for the Baltic customs module still has last year's rates. Can we refresh before Thursday?",
+        "Lena: I'll ask ops, but don't put real customer data in there",
+        "Tomas: got it, synthetic only"
+      ],
+      [
+        "Aisha: Nordvik is asking whether the pilot template includes the service-level schedule or if that's a separate doc",
+        "Ben: separate — legal keeps the schedule in the appendix",
+        "Aisha: ok, I'll send both"
+      ],
+      [
+        "Diego: the NDA we signed with TransIbérica expires at the end of the month. Do we need to renew before the renewal call?",
+        "Clara: only if we're sharing pricing again",
+        "Diego: we are, so I'll start the renewal"
+      ]
+    ],
+    "answered": [
+      "Priya: Sales just asked me whether a first look at the platform needs any signed paperwork from the customer. I said I'd check.",
+      "Tomas: Before we let a prospect run a paid six-week trial of the customs module, do they need something signed first, and where would I find the right document?"
+    ],
+    "notAnswered": [
+      "Aisha: Our contact at Nordvik wants to record the session for internal training. Does that change what we need signed beforehand?",
+      "Ben: Is the standard mutual NDA okay for a six-week port trial, or does their procurement insist on using their own paper?"
+    ]
+  },
+  {
+    "id": "northgate-owner",
+    "near": [
+      [
+        "Tom: Bracken Freight came back on the depot scanning quote",
+        "Priya: good news or bad?",
+        "Tom: they want a second demo before they commit"
+      ],
+      [
+        "Jonas: anyone covering the Rotterdam pilot for Van Dijk?",
+        "Ellie: I'm on it this quarter",
+        "Jonas: cheers, they've asked about customs pricing too"
+      ],
+      [
+        "Marta: who's leading the yard management upsell for Corven Logistics?",
+        "Sam: that's me, been on it since October",
+        "Marta: nice one"
+      ],
+      [
+        "Ellie: Halden Transport renewed for another 12 months",
+        "Tom: who did the renewal paperwork?",
+        "Ellie: Dan sorted it"
+      ]
+    ],
+    "answered": [
+      "Tom: So who's our account owner on the Northgate Haulage account now?",
+      "Marta: Just checking who the main contact on the Northgate account is from our side — need to loop them in on the invoice query"
+    ],
+    "notAnswered": [
+      "Sam: Does Northgate want the onboarding session in January or later?",
+      "Dan: Who's covering the Eastline account while Jo's on leave?"
+    ]
+  },
+  {
+    "id": "office-code",
+    "near": [
+      [
+        "Anja: do the drivers need anything to get onto the yard at the Gdansk depot?",
+        "Piotr: gatehouse hands out the passes but the list has to reach them by friday",
+        "Anja: ok, I'll send mine over tonight"
+      ],
+      [
+        "Sam: the visitor sign-in module for Northwind — does it print the passes on the spot or queue them?",
+        "Priya: depends how their printer is configured, the demo one prints straight away",
+        "Sam: and if there's no printer at all?",
+        "Priya: then it emails a QR code, they scan at the door"
+      ],
+      [
+        "Rui: are we keeping the same setup after we move to the Lisbon tower?",
+        "Marta: facilities haven't confirmed, I think it'll be a QR code instead of paper",
+        "Rui: makes sense, less stuff to lose"
+      ],
+      [
+        "Kim: do speakers at FreightCon get lanyards from us or does the venue sort that",
+        "Owen: venue does it, they hand them out at the registration desk on the day",
+        "Kim: good, one less thing"
+      ]
+    ],
+    "answered": [
+      "Aisha: I've got a supplier coming in Thursday morning — what do I need to do so they can actually get up to the third floor?",
+      "Dev: bringing a candidate in for an interview tomorrow afternoon, need to know who to tell so they're let in"
+    ],
+    "notAnswered": [
+      "Marco: there's someone standing at the front desk right now saying they're here for the pricing review, can they head up?",
+      "Lena: do visitors need their own wifi login or do they just hop on the guest network?"
+    ]
+  },
+  {
+    "id": "oncall",
+    "near": [
+      [
+        "Priya: Nordfreight asking if their drivers can trade shifts in the app",
+        "Tom: only if both of them agree on the same day",
+        "Priya: right, I'll tell them"
+      ],
+      [
+        "Sam: who owns the Leeds depot rota these days",
+        "Jess: Martina I think, she took it over in September",
+        "Sam: cheers"
+      ],
+      [
+        "Ola: Dublin office rota for the bank holiday week is published",
+        "Ola: any changes need to come to me by Thursday",
+        "Ben: got it"
+      ],
+      [
+        "Mira: Polish customer says their weekend rota is showing the wrong manager",
+        "Dev: that'll be a config issue, raise a ticket",
+        "Mira: will do"
+      ]
+    ],
+    "answered": [
+      "Nadia: I need to hand my on-call over to someone on Saturday, is there a form to fill in or do I just sort it out with them directly",
+      "Ravi: got someone happy to cover my on-call night next Tuesday, do I need to loop in a manager or can we just move it over between ourselves?"
+    ],
+    "notAnswered": [
+      "Gareth: who's covering on-call tonight? Got a customer in Antwerp locked out of the dispatch board",
+      "Hannah: is there a cap on how many on-call weeks someone can do back to back? HR are asking"
+    ]
+  },
+  {
+    "id": "phone-hours",
+    "near": [
+      [
+        "Tomas: Norvik's gate team asked whether the Rotterdam yard takes weekend drop-offs.",
+        "Priya: Only with a pre-booked slot, and they need the trailer ref by Friday afternoon."
+      ],
+      [
+        "Dev: what's the maintenance window for the Track app this week?",
+        "Lena: Wednesday 22:00–02:00 UTC. Status page will go up beforehand."
+      ],
+      [
+        "Nina: the Dublin depot cut-off is shown in UK time on the booking portal, right?",
+        "Oli: Yeah, the portal displays UK time for all EU depots."
+      ],
+      [
+        "Grace: Halden Freight says the billing portal has been down since the early hours.",
+        "Oli: saw it, platform ticket is open. No ETA yet."
+      ]
+    ],
+    "answered": [
+      "Ravi: I need the opening window for the helpdesk line in British local time, including whether Saturday is covered.",
+      "Ravi: If someone rings the helpdesk at 7:30 on a Tuesday, is that too early?"
+    ],
+    "notAnswered": [
+      "Jules: Do enterprise customers get a dedicated after-hours number, or do they use the same one?",
+      "Jules: The helpdesk queue is backing up right now — anyone free to take overflow?"
+    ]
+  },
+  {
+    "id": "po",
+    "near": [
+      [
+        "Tomasz: where do I put the customs reference on the credit note",
+        "Priya: second tab down, same place as last time"
+      ],
+      [
+        "Dana: does the depot need a copy of the POD for a redelivery",
+        "Kev: only if the consignee signed for the first attempt"
+      ],
+      [
+        "Leila: how do I change the billing address on a customer record",
+        "Marcus: open the account, edit, and save - it updates the next statement run"
+      ],
+      [
+        "Owen: is there a place for the VAT number on a new account form",
+        "Sam: yeah, under company details, it's optional for domestic"
+      ]
+    ],
+    "answered": [
+      "Nadia: customer just asked me where to stick their reference so it lands on the paperwork - is that on the account record or do I type it per job",
+      "Bram: got a shipper sending over their own ref with every load, where does that actually get captured on our side"
+    ],
+    "notAnswered": [
+      "Yusuf: what's the cutoff for same-day dispatch on the eastbound lane, I keep getting asked",
+      "Fiona: are we still waiting on the fuel surcharge table from ops for September, I haven't seen it come through"
+    ]
+  },
+  {
+    "id": "pricing-page",
+    "near": [
+      [
+        "Priya: customs docs flow is with legal for signoff, hoping to ship Thursday",
+        "Tom: did the copy changes make the cut",
+        "Priya: yeah, just the second pass on the labels",
+        "Tom: nice, ping me when it's out of their hands"
+      ],
+      [
+        "Marcus: EU tariff table mock is up on Figma, want eyes on it before Friday",
+        "Lena: looked this morning, the mobile breakpoint is still off",
+        "Marcus: ok, fixing that now"
+      ],
+      [
+        "Sam: depot portal redesign got kicked back by the accessibility audit",
+        "Jo: again? second time this quarter",
+        "Sam: yeah, contrast on the status chips",
+        "Jo: ah, classic"
+      ],
+      [
+        "Nadia: invoice PDF template is still waiting on the new logo from marketing",
+        "Ben: they told me end of the month",
+        "Nadia: so nothing this sprint then",
+        "Ben: doesn't look like it"
+      ]
+    ],
+    "answered": [
+      "Quick one — is the new plans page still going out to customers soon, or has it slipped? Got a demo Thursday and I'd rather link them to the real thing.",
+      "Need a line for the partner call about when customers can actually see the new rates. I've been telling people it's basically imminent, hope that's not wrong."
+    ],
+    "notAnswered": [
+      "Who actually signed off on the enterprise tier numbers? Finance keeps asking me and I've got nothing.",
+      "Is the review session happening this morning or has it been moved? I'm free and happy to sit in if they want extra eyes on it."
+    ]
+  },
+  {
+    "id": "refund",
+    "near": [
+      [
+        "Tomas: Norwegian customer got a cracked pallet on Tuesday's load",
+        "Priya: did they send photos with the claim?",
+        "Tomas: yep, plus the invoice copy"
+      ],
+      [
+        "Elena: is the Yard add-on billed per site or per user?",
+        "Sam: per site, on the monthly invoice",
+        "Elena: ok, I'll tell the customer"
+      ],
+      [
+        "Dev: Australian customer asking about GST on the invoice",
+        "Lena: it shows as a separate line",
+        "Dev: perfect, thanks"
+      ],
+      [
+        "Owen: can we issue a credit note for the cancelled Rotterdam booking?",
+        "Nadia: yeah, once the invoice is voided",
+        "Owen: great"
+      ]
+    ],
+    "answered": [
+      "Iris: A shipper just asked me how long they've got to get their money back after we bill them. I said I'd check.",
+      "Iris: What's the deadline for a client to request reimbursement on a charged shipment?"
+    ],
+    "notAnswered": [
+      "Iris: Do reversals go back to the original card or can we put it on their account as credit?",
+      "Iris: Customer wants to know whether the clock pauses while they're waiting on proof of delivery"
+    ]
+  },
+  {
+    "id": "sso",
+    "near": [
+      [
+        "Marta: Does the Starter package include API access?",
+        "Ben: No, API access starts on Business."
+      ],
+      [
+        "Ravi: For the Netherlands pilot, does single sign-on setup need a customer admin?",
+        "Elsa: Yes, their IT team has to create the app first."
+      ],
+      [
+        "Priya: Can we invoice the Business tier annually for the German rollout?",
+        "Tom: Yes, annual invoicing is available on that tier."
+      ],
+      [
+        "Owen: Does the Business plan include customs manifest export?",
+        "Leah: Yep, that's included from Business."
+      ]
+    ],
+    "answered": [
+      "Is SAML login available on the entry-level package?",
+      "Need to confirm whether SAML login is included on the mid tier before I send the quote."
+    ],
+    "notAnswered": [
+      "Does SAML login work with Okta on the mid tier?",
+      "How long does it take to enable SAML on a Business account?"
+    ]
+  },
+  {
+    "id": "staging",
+    "near": [
+      [
+        "Mira: anyone got the demo tenant password for the Nordfrakt pitch on Friday? the one in the vault I think is stale",
+        "Jonas: check under \"Demo Nordfrakt\" in the shared vault, not the old sheet",
+        "Mira: got it, thanks"
+      ],
+      [
+        "Tomas: where do the SFTP creds for Bergstrand's nightly drop live now",
+        "Priya: vault, item \"Bergstrand SFTP\". don't put them in the ticket",
+        "Tomas: cool"
+      ],
+      [
+        "Ines: trying to pull last month's numbers, do I use the reporting read-only account",
+        "Devon: yeah that's the one in the vault, the ro_reporting entry",
+        "Ines: perfect"
+      ],
+      [
+        "Ola: API key for the Northwind partner sandbox expired again, who rotates it",
+        "Devon: it's in the vault under \"Northwind sandbox API\", I can do it after standup",
+        "Ola: appreciated"
+      ]
+    ],
+    "answered": [
+      "Mira: Need to get into the web console for the test environment to check the invoice layout — where do I find the password these days",
+      "Tomas: anyone know where the login for that test env is kept? my notes are useless",
+      "Ines: I'm blocked on the test console, can't find the creds anywhere on my machine"
+    ],
+    "notAnswered": [
+      "Priya: what's the login for the production web console? I need to check a customer's shipment history",
+      "Jonas: who actually has permission to add or rotate things in the vault? I don't seem to have access",
+      "Mira: is the vault down for anyone else? I'm getting a timeout when I try to open it"
+    ]
+  },
+  {
+    "id": "standup",
+    "near": [
+      [
+        "Noor: The manifest sync demo is moving to Thursday afternoon.",
+        "Ben: Is Kestrel invited?",
+        "Noor: yep, their ops team is coming."
+      ],
+      [
+        "Marta: Oslo warehouse standup is now 8:30 starting next week.",
+        "Lars: does that affect Bergen at all?",
+        "Marta: no, separate calendar."
+      ],
+      [
+        "Sam: Kestrel pilot kickoff moved to Monday 11:00.",
+        "Ivy: same room?",
+        "Sam: switched to Zoom."
+      ],
+      [
+        "Dan: The release readiness check is shifting to Tuesday mornings.",
+        "Priya: any clash with the freight docs review?",
+        "Dan: no, different slot."
+      ]
+    ],
+    "answered": [
+      "Nina: Hey, is the morning sync still at 9:30 next week?",
+      "Omar: Just confirming the daily starts a quarter to ten from next week — I'll update the invite."
+    ],
+    "notAnswered": [
+      "Lena: Did we decide if the Friday retro stays where it is?",
+      "Dev: Is the room booked for the new time, or should I grab one?"
+    ]
+  },
+  {
+    "id": "translate",
+    "near": [
+      [
+        "Tobias: does the onboarding guide for the Bergen office exist in Danish yet?",
+        "Priya: nah, nothing on the docs side for Danish. we're not touching that this quarter",
+        "Tobias: ok thought so, I'll let them know it's not there yet"
+      ],
+      [
+        "Marek: quick one on the CMR consignment note template — is that localised for Polish carriers?",
+        "Ella: nope, customs paperwork stays as-is, we don't translate those templates",
+        "Marek: makes sense, I'll pass it on"
+      ],
+      [
+        "Sam: driver app voice prompts — do we have a Swedish recording anywhere?",
+        "Nina: nothing for Sweden. we did one bespoke recording for a fleet up north last year, that's it"
+      ],
+      [
+        "Grace: does the pricing page on the site have a language switcher?",
+        "Leo: the marketing pages do but it's all machine translated, totally separate from the product side"
+      ]
+    ],
+    "answered": [
+      "Quick one ahead of the Trondheim call — what do they actually get when they open the tablet app, is it localised or do we need a workaround for the demo",
+      "Customer in Oslo asked what the driver sees when they log in, I said I'd check what's already there in their own tongue"
+    ],
+    "notAnswered": [
+      "any idea when the Spanish strings actually go live? the customer keeps asking for a date",
+      "Does the voice picking module read out the same set as the on-screen UI? warehouse team is asking"
+    ]
+  },
+  {
+    "id": "trial",
+    "near": [
+      [
+        "Tomas: did Nordic Reef ever get their pilot kicked off?",
+        "Ingrid: yeah, started Monday, running it at two terminals",
+        "Tomas: they doing the yard module too or just gate?",
+        "Ingrid: gate only for now, yard is phase two"
+      ],
+      [
+        "Megan: Southern Cross Freight want to push their renewal out a quarter",
+        "Dev: contract thing or are they just not ready?",
+        "Megan: not ready, they're mid-migration on the old TMS"
+      ],
+      [
+        "Kofi: how many seats do we hand out on the sandbox for a customer workshop?",
+        "Lena: five as standard, more if they ask nicely"
+      ],
+      [
+        "Jonas: what do we quote for the German customs add-on?",
+        "Priya: depends on volume, ping me before you send anything to them"
+      ]
+    ],
+    "answered": [
+      "How long does a new account get on the free evaluation before we start pushing for a signature?",
+      "Putting the timeline doc together for a prospect onboarding next week — need the standard evaluation window for a fresh account."
+    ],
+    "notAnswered": [
+      "Does the clock start when the account is created or when they first log in?",
+      "If a customer asks to push their go-live past the first month, do we need anyone's approval for that?"
+    ]
+  },
+  {
+    "id": "vat-new",
+    "near": [
+      [
+        "Lena: Swedish accounts — we're still putting 25% on those, or has that moved?",
+        "Priya: still 25, nothing's changed on the Swedish side",
+        "Lena: ok, thought I'd check before the run goes out"
+      ],
+      [
+        "Sofie: Nordic Freight DK asked if their invoices need anything new on them from January",
+        "Ola: Danish side is unchanged as far as I know",
+        "Sofie: good, I'll tell them nothing's moving"
+      ],
+      [
+        "Jonas: do the spare parts orders get the same handling as the service hours, tax-wise?",
+        "Ditte: parts are standard rated, and the hours too",
+        "Jonas: so no difference then, thanks"
+      ],
+      [
+        "Rasmus: any word on the Finnish setup? Two Helsinki clients have asked me now",
+        "Nadia: nothing confirmed yet, I'll chase it Friday",
+        "Rasmus: cheers"
+      ]
+    ],
+    "answered": [
+      "Morning — we're raising the first batch of bills for the Oslo depot's accounts this afternoon, is there anything new I should be adding to those?",
+      "Just want to get this right before I send anything out: I'm doing a couple of invoices for the Stavanger accounts this morning and need to know what rate to put on them."
+    ],
+    "notAnswered": [
+      "Does this apply to the credit notes we issue to those accounts as well, or only to fresh invoices?",
+      "Is it only the freight handling line, or do the software licences get the same treatment too?"
+    ]
+  },
+  {
+    "id": "vat-old",
+    "near": [
+      [
+        "Petra: quick one — Swedish hauliers, do we put moms on the invoice?",
+        "Ola: yep, standard rate, they're in the EU",
+        "Petra: ok thought so, tack"
+      ],
+      [
+        "Jonas: does the customs fee apply to the refrigerated trailer add-on?",
+        "Mira: only when it crosses a border, otherwise no",
+        "Jonas: got it, thanks"
+      ],
+      [
+        "Sanne: are the Bergen accounts billed in krone or euro?",
+        "Tobias: krone by default, euro on request",
+        "Sanne: perfect, I'll set that up"
+      ],
+      [
+        "Lena: for the Danish forwarder do we use reverse charge on the invoice?",
+        "Kwame: yeah, just note it on the line",
+        "Lena: will do"
+      ]
+    ],
+    "answered": [
+      "Morning — doing the March invoice run for the Oslo account. Should there be a tax line on it at all?",
+      "I've left the tax column empty on the Ålesund invoice, assuming that's how we do it for them."
+    ],
+    "notAnswered": [
+      "Do we have to be registered with the Norwegian tax authority before we can bill them at all?",
+      "Also — the spare parts shipment to Oslo, is the import duty on our side or theirs?"
+    ]
+  },
+  {
+    "id": "wifi",
+    "near": [
+      [
+        "Tomas: printer in Rotterdam is asking for a code again",
+        "Ines: it's on the card taped inside the top drawer",
+        "Tomas: got it, cheers"
+      ],
+      [
+        "Priya: staging login for Freightline?",
+        "Marcus: their ops lead sends it per batch, don't reuse the old one"
+      ],
+      [
+        "Dev: do visitors need a badge at reception?",
+        "Ana: yeah, sign the sheet and Marta hands you one"
+      ],
+      [
+        "Kai: scanner PIN for the Antwerp dock?",
+        "Lena: laminated card next to the charging rack",
+        "Kai: perfect"
+      ]
+    ],
+    "answered": [
+      "Owen: got a client sitting in the big meeting room, needs internet before the demo — what do I give her?",
+      "Marta: I'm walking a visitor round and her phone won't connect to anything, I assume there's a shared one for that"
+    ],
+    "notAnswered": [
+      "Owen: everything shows as connected but nothing loads — is the whole thing down right now?",
+      "Lena: where do new starters collect their laptops before Monday's intake?"
+    ]
+  }
+]

@@ -2,7 +2,8 @@
 import { ECHO_NAME } from '../at-echo/index'
 import type { Channel, Person } from './index'
 
-export const personName = (person: Person) => person.name?.trim() || person.email
+/** A guest is sent no email addresses, so somebody with no name has a word instead. */
+export const personName = (person: Person) => person.name?.trim() || person.email || 'Unnamed'
 
 /** A channel by its name, a direct message by the other people in it. */
 export function channelTitle(channel: Channel): string {

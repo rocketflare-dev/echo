@@ -6,6 +6,7 @@ import type { Person } from '@rocketflare/shared/channels/index'
 import type { MessagePlace } from '@rocketflare/shared/mentions/index'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import { type MessagingChannelRow, messagingChannelMembers } from '../db/schema'
+import { emailSeenBy } from './guests/rules'
 
 /** The other people in each of these direct messages, in one query. */
 export async function otherPeople(
@@ -19,7 +20,7 @@ export async function otherPeople(
       channelId: messagingChannelMembers.channelId,
       id: users.id,
       name: users.name,
-      email: users.email,
+      email: emailSeenBy(ctx),
       avatarUrl: users.avatarUrl,
     })
     .from(messagingChannelMembers)

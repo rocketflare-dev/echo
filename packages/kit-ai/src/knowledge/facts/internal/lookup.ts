@@ -348,12 +348,16 @@ export async function lookupFacts(
  * entities and registered types' domain rows (`entitiesMentionedIn`). Candidates are read best
  * first and the cap applies to entities WITH a visible answerable fact, so a named row with
  * nothing to say for this reader never crowds out one that has.
+ *
+ * App edit (Echo): after those, the facts `near` the query in meaning (`../nearest.ts`), each with every
+ * side of a disagreement about it.
  */
 export async function factsForQuery(
   db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   scope: AccessScope,
-  query: string
+  query: string,
+  near: readonly ReadFact[] = []
 ): Promise<FactHitGroup[]> {
   const found = await entitiesMentionedIn(
     db,
@@ -362,8 +366,10 @@ export async function factsForQuery(
     SEARCH_FACTS_MAX_ENTITIES * 2,
     openEntityTypes(units, scope)
   )
-  if (found.length === 0) return []
-  const { facts } = await readFor(db, scope, refWhere(found), null, SEARCH_FACTS_MAX_FACTS * 2)
+  if (found.length === 0 && near.length === 0) return []
+  const facts = found.length
+    ? (await readFor(db, scope, refWhere(found), null, SEARCH_FACTS_MAX_FACTS * 2)).facts
+    : []
   const order = new Map(found.map((e, i) => [refKey(e), i]))
   const ranked = [
     ...new Set(
@@ -378,6 +384,31 @@ export async function factsForQuery(
       keep.has(refKey({ kind: f.row.entityKind, type: f.row.entityType, id: f.row.entityId }))
     )
     .slice(0, SEARCH_FACTS_MAX_FACTS)
+  const held = new Set(kept.map(f => f.row.id))
+  const more = near.filter(f => !held.has(f.row.id))
+  if (more.length > 0) {
+    const sides = await readFor(
+      db,
+      scope,
+      or(
+        ...more.map(({ row }) =>
+          and(
+            eq(knowledgeFacts.entityKind, row.entityKind),
+            eq(knowledgeFacts.entityType, row.entityType),
+            eq(knowledgeFacts.entityId, row.entityId),
+            eq(knowledgeFacts.key, row.key)
+          )
+        )
+      ),
+      null,
+      SEARCH_FACTS_MAX_FACTS
+    )
+    kept.push(...sides.facts.filter(f => !held.has(f.row.id)))
+    for (const { row } of more) {
+      const ref = refKey({ kind: row.entityKind, type: row.entityType, id: row.entityId })
+      if (!order.has(ref)) order.set(ref, order.size)
+    }
+  }
   const current = await toGroups(db, units, scope, kept, namesOf(found))
   const about = new Map(current.map(g => [refKey(g.entity), g.entity]))
   for (const e of found) {

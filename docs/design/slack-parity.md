@@ -28,6 +28,13 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 
 | What | Notes |
 |---|---|
+| Guests: outside people in the private channels they are invited to | Stage 7 |
+| Echo from other AI apps, over MCP: create and read channels, post, ask Echo | Stage 11, built 2026-12-28 |
+| Links with words of their own | Stage 12, built 2026-12-28. `docs/app/formatting.md` |
+| A status, and who is online | Stage 12, built 2026-12-28. `docs/app/presence.md`. The Android app is still to say and show it |
+| Home, a list of decisions, and an answer that was given before | Stage 13, built 2026-12-28. `docs/app/noticing.md`. Beyond Slack |
+| Custom emoji | Stage 12 |
+| Previews of links | Stage 12. The server would fetch the page, so it needs care |
 | Undo in the Android app's box that keeps the formatting | waits for the editor it uses |
 
 ## Ideas
@@ -35,8 +42,6 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 | What | Notes |
 |---|---|
 | Lists inside lists | a message has one level |
-| Links with words of their own | `[words](address)` or Slack's paste-over-a-selection |
-| Previews of links | the server would fetch the page, so it needs care |
 | Pin a message to its channel | |
 | Save a message for later | |
 | Remind me about a message | |
@@ -45,8 +50,6 @@ Shipped with the release that has it. A "no" moves to Ruled out with the reason,
 | A topic under a channel's name | |
 | Archive a channel | an admin's right in the design already |
 | Sections of one's own in the channel list | |
-| Custom emoji | |
-| A status, and who is online | profiles hold neither today |
 | "Catch me up" on a channel | left out of the first version of Ask Echo |
 | Echo asked in private about one message | the button asks in the thread, where others read the answer |
 

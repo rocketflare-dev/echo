@@ -176,6 +176,8 @@ const WORDS: Record<string, Words> = {
     `${a} turned knowledge facts ${m.enabled === true ? 'on' : 'off'}`,
   'knowledge.facts.read_requested': (a, m) =>
     `${a} asked for facts to be read from ${plural(num(m.documents) ?? 0, 'document')}`,
+  'knowledge.facts.reindex_requested': (a, m) =>
+    `${a} asked for ${plural(num(m.facts) ?? 0, 'fact')} to be indexed again`,
   'knowledge.entity.promoted': a => `${a} added an entity to the records`,
   'knowledge.entity.merged': a => `${a} merged two entities`,
   'knowledge.entity.kept_separate': a => `${a} kept two entities apart`,
@@ -237,6 +239,8 @@ const PASSIVE: Record<string, (meta: Record<string, unknown>, org: OrgWords) => 
     `Knowledge facts were turned ${m.enabled === true ? 'on' : 'off'}`,
   'knowledge.facts.read_requested': m =>
     `Facts are being read from ${plural(num(m.documents) ?? 0, 'document')}`,
+  'knowledge.facts.reindex_requested': m =>
+    `${plural(num(m.facts) ?? 0, 'fact')} are being indexed again`,
   'knowledge.entity.merged': () => 'Two entities were merged',
   'mcp.enabled': () => 'The MCP server was turned on',
   'mcp.disabled': () => 'The MCP server was turned off',

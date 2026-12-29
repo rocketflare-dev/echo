@@ -9,6 +9,7 @@ import { ChannelIcon } from '../channels/ChannelIcon'
 import { personName } from '../channels/names'
 import { AssistantLabel } from '../echo/EchoIdentity'
 import { FileNames } from '../files/MessageFiles'
+import { GuestBadge } from '../guests/GuestBadge'
 import { MessageText } from './MessageText'
 
 /** A message in a list that mixes channels: where, who, when, the text, and a link to it. */
@@ -19,6 +20,7 @@ export function PlaceRow({
   unread,
   note,
   blocked = false,
+  guest = false,
 }: {
   channel: MessagePlace
   message: Message
@@ -27,6 +29,8 @@ export function PlaceRow({
   note?: ReactNode
   /** Its author is someone the reader blocked. */
   blocked?: boolean
+  /** Its author is a guest there. */
+  guest?: boolean
 }) {
   const [shown, setShown] = useState(false)
   const where =
@@ -49,6 +53,7 @@ export function PlaceRow({
           <ChannelIcon kind={channel.kind} pictureUrl={channel.pictureUrl} />
           <span className="font-medium">{where}</span>
           <span>{authorName(message)}</span>
+          {guest && <GuestBadge />}
           {message.echo && <AssistantLabel />}
           <time className="text-muted text-xs tabular-nums">
             {formatDateTime(message.createdAt)}

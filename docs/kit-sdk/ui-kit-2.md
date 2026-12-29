@@ -43,7 +43,7 @@ function. Declared in `packages/kit-ui/src/components/shared/Provenance.tsx`.
 The source of a knowledge fact.
 
 ```ts
-function sourceFromFact( source: { documentId: string documentTitle: string chunkId: string | null charStart: number | null charEnd: number | null quote: string }, meta?: string | null ): ProvenanceSource
+function sourceFromFact( source: { documentId: string documentTitle: string chunkId: string | null charStart: number | null charEnd: number | null quote: string kind?: string }, meta?: string | null, factId?: string ): ProvenanceSource
 ```
 
 ## sourceTypeIcon

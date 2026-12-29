@@ -1,6 +1,7 @@
 /**
  * The one thing Echo can look through (`@rocketflare/shared/at-echo`): public channels and the
- * conversation it was asked in, or, asked in the person's own conversation with it, all they read;
+ * conversation it was asked in (that one alone where a guest is in it), or, asked in the person's own
+ * conversation with it, all they read;
  * only ever what the asker may read at the moment of the search. Which of the two is asked of the
  * database by every query here (`askedReach`), and the tool takes words alone, so nothing the model
  * or a message says can widen it. Echo's own messages and conversations, and the question, are left
@@ -48,10 +49,10 @@ export const searcherFor = (run: Omit<Searcher, 'scope'>): Searcher => ({
 })
 
 /** For a query joining `messaging_messages` to `messaging_channels`. */
-const reach = (searcher: Searcher, { channelId, messageId }: AskEchoPayload) =>
+const reach = (searcher: Searcher, { channelId, messageId }: AskEchoPayload, alone: boolean) =>
   and(
     readableBy(searcher),
-    askedReach(searcher, channelId),
+    askedReach(searcher, channelId, alone || undefined),
     isNull(messagingMessages.deletedAt),
     isNull(messagingMessages.echoState),
     ne(messagingMessages.id, messageId)
@@ -68,7 +69,9 @@ export async function searchReach(
   searcher: Searcher,
   asked: AskEchoPayload,
   query: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  /** A guest reads the answer (`askedReach`). */
+  alone = false
 ) {
   if (!/[\p{L}\p{N}]/u.test(query)) return []
   // One more than wanted: the question itself may be among them, and `reach` leaves it out.
@@ -95,7 +98,9 @@ export async function searchReach(
       .from(messagingMessages)
       .innerJoin(messagingChannels, eq(messagingChannels.id, messagingMessages.channelId))
       .leftJoin(users, eq(users.id, messagingMessages.authorUserId))
-      .where(and(eq(messagingMessages.tenantId, searcher.tenantId), reach(searcher, asked), where))
+      .where(
+        and(eq(messagingMessages.tenantId, searcher.tenantId), reach(searcher, asked, alone), where)
+      )
       .orderBy(...order)
       .limit(limit)
 
@@ -150,15 +155,16 @@ export function searchTool(
   searcher: Searcher,
   asked: AskEchoPayload,
   signal: AbortSignal,
-  own = false
+  own = false,
+  alone = false
 ): Tool {
   const tool: Tool<z.infer<typeof searchInput>> = {
     name: SEARCH_TOOL,
-    description: `Search the messages of ${own ? 'everything the person asking can read' : 'public channels and of this conversation'} by their words and meaning. Returns matching messages with those around them.`,
+    description: `Search the messages of ${own ? 'everything the person asking can read' : alone ? 'this conversation' : 'public channels and of this conversation'} by their words and meaning. Returns matching messages with those around them.`,
     schema: searchInput,
     egress: false,
     handler: async ({ query }) =>
-      JSON.stringify({ messages: await searchReach(searcher, asked, query, signal) }),
+      JSON.stringify({ messages: await searchReach(searcher, asked, query, signal, alone) }),
   }
   return tool as Tool
 }

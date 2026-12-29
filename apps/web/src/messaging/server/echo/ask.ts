@@ -3,11 +3,12 @@
  * at once, `thinking`. All of it runs in the send's transaction, under the channel's lock.
  */
 import { DomainUnavailableError } from '@rocketflare/kit-sdk/auth'
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
 import { and, desc, eq, gt, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { assertEchoOn } from '../../../ask-echo/public'
-import { messagingMessages } from '../../db/schema'
+import { messagingEarlierAnswers, messagingMessages } from '../../db/schema'
+import { isGuest } from '../guests/rules'
 import { mentionsIn } from '../mentions/parse'
 import { type Db, inChannel } from '../store'
 import { addThreadMembers } from '../threads/members'
@@ -39,12 +40,13 @@ export const mayAskEcho = (body: string, rootId: string | undefined) =>
  */
 async function isFollowUp(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   rootId: string,
   seq: number
 ): Promise<boolean> {
   const m = messagingMessages
+  const e = messagingEarlierAnswers
   const inThread = and(inChannel(ctx.tenantId, channelId), eq(m.rootId, rootId))
   const [last] = await tx
     .select({ seq: m.seq, questionId: m.echoQuestionId })
@@ -55,8 +57,10 @@ async function isFollowUp(
   if (!last?.questionId) return false
   const [[question], [other]] = await Promise.all([
     tx
-      .select({ askerId: m.authorUserId })
+      .select({ askerId: m.authorUserId, notAsked: e.messageId })
       .from(m)
+      // An earlier answer, which Echo gave by itself: a word of thanks under it asks nothing.
+      .leftJoin(e, and(eq(e.tenantId, m.tenantId), eq(e.messageId, m.id)))
       .where(and(inChannel(ctx.tenantId, channelId), eq(m.id, last.questionId))),
     tx
       .select({ id: m.id })
@@ -72,16 +76,20 @@ async function isFollowUp(
       )
       .limit(1),
   ])
-  return question?.askerId === ctx.userId && !other
+  return question?.askerId === ctx.userId && !question.notAsked && !other
 }
 
-/** `rootId` and `seq` are the sent message's own: a reply in a thread, or in the channel itself. */
+/**
+ * `rootId` and `seq` are the sent message's own: a reply in a thread, or in the channel itself. A guest
+ * never asks: theirs is an ordinary message, whatever it names.
+ */
 export async function asksEcho(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   { body, rootId, seq }: { body: string; rootId: string | null; seq: number }
 ): Promise<boolean> {
+  if (isGuest(ctx)) return false
   if (mentionsEcho(body)) return true
   if (!rootId || !mentionsNobody(body)) return false
   return isFollowUp(tx, ctx, channelId, rootId, seq)
@@ -90,7 +98,7 @@ export async function asksEcho(
 /** `place` is the reply's, already taken in the thread. The asker is in the thread, to be told. */
 export async function postThinking(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   { rootId, questionId, named }: { rootId: string; questionId: string; named: string[] },
   place: { seq: number; rev: number }

@@ -1,0 +1,1 @@
+ALTER TABLE "messaging_noticing" ADD COLUMN "answers_a_day" integer DEFAULT 20 NOT NULL;

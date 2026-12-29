@@ -77,17 +77,17 @@ export const review = {
       fix: 'It asks for the count alone.',
       metrics: [],
     },
+    {
+      title: 'Every reader reported “I have read this” after every message',
+      status: 'fixed',
+      grows: 'People looking at the same busy channel',
+      what: 'With 40 people looking at a channel, each message made 39 requests, and as many calls to the hub for those people’s other tabs.',
+      fix: 'The mark goes at once on screen. The first message is reported at once, and those that follow every 3 seconds: for 12 messages in 6 seconds, 3 reports from each reader and not 12. The run below sends one message, so its 39 stays: a message on its own is still reported by each reader.',
+      metrics: [],
+    },
   ],
   /** What to do next, best first, with who else does it. Savings are estimates until measured. */
   next: [
-    {
-      title: 'Say “I have read this” less often',
-      what: 'Each reader reports after every message. The mark can clear on screen at once and be reported every few seconds. Discord also saves read marks late.',
-      saves:
-        'In a fast channel, most of the 39 requests a message still causes, and most of its calls to the hub: Cloudflare bills each call ($0.15 a million), and nothing for what the hub sends to tabs. In a quiet channel, nothing.',
-      care: 'A notification is held back 4 seconds and is not sent for a message already read. So reports must come sooner than that, or people are notified of what they are looking at.',
-      sources: [['Discord', 'https://discord.com/blog/why-discord-is-switching-from-go-to-rust']],
-    },
     {
       title: 'Join events that come close together into one',
       what: 'Cloudflare advises sending what arrives within 50 to 100 ms as one frame. A new message also sends two events today, which could be one.',

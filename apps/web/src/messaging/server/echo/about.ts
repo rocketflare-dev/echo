@@ -2,7 +2,7 @@
  * The one message a question to Echo is about (`@rocketflare/shared/ask-about`): checked when it is
  * asked, shown above the question, and what a follow-up is still about.
  */
-import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import { ABOUT_TEXT_MAX, type About } from '@rocketflare/shared/ask-about/index'
 import { ECHO_MENTION } from '@rocketflare/shared/at-echo/index'
@@ -17,7 +17,7 @@ const m = messagingMessages
 /** Is this message in this thread, and still there? */
 export async function isInThread(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channelId: string,
   { id, rootId }: { id: string; rootId: string }
 ): Promise<boolean> {
@@ -53,11 +53,7 @@ export async function touchQuestionsAbout(
 }
 
 /** What questions of these ids are about, by the id asked about. The caller reads the questions already. */
-export async function aboutsOf(
-  db: Db,
-  ctx: RequestCtx,
-  ids: string[]
-): Promise<Map<string, About>> {
+export async function aboutsOf(db: Db, ctx: PersonCtx, ids: string[]): Promise<Map<string, About>> {
   if (!ids.length) return new Map()
   const found = await db
     .select({

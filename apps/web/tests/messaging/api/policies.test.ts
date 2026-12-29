@@ -1,7 +1,9 @@
 /**
  * The policies and each person's agreement to them: the public addresses, who is asked, and what asks again.
  */
+
 import { allTables } from '@rocketflare/kit-sdk/db'
+import { scriptDecisions } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestEnv,
   json,
@@ -165,7 +167,7 @@ describe('a person’s agreement', () => {
     // The workspace's own choices come before the deployment's.
     await aiConfig(tenantId, 'chat', 'openai')
     await aiConfig(tenantId, 'embeddings', 'openai')
-    expect((await read(ben, anthropic)).aiCompany).toBe('OpenAI')
+    expect((await read(ben, anthropic)).aiCompany).toBe('OpenAI and Cloudflare')
     expect((await read(ann, anthropic)).needed).toBe(true)
   })
 
@@ -264,4 +266,11 @@ describe('a workspace’s own links, and its switch for asking', () => {
     }
     expect((await read(ann)).needed).toBe(true)
   })
+})
+
+// Last in the file: `scriptDecisions` answers for whatever comes after it.
+it('names TypeSafe where it is the decision model, since it judges what is said in public channels', async () => {
+  const { ann } = await workspace()
+  scriptDecisions(() => ({}))
+  expect((await read(ann)).aiCompany).toContain('TypeSafe')
 })

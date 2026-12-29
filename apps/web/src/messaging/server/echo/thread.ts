@@ -2,10 +2,12 @@
  * The question Echo was asked and the thread it stands in, read from the database as the asker may
  * read them now.
  */
-import { users } from '@rocketflare/kit-sdk/schema-symbols'
+import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { AskEchoPayload } from '@rocketflare/shared/at-echo/index'
-import { and, asc, desc, eq, isNull, ne, or, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, isNull, ne, or, type SQL, sql } from 'drizzle-orm'
 import { messagingChannels, messagingMessages } from '../../db/schema'
+import { earlierQuotes } from '../earlier-answers/quotes'
+import { readsPublicChannels } from '../guests/rules'
 import { readableBy, type Searcher } from '../search/readable'
 import { plainText } from '../search/text'
 import { aboutIdOf } from './about'
@@ -26,13 +28,15 @@ const columns = {
   body: messagingMessages.body,
   echoAboutId: messagingMessages.echoAboutId,
   echoState: messagingMessages.echoState,
+  echoQuestionId: messagingMessages.echoQuestionId,
+  deletedAt: messagingMessages.deletedAt,
   privateToUserId: messagingMessages.privateToUserId,
   author: users.name,
   dmKey: messagingChannels.dmKey,
   echoContext: messagingChannels.echoContext,
 }
 
-/** Null when the asker did not write it, it is deleted, or they may no longer read it. */
+/** Null when the asker did not write it, it is deleted, they may no longer read it, or they are a guest. */
 export async function readQuestion(
   reader: Pick<Searcher, 'db' | 'tenantId' | 'userId'>,
   { channelId, messageId }: AskEchoPayload
@@ -50,8 +54,21 @@ export async function readQuestion(
     isNull(messagingMessages.deletedAt),
     readableBy(reader)
   )
+  const notGuest = exists(
+    db
+      .select({ one: sql`1` })
+      .from(tenantUsers)
+      .where(
+        and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId), readsPublicChannels)
+      )
+  )
   const [question] = await read(
-    and(inChannel, eq(messagingMessages.id, messageId), eq(messagingMessages.authorUserId, userId))
+    and(
+      inChannel,
+      eq(messagingMessages.id, messageId),
+      eq(messagingMessages.authorUserId, userId),
+      notGuest
+    )
   ).limit(1)
   if (!question) return null
 
@@ -73,7 +90,12 @@ export async function readQuestion(
     // By itself, or a long thread would leave it out.
     aboutId ? read(and(said, eq(messagingMessages.id, aboutId))).limit(1) : [],
   ])
-  const rows = [...root, ...replies.reverse()]
+  const inThread = [...root, ...replies.reverse()]
+  const quotes = await earlierQuotes(reader, inThread)
+  const rows = inThread.map(row => ({
+    ...row,
+    body: quotes.get(row.echoQuestionId ?? '')?.body ?? row.body,
+  }))
   const asText = await plainText(db, tenantId, [
     question.body,
     ...(about ? [about.body] : []),

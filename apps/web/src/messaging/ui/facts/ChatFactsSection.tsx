@@ -1,4 +1,4 @@
-/** Settings → Facts from chat, for owners and admins: whether Echo keeps facts from public channels. */
+/** Settings → Ask Echo, for owners and admins: whether Echo keeps facts from public channels. */
 import {
   ConfirmModal,
   SectionPanel,
@@ -27,14 +27,17 @@ export default function ChatFactsSection() {
           This workspace does not keep facts yet, so this changes nothing until it does.
         </p>
       )}
-      <SettingToggle
-        id="chat-facts"
-        label="Echo keeps facts from public channels"
-        description={`Such as who looks after a customer. A conversation is read once it has been quiet for ${QUIET_MINUTES} minutes, and every fact leads back to its message. Private channels and direct messages are never read for this.`}
-        checked={data.on}
-        disabled={set.isPending || !data.mayChange}
-        onChange={() => (data.on ? setConfirming(true) : set.mutate({ on: true }))}
-      />
+      {/* In a box of its own, so it draws no line under itself. */}
+      <div>
+        <SettingToggle
+          id="chat-facts"
+          label="Echo keeps facts from public channels"
+          description={`Such as who looks after a customer. A conversation is read once it has been quiet for ${QUIET_MINUTES} minutes, and every fact leads back to its message. Private channels and direct messages are never read for this.`}
+          checked={data.on}
+          disabled={set.isPending || !data.mayChange}
+          onChange={() => (data.on ? setConfirming(true) : set.mutate({ on: true }))}
+        />
+      </div>
       {set.isError && (
         <p role="alert" className="text-error text-sm">
           {set.error.message}

@@ -34,14 +34,20 @@ import { and, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm'
 import { hashToken, safeEqual } from '../crypto/internal/hash'
 import { newId, randomToken } from '../crypto/internal/ids'
 import type { KitDatabase } from '../db/client'
-import { ApiError, BadRequestError, NotFoundError, ServiceUnavailableError } from '../http/errors'
-import { refuseConfinedRole } from '../http/middleware/auth'
+import {
+  ApiError,
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+  ServiceUnavailableError,
+} from '../http/errors'
 import { platformOf } from '../http/middleware/platform'
 import { unitsOf } from '../http/middleware/units'
 import { withAuthAndDb } from '../http/route-helpers'
 import type { AppContext } from '../http/types'
 import { type Platform, StorageObjectExistsError } from '../platform/types'
 import { files, type PendingUploadRow, pendingUploads } from '../schema'
+import { mayUploadTo } from './confined'
 import {
   PURGE_PAGE_SIZE,
   type StorageService,
@@ -93,6 +99,15 @@ function storeOf(
   return storage
 }
 
+/** App edit (Echo): a confined role uploads to its own units' targets alone (`./confined.ts`). */
+function assertMayUseTarget(c: AppContext, target: string): void {
+  if (mayUploadTo(unitsOf(c), withAuthAndDb(c).auth, target)) return
+  throw new ForbiddenError(
+    'This account can only use what was shared with it',
+    ERROR_CODES.roleConfined
+  )
+}
+
 function lookupTarget(c: AppContext, id: string): UploadTarget {
   const target = uploadTargets(unitsOf(c)).get(id)
   if (!target) {
@@ -109,6 +124,7 @@ export async function createUpload(
 ): Promise<CreateUploadResponse> {
   const body = createUploadRequestSchema.parse(request)
   const { db, tenantId, user, cfg } = withAuthAndDb(c)
+  assertMayUseTarget(c, body.target)
   const target = lookupTarget(c, body.target)
   const platform = platformOf(c)
   // Nothing bound is a 503 before the target is asked for its bucket's S3 name.
@@ -219,7 +235,7 @@ export async function confirmUpload(
   c: AppContext,
   uploadId: string
 ): Promise<{ status: 200 | 201; body: unknown }> {
-  const { db, tenantId, user, logger, auth } = withAuthAndDb(c)
+  const { db, tenantId, user, logger } = withAuthAndDb(c)
   const mine = and(
     eq(pendingUploads.id, uploadId),
     eq(pendingUploads.tenantId, tenantId),
@@ -250,7 +266,7 @@ export async function confirmUpload(
 
   // The session's fence leaves this one path to us (`http/middleware/auth.ts`).
   try {
-    refuseConfinedRole(unitsOf(c), auth.tenantUser?.role ?? null, auth.isGlobalAdmin)
+    assertMayUseTarget(c, row.target)
   } catch (err) {
     await fail(err as ApiError)
   }

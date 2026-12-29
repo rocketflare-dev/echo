@@ -141,6 +141,9 @@ export const knowledgeBackfillPayloadSchema = z.object({
 })
 export type KnowledgeBackfillPayload = z.infer<typeof knowledgeBackfillPayloadSchema>
 
+/** App edit (Echo). Embed the facts of one organisation that have no vector of today's model and words. */
+export const knowledgeReindexFactsPayloadSchema = z.object({ tenantId: z.string().uuid() })
+
 /**
  * Fold a conversation's trimmed-off prefix into its rolling summary. The payload carries ids
  * only: the handler recomputes the window from the database, so a message enqueued two turns ago
@@ -233,6 +236,10 @@ export const CORE_JOB_VARIANTS = [
   z.object({ type: z.literal('event.deliver'), payload: eventDeliverPayloadSchema }),
   z.object({ type: z.literal('knowledge.extract'), payload: knowledgeExtractPayloadSchema }),
   z.object({ type: z.literal('knowledge.backfill'), payload: knowledgeBackfillPayloadSchema }),
+  z.object({
+    type: z.literal('knowledge.reindex-facts'),
+    payload: knowledgeReindexFactsPayloadSchema,
+  }),
   z.object({
     type: z.literal('document.contextualize'),
     payload: documentContextualizePayloadSchema,

@@ -18,6 +18,7 @@ import { ChannelList } from '@/messaging/ui/channels/ChannelList'
 import ChannelsPage from '@/messaging/ui/channels/ChannelsPage'
 import OpenEcho from '@/messaging/ui/echo/OpenEcho'
 import MentionsPage from '@/messaging/ui/mentions/MentionsPage'
+import { PresenceKeeper } from '@/messaging/ui/presence/PresenceKeeper'
 import { messageKeys } from '@/messaging/ui/query-keys'
 
 export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -122,6 +123,7 @@ export function show({
   members = [] as (typeof SAM)[],
   routes = {} as RouteTable,
   session = {} as Parameters<typeof makeSession>[0],
+  role = 'member' as 'member' | 'guest',
 } = {}) {
   const server = { changed: [] as Message[] }
   const root = items[0]
@@ -138,6 +140,8 @@ export function show({
     [`GET ${BASE}/members`]: { items: members.map(p => ({ ...p, isCreator: false })) },
     [`GET ${API}/people`]: { items: people },
     [`GET ${API}/blocks`]: { items: [] },
+    [`GET ${API}/presence`]: { mine: { hidden: false, status: null }, items: [] },
+    [`POST ${API}/presence/active`]: () => new Response(null, { status: 204 }),
     ...(root && {
       [`GET ${BASE}/messages/${root.id}/thread`]: { ...page(replies), root },
       [`POST ${BASE}/messages/${root.id}/thread/read`]: () => new Response(null, { status: 204 }),
@@ -145,9 +149,11 @@ export function show({
     ...routes,
   }
   const fetchMock = stubFetch(calls)
-  const base = makeSession(session)
+  const tenant = makeTenant({ role })
+  const base = makeSession({ tenant, ...session })
   const view = renderWithProviders(
     <>
+      <PresenceKeeper />
       <ChannelList />
       <Routes>
         <Route path="/ask-echo" element={<OpenEcho />} />
@@ -158,7 +164,7 @@ export function show({
       </Routes>
       <Location />
     </>,
-    { route, session: { ...base, tenant: makeTenant({ role: 'member' }) } }
+    { route, session: { ...base, tenant } }
   )
   const nudge = (...changed: Message[]) => {
     server.changed = changed
@@ -181,7 +187,7 @@ Range.prototype.getClientRects = () => [] as unknown as DOMRectList
 Range.prototype.getBoundingClientRect = () => new DOMRect()
 document.elementFromPoint = () => null
 
-const editorOf = (field: HTMLElement) => (field as HTMLElement & { editor: Editor }).editor
+export const editorOf = (field: HTMLElement) => (field as HTMLElement & { editor: Editor }).editor
 
 /** What the message box says, a line each. */
 export const said = (field: HTMLElement) => editorOf(field).getText({ blockSeparator: '\n' })

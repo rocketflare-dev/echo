@@ -47,11 +47,13 @@ export type ReadNow = z.infer<typeof readNowSchema>
 
 const JOB_LABELS: Record<string, string> = {
   'messaging.read-chat': 'Read a chat',
+  'messaging.notice': 'Looked for decisions and open questions',
   'messaging.index-thread': 'Made a conversation searchable',
   'knowledge.extract': 'Looked for facts',
   'knowledge.context': 'Described a document for search',
   'document.index': 'Made a document searchable',
   'document.convert': 'Read a file',
   'document.reembed': 'Rebuilt document search',
+  'knowledge.reindex-facts': 'Made facts searchable by meaning',
 }
 export const jobLabel = (type: string) => JOB_LABELS[type] ?? type

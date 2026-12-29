@@ -12,7 +12,8 @@ import type { OrgWords } from '@rocketflare/kit-ui/display/words'
 import { useNativeSignIn } from '@rocketflare/kit-ui/hooks/useNativeSignIn'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { useIsGuest } from '@/ui/useIsGuest'
 
 const LINK_REFUSED = new Set<string>([
   ERROR_CODES.notFound,
@@ -44,6 +45,24 @@ function refusalCopy(code: string, words: OrgWords): string | null {
 }
 
 export default function NativeConfirm() {
+  // Nothing is asked of the server for a guest, whom it would refuse.
+  return useIsGuest() ? <GuestInBrowser /> : <Confirm />
+}
+
+function GuestInBrowser() {
+  return (
+    <Card title="Use Echo in the browser">
+      <p className="text-sm text-secondary mb-5">
+        Guests use Echo in the browser, not in the phone or desktop app.
+      </p>
+      <Link to="/" className="btn btn-primary w-full">
+        Open Echo here
+      </Link>
+    </Card>
+  )
+}
+
+function Confirm() {
   const [params] = useSearchParams()
   const words = useOrgWords()
   const [leaving, setLeaving] = useState(false)

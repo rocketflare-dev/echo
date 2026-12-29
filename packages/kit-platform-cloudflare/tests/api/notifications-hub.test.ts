@@ -21,6 +21,8 @@ interface FakeSocket {
   send: ReturnType<typeof vi.fn>
   close: ReturnType<typeof vi.fn>
   serializeAttachment: ReturnType<typeof vi.fn>
+  /** App edit (Echo): `broadcast` reads each socket's attachment. */
+  deserializeAttachment: () => unknown
   attachment: unknown
 }
 
@@ -32,6 +34,7 @@ function socket(tags: string[], sendImpl?: () => void): FakeSocket {
     serializeAttachment: vi.fn(a => {
       s.attachment = a
     }),
+    deserializeAttachment: () => s.attachment,
     attachment: null,
   }
   return s

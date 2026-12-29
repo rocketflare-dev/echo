@@ -31,7 +31,7 @@ export const messagesRouter = createRouter()
 
 messagesRouter.get('/channels/:id/messages', validate('query', messagePageQuerySchema), async c => {
   const ctx: RequestCtx = requestCtx(c)
-  return c.json(await readMessages(ctx, ctx.valid<MessagePageQuery>('query')))
+  return c.json(await readMessages(ctx, ctx.uuid('id'), ctx.valid<MessagePageQuery>('query')))
 })
 
 messagesRouter.get(
@@ -45,7 +45,8 @@ messagesRouter.get(
 
 messagesRouter.post('/channels/:id/messages', validate('json', sendMessageSchema), async c => {
   const ctx: RequestCtx = requestCtx(c)
-  const { message, created } = await sendMessage(ctx, ctx.valid<SendMessage>('json'))
+  const input = ctx.valid<SendMessage>('json')
+  const { message, created } = await sendMessage(ctx, ctx.uuid('id'), input)
   return c.json(message, created ? 201 : 200)
 })
 

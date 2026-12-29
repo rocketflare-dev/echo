@@ -43,7 +43,7 @@ export function MessageMenu({
   const reactor = useReactor()
   const { origin } = useMobile().api
   const [picking, setPicking] = useState(false)
-  const text = plainText(message.body, message.mentions)
+  const text = plainText(message.body, message.mentions, true)
   const then = (act: () => void) => () => {
     onClose()
     act()

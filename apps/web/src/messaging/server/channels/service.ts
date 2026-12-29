@@ -4,8 +4,8 @@
  * sent are lower-cased before they are compared or joined into a `dm_key`: the database reads
  * either case as the same person, so the code here must too.
  */
-import { containsPattern } from '@rocketflare/kit-sdk/db'
-import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
+import { containsPattern, transaction } from '@rocketflare/kit-sdk/db'
+import { type PersonCtx, pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { channelPictureUrl } from '@rocketflare/shared/channel-settings/index'
 import type {
@@ -19,6 +19,7 @@ import type {
   Person,
   StartDirectMessage,
 } from '@rocketflare/shared/channels/index'
+import { GUESTS_IN_PRIVATE_CHANNELS, isGuestRole } from '@rocketflare/shared/guests/index'
 import {
   MESSAGING_CHANNEL_SUBJECT,
   MESSAGING_CHANNELS_ENTITY,
@@ -43,23 +44,36 @@ import { joinAccessGroup, removeFromChannel } from '../access-group'
 import { mentionNotBlocked, refuseClosedDirectMessage } from '../blocking/rules'
 import { echoDmKey, isEchoConversation, notEchoConversation } from '../echo/conversation'
 import { saysOwnersRead } from '../echo/oversight'
+import { takeInvitedChannels } from '../guests/arrival'
+import {
+  emailSeenBy,
+  guestsIn,
+  isGuest,
+  knownTo,
+  readsChannel,
+  readsPublicChannels,
+  refuseGuest,
+} from '../guests/rules'
 import { mentionableChannels } from '../mentions/permission'
-import { nudgeMembership, nudgeMentioned } from '../nudges'
+import { forgetNoticedFor } from '../noticing/note'
+import { nudgeHome } from '../noticing/nudge'
+import { nudgeGuests, nudgeMembership, nudgeMentioned } from '../nudges'
 import { otherPeople } from '../places'
 import type { Db } from '../store'
 import { joinWaitingThreads } from '../threads/members'
 
 const PEOPLE_LIMIT = 50
 
-export const personColumns = {
+/** A person as this reader gets them. */
+export const personColumns = (ctx: PersonCtx) => ({
   id: users.id,
   name: users.name,
-  email: users.email,
+  email: emailSeenBy(ctx),
   avatarUrl: users.avatarUrl,
-}
+})
 
 function toChannel(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channel: MessagingChannelRow,
   membership: MessagingMemberRow | null,
   {
@@ -67,12 +81,14 @@ function toChannel(
     remover,
     unreadMentions = 0,
     canMentionChannel,
+    guestIds,
   }: {
     people: Person[]
     /** Who may take people out of it: `removersOf`. */
     remover: string | undefined
     unreadMentions?: number
     canMentionChannel: boolean
+    guestIds?: string[]
   }
 ): Channel {
   const isMember = membership !== null
@@ -96,15 +112,30 @@ function toChannel(
     ...(channel.pictureFileId && {
       pictureUrl: channelPictureUrl(channel.id, channel.pictureFileId),
     }),
+    ...(guestIds?.length && { guestIds }),
   }
 }
 
+/** A guest is in no public channel, so only the others are asked about. */
+const guestsOf = (ctx: PersonCtx, channels: MessagingChannelRow[]) =>
+  guestsIn(
+    ctx,
+    channels.filter(c => c.kind !== 'public').map(c => c.id)
+  )
+
+/** For a query with `messaging_channel_members` in its `from`. */
+const notGuest = and(
+  eq(tenantUsers.tenantId, messagingChannelMembers.tenantId),
+  eq(tenantUsers.userId, messagingChannelMembers.userId),
+  readsPublicChannels
+)
+
 /**
  * Who may take people out of each of these private channels: its creator while in it, else whoever
- * has been in it longest. The members are read only for a channel its creator has left.
+ * has been in it longest, and never a guest. The members are read only for a channel its creator has left.
  */
 export async function removersOf(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channels: MessagingChannelRow[]
 ): Promise<Map<string, string>> {
   const ids = channels.filter(channel => channel.kind === 'private').map(channel => channel.id)
@@ -121,6 +152,7 @@ export async function removersOf(
         eq(messagingChannelMembers.userId, messagingChannels.createdByUserId)
       )
     )
+    .innerJoin(tenantUsers, notGuest)
     .where(and(eq(messagingChannels.tenantId, ctx.tenantId), inArray(messagingChannels.id, ids)))
   for (const row of creators) removers.set(row.channelId, row.userId)
   const left = ids.filter(id => !removers.has(id))
@@ -131,6 +163,7 @@ export async function removersOf(
       userId: messagingChannelMembers.userId,
     })
     .from(messagingChannelMembers)
+    .innerJoin(tenantUsers, notGuest)
     .where(
       and(
         eq(messagingChannelMembers.tenantId, ctx.tenantId),
@@ -148,7 +181,7 @@ export async function removersOf(
 }
 
 /** Unread mentions of the caller in each of these channels, in one query. */
-async function unreadMentionsIn(ctx: RequestCtx, channelIds: string[]) {
+async function unreadMentionsIn(ctx: PersonCtx, channelIds: string[]) {
   if (!channelIds.length) return new Map<string, number>()
   const m = messagingMentions
   const rows = await ctx.db
@@ -160,7 +193,7 @@ async function unreadMentionsIn(ctx: RequestCtx, channelIds: string[]) {
         eq(m.userId, ctx.userId),
         inArray(m.channelId, channelIds),
         isNull(m.readAt),
-        mentionNotBlocked(ctx.db, ctx.tenantId)
+        mentionNotBlocked(ctx.db, ctx.tenantId, ctx.userId)
       )
     )
     .groupBy(m.channelId)
@@ -168,12 +201,12 @@ async function unreadMentionsIn(ctx: RequestCtx, channelIds: string[]) {
 }
 
 export async function channelView(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channel: MessagingChannelRow,
   membership: MessagingMemberRow | null
 ): Promise<Channel> {
   const mine = membership ? [channel] : []
-  const [people, removers, unread, mentionable, read] = await Promise.all([
+  const [people, removers, unread, mentionable, read, guests] = await Promise.all([
     otherPeople(ctx, channel.kind === 'dm' ? [channel.id] : []),
     removersOf(ctx, mine),
     unreadMentionsIn(
@@ -182,6 +215,7 @@ export async function channelView(
     ),
     mentionableChannels(ctx.db, ctx, mine),
     isEchoConversation(channel) && saysOwnersRead(ctx.db, ctx.tenantId),
+    guestsOf(ctx, [channel]),
   ])
   return {
     ...toChannel(ctx, channel, membership, {
@@ -189,30 +223,41 @@ export async function channelView(
       remover: removers.get(channel.id),
       unreadMentions: unread.get(channel.id),
       canMentionChannel: mentionable.has(channel.id),
+      guestIds: guests.get(channel.id),
     }),
     ...(read && { ownersRead: true }),
   }
 }
 
-/** 400 unless every id is a member of this workspace: one query. */
-async function requirePeople(ctx: RequestCtx, userIds: string[]): Promise<void> {
-  if (!userIds.length) return
+/**
+ * 400 unless every id is a member of this workspace the caller may know of: one query. Answers which of
+ * them are guests.
+ */
+async function requirePeople(ctx: PersonCtx, userIds: string[]): Promise<string[]> {
+  if (!userIds.length) return []
   const rows = await ctx.db
-    .select({ userId: tenantUsers.userId })
+    .select({ userId: tenantUsers.userId, role: tenantUsers.role })
     .from(tenantUsers)
     .where(
       and(
         eq(tenantUsers.tenantId, ctx.tenantId),
         inArray(tenantUsers.userId, userIds),
-        belongsToWorkspace
+        belongsToWorkspace,
+        knownTo(ctx, tenantUsers.userId)
       )
     )
   if (rows.length !== userIds.length)
     ctx.badRequest('Only members of this workspace can be added', 'unknown_person')
+  return rows.filter(row => isGuestRole(row.role)).map(row => row.userId)
+}
+
+function refuseGuestInPublic(ctx: PersonCtx, kind: string, guests: string[]): void {
+  if (kind === 'public' && guests.length)
+    ctx.forbidden('A guest can only be in private channels', GUESTS_IN_PRIVATE_CHANNELS)
 }
 
 /** The ids once each, lower-cased, without the caller's own. */
-function otherIds(ctx: RequestCtx, userIds: string[]): string[] {
+function otherIds(ctx: PersonCtx, userIds: string[]): string[] {
   return [...new Set(userIds.map(id => id.toLowerCase()))].filter(id => id !== ctx.userId)
 }
 
@@ -232,7 +277,7 @@ function memberRows(tenantId: string, channel: MessagingChannelRow, userIds: str
  */
 async function admit(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   channel: MessagingChannelRow,
   userIds: string[]
 ): Promise<string[]> {
@@ -250,6 +295,18 @@ async function admit(
   await joinAccessGroup(tx, ctx.tenantId, channel, ids)
   await joinWaitingThreads(tx, ctx, channel.id, ids)
   return ids
+}
+
+/** Put people in a channel that is there already, and tell its people. */
+export async function bringIn(
+  ctx: RequestCtx,
+  channel: MessagingChannelRow,
+  userIds: string[]
+): Promise<void> {
+  const added = await ctx.db.transaction(tx => admit(tx, ctx, channel, userIds))
+  if (!added.length) return
+  await nudgeMembership(ctx, channel)
+  nudgeMentioned(ctx, await waitingFor(ctx, channel.id, added))
 }
 
 /** Which of these people have a mention in this channel: it appears or goes. */
@@ -271,10 +328,11 @@ export function refuseDirectMessage(ctx: RequestCtx, channel: MessagingChannelRo
 }
 
 /**
- * Put someone new to the workspace in its starting channels. There is no one place that every way of joining
- * passes through, so it is done when they first ask for their channels.
+ * Put someone new to the workspace in its starting channels, or a guest in the ones they were invited to.
+ * There is no one place that every way of joining passes through, so it is done when they first ask for their
+ * channels. Leaving the workspace forgets that it was done.
  */
-async function placeNewcomer(ctx: RequestCtx): Promise<void> {
+async function placeNewcomer(ctx: PersonCtx): Promise<void> {
   const joined = await ctx.db.transaction(async tx => {
     // Two first requests at once: the second waits here, then finds it done.
     const [first] = await tx
@@ -283,24 +341,43 @@ async function placeNewcomer(ctx: RequestCtx): Promise<void> {
       .onConflictDoNothing()
       .returning({ userId: messagingPlacedMembers.userId })
     if (!first) return []
-    const starting = await tx
-      .select()
-      .from(messagingChannels)
-      .where(
-        and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.isStarting, true))
-      )
-      // Everyone locks them in one order.
-      .orderBy(asc(messagingChannels.id))
+    const starting = isGuest(ctx)
+      ? await takeInvitedChannels(tx, ctx)
+      : await tx
+          .select()
+          .from(messagingChannels)
+          .where(
+            and(
+              eq(messagingChannels.tenantId, ctx.tenantId),
+              eq(messagingChannels.isStarting, true)
+            )
+          )
+          // Everyone locks them in one order.
+          .orderBy(asc(messagingChannels.id))
     const entered: MessagingChannelRow[] = []
     for (const channel of starting)
       if ((await admit(tx, ctx, channel, [ctx.userId])).length) entered.push(channel)
     return entered
   })
-  for (const channel of joined) await nudgeMembership(ctx, channel)
+  for (const channel of joined) {
+    await nudgeMembership(ctx, channel)
+    // Their invitation is no longer waiting.
+    if (isGuest(ctx)) await nudgeGuests(ctx, channel)
+  }
 }
 
-export async function listChannels(ctx: RequestCtx): Promise<Channel[]> {
+export async function listChannels(ctx: PersonCtx): Promise<Channel[]> {
   if (!(await requireWorkspaceMember(ctx)).placed) await placeNewcomer(ctx)
+  return ownChannels(ctx)
+}
+
+/** As `listChannels`, writing nothing: someone new, not placed yet, is in none. */
+export async function joinedChannels(ctx: PersonCtx): Promise<Channel[]> {
+  await requireWorkspaceMember(ctx)
+  return ownChannels(ctx)
+}
+
+async function ownChannels(ctx: PersonCtx): Promise<Channel[]> {
   const rows = await ctx.db
     .select({ channel: messagingChannels, membership: messagingChannelMembers })
     .from(messagingChannelMembers)
@@ -315,13 +392,14 @@ export async function listChannels(ctx: RequestCtx): Promise<Channel[]> {
       and(
         eq(messagingChannelMembers.tenantId, ctx.tenantId),
         eq(messagingChannelMembers.userId, ctx.userId),
+        readsChannel(ctx),
         // Opened by its own route: in no list, and in no unread total.
         notEchoConversation()
       )
     )
     .orderBy(asc(messagingChannels.name), asc(messagingChannels.createdAt))
   const channels = rows.map(row => row.channel)
-  const [people, removers, unread, mentionable] = await Promise.all([
+  const [people, removers, unread, mentionable, guests] = await Promise.all([
     otherPeople(
       ctx,
       channels.filter(c => c.kind === 'dm').map(c => c.id)
@@ -332,6 +410,7 @@ export async function listChannels(ctx: RequestCtx): Promise<Channel[]> {
       channels.map(c => c.id)
     ),
     mentionableChannels(ctx.db, ctx, channels),
+    guestsOf(ctx, channels),
   ])
   return rows.map(row =>
     toChannel(ctx, row.channel, row.membership, {
@@ -339,15 +418,17 @@ export async function listChannels(ctx: RequestCtx): Promise<Channel[]> {
       remover: removers.get(row.channel.id),
       unreadMentions: unread.get(row.channel.id),
       canMentionChannel: mentionable.has(row.channel.id),
+      guestIds: guests.get(row.channel.id),
     })
   )
 }
 
 export async function browseChannels(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   query: BrowseChannelsQuery
 ): Promise<{ items: BrowseChannel[]; total: number }> {
   await requireWorkspaceMember(ctx)
+  refuseGuest(ctx, 'Guests cannot browse channels')
   const where = and(
     eq(messagingChannels.tenantId, ctx.tenantId),
     eq(messagingChannels.kind, 'public'),
@@ -400,11 +481,13 @@ export async function browseChannels(
   }
 }
 
-export async function createChannel(ctx: RequestCtx, input: CreateChannel): Promise<Channel> {
+export async function createChannel(ctx: PersonCtx, input: CreateChannel): Promise<Channel> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   await requireWorkspaceMember(ctx)
+  refuseGuest(ctx, 'Guests cannot create channels')
   const userIds = otherIds(ctx, input.userIds)
-  await requirePeople(ctx, userIds)
+  const guests = await requirePeople(ctx, userIds)
+  refuseGuestInPublic(ctx, input.kind, guests)
   const channel = await ctx.db.transaction(async tx => {
     const [row] = await tx
       .insert(messagingChannels)
@@ -442,6 +525,7 @@ export async function createChannel(ctx: RequestCtx, input: CreateChannel): Prom
     people: [],
     remover: channel.kind === 'private' ? ctx.userId : undefined,
     canMentionChannel: true,
+    guestIds: guests,
   })
 }
 
@@ -490,10 +574,11 @@ export async function startDirectMessage(
 
 /** The caller's own conversation with Echo, made on first use. Nobody is ever added to it. */
 export async function openEchoConversation(
-  ctx: RequestCtx
+  ctx: PersonCtx
 ): Promise<{ channel: Channel; created: boolean }> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   await requireWorkspaceMember(ctx)
+  refuseGuest(ctx, 'Guests cannot ask Echo')
   await assertEchoOn(ctx)
   const dmKey = echoDmKey(ctx.userId)
 
@@ -535,7 +620,7 @@ async function membersOf(
   channel: MessagingChannelRow
 ): Promise<ChannelMembersResponse['items']> {
   const rows = await ctx.db
-    .select(personColumns)
+    .select(personColumns(ctx))
     .from(messagingChannelMembers)
     .innerJoin(users, eq(users.id, messagingChannelMembers.userId))
     .where(
@@ -554,18 +639,24 @@ export async function listMembers(ctx: RequestCtx, channelId: string) {
 }
 
 export async function addMembers(ctx: RequestCtx, channelId: string, input: AddChannelMembers) {
+  refuseGuest(ctx, 'Guests cannot add people')
   const { channel } = await joinedChannel(ctx, channelId)
   refuseDirectMessage(ctx, channel)
   const userIds = otherIds(ctx, input.userIds)
-  await requirePeople(ctx, userIds)
-  if (userIds.length) {
-    const added = await ctx.db.transaction(tx => admit(tx, ctx, channel, userIds))
-    if (added.length) {
-      await nudgeMembership(ctx, channel)
-      nudgeMentioned(ctx, await waitingFor(ctx, channel.id, added))
-    }
-  }
+  const guests = await requirePeople(ctx, userIds)
+  refuseGuestInPublic(ctx, channel.kind, guests)
+  if (userIds.length) await bringIn(ctx, channel, userIds)
   return membersOf(ctx, channel)
+}
+
+/** Out of the channel, and with them what Echo found there for their Home. */
+async function takeOut(ctx: RequestCtx, channelId: string, userId: string): Promise<boolean> {
+  const { gone, forgot } = await transaction(ctx.db, async tx => {
+    const gone = await removeFromChannel(tx, ctx.tenantId, channelId, userId)
+    return { gone, forgot: await forgetNoticedFor(tx, ctx.tenantId, channelId, userId) }
+  })
+  if (forgot) nudgeHome(ctx, [userId])
+  return gone
 }
 
 export async function removeMember(
@@ -573,6 +664,7 @@ export async function removeMember(
   channelId: string,
   userId: string
 ): Promise<void> {
+  refuseGuest(ctx, 'Guests cannot remove people')
   const { channel, membership } = await readableChannel(ctx, channelId)
   refuseDirectMessage(ctx, channel)
   const removers = await removersOf(ctx, [channel])
@@ -581,13 +673,13 @@ export async function removeMember(
   const target = userId.toLowerCase()
   if (target === ctx.userId) ctx.badRequest('Leave the channel instead', 'leave_instead')
   const waiting = await waitingFor(ctx, channel.id, [target])
-  if (!(await removeFromChannel(ctx.db, ctx.tenantId, channel.id, target)))
-    ctx.notFound('Not in this channel')
+  if (!(await takeOut(ctx, channel.id, target))) ctx.notFound('Not in this channel')
   await nudgeMembership(ctx, channel, [target])
   nudgeMentioned(ctx, waiting)
 }
 
 export async function joinChannel(ctx: RequestCtx, channelId: string): Promise<Channel> {
+  refuseGuest(ctx, 'Guests cannot join channels')
   // Readable without a membership means public, so nothing else can be joined here.
   const { channel, membership } = await readableChannel(ctx, channelId)
   if (membership) return channelView(ctx, channel, membership)
@@ -602,7 +694,7 @@ export async function leaveChannel(ctx: RequestCtx, channelId: string): Promise<
   const { channel } = await joinedChannel(ctx, channelId)
   refuseDirectMessage(ctx, channel)
   const waiting = await waitingFor(ctx, channel.id, [ctx.userId])
-  await removeFromChannel(ctx.db, ctx.tenantId, channel.id, ctx.userId)
+  await takeOut(ctx, channel.id, ctx.userId)
   await nudgeMembership(ctx, channel, [ctx.userId])
   nudgeMentioned(ctx, waiting)
 }
@@ -611,7 +703,7 @@ export async function listPeople(ctx: RequestCtx, query: PeopleQuery): Promise<P
   await requireWorkspaceMember(ctx)
   const pattern = query.q ? containsPattern(query.q) : null
   return ctx.db
-    .select(personColumns)
+    .select(personColumns(ctx))
     .from(tenantUsers)
     .innerJoin(users, eq(users.id, tenantUsers.userId))
     .where(
@@ -619,7 +711,9 @@ export async function listPeople(ctx: RequestCtx, query: PeopleQuery): Promise<P
         eq(tenantUsers.tenantId, ctx.tenantId),
         ne(tenantUsers.userId, ctx.userId),
         belongsToWorkspace,
-        pattern ? or(ilike(users.name, pattern), ilike(users.email, pattern)) : undefined
+        knownTo(ctx, tenantUsers.userId),
+        // A guest is not told an address, so none of theirs finds anyone.
+        pattern ? or(ilike(users.name, pattern), ilike(emailSeenBy(ctx), pattern)) : undefined
       )
     )
     .orderBy(asc(users.name), asc(users.email))

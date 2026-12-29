@@ -46,6 +46,8 @@ What it needs:
 - The same rule for @echo's runs (`canSeeRun` and `visibleRunsSql` in `packages/kit-agents/src/runs/internal/visibility.ts`):
   a run holds the passages it read, and admins can open every run by default.
 - Nobody can change who sees an indexed thread on the Documents page, or a member could publish a private one.
+- **Home reads private conversations** (owner, 2026-12-28), each for its own members, and only the member sees what was found: no admin does, and it is
+  in no index. On until the person turns it off ([signals-from-chat.md](signals-from-chat.md))
 - No facts are kept from a private conversation, whatever the knowledge facts flag says. Public channels give them
   ([facts-from-chat.md](facts-from-chat.md)). And `OBSERVABILITY_CAPTURE_CONTENT` stays off: both would show private content to admins.
 - A test that asks as every role, platform admin included, through search, the Documents page, Ask Echo, MCP and
@@ -113,7 +115,7 @@ must be open to outside accounts.
 | Owner | owner | no access to private conversations they are not in |
 | Admin | admin | as Owner. Manages webhooks and import; can archive any public channel, change its settings and make it a starting channel |
 | Member | member | creates channels, invites people to channels they are in |
-| Guest | new, Stage 7 | sees only the channels they were added to. An ordinary added role, not a "confined" one: those get no live updates |
+| Guest | new, Stage 7 | sees only the private channels they were invited to, and direct messages with people in them. See "Guests" |
 
 Default: any member may create public and private channels. Alternative: admins only, which slows people
 down in a small company.
@@ -122,14 +124,29 @@ A channel's settings (its name, its picture, what Echo should know): in a public
 change them; in a private one, whoever may remove people from it, and an owner who is in it may change its picture. Everyone new to a workspace joins its starting
 channels, once (owner, 2026-12-26).
 
+## Guests
+
+**Decision** (owner, 2026-12-28): an outside person is invited to a private channel by any member of it. They may send files and direct
+messages, and may not ask @echo. They sign in by email link or Google.
+
+| Option | Cost | Outcome |
+|---|---|---|
+| Private channels only | a channel made for the client | chosen by the owner. Facts and workspace-wide answers never touch a private channel |
+| Public channels too | every rule that reads "public" as "any member" needs a second case | rejected for now |
+| Only owners and admins invite | somebody must be asked | rejected by the owner |
+
+**The role is a confined one** (designer): the kit refuses it every address it does not name, so a page or route added later is shut to
+guests without anyone remembering to. The first design said an ordinary role, because a confined one gets no live updates. Echo edits the
+kit so that it does, and hears only what is sent to it by name.
+
 ## AI
 
 **Decision:** on. Two features, both in Stage 5:
 
 - **Ask Echo**: the kit's chat, answering from conversations the person asking may see, with links.
 - **@echo in a channel**: replies in the thread. It may use only public channels and that channel's own
-  messages, whoever asked, so it cannot repeat one private channel in another. In a channel with a guest it
-  uses that channel only (default).
+  messages, whoever asked, so it cannot repeat one private channel in another. Where a guest reads the answer it
+  uses that conversation only.
 
 Each workspace has its own daily AI cost limit, which the kit already offers.
 

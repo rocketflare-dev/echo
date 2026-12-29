@@ -35,7 +35,7 @@ it('R3: the switch is there for those who may turn it', () => {
     messagingUi.settingsTabs?.({
       can: (action, subject) => may && action === 'manage' && subject === 'ChatFacts',
     }) ?? []
-  expect(tabs(true).map(t => t.label)).toEqual(['Facts from chat'])
+  expect(tabs(true).map(t => t.label)).toEqual(['Ask Echo'])
   expect(tabs(false)).toEqual([])
 })
 

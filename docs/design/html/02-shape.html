@@ -149,7 +149,7 @@ must be open to outside accounts.</p>
 <tr><td>Owner</td><td>owner</td><td>no access to private conversations they are not in</td></tr>
 <tr><td>Admin</td><td>admin</td><td>as Owner. Manages webhooks and import; can archive any public channel, change its settings and make it a starting channel</td></tr>
 <tr><td>Member</td><td>member</td><td>creates channels, invites people to channels they are in</td></tr>
-<tr><td>Guest</td><td>new, Stage 7</td><td>sees only the channels they were added to. An ordinary added role, not a &quot;confined&quot; one: those get no live updates</td></tr>
+<tr><td>Guest</td><td>new, Stage 7</td><td>sees only the private channels they were invited to, and direct messages with people in them. See &quot;Guests&quot;</td></tr>
 </tbody>
 </table></div>
 <p>Default: any member may create public and private channels. Alternative: admins only, which slows people
@@ -158,14 +158,30 @@ down in a small company.</p>
 change them; in a private one, whoever may remove people from it, and an owner who is in it may change its picture. Everyone new to a workspace joins its starting
 channels, once (owner, 2026-12-26).</p>
 </section>
+<section class="panel prose" aria-labelledby="guests">
+<h2 id="guests">Guests</h2>
+<p><strong>Decision</strong> (owner, 2026-12-28): an outside person is invited to a private channel by any member of it. They may send files and direct
+messages, and may not ask @echo. They sign in by email link or Google.</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Option</th><th scope="col">Cost</th><th scope="col">Outcome</th></tr></thead>
+<tbody>
+<tr><td>Private channels only</td><td>a channel made for the client</td><td>chosen by the owner. Facts and workspace-wide answers never touch a private channel</td></tr>
+<tr><td>Public channels too</td><td>every rule that reads &quot;public&quot; as &quot;any member&quot; needs a second case</td><td>rejected for now</td></tr>
+<tr><td>Only owners and admins invite</td><td>somebody must be asked</td><td>rejected by the owner</td></tr>
+</tbody>
+</table></div>
+<p><strong>The role is a confined one</strong> (designer): the kit refuses it every address it does not name, so a page or route added later is shut to
+guests without anyone remembering to. The first design said an ordinary role, because a confined one gets no live updates. Echo edits the
+kit so that it does, and hears only what is sent to it by name.</p>
+</section>
 <section class="panel prose" aria-labelledby="ai">
 <h2 id="ai">AI</h2>
 <p><strong>Decision:</strong> on. Two features, both in Stage 5:</p>
 <ul>
 <li><strong>Ask Echo</strong>: the kit&#39;s chat, answering from conversations the person asking may see, with links.</li>
 <li><strong>@echo in a channel</strong>: replies in the thread. It may use only public channels and that channel&#39;s own
-messages, whoever asked, so it cannot repeat one private channel in another. In a channel with a guest it
-uses that channel only (default).</li>
+messages, whoever asked, so it cannot repeat one private channel in another. Where a guest reads the answer it
+uses that conversation only.</li>
 </ul>
 <p>Each workspace has its own daily AI cost limit, which the kit already offers.</p>
 <p>Not in the first version: &quot;Catch me up&quot; summaries, and agents that act.</p>

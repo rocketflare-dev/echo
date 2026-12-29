@@ -334,8 +334,17 @@ async function seedConversations() {
     from messaging_messages
     where tenant_id = ${tenantId} and channel_id = ${busyId} and root_id is null
       and seq between 3001 and ${3000 + MY_MENTIONS}`)
+  // Others block people, and the caller nobody: so nothing of the messages is to be read for it.
+  await db.execute(sql`
+    insert into messaging_blocks (tenant_id, user_id, blocked_user_id)
+    select a.tenant_id, a.user_id, b.user_id
+    from (select tenant_id, user_id from tenant_users
+      where tenant_id = ${tenantId} and user_id <> ${me} order by user_id limit 60) a
+    join (select tenant_id, user_id from tenant_users
+      where tenant_id = ${tenantId} order by user_id desc limit 60) b
+      on b.tenant_id = a.tenant_id and b.user_id <> a.user_id`)
   await db.execute(
-    sql`analyze messaging_messages, messaging_thread_members, messaging_reactions, messaging_mentions`
+    sql`analyze messaging_messages, messaging_thread_members, messaging_reactions, messaging_mentions, messaging_blocks`
   )
   const [long] = rows<{ id: string }>(
     await db.execute(sql`
@@ -515,6 +524,10 @@ describe('threads, reactions and mentions on top of it', () => {
     expect(many.answer.items).toHaveLength(50)
     expect(many.count).toBe(few.count)
     expectBounded(many.queries, 51)
+    // Whatever Postgres knows of the tables: who blocks nobody has no message read to count their mentions.
+    const counted = many.queries.filter(q => q.text.startsWith('select count(*), (count(*) filter'))
+    expect(counted).toHaveLength(1)
+    for (const q of counted) expect(rowsRead(q, 'messaging_messages'), q.text).toBe(0)
   })
 
   it('R11: says who may use @channel counting at most 51 members of each channel', async () => {

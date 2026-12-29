@@ -5,6 +5,41 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.18.0 (2026-12-29)
+
+- Guests: any member of a private channel can invite someone from outside to it (the channel's member list → Invite someone from outside).
+  They read all of that channel, share files, react, and send direct messages to people they share a channel with. They
+  see nothing else of the workspace. A conversation with a guest in it says so, and guests carry a badge
+- Asked where a guest reads the answer, @echo uses that conversation alone. An answer that used a connected service is shown only to
+  the person who asked, until they share it
+- Guests use Echo in the browser. The phone and desktop apps are for members
+- Echo from other AI apps, such as Claude: an owner or admin turns it on in Settings → MCP server, and each person connects their own
+  app. It lists and reads the channels they can open, and, where the admin allows more than reading, creates channels, posts in their
+  name and asks Echo. It does not post where a guest reads
+- Links with words of their own: select some words and paste an address over them, or press the Link button (Ctrl/⌘+Shift+U). The next
+  Android app shows them too; the one installed now shows the words and the address
+- See who is active: a dot beside the people in Direct messages, in a channel's members and on a profile. You are away ten minutes after
+  you last used Echo. Someone who uses only the Android app shows as away until its next version
+- A status: an emoji and a few words, which clear by themselves when you say. Press your name at the foot of the navigation. Appear
+  offline is there too
+- Facts are found by what they mean, by Echo and in search: "who runs Tessel?" finds its chief executive. Settings → Facts shows how many are indexed and
+  indexes them again
+- Settings → Ask Echo has "How sure Echo must be" before it answers from an earlier answer or a fact: Careful, Balanced or Eager.
+  Beside it is the most answers one person gets in a day, now 20 where it was a fixed 5
+- Home is a page of your own: who is waiting for you, what you said you would do, and which of your questions nobody has answered. Echo opens on
+  it when something needs you. **To find these Echo reads the conversations you are in, private channels and direct messages too, with a small model
+  on Cloudflare.** Only you see what it finds, admins included, and you can turn it off in your account, under Privacy
+- Each channel has a list of its decisions. Echo suggests them in public channels and a person says yes; anywhere but in a direct message you can record
+  one from the message's menu. An owner or admin can turn the suggestions off
+- Ask something in a public channel that was answered before, or that the workspace keeps as a fact, and Echo replies in the thread. It
+  answers the question itself, such as "No, Ben works at Northwind.", with the source underneath. 👀 on your question means it is
+  looking. Press Not helpful and its reply is deleted. Turn it off for your own questions in your account, or for everyone in
+  Settings → Ask Echo
+- One page in Settings, Ask Echo, holds all of a workspace's choices about Echo. Facts from chat moved there
+- Where a workspace uses an AI company other than Cloudflare, people are asked again to agree, as Cloudflare is now named too
+- In a busy channel, each open tab reports what was read every 3 seconds, no longer after every message
+- Fixed: with many conversations in the side panel, the whole page could be scrolled into empty space
+
 ## 0.17.0 (2026-12-28)
 
 - Search shows what it found under headings: channels, people, messages, files, records, facts and documents. Members find documents too.

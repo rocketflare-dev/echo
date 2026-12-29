@@ -16,15 +16,19 @@
 
 import type { Invitation, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
+import { roleIn } from '@rocketflare/kit-contracts/registry/roles'
 import { recordActivityAs } from '../activity/activity'
 import type { CoreConfig } from '../config'
 import type { KitDatabase } from '../db/client'
+import { ForbiddenError } from '../http/errors'
+import { rolesOf } from '../http/middleware/internal/permissions'
 import type { Defer } from '../http/route-helpers'
 import type { AuthContext } from '../http/types'
 import { assertAccountSession } from '../identity/api-keys/internal/api-key-session'
 import type { ValidatedJobs } from '../jobs/internal/producer'
 import type { Logger } from '../observability/logger'
 import { assertCan, requireUuid } from '../permissions/internal/assert-can'
+import { roleContractsOf } from '../permissions/roles'
 import type { Realtime } from '../realtime/internal/realtime'
 import {
   type BulkInviteOutcome,
@@ -59,6 +63,15 @@ export interface InvitationWriteDeps extends InvitationAdminScope {
   defer: Defer
 }
 
+/**
+ * App edit (Echo). A role members invite to (`AddedRole.membersInvite`) is given by the unit that
+ * offers it (`./member-invitations.ts`), never from here: the route's schema refuses it too.
+ */
+function assertGivenHere(auth: InvitationAdminScope['auth'], role: string): void {
+  if (!roleIn(roleContractsOf(rolesOf(auth)), role)?.membersInvite) return
+  throw new ForbiddenError('Nobody can be given this role here', 'member_invited_role')
+}
+
 /** The tenant's pending invitations, newest first, one page of them (`GET /`). */
 export async function listInvitationsAs(
   scope: InvitationAdminScope,
@@ -91,6 +104,7 @@ export async function inviteMemberAs(
   const { db, cfg, logger, jobs, tenantId, auth, defer, realtime } = deps
   assertCan(auth.ability, 'manage', 'Invitation')
   const { email, role } = input
+  assertGivenHere(auth, role)
   const { invitation } = await createInvitation(db, cfg, logger, jobs, {
     tenantId,
     email,
@@ -127,6 +141,7 @@ export async function bulkInviteAs(
   const { db, cfg, logger, jobs, tenantId, auth, defer } = deps
   assertCan(auth.ability, 'manage', 'Invitation')
   const { emails, role } = input
+  assertGivenHere(auth, role)
   const results = await bulkInvite(db, cfg, logger, jobs, {
     tenantId,
     emails,

@@ -1,9 +1,15 @@
 /** Echo's own domain: channels, direct messages and what is said in them (docs/design/). */
+import { toolCtx } from '@rocketflare/kit-sdk/ai'
 import { defineDomain } from '@rocketflare/kit-sdk/domain'
 import { lazyHandler } from '@rocketflare/kit-sdk/units'
+import {
+  EARLIER_ANSWER_JOB,
+  EARLIER_ANSWER_PROMPT,
+} from '@rocketflare/shared/answered-before/index'
 import { ASK_ECHO_JOB, ECHO_AGENT, ECHO_PROMPT } from '@rocketflare/shared/at-echo/index'
 import { DELETE_ACCOUNT_JOB } from '@rocketflare/shared/delete-account/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
+import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import {
   DELETE_FILES_JOB,
   INDEX_THREAD_JOB,
@@ -14,8 +20,10 @@ import {
   PUSH_TEST_JOB,
 } from '@rocketflare/shared/messaging/index'
 import { CHAT_FACTS_SUBJECT, READ_CHAT_JOB } from '@rocketflare/shared/pause-reading/index'
+import { NOTICE_JOB, NOTICING_SUBJECT } from '@rocketflare/shared/signals-reading/index'
 import { channelPictureTarget } from './server/channels/picture'
 import { finishAccountDeletions } from './server/delete-account/sweep'
+import { earlierAnswerPrompt } from './server/earlier-answers/prompt'
 import { echoAgent } from './server/echo/agent'
 import { echoPrompt } from './server/echo/prompt'
 import { echoRunSettled } from './server/echo/settled'
@@ -23,6 +31,7 @@ import { endStaleReplies } from './server/echo/settled-sweep'
 import { readDueChat } from './server/facts/sweep'
 import { messageFileTarget } from './server/files/target'
 import { deleteUnsentFiles } from './server/files/unsent'
+import { noticeDue } from './server/noticing/sweep'
 import { listAllReports, settleAnyReport } from './server/reports/admin'
 import { deleteOldReports } from './server/reports/sweep'
 import { isReviewer } from './server/reviewer/account'
@@ -46,7 +55,12 @@ export const messaging = defineDomain({
   // Ask Echo's search, for the chat alone (docs/app/chat.md).
   uploadTargets: [messageFileTarget, channelPictureTarget],
   agents: { [ECHO_AGENT]: echoAgent },
-  prompts: { [ECHO_PROMPT]: echoPrompt },
+  prompts: { [ECHO_PROMPT]: echoPrompt, [EARLIER_ANSWER_PROMPT]: earlierAnswerPrompt },
+  // For other AI apps alone, and loaded when one connects (docs/app/mcp.md).
+  tools: async ctx =>
+    (await import('./server/connected-apps/tools')).connectedAppTools(toolCtx(ctx)),
+  mcpInstructions:
+    'Conversations: start with messaging_list_channels for the ids the other messaging tools take. Questions about what the workspace knows go to messaging_ask_echo.',
   jobHandlers: {
     [ASK_ECHO_JOB]: lazyHandler(() => import('./server/echo/job'), 'handleAskEcho'),
     [DELETE_ACCOUNT_JOB]: lazyHandler(
@@ -63,6 +77,11 @@ export const messaging = defineDomain({
       'handlePushMessage'
     ),
     [READ_CHAT_JOB]: lazyHandler(() => import('./server/facts/read-chat'), 'handleReadChat'),
+    [NOTICE_JOB]: lazyHandler(() => import('./server/noticing/job'), 'handleNotice'),
+    [EARLIER_ANSWER_JOB]: lazyHandler(
+      () => import('./server/earlier-answers/job'),
+      'handleEarlierAnswer'
+    ),
     [PUSH_TEST_JOB]: lazyHandler(() => import('./server/notifications/job'), 'handlePushTest'),
   },
   // Hourly, with the kit's own hourly run.
@@ -71,6 +90,7 @@ export const messaging = defineDomain({
       deleteUnsentFiles,
       indexDueThreads,
       readDueChat,
+      noticeDue,
       endStaleReplies,
       deleteOldReports,
       finishAccountDeletions,
@@ -92,6 +112,8 @@ export const messaging = defineDomain({
       'finds every workspace an account being deleted left something in',
     'src/messaging/server/search/index-thread.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/facts/read-chat.ts': 'finds the workspace of a queued channel id',
+    'src/messaging/server/noticing/job.ts': 'finds the workspace of a queued channel id',
+    'src/messaging/server/earlier-answers/job.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/notifications/job.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/echo/job.ts': 'finds the workspace of a queued channel id',
     'src/messaging/server/reports/admin.ts':
@@ -103,11 +125,15 @@ export const messaging = defineDomain({
       can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT)
       can('manage', ECHO_OVERSIGHT_SUBJECT)
       can('manage', CHAT_FACTS_SUBJECT)
+      can('manage', NOTICING_SUBJECT)
     },
     admin: can => {
       can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT)
       can('manage', CHAT_FACTS_SUBJECT)
+      can('manage', NOTICING_SUBJECT)
     },
     member: can => can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT),
+    // What they may not do in it is the services' to say: `server/guests/rules.ts`.
+    [GUEST_ROLE]: can => can(['read', 'create'], MESSAGING_CHANNEL_SUBJECT),
   },
 })

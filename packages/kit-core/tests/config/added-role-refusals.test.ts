@@ -207,7 +207,13 @@ describe('an added role is refused', () => {
 
   it("except the kit's per-person routes, which answer only the person's own rows", async () => {
     // The kit's list, pinned: a route joins it only when every answer under it is the caller's own.
-    expect(CONFINABLE_KIT_PREFIXES).toEqual(['/api/notifications', '/api/me'])
+    // App edit (Echo): uploads and files, narrowed further by their services (`files/confined.ts`).
+    expect(CONFINABLE_KIT_PREFIXES).toEqual([
+      '/api/notifications',
+      '/api/me',
+      '/api/uploads',
+      '/api/files',
+    ])
     expect(Object.isFrozen(CONFINABLE_KIT_PREFIXES)).toBe(true)
     const units = (confinedTo: string[]) =>
       [

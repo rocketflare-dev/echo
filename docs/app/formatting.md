@@ -9,6 +9,7 @@ Echo and phones all work from the one text.
 | `- ` or `1. ` at the start of a line | a list, one level deep |
 | `> ` at the start of a line | a quote |
 | ```` ``` ```` around lines | a block of code |
+| `[words](https://example.com)` | a link with words of its own |
 | `\` before a mark | the mark itself |
 
 - **The one place that knows the marks** is `packages/shared/src/messages/format.ts`: `parseMessage` reads a body, `writeMessage` writes
@@ -24,6 +25,12 @@ Echo and phones all work from the one text.
   `> ` at once. An emoji goes in as a mention of its own kind, because the box takes text at the caret in no other way
 - **Known limits of that box**: the first word the keyboard corrects after Bold is pressed loses it, undo can drop formatting,
   and a list that does not start at 1 is shown as lines
+- **A link with words of its own** (`packages/shared/src/messages/links.ts`) leads to `http` or `https` only. Words that are a web address
+  themselves must lead to that host, or it is no link. On the web: the Link button, Ctrl/⌘+Shift+U, an address pasted over selected
+  words, or typed out. The Android box shows it as it is written. An installed app too old to know it shows the words and the address
+- **Where it leads must not be lost.** Search, Echo, facts and other apps are given `words (address)`: `plainText` on the server says it
+  unless told not to, as for notifications. Echo's own answers never hold one (`withoutNamedLinks`): something it read could
+  have it hide an address
 - **Pasted text** keeps its lines, and any marks in it are shown as they are. Text pasted from a page keeps the formatting a message has
 - **Enter** sends, Shift+Enter starts a line or the next item, and an empty item ends the list
 - **Emoji names** come from the `gemoji` package (MIT), fetched when the box is first used

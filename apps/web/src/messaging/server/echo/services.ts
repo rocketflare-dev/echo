@@ -4,15 +4,17 @@
  *
  * Asked where others read, an answer is that person's alone unless every call it made was one the whole
  * workspace shares (`sharedWithAll`). That is told from the tools the model called, kept in the run's
- * transcript, so a resumed run knows it too.
+ * transcript, so a resumed run knows it too. Where a guest reads, what the workspace shares is not theirs:
+ * anything beyond the conversation and what they may save makes it the asker's (`calledBeyond`).
  */
 import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { ChatMessage, Tool } from '@rocketflare/kit-sdk/ai'
 import { allTables } from '@rocketflare/kit-sdk/db'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { ECHO_SERVICES_MAX } from '@rocketflare/shared/echo-tools/index'
-import { and, eq, ilike, or, sql } from 'drizzle-orm'
+import { and, eq, exists, ilike, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { messagingChannelMembers } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
 import type { Searcher } from '../search/readable'
 
@@ -52,8 +54,29 @@ const peopleInput = z.object({
   name: z.string().trim().min(1).max(100).describe('Their name, or part of it.'),
 })
 
-/** So that "with Priya" becomes somebody a calendar can invite. */
-export function peopleTool({ db, tenantId }: Pick<Searcher, 'db' | 'tenantId'>): Tool {
+/**
+ * So that "with Priya" becomes somebody a calendar can invite. `channelId`: only the people in that
+ * conversation, which is all a guest in it knows of.
+ */
+export function peopleTool(
+  { db, tenantId }: Pick<Searcher, 'db' | 'tenantId'>,
+  channelId?: string
+): Tool {
+  const m = messagingChannelMembers
+  const inIt =
+    channelId &&
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(m)
+        .where(
+          and(
+            eq(m.tenantId, tenantId),
+            eq(m.channelId, channelId),
+            eq(m.userId, tenantUsers.userId)
+          )
+        )
+    )
   const tool: Tool<z.infer<typeof peopleInput>> = {
     name: PEOPLE_TOOL,
     description:
@@ -70,6 +93,7 @@ export function peopleTool({ db, tenantId }: Pick<Searcher, 'db' | 'tenantId'>):
           and(
             eq(tenantUsers.tenantId, tenantId),
             belongsToWorkspace,
+            inIt || undefined,
             or(ilike(users.name, like), ilike(users.email, like))
           )
         )
@@ -98,6 +122,14 @@ export function servicesOf(tools: readonly Tool[], messages: readonly ChatMessag
     ...new Set(tools.flatMap(tool => (tool.service && used.has(tool.name) ? [tool.service] : []))),
   ].slice(0, ECHO_SERVICES_MAX)
 }
+
+/** Whether it called anything but these. */
+export const calledBeyond = (messages: readonly ChatMessage[], these: ReadonlySet<string>) =>
+  messages.some(
+    ({ content }) =>
+      typeof content !== 'string' &&
+      content.some(block => block.type === 'tool_use' && !these.has(block.name))
+  )
 
 /** Names and addresses every member can look up. */
 const OPEN_TOOLS = new Set<string>([PEOPLE_TOOL])

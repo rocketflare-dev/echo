@@ -17,8 +17,14 @@ import { createKitAgentsUnit } from '@rocketflare/kit-agents/unit'
 import { kitChatUnit } from '@rocketflare/kit-ai/chat/unit'
 import { kitKnowledgeUnit } from '@rocketflare/kit-ai/knowledge/unit'
 import { createKitAiUnit } from '@rocketflare/kit-ai/unit'
+import { CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
 import { platformWithContracts } from '@rocketflare/kit-core/jobs/validated-jobs'
-import { kitRoles, type RoleMatrix, withAppRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  kitRoles,
+  type RoleMatrix,
+  withAppRoles,
+  withCells,
+} from '@rocketflare/kit-core/permissions/roles'
 import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { SearchList } from '@rocketflare/kit-core/search/search'
@@ -30,6 +36,7 @@ import { cloudflareDatabase } from '@rocketflare/kit-platform-cloudflare/databas
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
 import { extensions } from '@rocketflare/kit-sdk/units'
 import { contracts } from '@rocketflare/shared/contracts'
+import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import { AGENT_PROMPTS, agentDirectory } from './api/services/agents/registry'
 import { appPrompts } from './app-prompts'
 import { CHAT_ON } from './chat-switch'
@@ -46,7 +53,14 @@ import { type AppUnit, serverUnits } from './units/server'
  * replaced — `withCells(roles, 'member', { ApiKey: [] })` is a member who reads no API keys
  * (`permissions/roles.ts` says what no matrix may change).
  */
-const roles = withAppRoles(kitRoles, contracts.roles)
+const roles = withCells(withAppRoles(kitRoles, contracts.roles), GUEST_ROLE, {
+  // Echo: a guest is an outside person (`@rocketflare/shared/guests`). Of the kit's they hold the
+  // workspace's name, their own notices and their own files.
+  ...Object.fromEntries(CORE_SUBJECTS.map(subject => [subject, []])),
+  Tenant: ['read'],
+  Notification: ['manage'],
+  File: kitRoles.roles.member.cells.File,
+})
 
 const kitCore = createKitCoreUnit(roles)
 const kitAgents = createKitAgentsUnit(agentDirectory, AGENT_PROMPTS)

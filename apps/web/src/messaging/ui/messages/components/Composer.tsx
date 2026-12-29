@@ -13,6 +13,7 @@ import type { MessageBox } from '../../editor/MessageInput'
 import { addFiles, attachmentsOf, clearFiles, useAttachments } from '../../files/attachments'
 import { AttachButton, ComposerFiles } from '../../files/ComposerFiles'
 import { pastedFiles } from '../../files/paste'
+import { useIsGuest } from '../../guests/useIsGuest'
 import { useSayTyping } from '../../typing/typing'
 import { useAsking, useDraft } from '../hooks/useLocalState'
 import { BoxFrame } from './BoxFrame'
@@ -52,6 +53,8 @@ export function Composer({
   const { box, items, refused } = useAttachments(channel.id, rootId)
   const uploaded = items.every(one => one.status === 'done')
   const typing = useSayTyping(channel.id, rootId, !channel.withEcho)
+  const guest = useIsGuest()
+  const guestSaysEcho = guest && /(^|\s)(@echo\b|<@echo>)/i.test(draft.body)
   const send = () => {
     // As the cache has them now: a render can be a tick behind.
     const chosen = attachmentsOf(box).items
@@ -74,65 +77,70 @@ export function Composer({
     setTooLong(false)
   }
   return (
-    <BoxFrame
-      channel={channel}
-      draft={draft}
-      onDraft={next => {
-        if (next.blank) typing.stopped()
-        else if (next.body !== draft.body) typing.typed()
-        setDraft(next)
-      }}
-      boxRef={inputRef}
-      asksEcho
-      label={label}
-      placeholder={
-        rootId || channel.withEcho ? (
-          label
-        ) : (
-          <>
-            Message {channel.kind !== 'dm' && <ChannelIcon kind={channel.kind} />}
-            <span className="truncate">{channelTitle(channel)}</span>
-          </>
-        )
-      }
-      banner={
-        asking && {
-          says: aboutWords(asking.about),
-          stop: 'Stop asking about this message',
-          onStop: () => {
-            setAsking(null)
-            inputRef.current?.focus()
-          },
+    <>
+      <p role="status" className="px-4 pt-1 text-muted text-xs empty:hidden">
+        {guestSaysEcho && 'Guests cannot ask Echo. This will post as an ordinary message.'}
+      </p>
+      <BoxFrame
+        channel={channel}
+        draft={draft}
+        onDraft={next => {
+          if (next.blank) typing.stopped()
+          else if (next.body !== draft.body) typing.typed()
+          setDraft(next)
+        }}
+        boxRef={inputRef}
+        asksEcho
+        label={label}
+        placeholder={
+          rootId || channel.withEcho ? (
+            label
+          ) : (
+            <>
+              Message {channel.kind !== 'dm' && <ChannelIcon kind={channel.kind} />}
+              <span className="truncate">{channelTitle(channel)}</span>
+            </>
+          )
         }
-      }
-      onPaste={e => {
-        // Echo reads text only.
-        const files = channel.withEcho ? [] : pastedFiles(e.clipboardData)
-        if (files.length) addFiles(box, files)
-        return files.length > 0
-      }}
-      onKey={e => {
-        if (e.key !== 'ArrowUp' || draft.body !== '') return false
-        onEditLast()
-        return true
-      }}
-      attach={!channel.withEcho && <AttachButton box={box} />}
-      files={
-        <ComposerFiles
-          box={box}
-          items={items}
-          refused={refused}
-          onRemoved={() => inputRef.current?.focus()}
-        />
-      }
-      submit={{
-        label: 'Send message',
-        title: 'Send (Enter). Shift+Enter adds a line',
-        Icon: ArrowUpIcon,
-        disabled: !uploaded || (draft.blank && !items.length),
-      }}
-      onSubmit={send}
-      problem={tooLong ? 'This message is too long. Shorten it to send.' : null}
-    />
+        banner={
+          asking && {
+            says: aboutWords(asking.about),
+            stop: 'Stop asking about this message',
+            onStop: () => {
+              setAsking(null)
+              inputRef.current?.focus()
+            },
+          }
+        }
+        onPaste={e => {
+          // Echo reads text only.
+          const files = channel.withEcho ? [] : pastedFiles(e.clipboardData)
+          if (files.length) addFiles(box, files)
+          return files.length > 0
+        }}
+        onKey={e => {
+          if (e.key !== 'ArrowUp' || draft.body !== '') return false
+          onEditLast()
+          return true
+        }}
+        attach={!channel.withEcho && <AttachButton box={box} />}
+        files={
+          <ComposerFiles
+            box={box}
+            items={items}
+            refused={refused}
+            onRemoved={() => inputRef.current?.focus()}
+          />
+        }
+        submit={{
+          label: 'Send message',
+          title: 'Send (Enter). Shift+Enter adds a line',
+          Icon: ArrowUpIcon,
+          disabled: !uploaded || (draft.blank && !items.length),
+        }}
+        onSubmit={send}
+        problem={tooLong ? 'This message is too long. Shorten it to send.' : null}
+      />
+    </>
   )
 }

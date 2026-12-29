@@ -1,5 +1,6 @@
 import {
   ArrowRightStartOnRectangleIcon,
+  CheckBadgeIcon,
   Cog6ToothIcon,
   TrashIcon,
   UsersIcon,
@@ -10,16 +11,20 @@ import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { DecisionList } from '../decisions/DecisionList'
 import { AssistantLabel, EchoAvatar } from '../echo/EchoIdentity'
 import { useClearEcho } from '../echo/useEcho'
+import { GuestBadge } from '../guests/GuestBadge'
+import { useIsGuest } from '../guests/useIsGuest'
 import { ConversationPane } from '../messages/ConversationPane'
 import { dropUnlessOpensAt, loadAhead } from '../messages/hooks/useMessages'
 import { openingAt } from '../messages/window'
 import { NotifyMenu } from '../notifications/NotifyMenu'
 import { OpenProfile, PersonButton } from '../people/PersonButton'
 import { ProfileCard } from '../people/ProfileCard'
+import { PresenceLine } from '../presence/Presence'
 import { SidePanel } from '../SidePanel'
 import { ChannelIcon } from './ChannelIcon'
 import { ColumnHeader } from './ColumnHeader'
@@ -28,7 +33,7 @@ import { useChannel, useChannelList, useJoinChannel, useLeaveChannel } from './h
 import { useRememberConversation } from './lastConversation'
 import { MembersModal } from './MembersModal'
 import { NotThere } from './NotThere'
-import { channelTitle } from './names'
+import { channelTitle, personName } from './names'
 
 const HEADER_BUTTON = 'btn btn-ghost btn-sm gap-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 /** In a narrow column the icon stands alone, and the word still names the button. */
@@ -39,12 +44,15 @@ function OpenChannel({ channel }: { channel: Channel }) {
   const [showMembers, setShowMembers] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const join = useJoinChannel()
+  const guest = useIsGuest()
   const leave = useLeaveChannel(() => navigate('/channels'))
   const title = channelTitle(channel)
   const [params, setParams] = useSearchParams()
   const thread = params.get('thread')
   const profile = params.get('profile')
-  const beside = profile || thread
+  // The channel's decisions share the third column with a thread and a profile.
+  const decisions = params.has('decisions') && channel.kind !== 'dm'
+  const beside = profile || thread || (decisions ? 'decisions' : null)
   // With a thread open, the linked message is one of its replies.
   const linked = Number(params.get('message') ?? Number.NaN)
   const target = Number.isInteger(linked) && linked > 0 ? linked : undefined
@@ -55,6 +63,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
         const next = new URLSearchParams(current)
         next.delete('message')
         next.delete('profile')
+        next.delete('decisions')
         if (id) next.set('thread', id)
         else next.delete('thread')
         return next
@@ -62,6 +71,16 @@ function OpenChannel({ channel }: { channel: Channel }) {
     [setParams]
   )
   const closePanel = useCallback(() => showThread(null), [showThread])
+  const showDecisions = useCallback(
+    () =>
+      setParams(current => {
+        const next = new URLSearchParams(current)
+        for (const key of ['message', 'profile', 'thread']) next.delete(key)
+        next.set('decisions', '')
+        return next
+      }),
+    [setParams]
+  )
   const backToThread = useCallback(() => showThread(thread), [showThread, thread])
   // Beside `thread` in the URL, which stays: closing the profile is going back to it.
   const openProfile = useCallback(
@@ -70,6 +89,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
       setParams(current => {
         const next = new URLSearchParams(current)
         next.delete('message')
+        next.delete('decisions')
         next.set('profile', id)
         return next
       })
@@ -90,6 +110,9 @@ function OpenChannel({ channel }: { channel: Channel }) {
 
   // The one other person of a direct message, whose name is its title.
   const only = channel.kind === 'dm' && channel.people.length === 1 ? channel.people[0] : undefined
+
+  const guests = new Set(channel.guestIds)
+  const guestPeople = channel.kind === 'dm' && channel.people.some(one => guests.has(one.id))
 
   const page = (
     <div className="@container flex min-h-0 flex-1">
@@ -118,6 +141,18 @@ function OpenChannel({ channel }: { channel: Channel }) {
                   <span className={HEADER_WORD}>Members</span>
                 </button>
                 {channel.kind !== 'dm' && (
+                  <button
+                    type="button"
+                    className={HEADER_BUTTON}
+                    title="Decisions"
+                    aria-expanded={decisions}
+                    onClick={decisions ? closePanel : showDecisions}
+                  >
+                    <CheckBadgeIcon aria-hidden="true" className="h-4 w-4" />
+                    <span className={HEADER_WORD}>Decisions</span>
+                  </button>
+                )}
+                {!guest && channel.kind !== 'dm' && (
                   <Link
                     to={`/channels/${channel.id}/settings`}
                     className={HEADER_BUTTON}
@@ -153,12 +188,25 @@ function OpenChannel({ channel }: { channel: Channel }) {
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 text-base font-semibold" title={title}>
                 <PersonButton userId={only?.id} className="block max-w-full truncate">
-                  {title}
+                  {guestPeople && !only
+                    ? channel.people.map((one, i) => (
+                        <Fragment key={one.id}>
+                          {i > 0 && ', '}
+                          {personName(one)} {guests.has(one.id) && <GuestBadge />}
+                        </Fragment>
+                      ))
+                    : title}
                 </PersonButton>
               </h1>
+              {only && guestPeople && <GuestBadge />}
               {withEcho && <AssistantLabel />}
             </div>
             {channel.kind !== 'dm' && <CreatedDetail channel={channel} />}
+            {only && <PresenceLine userId={only.id} className="text-xs" />}
+            {/* Said to everyone who reads it, a guest too. */}
+            {channel.kind !== 'public' && guests.size > 0 && (
+              <p className="font-medium text-xs">Includes guests</p>
+            )}
             {withEcho && (
               <p className="text-muted text-xs">
                 Answers from the messages you can read. It can be wrong.
@@ -180,6 +228,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
             target={thread ? undefined : target}
             onReply={showThread}
             onContent={setSome}
+            onShowDecisions={showDecisions}
           />
         </div>
 
@@ -226,24 +275,25 @@ function OpenChannel({ channel }: { channel: Channel }) {
       </div>
       {beside && (
         <SidePanel
-          title={profile ? 'Profile' : 'Thread'}
+          title={profile ? 'Profile' : thread ? 'Thread' : 'Decisions'}
           showing={beside}
-          takesFocus={Boolean(profile)}
+          takesFocus={!thread || Boolean(profile)}
           onBack={profile && thread ? backToThread : undefined}
           onClose={closePanel}
         >
           {profile ? (
             <ProfileCard key={profile} userId={profile} />
+          ) : thread ? (
+            <ConversationPane
+              key={thread}
+              channel={channel}
+              rootId={thread}
+              target={target}
+              onGone={withEcho ? closePanel : undefined}
+              onShowDecisions={showDecisions}
+            />
           ) : (
-            thread && (
-              <ConversationPane
-                key={thread}
-                channel={channel}
-                rootId={thread}
-                target={target}
-                onGone={withEcho ? closePanel : undefined}
-              />
-            )
+            <DecisionList channel={channel} />
           )}
         </SidePanel>
       )}

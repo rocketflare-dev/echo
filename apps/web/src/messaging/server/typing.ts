@@ -8,5 +8,5 @@ import { nudgeTyping } from './nudges'
 export async function sayTyping(ctx: RequestCtx, { rootId }: Typing): Promise<void> {
   const { channel } = await joinedChannel(ctx, ctx.uuid('id'))
   await refuseClosedDirectMessage(ctx.db, ctx, channel)
-  ctx.defer(() => nudgeTyping(ctx, { channelId: channel.id, rootId }))
+  ctx.defer(() => nudgeTyping(ctx, { channelId: channel.id, rootId }, channel.kind))
 }

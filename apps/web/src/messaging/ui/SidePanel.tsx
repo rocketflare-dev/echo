@@ -5,7 +5,7 @@ import { EdgeResizer } from './EdgeResizer'
 const BUTTON = 'btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 
 /**
- * The third column: a thread, or a person's profile. Esc goes back, to the thread below a profile or
+ * The third column: a thread, a person's profile, or a channel's decisions. Esc goes back, to the thread below a profile or
  * else to the conversation. Where both columns do not fit it is the area, with the same way back.
  */
 export function SidePanel({
@@ -16,7 +16,7 @@ export function SidePanel({
   onClose,
   children,
 }: {
-  title: 'Thread' | 'Profile'
+  title: 'Thread' | 'Profile' | 'Decisions'
   /** What is open, so that a change of it is seen. */
   showing: string
   /** The panel itself is focused, when nothing in it takes the focus. */

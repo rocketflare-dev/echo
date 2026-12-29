@@ -22,6 +22,7 @@ import { usePreloadRoute } from '@rocketflare/kit-ui/navigation/route-preload'
 import { type ComponentType, type ReactNode, useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router'
 import { BrandMark } from '@/ui/brand/BrandMark'
+import { useIsGuest } from '@/ui/useIsGuest'
 
 /** The kit's `lg`, from which the panel stands beside the page. */
 const LG = 1024
@@ -32,6 +33,8 @@ interface PanelParts {
   Conversations: ComponentType<{ hold?: boolean; onChoose?: () => void }>
   /** Under the list, when there is something to offer. */
   Invite: ComponentType
+  /** Under that: the reader, as the others see them. */
+  Me: ComponentType
   Edge: ComponentType
   /** The nav row an open conversation belongs to. */
   useCurrentRow: () => string | null
@@ -114,10 +117,15 @@ export function EchoPanel({ drawer, footer }: EchoPanelProps) {
   const { name, version } = useAppInfo()
   const drawerOpen = drawer.open && window.innerWidth < LG
   const panel = useDrawerFocus(drawerOpen)
+  const guest = useIsGuest()
 
   // Every entry of this app's nav is a link; one without a page has nothing to open here.
   const groups = filterNavConfig(nav, canAccess).map(node =>
-    navItems([node]).filter((item): item is NavItem & { to: string } => item.to !== undefined)
+    navItems([node]).filter(
+      (item): item is NavItem & { to: string } =>
+        // A guest has their conversations and their mentions.
+        item.to !== undefined && (!guest || item.to === '/mentions')
+    )
   )
   // One assembly for the app's life, so the hook is the same on every render.
   const openRow = (parts?.useCurrentRow ?? noRow)()
@@ -166,7 +174,8 @@ export function EchoPanel({ drawer, footer }: EchoPanelProps) {
         </Link>
       </div>
 
-      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto">
+      {/* `relative` keeps the rows' hidden words inside this list: without it they make the page itself scroll. */}
+      <nav aria-label="Main" className="relative min-h-0 flex-1 overflow-y-auto">
         <div className="flex min-h-full flex-col gap-4 p-2">
           {rows(top)}
           {parts && canAccess([{ domain: parts.unit }, parts.guard]) && (
@@ -180,7 +189,12 @@ export function EchoPanel({ drawer, footer }: EchoPanelProps) {
         </div>
       </nav>
 
-      {parts && canAccess([{ domain: parts.unit }, parts.guard]) && <parts.Invite />}
+      {parts && canAccess([{ domain: parts.unit }, parts.guard]) && (
+        <>
+          <parts.Invite />
+          <parts.Me />
+        </>
+      )}
 
       {(footer || version) && (
         <div className="shrink-0 border-t border-[color:var(--border-subtle)] px-3 py-2 text-xs text-muted">
