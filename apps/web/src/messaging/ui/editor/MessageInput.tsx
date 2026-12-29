@@ -14,10 +14,12 @@ import {
   useRef,
   useState,
 } from 'react'
+import { emojiByName, useCustomEmoji } from '../custom-emoji/useCustomEmoji'
 import { useIsGuest } from '../guests/useIsGuest'
 import { isTouch } from '../touch'
 import { type Draft, toDoc, toDraft } from './body'
 import { LINK, pasteOver } from './link'
+import { EMOJI_LISTED } from './own-emoji'
 import { SuggestionList } from './SuggestionList'
 import { extensions, readyEmoji } from './schema'
 import { SelectionToolbar } from './Toolbar'
@@ -116,6 +118,8 @@ export function MessageInput({
     query && query.from !== dismissed && !(channel.withEcho && query.sign === '@') ? query : null
   const { options, loading } = useSuggestions(channel, shown, echo)
   const open = options.length > 0
+  // Asked for only once a name could be there.
+  const own = useCustomEmoji(/:[a-z0-9]/i.test(draft.body)).data?.items
   const at = Math.max(
     0,
     options.findIndex(option => option.id === active)
@@ -176,13 +180,14 @@ export function MessageInput({
   }
 
   // The editor is made once: it asks here for what is true now.
-  const now = useRef({ echo, dismissed, keyDown, onPaste, onLink })
-  now.current = { echo, dismissed, keyDown, onPaste, onLink }
+  const now = useRef({ echo, dismissed, keyDown, onPaste, onLink, own })
+  now.current = { echo, dismissed, keyDown, onPaste, onLink, own }
 
   const editor = useEditor({
     extensions: extensions({
       asksEcho: from => now.current.echo && now.current.dismissed !== from,
       onLink: () => now.current.onLink(),
+      findEmoji: name => now.current.own && emojiByName(now.current.own).get(name),
     }),
     content: toDoc(draft.body, draft.names),
     coreExtensionOptions: { clipboardTextSerializer: { blockSeparator: '\n' } },
@@ -227,6 +232,14 @@ export function MessageInput({
   })
 
   useEffect(() => onEditor?.(editor), [editor, onEditor])
+
+  // Names already in the box, in a draft or typed before the list came.
+  useEffect(() => {
+    if (own && !editor.isDestroyed)
+      editor.view.dispatch(
+        editor.state.tr.setMeta(EMOJI_LISTED, true).setMeta('addToHistory', false)
+      )
+  }, [editor, own])
 
   useImperativeHandle(boxRef, () => ({
     focus: () => focusAt(editor),

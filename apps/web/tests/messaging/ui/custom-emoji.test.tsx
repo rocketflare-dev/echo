@@ -299,3 +299,45 @@ describe('standard emoji beside them', () => {
     expect(sentBody(posts()[0]?.[1]).body).toBe('done 🎉 `in 🚀 code` ok')
   })
 })
+
+describe('in the message box', () => {
+  const drawn = (field: HTMLElement) =>
+    [...field.querySelectorAll('img[data-emoji]')].map(one => one.getAttribute('data-emoji'))
+  const open = async (routes = {}) => {
+    const view = show({ items: [message(1)], routes: { [`GET ${EMOJI}`]: list(), ...routes } })
+    return { ...view, field: await box() }
+  }
+  const posts = (view: { sent: ReturnType<typeof show>['sent'] }) =>
+    view.sent('POST', `${BASE}/messages`)
+
+  it('R4 one that is chosen is a picture there, and is sent as its name', async () => {
+    const view = await open()
+    typeIn(view.field, 'go :part')
+    await screen.findByRole('option', { name: /:party-parrot:/ })
+    await view.user.keyboard('{Enter}')
+    await waitFor(() => expect(drawn(view.field)).toEqual(['party-parrot']))
+    expect(view.field.querySelector('img[data-emoji]')).toHaveAttribute(
+      'src',
+      expect.stringContaining(PARROT.id)
+    )
+    typeIn(view.field, 'on')
+    await view.user.keyboard('{Enter}')
+    await waitFor(() => expect(posts(view)).toHaveLength(1))
+    expect(sentBody(posts(view)[0]?.[1]).body).toBe('go :party-parrot: on')
+  })
+
+  it('R4 one typed out is a picture too, alone it can be sent, and a word against it is kept apart', async () => {
+    const view = await open()
+    typeIn(view.field, ':shipit:')
+    await waitFor(() => expect(drawn(view.field)).toEqual(['shipit']))
+    typeIn(view.field, 'now :nobody: `:shipit:` 10:shipit:')
+    expect(drawn(view.field)).toEqual(['shipit'])
+    await view.user.keyboard('{Enter}')
+    await waitFor(() => expect(posts(view)).toHaveLength(1))
+    expect(sentBody(posts(view)[0]?.[1]).body).toBe(':shipit: now :nobody: `:shipit:` 10:shipit:')
+    typeIn(view.field, ':shipit:')
+    await view.user.keyboard('{Enter}')
+    await waitFor(() => expect(posts(view)).toHaveLength(2))
+    expect(sentBody(posts(view)[1]?.[1]).body).toBe(':shipit:')
+  })
+})

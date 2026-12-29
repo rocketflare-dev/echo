@@ -1,4 +1,6 @@
 /** A message's body as the editor's document, and back. The marks are `@rocketflare/shared/messages/format`. */
+
+import { emojiToken } from '@rocketflare/shared/custom-emoji/index'
 import type { Named } from '@rocketflare/shared/mentions/draft'
 import {
   type Block,
@@ -11,6 +13,7 @@ import {
 } from '@rocketflare/shared/messages/format'
 import type { JSONContent } from '@tiptap/core'
 import { LINK } from './link'
+import { OWN_EMOJI } from './own-emoji'
 
 /** What is being written. */
 export interface Draft {
@@ -69,14 +72,24 @@ export function toDoc(body: string, names: readonly Named[]): JSONContent {
   return { type: 'doc', content: parseMessage(body).map(node) }
 }
 
+/** An emoji's name, kept apart from a letter or number beside it: touching one, it would be sent as words. */
+function nameOf(node: JSONContent, before?: JSONContent, after?: JSONContent) {
+  const left = /[\p{L}\p{N}]$/u.test(before?.text ?? '') ? ' ' : ''
+  const right = /^[\p{L}\p{N}]/u.test(after?.text ?? '') ? ' ' : ''
+  return `${left}${emojiToken(String(node.attrs?.name))}${right}`
+}
+
 /** A paragraph's words as lines: pasted text can break inside one. */
 function linesOf(paragraph: JSONContent): Inline[][] {
   const lines: Inline[][] = [[]]
-  for (const node of paragraph.content ?? []) {
+  const nodes = paragraph.content ?? []
+  for (const [i, node] of nodes.entries()) {
     const marks = MARKS.filter(mark => node.marks?.some(one => one.type === mark))
     if (node.type === 'hardBreak') lines.push([])
     else if (node.type === 'mention')
       lines.at(-1)?.push({ ...mentionOf(String(node.attrs?.target)), marks })
+    else if (node.type === OWN_EMOJI)
+      lines.at(-1)?.push({ kind: 'text', text: nameOf(node, nodes[i - 1], nodes[i + 1]), marks })
     else {
       const href = node.marks?.find(one => one.type === LINK)?.attrs?.href
       lines.at(-1)?.push({
@@ -95,7 +108,7 @@ export function toDraft(doc: JSONContent): Draft {
   let blank = true
   const look = (node: JSONContent) => {
     if (node.type === 'mention') names.set(String(node.attrs?.target), String(node.attrs?.label))
-    if (node.type === 'mention' || node.text?.trim()) blank = false
+    if (node.type === 'mention' || node.type === OWN_EMOJI || node.text?.trim()) blank = false
     node.content?.forEach(look)
   }
   look(doc)

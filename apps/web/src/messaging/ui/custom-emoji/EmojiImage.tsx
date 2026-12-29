@@ -1,10 +1,7 @@
 /** One of the workspace's own emoji as a picture, and words with any of them drawn. */
 import { emojiPictureUrl, emojiToken, splitEmoji } from '@rocketflare/shared/custom-emoji/index'
-import { STANDARD } from './standard'
+import { EMOJI_BOX, STANDARD } from './standard'
 import { useFindCustomEmoji } from './useCustomEmoji'
-
-/** A fixed box on the line, so that nothing moves when the picture arrives. */
-const BOX = 'mx-[0.1em] inline-block size-[1.4em] shrink-0 object-contain align-[-0.3em]'
 
 export function EmojiImage({ id, name }: { id: string; name: string }) {
   return (
@@ -12,7 +9,9 @@ export function EmojiImage({ id, name }: { id: string; name: string }) {
       src={emojiPictureUrl(id)}
       alt={emojiToken(name)}
       title={emojiToken(name)}
-      className={BOX}
+      className={EMOJI_BOX}
+      // Copied into the message box, it is still an emoji (`editor/own-emoji.ts`).
+      data-emoji={name}
       draggable={false}
     />
   )
