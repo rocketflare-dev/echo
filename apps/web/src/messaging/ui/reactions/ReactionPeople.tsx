@@ -1,5 +1,6 @@
 import { Modal, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import { EmojiText } from '../custom-emoji/EmojiImage'
 import { StandingBadge, standingOf } from '../guests/StandingBadge'
 import { PersonAvatar } from '../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../people/PersonButton'
@@ -30,7 +31,9 @@ export function ReactionPeople({
         <ul className="space-y-3">
           {reactions.data.items.map(({ emoji, people }) => (
             <li key={emoji}>
-              <h3 className="text-lg">{emoji}</h3>
+              <h3 className="text-lg">
+                <EmojiText text={emoji} />
+              </h3>
               <ul aria-label={`Reacted ${emoji}`}>
                 {people.map(person => (
                   <li key={person.id} className="py-1 text-sm">

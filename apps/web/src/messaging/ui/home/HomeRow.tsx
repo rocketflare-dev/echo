@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { useChannel, useChannelList } from '../channels/hooks/useChannels'
 import { avatarOf, personName } from '../channels/names'
+import { EmojiText } from '../custom-emoji/EmojiImage'
 import { PersonAvatar } from '../people/PersonAvatar'
 
 const WHY: Record<HomeKind, string> = {
@@ -62,7 +63,9 @@ export function HomeRow({
           </span>
           <time className="tabular-nums">{formatDateTime(item.sentAt)}</time>
         </p>
-        <p className="line-clamp-2 break-words">{item.text}</p>
+        <p className="line-clamp-2 break-words">
+          <EmojiText text={item.text} />
+        </p>
         <p className="text-muted text-xs">{WHY[item.kind]}</p>
         {error && (
           <p role="alert" className="text-error text-sm">

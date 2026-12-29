@@ -2,9 +2,11 @@
 import { transaction } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
+import { nameInToken } from '@rocketflare/shared/custom-emoji/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
 import {
+  EMOJI_UNKNOWN,
   REACTIONS_PER_MESSAGE_MAX,
   type ReactionPeopleResponse,
   type SetReaction,
@@ -14,6 +16,7 @@ import { messagingMessages, messagingReactions } from '../../db/schema'
 import { readableChannel } from '../access'
 import { refuseClosedDirectMessage } from '../blocking/rules'
 import { limitGuest } from '../community/limits'
+import { hasEmoji } from '../custom-emoji/names'
 import { toMessage } from '../extras'
 import { nudgeMessages } from '../nudges'
 import { findMessage, inChannel, lockChannel, takeNext } from '../store'
@@ -38,6 +41,10 @@ export async function setReaction(ctx: RequestCtx, { emoji, on }: SetReaction): 
     const r = messagingReactions
     let changed: boolean
     if (on) {
+      // Only adding asks: one's own is taken back whether the workspace still has the emoji or not.
+      const own = nameInToken(emoji)
+      if (own && !(await hasEmoji(tx, ctx, own)))
+        ctx.conflict('This workspace does not have that emoji', EMOJI_UNKNOWN)
       const used = await tx
         .selectDistinct({ emoji: r.emoji })
         .from(r)

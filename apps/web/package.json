@@ -101,6 +101,7 @@
     "@tiptap/react": "3.35.3",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.45.4",
+    "fflate": "^0.8.4",
     "hono": "4.13.16",
     "hono-pino": "^0.10.3",
     "jose": "^6.2.14",

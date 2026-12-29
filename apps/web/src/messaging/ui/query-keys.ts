@@ -1,4 +1,5 @@
 import { MESSAGING_COMMUNITY_ENTITY } from '@rocketflare/shared/community/index'
+import { CUSTOM_EMOJI_ENTITY } from '@rocketflare/shared/custom-emoji/index'
 import { messagingDecisionsEntity } from '@rocketflare/shared/decisions/index'
 import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
 import { MESSAGING_HOME_ENTITY } from '@rocketflare/shared/home/index'
@@ -37,6 +38,12 @@ export const chatFactsKeys = {
   all: [MESSAGING_CHAT_FACTS_ENTITY] as const,
   setting: () => [MESSAGING_CHAT_FACTS_ENTITY, 'setting'] as const,
   source: (factId: string) => [MESSAGING_CHAT_FACTS_ENTITY, 'source', factId] as const,
+}
+
+/** The workspace's own emoji. The root is the entity nudged when one is added or removed. */
+export const customEmojiKeys = {
+  all: [CUSTOM_EMOJI_ENTITY] as const,
+  list: () => [CUSTOM_EMOJI_ENTITY, 'list'] as const,
 }
 
 export const backgroundKeys = {

@@ -12,6 +12,10 @@ const SIGNATURES: Record<string, (bytes: Uint8Array) => boolean> = {
   'image/webp': b => startsWith(b, ascii('RIFF')) && startsWith(b, ascii('WEBP'), 8),
 }
 
+/** The type of the picture these bytes begin, of those above; else null. */
+export const pictureType = (bytes: Uint8Array): string | null =>
+  Object.entries(SIGNATURES).find(([, matches]) => matches(bytes))?.[0] ?? null
+
 const HEAD_BYTES = 12
 
 /** Reads the first chunks only, then lets the rest go. */

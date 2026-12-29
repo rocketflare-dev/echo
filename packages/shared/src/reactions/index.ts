@@ -9,6 +9,7 @@
  * the message removes them; reacting to a deleted one is a 409 `message_deleted`.
  */
 import { z } from 'zod'
+import { nameInToken } from '../custom-emoji/index'
 
 /** Different emoji on one message; one more is a 409 `too_many_reactions`. */
 export const REACTIONS_PER_MESSAGE_MAX = 20
@@ -26,7 +27,14 @@ export const emojiSchema = z
     'Use one emoji'
   )
 
-export const setReactionSchema = z.object({ emoji: emojiSchema, on: z.boolean() })
+/** One of the workspace's own, as `:name:` (`../custom-emoji`). Adding one it does not have is a 409 `emoji_unknown`. */
+export const EMOJI_UNKNOWN = 'emoji_unknown'
+const ownEmojiSchema = z.string().refine(value => nameInToken(value) !== null, 'Use one emoji')
+
+export const setReactionSchema = z.object({
+  emoji: z.union([emojiSchema, ownEmojiSchema]),
+  on: z.boolean(),
+})
 export type SetReaction = z.infer<typeof setReactionSchema>
 
 /** One emoji on a message. In the order each emoji was first used. */

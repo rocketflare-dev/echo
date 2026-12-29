@@ -13,6 +13,7 @@ import { messageHref } from '@rocketflare/shared/search/index'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useBlockedIds } from '../blocking/useBlocks'
+import { EmojiText } from '../custom-emoji/EmojiImage'
 import { ChangeDialog } from './DecisionDialog'
 import { dayInWords } from './last-day'
 import { useDecisionList, useRemoveDecision } from './useDecisions'
@@ -71,9 +72,13 @@ export function DecisionList({ channel }: { channel: Channel }) {
                 <li key={one.id} className="space-y-1 py-2">
                   <p className="whitespace-pre-wrap break-words">
                     {one.replaced ? (
-                      <s className="text-muted">{words}</s>
+                      <s className="text-muted">
+                        <EmojiText text={words} />
+                      </s>
                     ) : (
-                      <span className={one.over ? 'text-muted' : undefined}>{words}</span>
+                      <span className={one.over ? 'text-muted' : undefined}>
+                        <EmojiText text={words} />
+                      </span>
                     )}
                   </p>
                   <p className="text-muted text-xs">
@@ -85,7 +90,9 @@ export function DecisionList({ channel }: { channel: Channel }) {
                       `, recorded by ${one.recordedBy.name ?? one.recordedBy.email}`}
                   </p>
                   {one.replaces && (
-                    <p className="text-muted text-xs">Takes the place of: {one.replaces.text}</p>
+                    <p className="text-muted text-xs">
+                      Takes the place of: <EmojiText text={one.replaces.text} />
+                    </p>
                   )}
                   {one.lastDay && !one.replaced && (
                     <p className="text-xs">

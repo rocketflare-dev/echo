@@ -409,6 +409,8 @@ const OPEN_TO_A_GUEST = [
   /^POST \/api\/messaging\/notifications\/devices(\/remove)?$/,
   // Their own presence, and that of the people they share a conversation with alone: `presence.test.ts`.
   /^\S+ \/api\/messaging\/presence(\/(active|hidden|status))?$/,
+  // The workspace's emoji and their pictures, to read alone: `custom-emoji.test.ts`.
+  /^GET \/api\/messaging\/emoji(\/:id\/picture)?$/,
   // Unblocking somebody they never blocked changes nothing and says nothing.
   /^DELETE \/api\/messaging\/blocks\/:userId$/,
 ]
@@ -460,6 +462,11 @@ describe('what a guest reaches', () => {
       'POST /channels/:id/messages/:messageId/thread/read': { seq: 1 },
       'PUT /channels/:id/messages/:messageId/reactions': { emoji: '👍', on: true },
       'PUT /channels/:id/notify': { level: 'all' },
+      'POST /emoji': { items: [{ name: 'mine', data: 'R0lGODlh' }] },
+      'POST /emoji/slack/list': { token: `xoxb-${'1'.repeat(20)}` },
+      'POST /emoji/slack/import': {
+        items: [{ name: 'mine', url: 'https://emoji.slack-edge.com/T1/mine.gif' }],
+      },
       'POST /notifications/test': { endpoint: 'https://fcm.googleapis.com/x', nonce: some },
       'PUT /echo-oversight': { on: false, notice: false },
       'PUT /chat-facts': { on: false },

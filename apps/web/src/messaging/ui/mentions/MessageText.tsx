@@ -12,6 +12,7 @@ import {
 import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { channelPath } from '../channels/channel-link'
+import { EmojiText } from '../custom-emoji/EmojiImage'
 import { PersonButton } from '../people/PersonButton'
 
 const TAG: Record<Mark, 'strong' | 'em' | 's' | 'code'> = {
@@ -58,7 +59,15 @@ export function MessageText({
 
   const inline = (content: readonly Inline[]): ReactNode =>
     content.map((part, i) => {
-      let words: ReactNode = part.kind === 'text' ? part.text : chip(part)
+      // The workspace's own emoji are drawn in ordinary words: not in code, a link's words or an address.
+      let words: ReactNode =
+        part.kind !== 'text' ? (
+          chip(part)
+        ) : part.href || part.marks.includes('code') ? (
+          part.text
+        ) : (
+          <EmojiText text={part.text} />
+        )
       const channel = part.kind === 'text' && part.named && channelPath(part.text, part.href)
       if (channel)
         words = links ? (

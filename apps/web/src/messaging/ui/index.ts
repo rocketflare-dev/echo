@@ -8,6 +8,7 @@ import {
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { MESSAGING_COMMUNITY_ENTITY } from '@rocketflare/shared/community/index'
+import { CUSTOM_EMOJI_ENTITY } from '@rocketflare/shared/custom-emoji/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
 import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
 import { MESSAGING_HOME_ENTITY } from '@rocketflare/shared/home/index'
@@ -50,6 +51,7 @@ import { takePresence } from './presence/usePresence'
 import {
   chatFactsKeys,
   communityKeys,
+  customEmojiKeys,
   guestKeys,
   homeKeys,
   mentionKeys,
@@ -209,6 +211,7 @@ export const messagingUi = defineDomainUi({
     [MESSAGING_COMMUNITY_ENTITY]: communityKeys,
     [MESSAGING_HOME_ENTITY]: homeKeys,
     [MESSAGING_NOTICING_ENTITY]: noticingKeys,
+    [CUSTOM_EMOJI_ENTITY]: customEmojiKeys,
   },
   extensions: {
     // Mounted by `App.tsx` on every page, signed in or not.

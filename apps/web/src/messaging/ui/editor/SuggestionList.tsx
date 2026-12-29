@@ -1,3 +1,4 @@
+import { EmojiText } from '../custom-emoji/EmojiImage'
 import { EchoAvatar } from '../echo/EchoIdentity'
 import type { Option } from './useSuggestions'
 
@@ -41,7 +42,9 @@ export function SuggestionList({
         >
           {option.kind === 'emoji' ? (
             <>
-              <span className="mr-2 text-lg">{option.emoji}</span>
+              <span className="mr-2 text-lg">
+                <EmojiText text={option.emoji} />
+              </span>
               {option.label}
             </>
           ) : option.kind === 'channel' ? (

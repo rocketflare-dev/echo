@@ -79,6 +79,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
   `messaging/server/community/open.ts`. There a changing tool of Echo's always asks. Turnstile guards the emailed link, on only with both its
   keys. Kit edits, listed there: `linkJoining`, inviting a guest as a member. Pinned in
   `apps/web/tests/messaging/api/{community,community-echo,joining-page,turnstile,guest-to-member}.test.ts`
+- **The workspace's own emoji** (`docs/app/custom-emoji.md`): in a body or a reaction one is only its name, `:party-parrot:`, never an id. Pictures
+  from Slack are fetched from Slack's emoji addresses alone. Pinned in `apps/web/tests/messaging/{api,ui}/custom-emoji*.test.ts*`
 - **Who is active, and statuses** (`docs/app/presence.md`): a guest is told only of people they share a conversation with, and someone who appears
   offline is told of as anyone away is. Rows read what `PresenceKeeper` holds and never fetch. Pinned in `apps/web/tests/messaging/{api,ui}/presence.test.ts*`
 - **Echo from other apps**, over the kit's MCP server (`docs/app/mcp.md`): messaging's tools call the services the pages call, which take a
