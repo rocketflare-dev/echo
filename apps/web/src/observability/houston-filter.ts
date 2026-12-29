@@ -349,7 +349,12 @@ const WHOLE_NAMES = oneOf(
   'knowledge context',
   'knowledge extract',
   'knowledge judge entities',
-  'knowledge judge values'
+  'knowledge judge values',
+  'realtime.accept',
+  'realtime.toTenant',
+  'realtime.toUser',
+  'realtime.toUsers',
+  'realtime.closeSockets'
 )
 
 /** A span's name, made again from its attributes where they say it. */
