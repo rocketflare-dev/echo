@@ -100,8 +100,6 @@ describe('the settings menu', () => {
       'Prompts',
       'Usage',
       'Ask Echo',
-      'Facts from chat',
-      'Decisions and answers',
     ])
     // Facts, once their flag is on, is all it holds.
     expect(within(nav).queryByRole('tablist', { name: 'Knowledge' })).toBeNull()

@@ -27,7 +27,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - Each channel has a list of its decisions. Echo suggests them in public channels and a person says yes; anywhere but in a direct message you can record
   one from the message's menu. An owner or admin can turn the suggestions off
 - Ask something in a public channel that was answered before, and Echo shows you that answer, and nobody else. Turn it off for yourself in your
-  account, or for everyone in Settings
+  account, or for everyone in Settings → Ask Echo
+- One page in Settings, Ask Echo, holds all of a workspace's choices about Echo. Facts from chat moved there
 - Where a workspace uses an AI company other than Cloudflare, people are asked again to agree, as Cloudflare is now named too
 - In a busy channel, each open tab reports what was read every 3 seconds, no longer after every message
 - Fixed: with many conversations in the side panel, the whole page could be scrolled into empty space

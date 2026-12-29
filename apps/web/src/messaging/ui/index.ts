@@ -1,9 +1,7 @@
 import {
   AtSymbolIcon,
   BellIcon,
-  BookOpenIcon,
   FlagIcon,
-  LightBulbIcon,
   ShieldCheckIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline'
@@ -33,6 +31,7 @@ import { DeleteAccountSection } from './account/DeleteAccountSection'
 import { BlockedPeople } from './blocking/BlockedPeople'
 import { takeChannelHint } from './channels/live'
 import { AlwaysAllowed } from './echo/AlwaysAllowed'
+import type { EchoSettingsProps } from './echo/EchoSettings'
 import { takeSteps } from './echo/steps'
 import { noteForHome } from './home/live'
 import { takeMessage } from './messages/live'
@@ -65,18 +64,29 @@ export const MESSAGING_GUARD: NavGuard = { action: 'read', subject: MESSAGING_CH
 const loadChannels = () => import('./channels/ChannelsPage')
 
 // A settings tab takes a node, not a `load`, so its chunk is lazy by hand.
-const OversightSection = lazy(() => import('./oversight/OversightSection'))
+const EchoSettings = lazy(() => import('./echo/EchoSettings'))
 
 const BackgroundWork = lazy(() => import('./background/BackgroundWork'))
-const ChatFactsSection = lazy(() => import('./facts/ChatFactsSection'))
 
 const NotificationSettings = lazy(() => import('./notifications/NotificationSettings'))
-
-const WorkspaceNoticing = lazy(() => import('./noticing/WorkspaceNoticing'))
 
 const ReportsSection = lazy(() => import('./reports/ReportsSection'))
 
 const MENTIONS_BADGE = 'messaging:mentions'
+
+/** One page for Echo, shown to whoever may change any part of it. */
+const echoSettings = (may: EchoSettingsProps) =>
+  may.facts || may.noticing || may.oversight
+    ? [
+        {
+          id: 'ask-echo',
+          label: 'Ask Echo',
+          icon: createElement(RobotOutlineIcon, { className: 'w-4 h-4' }),
+          group: 'AI',
+          content: createElement(Suspense, { fallback: null }, createElement(EchoSettings, may)),
+        },
+      ]
+    : []
 
 export const messagingUi = defineDomainUi({
   id: MESSAGING_ID,
@@ -182,39 +192,11 @@ export const messagingUi = defineDomainUi({
           },
         ]
       : []),
-    ...(can('manage', ECHO_OVERSIGHT_SUBJECT)
-      ? [
-          {
-            id: 'ask-echo',
-            label: 'Ask Echo',
-            icon: createElement(RobotOutlineIcon, { className: 'w-4 h-4' }),
-            group: 'AI',
-            content: createElement(Suspense, { fallback: null }, createElement(OversightSection)),
-          },
-        ]
-      : []),
-    ...(can('manage', CHAT_FACTS_SUBJECT)
-      ? [
-          {
-            id: 'chat-facts',
-            label: 'Facts from chat',
-            icon: createElement(BookOpenIcon, { className: 'w-4 h-4' }),
-            group: 'AI',
-            content: createElement(Suspense, { fallback: null }, createElement(ChatFactsSection)),
-          },
-        ]
-      : []),
-    ...(can('manage', NOTICING_SUBJECT)
-      ? [
-          {
-            id: 'noticing',
-            label: 'Decisions and answers',
-            icon: createElement(LightBulbIcon, { className: 'w-4 h-4' }),
-            group: 'AI',
-            content: createElement(Suspense, { fallback: null }, createElement(WorkspaceNoticing)),
-          },
-        ]
-      : []),
+    ...echoSettings({
+      facts: can('manage', CHAT_FACTS_SUBJECT),
+      noticing: can('manage', NOTICING_SUBJECT),
+      oversight: can('manage', ECHO_OVERSIGHT_SUBJECT),
+    }),
   ],
   queryKeys: {
     ...messagingQueryKeys,

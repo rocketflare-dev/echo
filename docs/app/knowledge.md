@@ -85,6 +85,6 @@ Facts are kept from public channels too, where the flag is on: `apps/web/src/mes
   the later one replaces the earlier (kit edit in `facts/state.ts`)
 - Never read: private channels, direct messages, Ask Echo, Echo's own answers, and an answer private to one person
 - What was said before this was on is not read
-- **Owners and admins turn it off** in Settings → Facts from chat, which deletes what was kept from chat. Members are told in each public
+- **Owners and admins turn it off** in Settings → Ask Echo, which deletes what was kept from chat. Members are told in each public
   channel until they press Got it, and in its settings for as long as it is on. The phone app does not say it yet
 - Someone who deletes their account leaves no name in the stretches. A fact others know about them, such as whose customer it is, stays

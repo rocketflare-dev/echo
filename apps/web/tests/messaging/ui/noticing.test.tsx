@@ -136,7 +136,7 @@ describe('the workspace’s switches', () => {
       (messagingUi.settingsTabs as (a: { can: () => boolean }) => { id: string }[])({
         can: () => manages,
       }).map(tab => tab.id)
-    expect(tabs(true)).toContain('noticing')
-    expect(tabs(false)).not.toContain('noticing')
+    expect(tabs(true)).toContain('ask-echo')
+    expect(tabs(false)).not.toContain('ask-echo')
   })
 })

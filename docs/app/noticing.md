@@ -10,7 +10,7 @@ What Echo notices by itself. The rules are in the headers of
 | Suggested decisions | public channels | the channel, not its guests | owners and admins |
 | Earlier answers | public channels | the person who asked | owners and admins, and each person |
 
-All are on until turned off. A guest has none of them, but may read the decisions of a channel they are in.
+All are on until turned off: a person's in their account, under Privacy, and a workspace's in Settings → Ask Echo. A guest has none of them, but may read the decisions of a channel they are in.
 
 ## How it reads
 
