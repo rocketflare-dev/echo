@@ -89,7 +89,7 @@ describe('the settings menu', () => {
       within(within(nav).getByRole('tablist', { name: group }))
         .getAllByRole('tab')
         .map(tab => tab.textContent)
-    expect(names('Workspace')).toEqual(['General'])
+    expect(names('Workspace')).toEqual(['General', 'Emoji'])
     expect(names('People and access')).toEqual([
       'People',
       'Joining',
@@ -109,6 +109,19 @@ describe('the settings menu', () => {
     expect(within(nav).queryByRole('tablist', { name: 'Knowledge' })).toBeNull()
     expect(names('Integrations')).toEqual(expect.arrayContaining(['API keys']))
   })
+})
+
+describe('a member in settings', () => {
+  it.each(['/settings', '/settings?tab=api-keys', '/settings?tab=people', '/settings?tab=joining'])(
+    '%s shows them Emoji and no other section',
+    async path => {
+      open('member', path)
+      const tabs = within(await sections()).getAllByRole('tab')
+      expect(tabs.map(tab => tab.textContent)).toEqual(['Emoji'])
+      expect(await screen.findByRole('heading', { name: 'Emoji' }, WAIT)).toBeVisible()
+      expect(screen.getByText(/What everyone in .* can change/)).toBeVisible()
+    }
+  )
 })
 
 describe('the Knowledge base', () => {
@@ -143,12 +156,12 @@ describe('who is offered them', () => {
     view.unmount()
     return list
   }
-  const theirs = /^\/(agents|settings\?tab=agents)/
+  const theirs = /^\/(agents|settings)/
 
-  it('R1: the search box offers a member the Knowledge base, and none of the settings', () => {
+  it('R1: the search box offers a member the Knowledge base, and of the settings only Emoji', () => {
     const list = offered('member')
     expect(list).toContain('/documents')
-    expect(list.filter(to => theirs.test(to))).toEqual([])
+    expect(list.filter(to => theirs.test(to))).toEqual(['/settings', '/settings?tab=emoji'])
   })
 
   it.each(['owner', 'admin'] as const)('R7: the search box offers the %s both', role => {

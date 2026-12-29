@@ -24,6 +24,7 @@ export function StatusModal({ mine, onClose }: { mine: OwnPresence; onClose: () 
     return (
       <EmojiPicker
         title="Choose an emoji"
+        standardOnly
         onPick={chosen => {
           setEmoji(chosen)
           setPicking(false)

@@ -1,6 +1,7 @@
 import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
+import { nameInToken } from '@rocketflare/shared/custom-emoji/index'
 import { type Node as DocNode, Fragment, Slice } from '@tiptap/pm/model'
 import { Selection } from '@tiptap/pm/state'
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
@@ -238,7 +239,9 @@ export function MessageInput({
       const { $from } = editor.state.selection
       const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc')
       // An `@` right after a word is an address, not a mention.
-      const words = text === '@' && /\S$/.test(before) ? ' @' : text
+      let words = text === '@' && /\S$/.test(before) ? ' @' : text
+      // One of the workspace's own is drawn only where no letter or number touches it.
+      if (nameInToken(text)) words = `${/[\p{L}\p{N}]$/u.test(before) ? ' ' : ''}${text} `
       setDismissed(null)
       editor.view.dispatch(editor.state.tr.insertText(words))
       // A frame later: a picker that is closing hands the focus back to its button first.

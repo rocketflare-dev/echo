@@ -3,6 +3,14 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
+## 0.23.0 (2026-12-29)
+
+- Add your own emoji: in Settings → Emoji or from the emoji picker, drop in pictures or a zip, each named after its file, or bring them from your Slack. Everyone in the
+  workspace can use them in messages and reactions. You can remove the ones you added; owners and admins can remove any. The Android app shows
+  their names for now
+- Standard emoji are larger in messages, reactions, the picker and the message box, the same size as your own
+- Every member can open Settings, where they see Emoji alone
+
 ## 0.22.0 (2026-12-29)
 
 - Type # in a message to link to a public channel, chosen from a list

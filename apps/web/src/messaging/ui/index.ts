@@ -1,6 +1,7 @@
 import {
   AtSymbolIcon,
   BellIcon,
+  FaceSmileIcon,
   FlagIcon,
   ShieldCheckIcon,
   TrashIcon,
@@ -8,6 +9,7 @@ import {
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { MESSAGING_COMMUNITY_ENTITY } from '@rocketflare/shared/community/index'
+import { CUSTOM_EMOJI_ENTITY } from '@rocketflare/shared/custom-emoji/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
 import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
 import { MESSAGING_HOME_ENTITY } from '@rocketflare/shared/home/index'
@@ -50,6 +52,7 @@ import { takePresence } from './presence/usePresence'
 import {
   chatFactsKeys,
   communityKeys,
+  customEmojiKeys,
   guestKeys,
   homeKeys,
   mentionKeys,
@@ -68,6 +71,8 @@ const loadChannels = () => import('./channels/ChannelsPage')
 
 // A settings tab takes a node, not a `load`, so its chunk is lazy by hand.
 const EchoSettings = lazy(() => import('./echo/EchoSettings'))
+
+const EmojiSettings = lazy(() => import('./custom-emoji/EmojiSettings'))
 
 const BackgroundWork = lazy(() => import('./background/BackgroundWork'))
 
@@ -183,6 +188,15 @@ export const messagingUi = defineDomainUi({
     },
   },
   settingsTabs: ({ can }) => [
+    // Every member's: the one section that opens Settings to them (`ui/pages/settings/tabs.ts`).
+    {
+      id: 'emoji',
+      label: 'Emoji',
+      icon: createElement(FaceSmileIcon, { className: 'w-4 h-4' }),
+      group: 'Workspace',
+      guard: MESSAGING_GUARD,
+      content: createElement(Suspense, { fallback: null }, createElement(EmojiSettings)),
+    },
     // Owners and admins: those who manage the workspace's people.
     ...(can('manage', 'TenantMember')
       ? [
@@ -209,6 +223,7 @@ export const messagingUi = defineDomainUi({
     [MESSAGING_COMMUNITY_ENTITY]: communityKeys,
     [MESSAGING_HOME_ENTITY]: homeKeys,
     [MESSAGING_NOTICING_ENTITY]: noticingKeys,
+    [CUSTOM_EMOJI_ENTITY]: customEmojiKeys,
   },
   extensions: {
     // Mounted by `App.tsx` on every page, signed in or not.

@@ -505,6 +505,26 @@ export const messagingReactions = pgTable(
   ]
 )
 
+/** The workspace's own emoji. The picture is in storage, under the id. */
+export const messagingEmoji = pgTable(
+  'messaging_emoji',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    name: text('name').notNull(),
+    contentType: text('content_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    /** Null once their account is gone: the emoji stays. */
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  table => [
+    unique('messaging_emoji_name_uq').on(table.tenantId, table.name),
+    index('messaging_emoji_created_by_idx').on(table.createdBy),
+    tenantIsolation('messaging_emoji'),
+  ]
+)
+
 /**
  * One row per person a message reaches. A row for someone outside the channel is kept and never shown:
  * every read joins `messaging_channel_members`, so it appears once they are in, and goes if they leave.

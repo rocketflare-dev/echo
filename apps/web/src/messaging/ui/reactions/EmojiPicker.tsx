@@ -2,6 +2,10 @@ import { Modal, SearchInput } from '@rocketflare/kit-sdk/ui-kit'
 import { emojiSchema } from '@rocketflare/shared/reactions/index'
 import { type EmojiList, findEmoji } from '@rocketflare/shared/reactions/names'
 import { useEffect, useState } from 'react'
+import { EmojiText } from '../custom-emoji/EmojiImage'
+import { matchingEmoji, PickerSection } from '../custom-emoji/PickerSection'
+import { useCustomEmoji } from '../custom-emoji/useCustomEmoji'
+import { WorkspaceEmojiModal } from '../custom-emoji/WorkspaceEmojiModal'
 import { readyEmoji } from '../editor/schema'
 import { COMMON_EMOJI } from './emoji'
 
@@ -9,10 +13,13 @@ export function EmojiPicker({
   title = 'Add a reaction',
   onPick,
   onClose,
+  standardOnly = false,
 }: {
   title?: string
   onPick: (emoji: string) => void
   onClose: () => void
+  /** A status keeps to standard emoji. */
+  standardOnly?: boolean
 }) {
   const [q, setQ] = useState('')
   const [typed, setTyped] = useState('')
@@ -30,6 +37,12 @@ export function EmojiPicker({
           .map(one => [one.emoji, (one.names[0] ?? '').replaceAll('_', ' ')] as const)
       : []
   const shown = [...common, ...others]
+  const own = useCustomEmoji(!standardOnly).data
+  const custom = standardOnly ? undefined : own
+  const ownFound = custom ? matchingEmoji(custom.items, wanted).length : 0
+  /** In the picker's place: one window at a time. */
+  const [managing, setManaging] = useState(false)
+  if (managing) return <WorkspaceEmojiModal onClose={onClose} />
 
   return (
     <Modal open onClose={onClose} title={title} className="max-w-sm">
@@ -42,8 +55,14 @@ export function EmojiPicker({
           placeholder="Search by name…"
           aria-label="Search emoji"
         />
+        <PickerSection
+          list={custom}
+          q={wanted}
+          onPick={onPick}
+          onManage={() => setManaging(true)}
+        />
         {shown.length === 0 ? (
-          <p className="text-muted text-sm">None by that name. Type it below.</p>
+          ownFound === 0 && <p className="text-muted text-sm">None by that name. Type it below.</p>
         ) : (
           <ul aria-label="Emoji" className="flex max-h-48 flex-wrap overflow-y-auto">
             {shown.map(([emoji, words]) => (
@@ -55,7 +74,7 @@ export function EmojiPicker({
                   title={words}
                   onClick={() => onPick(emoji)}
                 >
-                  {emoji}
+                  <EmojiText text={emoji} />
                 </button>
               </li>
             ))}

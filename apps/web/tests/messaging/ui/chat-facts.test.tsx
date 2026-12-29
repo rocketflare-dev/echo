@@ -35,8 +35,8 @@ it('R3: the switch is there for those who may turn it', () => {
     messagingUi.settingsTabs?.({
       can: (action, subject) => may && action === 'manage' && subject === 'ChatFacts',
     }) ?? []
-  expect(tabs(true).map(t => t.label)).toEqual(['Ask Echo'])
-  expect(tabs(false)).toEqual([])
+  expect(tabs(true).map(t => t.id)).toContain('ask-echo')
+  expect(tabs(false).map(t => t.id)).not.toContain('ask-echo')
 })
 
 it('R3: turning it off says what is deleted, and waits for a yes', async () => {

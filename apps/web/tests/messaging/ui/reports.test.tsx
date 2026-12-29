@@ -199,8 +199,8 @@ describe('reading reports', () => {
       messagingUi.settingsTabs?.({
         can: (action, subject) => manages && action === 'manage' && subject === 'TenantMember',
       }) ?? []
-    expect(tabs(true).map(t => t.label)).toEqual(['Reports'])
-    expect(tabs(false)).toEqual([])
+    expect(tabs(true).map(t => t.id)).toContain('reports')
+    expect(tabs(false).map(t => t.id)).not.toContain('reports')
   })
 
   it('R3 each shows the one message and where it was, never which private conversation', async () => {

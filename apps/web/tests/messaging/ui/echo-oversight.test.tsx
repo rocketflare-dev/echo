@@ -40,8 +40,8 @@ it('R2: the settings tab is there for owners only', () => {
     messagingUi.settingsTabs?.({
       can: (action, subject) => may && action === 'manage' && subject === 'EchoOversight',
     }) ?? []
-  expect(tabs(true).map(t => t.label)).toEqual(['Ask Echo'])
-  expect(tabs(false)).toEqual([])
+  expect(tabs(true).map(t => t.id)).toContain('ask-echo')
+  expect(tabs(false).map(t => t.id)).not.toContain('ask-echo')
 })
 
 it('one page holds the choices about Echo, and an admin is not shown the owners’ one', async () => {

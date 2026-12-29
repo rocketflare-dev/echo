@@ -3,6 +3,7 @@ import { backgroundRouter } from './background/routes'
 import { blockingRouter } from './blocking/routes'
 import { channelsRouter } from './channels/routes'
 import { communityRouter } from './community/routes'
+import { customEmojiRouter } from './custom-emoji/routes'
 import { decisionsRouter } from './decisions/routes'
 import { earlierAnswersRouter } from './earlier-answers/routes'
 import { alwaysRouter } from './echo/always-routes'
@@ -30,6 +31,7 @@ messagingRouter.route('/', guestsRouter)
 messagingRouter.route('/', messagesRouter)
 messagingRouter.route('/', threadsRouter)
 messagingRouter.route('/', reactionsRouter)
+messagingRouter.route('/', customEmojiRouter)
 messagingRouter.route('/', mentionsRouter)
 messagingRouter.route('/', profilesRouter)
 messagingRouter.route('/', presenceRouter)

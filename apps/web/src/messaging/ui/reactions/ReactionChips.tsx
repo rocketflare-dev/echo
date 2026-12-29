@@ -1,6 +1,7 @@
 import { UsersIcon } from '@heroicons/react/24/outline'
 import type { Reaction } from '@rocketflare/shared/reactions/index'
 import { reactedBy } from '@rocketflare/shared/reactions/show'
+import { EmojiText } from '../custom-emoji/EmojiImage'
 
 export function ReactionChips({
   reactions,
@@ -15,7 +16,7 @@ export function ReactionChips({
 }) {
   if (reactions.length === 0) return null
   return (
-    <div className="flex flex-wrap items-center gap-1 pl-9">
+    <div className="flex flex-wrap items-center gap-1 py-1 pl-9">
       {reactions.map(reaction => {
         const who = reactedBy(reaction)
         return (
@@ -29,7 +30,9 @@ export function ReactionChips({
             title={who}
             onClick={() => canReact && onToggle(reaction.emoji, !reaction.mine)}
           >
-            <span>{reaction.emoji}</span>
+            <span>
+              <EmojiText text={reaction.emoji} />
+            </span>
             <span>{reaction.count}</span>
           </button>
         )

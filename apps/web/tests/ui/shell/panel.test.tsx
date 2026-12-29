@@ -135,10 +135,10 @@ describe('one panel', () => {
     expect(screen.queryByRole('button', { name: /(Collapse|Expand) navigation/ })).toBeNull()
   })
 
-  it('R1 shows Settings and Activity only to those who may open them, and marks the open page', async () => {
+  it('R1 shows a member Settings, for the emoji, and not Activity, and marks the open page', async () => {
     show({ role: 'member', route: '/mentions' })
     await section('Channels')
-    expect(nav().queryByRole('link', { name: 'Settings' })).toBeNull()
+    expect(nav().getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
     expect(nav().queryByRole('link', { name: 'Activity' })).toBeNull()
     expect(nav().getByRole('link', { current: 'page' })).toHaveTextContent('Mentions')
   })

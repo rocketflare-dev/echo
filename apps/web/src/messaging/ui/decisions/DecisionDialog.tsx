@@ -7,6 +7,7 @@ import {
 } from '@rocketflare/shared/decisions/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { type ReactNode, useId, useState } from 'react'
+import { EmojiText } from '../custom-emoji/EmojiImage'
 import { MessageText } from '../mentions/MessageText'
 import {
   DECISIONS_AT_ONCE,
@@ -188,7 +189,7 @@ export function ChangeDialog({ decision, onClose }: { decision: Decision; onClos
       channelId={decision.channelId}
       title="Change decision"
       action="Save"
-      quote={decision.message.text}
+      quote={<EmojiText text={decision.message.text} />}
       words={decision.words}
       replaces={decision.replaces}
       lastDay={decision.lastDay}

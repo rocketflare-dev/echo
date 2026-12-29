@@ -14,6 +14,9 @@ import { Paragraph } from '@tiptap/extension-paragraph'
 import { Strike } from '@tiptap/extension-strike'
 import { Text } from '@tiptap/extension-text'
 import { UndoRedo } from '@tiptap/extensions'
+import { type EditorState, Plugin } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { STANDARD } from '../custom-emoji/standard'
 import { Link } from './link'
 
 /** `sign`words`sign` just closed, at the edge of a word. */
@@ -93,6 +96,36 @@ const Typed = Extension.create<{ asksEcho: (from: number) => boolean }>({
   },
 })
 
+const EACH = new RegExp(STANDARD, 'gu')
+const largerEmoji = ({ doc }: EditorState) => {
+  const found: Decoration[] = []
+  doc.descendants((node, pos, parent) => {
+    if (!node.text || parent?.type.spec.code || node.marks.some(mark => mark.type.name === 'code'))
+      return
+    for (const { 0: run, index } of node.text.matchAll(EACH))
+      found.push(Decoration.inline(pos + index, pos + index + run.length, { class: 'emoji' }))
+  })
+  return DecorationSet.create(doc, found)
+}
+
+/** Standard emoji as large as they are once sent. Only how they look: the words stay as they are. */
+const LargerEmoji = Extension.create({
+  name: 'largerEmoji',
+  addProseMirrorPlugins: () => [
+    new Plugin<DecorationSet>({
+      state: {
+        init: (_config, state) => largerEmoji(state),
+        apply: (tr, last, _before, state) => (tr.docChanged ? largerEmoji(state) : last),
+      },
+      props: {
+        decorations(state) {
+          return this.getState(state)
+        },
+      },
+    }),
+  ],
+})
+
 export const extensions = ({
   onLink,
   ...options
@@ -107,6 +140,7 @@ export const extensions = ({
   UndoRedo,
   MentionChip,
   Typed.configure(options),
+  LargerEmoji,
   Link.configure({ onAsk: onLink }),
   // Only ever pasted: Shift+Enter starts a new line of its own, so `- ` works on each.
   HardBreak.extend({ addKeyboardShortcuts: () => ({}) }),
