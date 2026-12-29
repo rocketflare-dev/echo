@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Echo's mark as in assets/icon-foreground.png, in one colour: Android draws no other there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="520"
+  android:viewportHeight="520">
+  <path
+    android:fillColor="#FFFFFFFF"
+    android:pathData="M200,260a60,60 0,1 1,120 0a60,60 0,1 1,-120 0z" />
+  <path
+    android:strokeColor="#FFFFFFFF"
+    android:strokeWidth="52"
+    android:strokeLineCap="round"
+    android:pathData="M166,175A126.7,126.7 0,0 0,166 345M354,175A126.7,126.7 0,0 1,354 345M97,111A221,221 0,0 0,97 409M423,111A221,221 0,0 1,423 409" />
+</vector>

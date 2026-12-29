@@ -23,5 +23,22 @@ It has no browser push, and asks for what to show: `desktop.md`. Its rules, in `
 
 ## Phones
 
-Chrome on Android works as a computer does. On an iPhone, Echo must be on the home screen first. A phone app would
-come from the kit's mobile plugin, whose push was only planned in December 2026.
+In a phone's browser, Chrome on Android works as a computer does. On an iPhone, Echo must be on the home screen first.
+
+## The Android app
+
+A phone is one more device of `recipients.ts`, with `kind` `android`. Contracts: `packages/shared/src/android-push/index.ts`.
+
+- **Google passes a notification on and cannot read it.** The phone makes its own keys, and `encryptPush` encrypts for that phone
+  alone, as for a browser. `fcm.ts` sends the bytes in a data-only message: never add a `notification` to it, whose words Google reads
+- `apps/mobile/modules/push` (Kotlin) keeps the keys, opens the message and shows it, with the app closed too. Its own test is
+  `./gradlew :push:testDebugUnitTest` in `apps/mobile/android` after a `prebuild`; the gate does not run it
+- A locked screen may get "New message" in place of the words, by the phone's own setting. With the app's own lock on, a notification
+  always says only that
+- Signing out, or finding the session ended, drops the keys and the token. A token Google no longer knows is forgotten by the server
+- `apps/mobile/src/notifications/` has the switch in More, the offer on the first tab, and what a tap opens
+- When Google changes a phone's token, that phone gets nothing until Echo is next opened there. Google does so rarely
+
+`FCM_SERVICE_ACCOUNT` is the key of the service account `echo-push`, whose one role is Firebase Cloud Messaging API Admin: its JSON file
+in base64. Without it the app offers no notifications. `apps/mobile/google-services.json` is the app's address at Google. It is
+public, as every copy of the app holds it. Another copy of Echo needs a Firebase project, and both files, of its own.

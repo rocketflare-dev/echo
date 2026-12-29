@@ -404,9 +404,9 @@ const OPEN_TO_A_GUEST = [
   /^POST \/api\/uploads(\/:id\/confirm)?$/,
   // Messaging: their own lists, settings, devices and agreement, about nobody and nothing else.
   /^GET \/api\/messaging\/(channels|people|mentions|mentions\/unread|blocks|echo-always|agreement)$/,
-  /^GET \/api\/messaging\/notifications\/(settings|recent)$/,
+  /^GET \/api\/messaging\/notifications\/(settings|recent|phones)$/,
   /^PUT \/api\/messaging\/(notifications\/settings|agreement)$/,
-  /^POST \/api\/messaging\/notifications\/devices(\/remove)?$/,
+  /^POST \/api\/messaging\/notifications\/(devices|phones)(\/remove)?$/,
   // Their own presence, and that of the people they share a conversation with alone: `presence.test.ts`.
   /^\S+ \/api\/messaging\/presence(\/(active|hidden|status))?$/,
   // The workspace's emoji and their pictures, to read alone: `custom-emoji.test.ts`.
@@ -467,6 +467,7 @@ describe('what a guest reaches', () => {
       'POST /emoji/slack/import': {
         items: [{ name: 'mine', url: 'https://emoji.slack-edge.com/T1/mine.gif' }],
       },
+      'POST /notifications/phones/test': { token: 'a'.repeat(40), nonce: some },
       'POST /notifications/test': { endpoint: 'https://fcm.googleapis.com/x', nonce: some },
       'PUT /echo-oversight': { on: false, notice: false },
       'PUT /chat-facts': { on: false },

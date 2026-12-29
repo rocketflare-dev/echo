@@ -18,6 +18,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BlockedPeople } from '../../blocking/BlockedPeople'
 import { useBlocks } from '../../blocking/useBlocks'
+import { PushSetting } from '../../notifications/PushSetting'
 import { openPolicy, usePolicyLinks } from '../../policies/usePolicyLinks'
 
 export default function More() {
@@ -53,6 +54,7 @@ export default function More() {
       {others.map(t => (
         <Row key={t.id} label={t.name} disabled={offline} onPress={() => change.mutate(t.id)} />
       ))}
+      <PushSetting heading={<Heading title="Notifications" />} />
       <Heading title="Security" />
       <View style={{ paddingHorizontal: 20 }}>
         <LockSetting />

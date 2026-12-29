@@ -31,6 +31,7 @@ import { useChannels, useListRefresh } from '../../conversations/channels'
 import { OrganisationSheet } from '../../conversations/OrganisationSheet'
 import { useAsksEcho } from '../../conversations/useAsksEcho'
 import { useFolded } from '../../conversations/useFolded'
+import { PushInvite } from '../../notifications/PushInvite'
 import { type AndroidSymbol, type SFSymbol, SymbolView } from '../../symbol'
 import { BAR } from '../../theme'
 
@@ -79,6 +80,7 @@ export default function Home() {
     <View style={{ flex: 1, backgroundColor: c.background }}>
       {focused ? <StatusBar style="light" /> : null}
       <Bar />
+      <PushInvite />
       {list.isPending ? (
         <Loading />
       ) : !list.data ? (

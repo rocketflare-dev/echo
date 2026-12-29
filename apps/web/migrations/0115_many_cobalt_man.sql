@@ -1,0 +1,2 @@
+CREATE TYPE "public"."messaging_push_device_kind" AS ENUM('browser', 'android');--> statement-breakpoint
+ALTER TABLE "messaging_push_devices" ADD COLUMN "kind" "messaging_push_device_kind" DEFAULT 'browser' NOT NULL;

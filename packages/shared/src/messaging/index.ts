@@ -5,8 +5,10 @@
  * `../blocking`, `../delete-account`, `../pause-reading`, `../remember`, `../presence`, `../signals-reading`, `../home`,
  * `../decisions`, `../answered-before`, `../guests`, `../community`, `../joining-page` and `../turnstile`.
  */
+
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
+import { androidPushConfigShape } from '../android-push/index'
 import {
   EARLIER_ANSWER_JOB,
   EARLIER_ANSWER_PROMPT,
@@ -119,6 +121,7 @@ function isWebPushKey(value: string): boolean {
 }
 
 export const messagingConfigShape = {
+  ...androidPushConfigShape,
   ...policiesConfigShape,
   ...reportsConfigShape,
   ...reviewerConfigShape,

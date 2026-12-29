@@ -449,14 +449,18 @@ export const messagingPresence = pgTable(
   ]
 )
 
-/** One browser of one person in one workspace. Leaving the workspace deletes it. */
+/** What a device is reached through: a browser's own push service, or Google's for the Android app. */
+export const messagingPushDeviceKind = pgEnum('messaging_push_device_kind', ['browser', 'android'])
+
+/** One browser or phone of one person in one workspace. Leaving the workspace deletes it. */
 export const messagingPushDevices = pgTable(
   'messaging_push_devices',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     tenantId: tenantRef(tenants),
     userId: uuid('user_id').notNull(),
-    /** The browser's push address, and the two keys a notification is encrypted for. */
+    kind: messagingPushDeviceKind('kind').notNull().default('browser'),
+    /** The browser's push address or the phone's token, and the two keys a notification is encrypted for. */
     endpoint: text('endpoint').notNull(),
     p256dh: text('p256dh').notNull(),
     auth: text('auth').notNull(),

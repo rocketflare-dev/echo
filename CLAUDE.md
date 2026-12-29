@@ -23,7 +23,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
   `apps/web/src/observability/houston-filter.ts`: nothing a person typed or named may leave, but the short name of a connected server
   and the names of tools a run holds. Every job that asks a model, and every tool call, is traced, private ones too, never what was read or answered. After changing a log
   line, regenerate its list (`docs/app/houston.md`)
-- Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`: `docs/app/notifications.md`
+- Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`. The Android app's go through Google with
+  `FCM_SERVICE_ACCOUNT`, encrypted for the one phone: never put a word in what Google is sent. `docs/app/notifications.md`, pinned in
+  `apps/web/tests/messaging/api/android-push.test.ts`
 - A conversation shows a small copy of each picture, made by Cloudflare Images (`IMAGES`) and kept in R2: `docs/app/images.md`
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
 - A message's body is plain text with Slack-like marks, read and written only by `packages/shared/src/messages/format.ts`:

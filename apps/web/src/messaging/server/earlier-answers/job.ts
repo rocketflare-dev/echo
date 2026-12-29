@@ -22,7 +22,7 @@ import { echoIsOn } from '../echo/ask'
 import { searcherFor } from '../echo/search'
 import { readsPublicChannels } from '../guests/rules'
 import { workspaceNoticing } from '../noticing/settings'
-import { pushKey } from '../notifications/key'
+import { sendsNotifications } from '../notifications/key'
 import { plainText } from '../search/text'
 import { type Db, inChannel } from '../store'
 import { withDecisions } from './decisions'
@@ -181,7 +181,7 @@ async function lookForAnswer(
     return now && now.body !== body ? 'edited' : 'done'
   }
   // Told of it as of any answer of Echo's.
-  if (pushKey(config))
+  if (sendsNotifications(config))
     await ctx.enqueue({
       type: PUSH_MESSAGE_JOB,
       payload: { channelId: asked.channelId, messageId: replyId },

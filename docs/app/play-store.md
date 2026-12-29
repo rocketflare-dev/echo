@@ -1,6 +1,6 @@
 # Google Play listing
 
-The words and answers for Play Console, for the Android app 0.7.1. Change them when the app or the privacy policy does.
+The words and answers for Play Console, for the Android app 0.8.0. Change them when the app or the privacy policy does.
 
 ## App name (30)
 
@@ -124,7 +124,7 @@ To report or block, hold a message from Maya or Tom. To delete the account, go t
 
 - Collects data: **yes**. Encrypted in transit: **yes**. People can ask for deletion: **yes**, `https://rocketflare.dev/echo/delete-account/`
 - Accounts are made with an email address and a link, or with Google
-- **Shared: no**, for every type. Cloudflare, Neon and Expo (which sends the app its updates, and learns the phone's address and kind) handle data for us, which Google calls a service provider
+- **Shared: no**, for every type. Cloudflare, Neon and Expo (which sends the app its updates, and learns the phone's address and an ID of its own for each installed copy) handle data for us, which Google calls a service provider
 
 | Collected | Required | Why |
 |---|---|---|
@@ -137,6 +137,8 @@ To report or block, hold a message from Maya or Tom. To delete the account, go t
 | App interactions (what was read) | yes | App functionality |
 | Other user-generated content (reactions, reports, questions to Echo) | no | App functionality, security |
 | Diagnostics (the server's errors and timings) | yes | Analytics |
+| Device or other IDs (random ones for each installed copy, for updates and notifications; never an advertising ID) | yes | App functionality |
+| Crash logs (of an update that failed as it started) | yes | App functionality |
 
 Not collected: location, phone contacts, microphone, payment details, web history, advertising ID. The app locks with the phone's own
 check, so no fingerprint or face reaches us.

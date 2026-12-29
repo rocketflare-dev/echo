@@ -1,5 +1,5 @@
 {
-  "version": "2.5.0",
+  "version": "2.6.0",
   "routes": {
     "channels": {
       "method": "GET",
@@ -6551,6 +6551,103 @@
       "answer": "json",
       "query": null,
       "body": null,
+      "response": null,
+      "events": {}
+    },
+    "push": {
+      "method": "GET",
+      "path": "/api/messaging/notifications/phones",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["enabled"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "push.register": {
+      "method": "POST",
+      "path": "/api/messaging/notifications/phones",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "keys": {
+            "properties": {
+              "auth": {
+                "pattern": "^[\\w-]{22}$",
+                "type": "string"
+              },
+              "p256dh": {
+                "pattern": "^[\\w-]{87}$",
+                "type": "string"
+              }
+            },
+            "required": ["p256dh", "auth"],
+            "type": "object"
+          },
+          "token": {
+            "pattern": "^[\\w:-]{32,1024}$",
+            "type": "string"
+          }
+        },
+        "required": ["token", "keys"],
+        "type": "object"
+      },
+      "response": null,
+      "events": {}
+    },
+    "push.remove": {
+      "method": "POST",
+      "path": "/api/messaging/notifications/phones/remove",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "token": {
+            "pattern": "^[\\w:-]{32,1024}$",
+            "type": "string"
+          }
+        },
+        "required": ["token"],
+        "type": "object"
+      },
+      "response": null,
+      "events": {}
+    },
+    "push.test": {
+      "method": "POST",
+      "path": "/api/messaging/notifications/phones/test",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "nonce": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "token": {
+            "pattern": "^[\\w:-]{32,1024}$",
+            "type": "string"
+          }
+        },
+        "required": ["token", "nonce"],
+        "type": "object"
+      },
       "response": null,
       "events": {}
     },
