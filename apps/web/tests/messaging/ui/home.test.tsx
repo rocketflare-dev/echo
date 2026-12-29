@@ -75,6 +75,7 @@ function item(n: number, over: Partial<HomeItem> = {}): HomeItem {
 }
 const homeOf = (over: Partial<HomeData> = {}): HomeData => ({
   reading: true,
+  readingAllowed: true,
   needsYou: [],
   promised: [],
   waiting: [],
@@ -303,6 +304,12 @@ describe('Home', () => {
       'href',
       '/profile?tab=privacy'
     )
+  })
+
+  it('R5: where the workspace turned reading off it says so, and offers no switch', async () => {
+    show('/home', { [`${API}/home`]: homeOf({ reading: false, readingAllowed: false }) }, mine)
+    expect(await screen.findByText(/Your workspace has turned this off/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Turn reading on' })).not.toBeInTheDocument()
   })
 
   it('R5: with reading off shows what needs no reading and offers to turn it on', async () => {

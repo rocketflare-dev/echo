@@ -51,6 +51,7 @@ it('one page holds the choices about Echo, and an admin is not shown the ownersâ
     '/api/messaging/noticing': {
       available: true,
       workspace: {
+        home: true,
         decisions: true,
         earlierAnswers: true,
         answerSureness: 'balanced',
@@ -65,15 +66,16 @@ it('one page holds the choices about Echo, and an admin is not shown the ownersâ
     return screen.getAllByRole('checkbox').map(box => box.id)
   }
   const { unmount } = renderWithProviders(<EchoSettings facts noticing oversight />)
-  expect(await switches(4)).toEqual([
+  expect(await switches(5)).toEqual([
     'chat-facts',
+    'noticing-home-workspace',
     'noticing-decisions',
     'noticing-answers',
     'echo-oversight',
   ])
   unmount()
   renderWithProviders(<EchoSettings facts noticing oversight={false} />)
-  expect(await switches(3)).not.toContain('echo-oversight')
+  expect(await switches(4)).not.toContain('echo-oversight')
 })
 
 it('R3: turning it on says that everyone is told, and that nothing before is shown', async () => {

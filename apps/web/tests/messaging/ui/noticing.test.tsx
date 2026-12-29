@@ -28,6 +28,7 @@ const state = (
 ): Noticing => ({
   available: over.available ?? true,
   workspace: {
+    home: true,
     decisions: true,
     earlierAnswers: true,
     answerSureness: 'balanced',
@@ -131,6 +132,26 @@ describe('the workspace’s switches', () => {
     await user.click(await toggle('Answer from earlier answers'))
     await waitFor(() => expect(sent()).toHaveLength(2))
     expect(sent()[1]).toEqual({ earlierAnswers: false })
+  })
+
+  it('reading for Home is turned off for everyone only after it is confirmed', async () => {
+    const { sent, user } = show(
+      <WorkspaceNoticing />,
+      state(),
+      { [`PUT ${API}/noticing/workspace`]: state({ workspace: { home: false } }) },
+      'owner'
+    )
+    await user.click(await toggle("Read conversations for each person's Home"))
+    expect(sent()).toEqual([])
+    await user.click(await screen.findByRole('button', { name: 'Turn off and delete' }))
+    await waitFor(() => expect(sent()).toEqual([{ home: false }]))
+  })
+
+  it('one’s own switch for Home is off and shut where the workspace turned it off', async () => {
+    show(<OwnNoticing />, state({ workspace: { home: false } }))
+    const own = await toggle('Read my conversations for Home')
+    expect(own).not.toBeChecked()
+    expect(own).toBeDisabled()
   })
 
   it('the most answers a day is saved at once, and both choices are gone while answers are off', async () => {

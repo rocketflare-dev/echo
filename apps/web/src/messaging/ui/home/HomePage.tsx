@@ -130,9 +130,13 @@ function Lists({ home }: { home: Home }) {
         <p className="text-sm">
           Echo is not reading your conversations, so this shows only mentions and unread direct
           messages.{' '}
-          <Link to={READING_SWITCH} className="link">
-            Turn reading on
-          </Link>
+          {home.readingAllowed ? (
+            <Link to={READING_SWITCH} className="link">
+              Turn reading on
+            </Link>
+          ) : (
+            'Your workspace has turned this off.'
+          )}
         </p>
       )}
 

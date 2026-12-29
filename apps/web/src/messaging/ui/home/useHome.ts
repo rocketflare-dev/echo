@@ -37,6 +37,7 @@ export function useHome({ enabled = true, retry }: { enabled?: boolean; retry?: 
     meta: { refetchOnSocketOpen: true },
     select: (home: Home): Home => ({
       reading: home.reading,
+      readingAllowed: home.readingAllowed,
       needsYou: home.needsYou.filter(item => !hidden.has(itemKey(item))),
       promised: home.promised.filter(item => !hidden.has(itemKey(item))),
       waiting: home.waiting.filter(item => !hidden.has(itemKey(item))),

@@ -847,6 +847,7 @@ export const messagingNoticing = pgTable(
   'messaging_noticing',
   {
     tenantId: tenantRef(tenants).primaryKey(),
+    home: boolean('home').notNull().default(true),
     decisions: boolean('decisions').notNull().default(true),
     earlierAnswers: boolean('earlier_answers').notNull().default(true),
     answerSureness: text('answer_sureness', { enum: ANSWER_SURENESS })

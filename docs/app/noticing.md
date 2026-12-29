@@ -6,7 +6,7 @@ What Echo notices by itself. The rules are in the headers of
 
 | | Reads | Who sees it | Who turns it off |
 |---|---|---|---|
-| Home | every conversation the person is in | that person alone | each person |
+| Home | every conversation the person is in | that person alone | owners and admins for the whole workspace, and each person for themselves |
 | Suggested decisions | public channels | the channel, not its guests | owners and admins |
 | Earlier answers | public channels, and kept facts the whole workspace may read | everyone in the channel, as a reply of Echo's | owners and admins, and each person |
 
@@ -56,7 +56,7 @@ All are on until turned off: a person's in their account, under Privacy, and a w
 - Rows hold a message's id, a kind and a person. Never its words, in a row, a log or a live event. **Every read of the words goes through
   `server/noticing/shown.ts`**, which asks again who may open the message now. Use it for anything new here
 - No owner, admin or platform admin can ask for another person's Home. Echo, search and connected apps do not read it
-- Turning it off deletes what was found
+- Turning it off deletes what was found: a person's own, or everyone's where the workspace does. Where the workspace has it off nobody can turn it on
 
 ## Changing the questions
 
