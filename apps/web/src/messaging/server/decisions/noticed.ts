@@ -193,7 +193,7 @@ export async function suggestDecision(
   const nudge = (entity: string) => nudgeEntity(step.realtime, tenantId, entity)
   await nudgeNoticed(
     { db, tenantId, realtime: step.realtime, nudge },
-    { id: channelId, kind: 'public' },
+    { id: channelId, kind: 'public', isCommunity: false },
     { userIds: [], decisions: true }
   )
   await step.settle()

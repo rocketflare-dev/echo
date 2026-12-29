@@ -77,6 +77,7 @@ TERMS_URL = ""
 DELETE_ACCOUNT_URL = ""
 TERMS_VERSION = ""
 REPORTS_EMAIL = ""
+TURNSTILE_SITE_KEY = ""                # Turnstile on the sign-in forms (docs/app/community.md): on only with the TURNSTILE_SECRET_KEY secret
 MOBILE_MIN_CLIENT_VERSION = ""
 MOBILE_MIN_APP_API_VERSION = ""
 DESKTOP_MIN_CLIENT_VERSION = ""
@@ -204,6 +205,12 @@ id = "<KV_RATE_LIMIT_STAGING_ID>"
 name = "RATE_LIMIT_10_PER_MINUTE"
 namespace_id = "7310010"
 simple = { limit = 10, period = 60 }
+
+# A guest's messages in community channels (`COMMUNITY_MESSAGES_A_MINUTE`).
+[[ratelimits]]
+name = "RATE_LIMIT_20_PER_MINUTE"
+namespace_id = "7310020"
+simple = { limit = 20, period = 60 }
 
 [[ratelimits]]
 name = "RATE_LIMIT_30_PER_MINUTE"

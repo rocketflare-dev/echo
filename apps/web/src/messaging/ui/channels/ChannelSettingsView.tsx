@@ -8,6 +8,7 @@ import { type ChannelSettings, ECHO_CONTEXT_MAX } from '@rocketflare/shared/chan
 import { CHANNEL_NAME_MAX, type Channel } from '@rocketflare/shared/channels/index'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { CommunitySection } from '../community/CommunitySection'
 import { FactsLine } from '../facts/FactsNotice'
 import { ChannelPictureField } from './ChannelPictureField'
 import { ColumnHeader } from './ColumnHeader'
@@ -44,7 +45,15 @@ function Frame({ channelId, children }: { channelId: string; children: ReactNode
   )
 }
 
-function Settings({ settings, kind }: { settings: ChannelSettings; kind: 'public' | 'private' }) {
+function Settings({
+  settings,
+  kind,
+  community,
+}: {
+  settings: ChannelSettings
+  kind: 'public' | 'private'
+  community: boolean
+}) {
   const echoOn = useNavGuard()({ domain: ASK_ECHO_ID })
   const form = useSettingsForm(settings)
   const { canEdit, canChangePicture, canSetStarting } = settings
@@ -54,7 +63,8 @@ function Settings({ settings, kind }: { settings: ChannelSettings; kind: 'public
     <>
       {!canEdit && (
         <p className="text-muted text-sm">
-          {WHO_CHANGES[kind]}
+          {/* A community channel is changed by the private channel's rule. */}
+          {WHO_CHANGES[community ? 'private' : kind]}
           {canChangePicture && ' As a workspace owner, you can change the picture.'}
         </p>
       )}
@@ -99,7 +109,7 @@ function Settings({ settings, kind }: { settings: ChannelSettings; kind: 'public
             <FieldError id="channel-echo-error" message={form.contextError} />
           </div>
         )}
-        {kind === 'public' && (
+        {kind === 'public' && !community && (
           <SettingToggle
             id="channel-starting"
             label="Starting channel"
@@ -134,8 +144,9 @@ function Settings({ settings, kind }: { settings: ChannelSettings; kind: 'public
           </p>
         )}
       </form>
-      <FactsLine kind={kind} />
+      {!community && <FactsLine kind={kind} />}
       <ChannelPictureField settings={settings} />
+      {community && <CommunitySection channelId={settings.id} />}
     </>
   )
 }
@@ -148,7 +159,7 @@ function Loaded({ channel }: { channel: Channel & { kind: 'public' | 'private' }
   return (
     <Frame channelId={channel.id}>
       {data ? (
-        <Settings settings={data} kind={channel.kind} />
+        <Settings settings={data} kind={channel.kind} community={channel.community === true} />
       ) : settings.isError ? (
         <Failed message={settings.error.message} retry={() => settings.refetch()} />
       ) : (

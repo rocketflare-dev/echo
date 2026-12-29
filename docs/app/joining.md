@@ -19,6 +19,11 @@ address signs in with a magic link, or with a Google account of that Workspace.
 
 The address proved must be the account's own.
 
+## Joining by a community channel's page
+
+A sign-in link asked for on such a page brings a new person in as a guest, after the domain has been asked: a colleague on the company's
+domain arrives as a member (`docs/app/community.md`).
+
 ## Worth knowing
 
 - Someone removed from a workspace, or who left it, is never added back by signing in

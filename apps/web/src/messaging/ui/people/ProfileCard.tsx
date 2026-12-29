@@ -10,10 +10,12 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { BlockButton } from '../blocking/BlockButton'
 import { avatarOf, personName } from '../channels/names'
-import { GuestBadge } from '../guests/GuestBadge'
+import { StandingBadge } from '../guests/StandingBadge'
+import { useIsGuest } from '../guests/useIsGuest'
+import { useSharesPrivately } from '../guests/useSharesPrivately'
 import { PresenceLine } from '../presence/Presence'
 import { StatusModal } from '../presence/StatusModal'
-import { useOwnPresence } from '../presence/usePresence'
+import { useOwnPresence, usePersonPresence } from '../presence/usePresence'
 import { ReportModal } from '../reports/ReportModal'
 import { PersonAvatar } from './PersonAvatar'
 import { useProfile } from './useProfile'
@@ -30,6 +32,9 @@ export function ProfileCard({ userId }: { userId: string }) {
   const [reporting, setReporting] = useState<string | null>(null)
   const mine = useOwnPresence()
   const [saying, setSaying] = useState(false)
+  const guest = useIsGuest()
+  const shares = useSharesPrivately(userId, guest && userId !== user?.id)
+  const presence = usePersonPresence(userId)
 
   if (person === null)
     return (
@@ -56,9 +61,12 @@ export function ProfileCard({ userId }: { userId: string }) {
       <PersonAvatar person={avatarOf(person)} size="lg" />
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 break-words font-semibold text-xl">{personName(person)}</h3>
-        {isGuestRole(person.role) && <GuestBadge />}
+        {/* A colleague reads the role below. */}
+        <StandingBadge of={isGuestRole(person.role) ? 'guest' : guest ? 'team' : undefined} />
       </div>
-      <PresenceLine userId={person.id} className="text-sm" />
+      {(!guest || shares || presence.active) && (
+        <PresenceLine userId={person.id} className="text-sm" />
+      )}
       {person.id === user?.id ? (
         <div className="flex flex-wrap gap-2">
           <Link to="/profile" className={ACTION}>
@@ -73,32 +81,36 @@ export function ProfileCard({ userId }: { userId: string }) {
           )}
         </div>
       ) : (
-        // Finds or starts the conversation: `../search/DirectMessageWith`.
-        <Link to={`/channels?with=${person.id}`} className={ACTION}>
-          <ChatBubbleLeftIcon aria-hidden="true" className="size-4" />
-          Message
-        </Link>
+        (!guest || shares) && (
+          // Finds or starts the conversation: `../search/DirectMessageWith`.
+          <Link to={`/channels?with=${person.id}`} className={ACTION}>
+            <ChatBubbleLeftIcon aria-hidden="true" className="size-4" />
+            Message
+          </Link>
+        )
       )}
-      <dl className="space-y-3 text-sm">
-        {/* A guest is told nobody's address. */}
-        {person.email && (
+      {/* A guest is told nobody's address or role. */}
+      {!guest && (
+        <dl className="space-y-3 text-sm">
+          {person.email && (
+            <div>
+              <dt className="text-muted">Email</dt>
+              <dd>
+                <a
+                  href={`mailto:${person.email}`}
+                  className="break-all text-link underline-offset-2 hover:underline"
+                >
+                  {person.email}
+                </a>
+              </dd>
+            </div>
+          )}
           <div>
-            <dt className="text-muted">Email</dt>
-            <dd>
-              <a
-                href={`mailto:${person.email}`}
-                className="break-all text-link underline-offset-2 hover:underline"
-              >
-                {person.email}
-              </a>
-            </dd>
+            <dt className="text-muted">Role</dt>
+            <dd>{roleLabel(person.role)}</dd>
           </div>
-        )}
-        <div>
-          <dt className="text-muted">Role</dt>
-          <dd>{roleLabel(person.role)}</dd>
-        </div>
-      </dl>
+        </dl>
+      )}
       {person.id !== user?.id && (
         <div className="flex flex-wrap gap-2 border-[color:var(--border-subtle)] border-t pt-4">
           <button type="button" className={ACTION} onClick={() => setReporting(person.id)}>

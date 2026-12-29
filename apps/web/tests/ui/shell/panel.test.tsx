@@ -304,6 +304,54 @@ describe('folding', () => {
   })
 })
 
+describe('community channels', () => {
+  const WITH = [
+    ...LIST,
+    named(7, 'delta', { community: true }),
+    named(8, 'epsilon', { community: true, unread: true }),
+  ]
+  const names = async (name: string) =>
+    (await section(name))
+      .getAllByRole('listitem')
+      .map(row => /alpha|beta|gamma|delta|epsilon|Ana|Ben/.exec(row.textContent ?? '')?.[0])
+
+  it('R9 are a section of their own between Channels and Direct messages, unread first', async () => {
+    const { update } = show()
+    await section('Channels')
+    expect(screen.queryByRole('region', { name: 'Community' })).toBeNull()
+    await update(WITH)
+    expect(await names('Community')).toEqual(['epsilon', 'delta'])
+    expect(await names('Channels')).toEqual(['gamma', 'alpha', 'beta'])
+    expect(
+      within(conversations())
+        .getAllByRole('region')
+        .map(one => one.getAttribute('aria-label'))
+    ).toEqual(['Channels', 'Community', 'Direct messages'])
+  })
+
+  it('R9 fold from the keyboard, say what is unread folded away, and stay folded', async () => {
+    const first = show()
+    await section('Channels')
+    await first.update(WITH)
+    const fold = await screen.findByRole('button', { name: 'Community' })
+    act(() => fold.focus())
+    await first.user.keyboard('{Enter}')
+    expect(screen.queryByRole('link', { name: /delta/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Community ?1 unread$/ })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
+    first.unmount()
+    const again = show()
+    await section('Channels')
+    await again.update(WITH)
+    expect(await screen.findByRole('button', { name: /^Community/ })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
+  })
+})
+
 describe('unread first', () => {
   const betaUnread = LIST.map(c => (c.name === 'beta' ? { ...c, unread: true } : c))
 

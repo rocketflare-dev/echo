@@ -2,9 +2,8 @@
  * A channel's decisions (`@rocketflare/shared/decisions/index`). Rows keep ids, never a message's words: what a
  * reader is shown is asked through `mayBeShown` on every read, in the page and in its count alike.
  */
-import { nudgeUsers, realtimeEvent } from '@rocketflare/kit-sdk/events'
 import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
-import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
+import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import {
   type ChangeDecision,
   type Decision,
@@ -16,16 +15,16 @@ import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
 import { and, count, desc, eq, getTableColumns, inArray, isNull, ne } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
-  messagingChannelMembers,
   messagingChannels,
   messagingDecisions,
   messagingMessages,
 } from '../../db/schema'
-import { belongsToWorkspace, joinedChannel, readableChannel } from '../access'
+import { joinedChannel, readableChannel } from '../access'
 import { personColumns } from '../channels/service'
 import { isGuest, knownTo, refuseGuest } from '../guests/rules'
 import { workspaceNoticing } from '../noticing/settings'
 import { mayBeShown, shownMessages } from '../noticing/shown'
+import { nudgeReaders } from '../nudges'
 import { holdsNow, isOver } from './standing'
 
 const d = messagingDecisions
@@ -198,29 +197,8 @@ async function assertReplaces(
   if (why) ctx.badRequest(why, 'bad_replaces')
 }
 
-/** A public channel's readers need not have joined it; a private one's people are told by name. */
-async function nudgeDecisions(ctx: RequestCtx, channel: MessagingChannelRow): Promise<void> {
-  const entity = messagingDecisionsEntity(channel.id)
-  if (channel.kind === 'public') return ctx.nudge(entity)
-  const cm = messagingChannelMembers
-  const people = await ctx.db
-    .select({ userId: cm.userId })
-    .from(cm)
-    .innerJoin(
-      tenantUsers,
-      and(
-        eq(tenantUsers.tenantId, cm.tenantId),
-        eq(tenantUsers.userId, cm.userId),
-        belongsToWorkspace
-      )
-    )
-    .where(and(eq(cm.tenantId, ctx.tenantId), eq(cm.channelId, channel.id)))
-  nudgeUsers(
-    ctx.realtime,
-    people.map(one => one.userId),
-    realtimeEvent('entity.changed', ctx.tenantId, { entity })
-  )
-}
+const nudgeDecisions = (ctx: RequestCtx, channel: MessagingChannelRow) =>
+  nudgeReaders(ctx, channel, messagingDecisionsEntity(channel.id))
 
 async function answer(ctx: RequestCtx, channelId: string, row: Row | undefined) {
   const [decision] = row ? await toDecisions(ctx, channelId, [row]) : []

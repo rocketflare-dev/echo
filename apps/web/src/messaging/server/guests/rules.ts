@@ -20,12 +20,18 @@ import {
   inArray,
   ne,
   not,
+  notInArray,
   or,
   type SQL,
   sql,
 } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import { messagingChannelMembers, messagingChannels } from '../../db/schema'
+import {
+  type MessagingChannelRow,
+  messagingChannelMembers,
+  messagingChannels,
+} from '../../db/schema'
+import { isOpenToMembers } from '../community/open'
 
 type Reading = Pick<RequestCtx, 'db' | 'tenantId'>
 /** Whose eyes a condition is asked for: a request's, or a search's or a job's. */
@@ -58,6 +64,9 @@ const readerIsGuest = ({ db, tenantId, userId }: Reader) =>
 export const readsChannel = (ctx: Reader) =>
   or(ne(messagingChannels.kind, 'public'), not(readerIsGuest(ctx)))
 
+/** Beside `readsChannel`: the channels the reader reads without having joined. */
+export const readsUnjoined = (ctx: Reader) => and(isOpenToMembers, not(readerIsGuest(ctx)))
+
 /**
  * Whether the reader may know of this person. A guest knows only themselves and whoever is in a
  * conversation with them now; anyone else is as a stranger to them.
@@ -88,33 +97,58 @@ export function knownTo(ctx: Reader, person: AnyColumn | SQL) {
 }
 
 /**
- * `knownTo` from the other side, for whom to tell: with a `tenant_users` row in the query's `from`, whether
- * that person may know of this one.
+ * For a condition: these two are both in a conversation that not everyone may join. Sharing a community channel,
+ * which anyone on the internet may, is enough to know of somebody and not to be told more about them.
  */
-export function mayKnowOf({ db, tenantId }: Reading, userId: string) {
+function shareOrdinary(
+  { db, tenantId }: Reading,
+  one: AnyColumn | SQL | string,
+  other: AnyColumn | SQL | string
+) {
   const mine = alias(messagingChannelMembers, 'mine')
   const theirs = alias(messagingChannelMembers, 'theirs')
-  return or(
-    ne(tenantUsers.role, GUEST_ROLE),
-    eq(tenantUsers.userId, userId),
-    exists(
-      db
-        .select({ one: sql`1` })
-        .from(mine)
-        .innerJoin(
-          theirs,
-          and(eq(theirs.tenantId, mine.tenantId), eq(theirs.channelId, mine.channelId))
+  const shared = alias(messagingChannels, 'shared')
+  return exists(
+    db
+      .select({ one: sql`1` })
+      .from(mine)
+      .innerJoin(
+        theirs,
+        and(eq(theirs.tenantId, mine.tenantId), eq(theirs.channelId, mine.channelId))
+      )
+      .innerJoin(shared, and(eq(shared.tenantId, mine.tenantId), eq(shared.id, mine.channelId)))
+      .where(
+        and(
+          eq(mine.tenantId, tenantId),
+          sql`${mine.userId} = ${one}`,
+          sql`${theirs.userId} = ${other}`,
+          eq(shared.isCommunity, false)
         )
-        .where(
-          and(
-            eq(mine.tenantId, tenantId),
-            eq(mine.userId, userId),
-            eq(theirs.userId, tenantUsers.userId)
-          )
-        )
-    )
+      )
   )
 }
+
+/**
+ * Beside `knownTo`: whether the reader is told this person's role, presence and status. A guest is, of
+ * themselves and of whoever they share an ordinary conversation with.
+ */
+export const toldAboutTo = (ctx: Reader, person: AnyColumn | SQL) =>
+  or(
+    not(readerIsGuest(ctx)),
+    sql`${person} = ${ctx.userId}`,
+    shareOrdinary(ctx, ctx.userId, person)
+  )
+
+/**
+ * `toldAboutTo` from the other side, for whom to tell: with a `tenant_users` row in the query's `from`, whether
+ * that person is told about this one.
+ */
+export const mayBeToldAbout = (ctx: Reading, userId: string) =>
+  or(
+    ne(tenantUsers.role, GUEST_ROLE),
+    eq(tenantUsers.userId, userId),
+    shareOrdinary(ctx, userId, tenantUsers.userId)
+  )
 
 /** A person's address as this reader gets it: a guest is given nobody's. */
 export const emailSeenBy = (ctx: Reader) =>
@@ -146,7 +180,8 @@ export async function refuseUnsharedGuest(
           join messaging_channel_members b on b.tenant_id = a.tenant_id and b.channel_id = a.channel_id
           join messaging_channels c on c.tenant_id = a.tenant_id and c.id = a.channel_id
           where a.tenant_id = g.tenant_id and a.user_id = g.user_id and b.user_id = o.user_id
-            and c.kind = 'private'
+            -- Sharing a channel anyone may join is no reason to be written to.
+            and c.kind = 'private' and not c.is_community
         )
       limit 1`)
   )
@@ -188,6 +223,66 @@ export async function guestsIn(
   return guests
 }
 
-/** Whether a guest reads what is written there. */
-export const hasGuest = async (ctx: Reading, channelId: string): Promise<boolean> =>
-  (await guestsIn(ctx, [channelId])).has(channelId)
+/** The workspace's own people in each of these community channels, now. */
+export async function teamIn(
+  { db, tenantId }: Reading,
+  channels: Pick<MessagingChannelRow, 'id' | 'isCommunity'>[]
+): Promise<Map<string, string[]>> {
+  const team = new Map<string, string[]>()
+  const ids = channels.filter(c => c.isCommunity).map(c => c.id)
+  if (!ids.length) return team
+  const m = messagingChannelMembers
+  const found = await db
+    .select({ channelId: m.channelId, userId: m.userId })
+    .from(m)
+    .innerJoin(
+      tenantUsers,
+      and(
+        eq(tenantUsers.tenantId, m.tenantId),
+        eq(tenantUsers.userId, m.userId),
+        notInArray(tenantUsers.role, [GUEST_ROLE, 'support'])
+      )
+    )
+    .where(and(eq(m.tenantId, tenantId), inArray(m.channelId, ids)))
+    .orderBy(asc(m.createdAt), asc(m.userId))
+  for (const { channelId, userId } of found)
+    team.set(channelId, [...(team.get(channelId) ?? []), userId])
+  return team
+}
+
+/**
+ * Whether a guest reads what is written there. A community channel always counts, with none in it yet: whoever
+ * joins later reads what was said before.
+ */
+export async function hasGuest({ db, tenantId }: Reading, channelId: string): Promise<boolean> {
+  const c = messagingChannels
+  const m = messagingChannelMembers
+  const [found] = await db
+    .select({ id: c.id })
+    .from(c)
+    .where(
+      and(
+        eq(c.tenantId, tenantId),
+        eq(c.id, channelId),
+        or(
+          eq(c.isCommunity, true),
+          exists(
+            db
+              .select({ one: sql`1` })
+              .from(m)
+              .innerJoin(
+                tenantUsers,
+                and(
+                  eq(tenantUsers.tenantId, m.tenantId),
+                  eq(tenantUsers.userId, m.userId),
+                  eq(tenantUsers.role, GUEST_ROLE)
+                )
+              )
+              .where(and(eq(m.tenantId, tenantId), eq(m.channelId, channelId)))
+          )
+        )
+      )
+    )
+    .limit(1)
+  return Boolean(found)
+}

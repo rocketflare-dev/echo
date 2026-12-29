@@ -117,6 +117,13 @@ export function addFiles(box: Box, files: Iterable<File>) {
   for (const one of taken) void upload(box, one)
 }
 
+/** Said where a guest may not send files (`mayUpload: false`). */
+export const FILES_NOT_ALLOWED = 'A member of this channel has to allow you to send files.'
+
+export function refuseFiles(box: Box, line: string) {
+  change(box, held => ({ ...held, refused: [line] }))
+}
+
 export const retryUpload = (box: Box, one: Attachment) => void upload(box, one)
 
 export function removeFile(box: Box, key: string) {

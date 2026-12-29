@@ -4,7 +4,6 @@ import { messageHref } from '@rocketflare/shared/search/index'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useBlockedIds } from '../blocking/useBlocks'
-import { useChannelList } from '../channels/hooks/useChannels'
 import { mentionKeys } from '../query-keys'
 import { MessageListPage } from './MessageListPage'
 import { PlaceRow } from './PlaceRow'
@@ -21,8 +20,6 @@ export default function MentionsPage() {
   })
 
   const blocked = useBlockedIds()
-  // The panel's own list says who is a guest where.
-  const channels = useChannelList().data?.items
 
   return (
     <MessageListPage
@@ -42,12 +39,6 @@ export default function MentionsPage() {
           to={messageHref(message)}
           unread={unread}
           blocked={blocked.ids.has(message.author?.id ?? '')}
-          guest={
-            !message.echo &&
-            channels
-              ?.find(one => one.id === channel.id)
-              ?.guestIds?.includes(message.author?.id ?? '')
-          }
           note={viaChannel ? 'To everyone in the channel' : undefined}
         />
       ))}

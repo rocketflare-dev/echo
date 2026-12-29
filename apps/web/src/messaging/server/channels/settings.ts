@@ -11,6 +11,8 @@ import { MESSAGING_CHANNELS_ENTITY } from '@rocketflare/shared/messaging/index'
 import { and, eq, isNull } from 'drizzle-orm'
 import { type MessagingChannelRow, messagingChannels, messagingMessages } from '../../db/schema'
 import { type ChannelAccess, readableChannel } from '../access'
+import { nameIsTaken } from '../community/names'
+import { openToMembers } from '../community/open'
 import { refuseGuest } from '../guests/rules'
 import { nudgeMembership } from '../nudges'
 import { inChannel, lockChannel, takeNext, workspaceRole } from '../store'
@@ -23,10 +25,9 @@ async function rightsIn(ctx: RequestCtx, { channel, membership }: ChannelAccess)
   const role = await workspaceRole(ctx.db, ctx)
   if (isGuestRole(role)) return { canEdit: false, canChangePicture: false, canSetStarting: false }
   const runs = role === 'owner' || role === 'admin'
-  const canEdit =
-    channel.kind === 'public'
-      ? runs || channel.createdByUserId === ctx.userId
-      : membership !== null && (await removersOf(ctx, [channel])).get(channel.id) === ctx.userId
+  const canEdit = openToMembers(channel)
+    ? runs || channel.createdByUserId === ctx.userId
+    : membership !== null && (await removersOf(ctx, [channel])).get(channel.id) === ctx.userId
   return {
     canEdit,
     // `readableChannel` has let nobody past who is outside a private channel, an owner included.
@@ -58,10 +59,10 @@ const toSettings = (
   ...rights,
 })
 
-/** Its name or picture changed: everyone in it, and for a public one whoever has Browse open. */
+/** Its name or picture changed: everyone in it, and for a public or community one whoever has Browse open. */
 export async function nudgeSettings(ctx: RequestCtx, channel: MessagingChannelRow): Promise<void> {
   await nudgeMembership(ctx, channel)
-  if (channel.kind === 'public') ctx.nudge(MESSAGING_CHANNELS_ENTITY)
+  if (openToMembers(channel)) ctx.nudge(MESSAGING_CHANNELS_ENTITY)
 }
 
 export async function getSettings(ctx: RequestCtx, channelId: string): Promise<ChannelSettings> {
@@ -91,6 +92,13 @@ export async function updateChannel(
   const saved = await transaction(ctx.db, async tx => {
     // A private channel they were taken out of meanwhile is the 404 an absent one gives.
     await lockChannel(tx, ctx, channelId)
+    if (
+      name !== undefined &&
+      name !== channel.name &&
+      openToMembers(channel) &&
+      (await nameIsTaken(tx, ctx.tenantId, name, channel.id))
+    )
+      ctx.conflict('A public channel with this name already exists', 'channel_name_taken')
     const [row] = await tx
       .update(messagingChannels)
       .set({ name, echoContext, isStarting })

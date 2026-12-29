@@ -50,8 +50,8 @@ function OpenChannel({ channel }: { channel: Channel }) {
   const [params, setParams] = useSearchParams()
   const thread = params.get('thread')
   const profile = params.get('profile')
-  // The channel's decisions share the third column with a thread and a profile.
-  const decisions = params.has('decisions') && channel.kind !== 'dm'
+  // The channel's decisions share the third column with a thread and a profile. A guest is not offered them.
+  const decisions = !guest && params.has('decisions') && channel.kind !== 'dm'
   const beside = profile || thread || (decisions ? 'decisions' : null)
   // With a thread open, the linked message is one of its replies.
   const linked = Number(params.get('message') ?? Number.NaN)
@@ -131,16 +131,18 @@ function OpenChannel({ channel }: { channel: Channel }) {
               )
             ) : (
               <>
-                <button
-                  type="button"
-                  className={HEADER_BUTTON}
-                  title="Members"
-                  onClick={() => setShowMembers(true)}
-                >
-                  <UsersIcon aria-hidden="true" className="h-4 w-4" />
-                  <span className={HEADER_WORD}>Members</span>
-                </button>
-                {channel.kind !== 'dm' && (
+                {!guest && (
+                  <button
+                    type="button"
+                    className={HEADER_BUTTON}
+                    title="Members"
+                    onClick={() => setShowMembers(true)}
+                  >
+                    <UsersIcon aria-hidden="true" className="h-4 w-4" />
+                    <span className={HEADER_WORD}>Members</span>
+                  </button>
+                )}
+                {!guest && channel.kind !== 'dm' && (
                   <button
                     type="button"
                     className={HEADER_BUTTON}
@@ -182,7 +184,12 @@ function OpenChannel({ channel }: { channel: Channel }) {
           {withEcho ? (
             <EchoAvatar />
           ) : (
-            <ChannelIcon kind={channel.kind} pictureUrl={channel.pictureUrl} large />
+            <ChannelIcon
+              kind={channel.kind}
+              pictureUrl={channel.pictureUrl}
+              community={channel.community}
+              large
+            />
           )}
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -201,7 +208,21 @@ function OpenChannel({ channel }: { channel: Channel }) {
               {only && guestPeople && <GuestBadge />}
               {withEcho && <AssistantLabel />}
             </div>
-            {channel.kind !== 'dm' && <CreatedDetail channel={channel} />}
+            {channel.community ? (
+              // Said to everyone who reads it: strangers do too.
+              <p
+                className="truncate text-muted text-xs"
+                title="People outside the workspace read this channel"
+              >
+                Community
+                <span className="sr-only @xl:not-sr-only">
+                  {' '}
+                  · people outside the workspace read this
+                </span>
+              </p>
+            ) : (
+              channel.kind !== 'dm' && <CreatedDetail channel={channel} />
+            )}
             {only && <PresenceLine userId={only.id} className="text-xs" />}
             {/* Said to everyone who reads it, a guest too. */}
             {channel.kind !== 'public' && guests.size > 0 && (
@@ -263,9 +284,11 @@ function OpenChannel({ channel }: { channel: Channel }) {
           isOpen={leaving}
           title={`Leave ${title}?`}
           message={
-            channel.kind === 'private'
-              ? 'You lose access at once, and need someone in it to add you back.'
-              : 'You can still read it, and join again when you like.'
+            guest && channel.community
+              ? "You lose access at once. You can join again from the channel's page."
+              : channel.kind === 'private'
+                ? 'You lose access at once, and need someone in it to add you back.'
+                : 'You can still read it, and join again when you like.'
           }
           confirmText="Leave channel"
           isLoading={leave.isPending}
@@ -319,7 +342,10 @@ export function ChannelView({ channelId }: { channelId: string }) {
 
   // A private channel is not drawn until the server says it is still open to this person. Its
   // messages are asked for meanwhile, and the server checks that request the same way.
-  const waiting = held?.kind === 'private' && !confirmed ? held : undefined
+  // To a guest a community channel is as closed as a private one: they can be taken out of it.
+  const guest = useIsGuest()
+  const closable = held?.kind === 'private' || (guest && held?.community)
+  const waiting = held && closable && !confirmed ? held : undefined
   const [params] = useSearchParams()
   const direct = params.get('message') === null
   useEffect(() => {

@@ -38,8 +38,11 @@ import { ApiError, setUnauthorizedHandler } from '../api/api-client'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
 import {
+  communityPage,
   currentPath,
   currentPathname,
+  forgetCommunityPage,
+  forgetLinkAsked,
   hardNavigate,
   loginUrl,
   navigateTo,
@@ -134,7 +137,8 @@ export function noTenantRoute(
 }
 
 /** Routes a logged-out reader may sit on — the 401 handler never redirects from these. */
-const PUBLIC_PATHS = ['/login', '/magic-link', '/invite']
+// App edit (Echo): `/community`, a community channel's page.
+const PUBLIC_PATHS = ['/login', '/magic-link', '/invite', '/community']
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some(p => pathname === p || pathname.startsWith(`${p}/`))
 }
@@ -197,7 +201,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // The guard under the page sees the session go before the login page has loaded, and redirects too.
   const left = useRef<{ from: string; to: string } | null>(null)
   const loginFor = useCallback(
-    (path: string) => (left.current?.from === path ? left.current.to : loginUrl(path)),
+    // App edit (Echo): a guest goes back to the channel's page they came in by.
+    (path: string) =>
+      left.current?.from === path ? left.current.to : (communityPage() ?? loginUrl(path)),
     []
   )
 
@@ -214,12 +220,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (!queryClient.getQueryData(queryKeys.auth.session)) return
-      const target = loginUrl(currentPath())
+      // App edit (Echo)
+      const target = communityPage() ?? loginUrl(currentPath())
       replaceSession(queryClient, null)
       if (!isPublicPath(currentPathname())) navigateTo(target, { replace: true })
     })
     return () => setUnauthorizedHandler(null)
   }, [queryClient])
+
+  // App edit (Echo): signed in, so no link is waiting; and anyone but a guest signs in at `/login`.
+  const signedIn = Boolean(sessionQuery.data)
+  const role = sessionQuery.data?.tenant?.role
+  useEffect(() => {
+    if (signedIn) forgetLinkAsked()
+    // `guest` is the app's role, which the kit's role type does not name.
+    if (role && (role as string) !== 'guest') forgetCommunityPage()
+  }, [signedIn, role])
 
   // Back from the issuer's sign-out: `/login`, without the page `logout` was asked to return to.
   useEffect(() => {
@@ -240,7 +256,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** Signed out: forget everything, then the login page, by way of the issuer when it has one. */
   const leave = useCallback(
     (endSessionUrl: string | null, returnUrl?: string) => {
-      const to = signedOutUrl(returnUrl ? loginUrl(returnUrl) : '/login')
+      // App edit (Echo): a community channel's page is its own sign-in page.
+      const page = returnUrl?.startsWith('/community/')
+        ? returnUrl
+        : returnUrl
+          ? null
+          : communityPage()
+      const to = page ?? signedOutUrl(returnUrl ? loginUrl(returnUrl) : '/login')
       left.current = { from: currentPath(), to }
       replaceSession(queryClient, null)
       if (endSessionUrl) {

@@ -27,6 +27,8 @@ const NOT_ASKED = [
   '/no-access',
   '/open',
   '/delete-account',
+  // A community channel's page: asked once they are in the channel.
+  '/community',
 ]
 
 export function AgreementGate() {

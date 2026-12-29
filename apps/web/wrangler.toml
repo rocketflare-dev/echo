@@ -74,6 +74,7 @@ TERMS_URL = "https://rocketflare.dev/echo/terms/"
 DELETE_ACCOUNT_URL = "https://rocketflare.dev/echo/delete-account/"
 TERMS_VERSION = "2026-12-28"
 REPORTS_EMAIL = "privacy@rocketflare.dev"
+TURNSTILE_SITE_KEY = "0x4AAAAAAHHejA1ethT03aZs" # Turnstile on the sign-in forms (docs/app/community.md): on only with the TURNSTILE_SECRET_KEY secret
 MOBILE_MIN_CLIENT_VERSION = ""
 MOBILE_MIN_APP_API_VERSION = ""
 DESKTOP_MIN_CLIENT_VERSION = ""
@@ -201,6 +202,12 @@ id = "3eeb998330df4d6b831c695a62a78207"
 name = "RATE_LIMIT_10_PER_MINUTE"
 namespace_id = "7310010"
 simple = { limit = 10, period = 60 }
+
+# A guest's messages in community channels (`COMMUNITY_MESSAGES_A_MINUTE`).
+[[ratelimits]]
+name = "RATE_LIMIT_20_PER_MINUTE"
+namespace_id = "7310020"
+simple = { limit = 20, period = 60 }
 
 [[ratelimits]]
 name = "RATE_LIMIT_30_PER_MINUTE"

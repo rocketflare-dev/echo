@@ -10,7 +10,14 @@ import { useChannelMembers } from '../../channels/hooks/useChannels'
 import { channelTitle } from '../../channels/names'
 import { EMPTY_DRAFT } from '../../editor/body'
 import type { MessageBox } from '../../editor/MessageInput'
-import { addFiles, attachmentsOf, clearFiles, useAttachments } from '../../files/attachments'
+import {
+  addFiles,
+  attachmentsOf,
+  clearFiles,
+  FILES_NOT_ALLOWED,
+  refuseFiles,
+  useAttachments,
+} from '../../files/attachments'
 import { AttachButton, ComposerFiles } from '../../files/ComposerFiles'
 import { pastedFiles } from '../../files/paste'
 import { useIsGuest } from '../../guests/useIsGuest'
@@ -115,7 +122,10 @@ export function Composer({
         onPaste={e => {
           // Echo reads text only.
           const files = channel.withEcho ? [] : pastedFiles(e.clipboardData)
-          if (files.length) addFiles(box, files)
+          if (files.length) {
+            if (channel.mayUpload === false) refuseFiles(box, FILES_NOT_ALLOWED)
+            else addFiles(box, files)
+          }
           return files.length > 0
         }}
         onKey={e => {
@@ -123,7 +133,7 @@ export function Composer({
           onEditLast()
           return true
         }}
-        attach={!channel.withEcho && <AttachButton box={box} />}
+        attach={!channel.withEcho && channel.mayUpload !== false && <AttachButton box={box} />}
         files={
           <ComposerFiles
             box={box}

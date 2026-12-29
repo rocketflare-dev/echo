@@ -18,7 +18,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { channelKeys, channelSettingsKey, messageKeys } from '../../query-keys'
+import { useIsGuest } from '../../guests/useIsGuest'
+import { channelKeys, channelSettingsKey, communityKeys, messageKeys } from '../../query-keys'
 
 const BASE = '/api/messaging'
 export const BROWSE_PAGE_SIZE = 20
@@ -149,11 +150,12 @@ export function useJoinChannel() {
 /** `onLeft` runs first, so a private channel's page is closed before it is forgotten. */
 export function useLeaveChannel(onLeft: () => void) {
   const queryClient = useQueryClient()
+  const guest = useIsGuest()
   return useMutation({
     mutationFn: (channel: Channel) => api.post(`${BASE}/channels/${channel.id}/leave`),
     onSuccess: (_, channel) => {
-      // A public channel stays readable; a private one is as if it never was.
-      if (channel.kind !== 'public') {
+      // A public channel stays readable; a private one is as if it never was, as is any to a guest.
+      if (channel.kind !== 'public' || guest) {
         onLeft()
         queryClient.setQueryData(channelKeys.detail(channel.id), null)
         dropChannelContents(queryClient, channel.id)
@@ -183,6 +185,10 @@ export function useRemoveMember(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (userId: string) => api.delete(`${BASE}/channels/${id}/members/${userId}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: channelKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: channelKeys.all }),
+        queryClient.invalidateQueries({ queryKey: communityKeys.all }),
+      ]),
   })
 }

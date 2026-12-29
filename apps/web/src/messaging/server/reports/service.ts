@@ -29,6 +29,7 @@ import {
   requireOwnerOrAdmin,
   requireWorkspaceMember,
 } from '../access'
+import { openToMembers, shownKind } from '../community/open'
 import { toMessage } from '../extras'
 import { knownTo } from '../guests/rules'
 import { afterErase, eraseReportedMessage } from '../messages/service'
@@ -141,8 +142,8 @@ async function reportedMessage(
     mentions: seen.mentions,
     files: seen.files.map(file => file.name),
     sentAt: seen.createdAt.toISOString(),
-    place: channel.kind,
-    channelName: channel.kind === 'public' ? channel.name : null,
+    place: shownKind(channel),
+    channelName: openToMembers(channel) ? channel.name : null,
   }
   return {
     kind: echoState ? 'echo' : 'message',

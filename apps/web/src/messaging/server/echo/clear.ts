@@ -35,7 +35,11 @@ export async function clearEchoConversation(ctx: RequestCtx): Promise<void> {
   const cleared = await transaction(ctx.db, async tx => {
     // Locked as a message is written, so a send or an answer is wholly before or after.
     const [channel] = await tx
-      .select({ id: messagingChannels.id, kind: messagingChannels.kind })
+      .select({
+        id: messagingChannels.id,
+        kind: messagingChannels.kind,
+        isCommunity: messagingChannels.isCommunity,
+      })
       .from(messagingChannels)
       .innerJoin(
         messagingChannelMembers,

@@ -1,11 +1,14 @@
 import { ApiError, FieldError, fieldErrorFor } from '@rocketflare/kit-sdk/ui-kit'
+import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import {
   ADD_MEMBERS_MAX,
   createChannelSchema,
   type Person,
 } from '@rocketflare/shared/channels/index'
+import { COMMUNITY_ADDRESS_TAKEN } from '@rocketflare/shared/community/index'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { CommunityFields, suggestedSlug } from '../community/CommunityFields'
 import { ColumnHeader } from './ColumnHeader'
 import { useCreateChannel } from './hooks/useChannels'
 import { PeoplePicker } from './PeoplePicker'
@@ -13,29 +16,59 @@ import { PeoplePicker } from './PeoplePicker'
 const KINDS = [
   { value: 'public', label: 'Public', hint: 'Anyone in the workspace can find and read it.' },
   { value: 'private', label: 'Private', hint: 'Only the people added can see that it exists.' },
+  { value: 'community', label: 'Community', hint: 'Anyone on the internet can join.' },
 ] as const
+
+type Kind = (typeof KINDS)[number]['value']
+type Errors = { name?: string; slug?: string; about?: string }
 
 export function NewChannel() {
   const [name, setName] = useState('')
-  const [kind, setKind] = useState<'public' | 'private'>('public')
+  const [kind, setKind] = useState<Kind>('public')
   const [people, setPeople] = useState<Person[]>([])
-  const [invalid, setInvalid] = useState<string>()
+  // Until it is typed in, the address follows the name.
+  const [typedSlug, setTypedSlug] = useState<string>()
+  const [about, setAbout] = useState('')
+  const [invalid, setInvalid] = useState<Errors>({})
   const create = useCreateChannel()
   const navigate = useNavigate()
-  const refusal =
-    create.error instanceof ApiError && create.error.code === 'channel_name_taken'
-      ? 'A public channel already has that name'
-      : undefined
-  const nameError = invalid ?? refusal
+  // Owners and admins alone make one; the server decides.
+  const mayOpen = useNavGuard()('admin')
+  const community = kind === 'community'
+  const slug = typedSlug ?? suggestedSlug(name)
+
+  const code = create.error instanceof ApiError ? create.error.code : undefined
+  const nameError =
+    invalid.name ??
+    (code === 'channel_name_taken' ? 'A public channel already has that name' : undefined)
+  const slugError =
+    invalid.slug ??
+    (code === COMMUNITY_ADDRESS_TAKEN
+      ? 'Another page has that address. Choose another.'
+      : undefined)
+  const refused = code === 'channel_name_taken' || code === COMMUNITY_ADDRESS_TAKEN
+
+  const changed = () => {
+    setInvalid({})
+    create.reset()
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const parsed = createChannelSchema.safeParse({ kind, name, userIds: people.map(p => p.id) })
+    const parsed = createChannelSchema.safeParse({
+      kind: community ? 'public' : kind,
+      name,
+      userIds: people.map(p => p.id),
+      ...(community && { community: { slug, about } }),
+    })
     if (!parsed.success) {
-      setInvalid(fieldErrorFor(parsed.error.issues, 'name') ?? 'Check the form')
+      const { issues } = parsed.error
+      const of = (field: string) => issues.find(issue => issue.path[1] === field)?.message
+      const errors = { name: fieldErrorFor(issues, 'name'), slug: of('slug'), about: of('about') }
+      setInvalid(errors.name || errors.slug || errors.about ? errors : { name: 'Check the form' })
       return
     }
-    setInvalid(undefined)
+    setInvalid({})
     create.mutate(parsed.data, { onSuccess: channel => navigate(`/channels/${channel.id}`) })
   }
 
@@ -58,22 +91,24 @@ export function NewChannel() {
               aria-describedby={nameError ? 'channel-name-error' : undefined}
               onChange={e => {
                 setName(e.target.value)
-                setInvalid(undefined)
-                create.reset()
+                changed()
               }}
             />
           </label>
           <FieldError id="channel-name-error" message={nameError} />
           <fieldset className="space-y-1">
             <legend className="text-sm font-medium">Who can see it</legend>
-            {KINDS.map(option => (
+            {KINDS.filter(option => mayOpen || option.value !== 'community').map(option => (
               <label key={option.value} className="flex items-start gap-2 text-sm">
                 <input
                   type="radio"
                   name="kind"
                   className="radio radio-sm"
                   checked={kind === option.value}
-                  onChange={() => setKind(option.value)}
+                  onChange={() => {
+                    setKind(option.value)
+                    changed()
+                  }}
                   aria-label={option.label}
                 />
                 <span>
@@ -83,13 +118,29 @@ export function NewChannel() {
               </label>
             ))}
           </fieldset>
+          {community && (
+            <CommunityFields
+              slug={slug}
+              about={about}
+              slugError={slugError}
+              aboutError={invalid.about}
+              onSlug={next => {
+                setTypedSlug(next)
+                changed()
+              }}
+              onAbout={next => {
+                setAbout(next)
+                changed()
+              }}
+            />
+          )}
           <PeoplePicker
-            label="Add people (optional)"
+            label={community ? 'Add colleagues (optional)' : 'Add people (optional)'}
             chosen={people}
             onChange={setPeople}
             max={ADD_MEMBERS_MAX}
           />
-          {create.error && !refusal && (
+          {create.error && !refused && (
             <p role="alert" className="text-sm text-error">
               {create.error.message}
             </p>

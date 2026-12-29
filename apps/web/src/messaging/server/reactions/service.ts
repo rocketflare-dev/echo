@@ -13,6 +13,7 @@ import { and, asc, eq, sql } from 'drizzle-orm'
 import { messagingMessages, messagingReactions } from '../../db/schema'
 import { readableChannel } from '../access'
 import { refuseClosedDirectMessage } from '../blocking/rules'
+import { limitGuest } from '../community/limits'
 import { toMessage } from '../extras'
 import { nudgeMessages } from '../nudges'
 import { findMessage, inChannel, lockChannel, takeNext } from '../store'
@@ -24,7 +25,7 @@ const ofMessage = (tenantId: string, messageId: string) =>
 export async function setReaction(ctx: RequestCtx, { emoji, on }: SetReaction): Promise<Message> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const channelId = ctx.uuid('id')
-  await readableChannel(ctx, channelId)
+  await limitGuest(ctx, (await readableChannel(ctx, channelId)).channel, 'change')
   const messageId = ctx.uuid('messageId')
 
   const result = await transaction(ctx.db, async tx => {

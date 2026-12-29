@@ -3,7 +3,7 @@
  * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search`,
  * `../notifications`, `../profiles`, `../typing`, `../at-echo`, `../echo-oversight`, `../policies`, `../reports`,
  * `../blocking`, `../delete-account`, `../pause-reading`, `../remember`, `../presence`, `../signals-reading`, `../home`,
- * `../decisions`, `../answered-before` and `../guests`.
+ * `../decisions`, `../answered-before`, `../guests`, `../community`, `../joining-page` and `../turnstile`.
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
@@ -21,6 +21,7 @@ import { policiesConfigShape } from '../policies/index'
 import { reportsConfigShape } from '../reports/index'
 import { reviewerConfigShape } from '../reviewer/index'
 import { NOTICE_JOB, NOTICING_SUBJECT, noticePayloadSchema } from '../signals-reading/index'
+import { turnstileConfigShape } from '../turnstile/index'
 
 export const MESSAGING_ID = 'messaging'
 
@@ -121,6 +122,7 @@ export const messagingConfigShape = {
   ...policiesConfigShape,
   ...reportsConfigShape,
   ...reviewerConfigShape,
+  ...turnstileConfigShape,
   // A blank `KEY=` line is unset. The message is fixed, so a bad value is never printed.
   WEB_PUSH_PRIVATE_KEY: z.preprocess(
     value => (value === '' ? undefined : value),

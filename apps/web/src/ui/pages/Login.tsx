@@ -25,6 +25,10 @@
  * is the method's `errors[code]` from `/auth/methods`, and `?email=` prefills THAT method's field,
  * so "fix it and try again" is one click. An unknown code shows the generic line.
  *
+ * With `turnstileSiteKey` the email form carries Turnstile's widget and waits for its answer
+ * (`ui/components/identity/Turnstile`). A link that failed goes back to the community channel's page it
+ * was asked for on (`/community/<slug>`), when it was asked for in this browser.
+ *
  * `?as=<email>` (what `pnpm bootstrap` opens) signs in through the same dev-login call once on
  * mount. Threat model: this is login-CSRF against a dev-only route that already 404s outside
  * `APP_ENV=development`; the page honours it ONLY when the server reports `devLogin` AND the email
@@ -57,9 +61,14 @@ import { useAuthMethods } from '@rocketflare/kit-ui/hooks/useAuthMethods'
 import { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
 import { useSignIn } from '@rocketflare/kit-ui/hooks/useSignIn'
 import { useKitUi, useOrgWords } from '@rocketflare/kit-ui/kit-ui'
-import { hardNavigate, safeReturnUrl } from '@rocketflare/kit-ui/navigation/navigation'
+import {
+  hardNavigate,
+  linkAskedFrom,
+  safeReturnUrl,
+} from '@rocketflare/kit-ui/navigation/navigation'
 import { type ComponentType, type ReactNode, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
+import { Turnstile, useTurnstile } from '@/ui/components/identity/Turnstile'
 
 /** Friendly copy per `?error=` code the auth routes redirect with, in the app's word for an organisation. */
 export function loginErrorCopy(o: OrgWords): Record<string, string> {
@@ -82,6 +91,8 @@ export function loginErrorCopy(o: OrgWords): Record<string, string> {
 /** The copy in the kit's own word. */
 export const LOGIN_ERROR_COPY: Record<string, string> = loginErrorCopy(DEFAULT_ORG_WORDS)
 const GENERIC_LOGIN_ERROR = 'Sign in failed. Please try again.'
+/** What an emailed link can fail with that a community channel's page words as well as this one. */
+const LINK_ERRORS = ['invalid_token', 'expired', 'not_invited', 'blocked']
 
 export default function Login() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -97,6 +108,7 @@ export default function Login() {
   const { devAccounts } = useKitUi()
   const asEmail = searchParams.get('as')
   const autoLoginEmail = methods?.devLogin && isDevAccount(asEmail, devAccounts) ? asEmail : null
+  const turnstile = useTurnstile(methods?.turnstileSiteKey)
   const {
     email,
     setEmail,
@@ -117,12 +129,19 @@ export default function Login() {
     autoLoginEmail,
     authenticated: status === 'authenticated',
     allowedEmailDomains: methods?.allowedEmailDomains,
+    turnstile,
   })
 
   // OIDC-only: the one SSO button, never an automatic redirect (see the header comment).
   const oidcOnly = methods?.oidcOnly === true && (methods.providers ?? []).includes('oidc')
 
   if (status === 'authenticated') return <Navigate to={returnUrl} replace />
+
+  const askedFrom =
+    status === 'unauthenticated' && errorCode && LINK_ERRORS.includes(errorCode)
+      ? linkAskedFrom()
+      : null
+  if (askedFrom) return <Navigate to={`${askedFrom}?error=${errorCode}`} replace />
 
   const forInvitation = returnUrl.startsWith('/invite/')
 
@@ -281,8 +300,17 @@ export default function Login() {
                 <span>{submitError}</span>
               </div>
             )}
-            <button type="submit" className="btn btn-primary w-full" disabled={busy !== null}>
-              {busy === 'magic-link' ? <LoadingIndicator size="sm" /> : 'Email me a sign-in link'}
+            <Turnstile check={turnstile} />
+            <button
+              type="submit"
+              className="btn btn-primary w-full"
+              disabled={busy !== null || !turnstile.ready}
+            >
+              {busy === 'magic-link' ? (
+                <LoadingIndicator size="sm" />
+              ) : (
+                turnstile.label('Email me a sign-in link')
+              )}
             </button>
           </form>
         </>

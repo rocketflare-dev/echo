@@ -123,7 +123,7 @@ export function show({
   members = [] as (typeof SAM)[],
   routes = {} as RouteTable,
   session = {} as Parameters<typeof makeSession>[0],
-  role = 'member' as 'member' | 'guest',
+  role = 'member' as 'owner' | 'member' | 'guest',
 } = {}) {
   const server = { changed: [] as Message[] }
   const root = items[0]

@@ -176,7 +176,9 @@ export async function sharedWithAll(
 
 export async function askerOf(
   { db, tenantId, userId }: Pick<Searcher, 'db' | 'tenantId' | 'userId'>,
-  timeZone = 'UTC'
+  timeZone = 'UTC',
+  /** A guest reads the answer, and is told nobody's address: looking one up makes the answer private. */
+  withGuest = false
 ) {
   const [person] = await db
     .select({ name: users.name, email: users.email })
@@ -198,7 +200,11 @@ export async function askerOf(
       return now('UTC')
     }
   }
-  return { name: person?.name ?? null, email: person?.email ?? null, ...when() }
+  return {
+    name: person?.name ?? null,
+    ...(!withGuest && { email: person?.email ?? null }),
+    ...when(),
+  }
 }
 
 /** Added to the prompt when there are such tools. No rule of who sees what rests on it. */

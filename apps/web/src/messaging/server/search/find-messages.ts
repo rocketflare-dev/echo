@@ -18,8 +18,9 @@ import {
   messagingMentions,
   messagingMessages,
 } from '../../db/schema'
+import { shownKind } from '../community/open'
 import { askedReach, notEchoConversation } from '../echo/conversation'
-import { readableBy, type Searcher } from './readable'
+import { readableBy, type Searcher, searcherIsIn } from './readable'
 import { plainText } from './text'
 
 /** The most the kit's search answers. */
@@ -102,6 +103,7 @@ async function readMessages(
     body: string
     thread_id: string
     kind: MessagingChannelRow['kind']
+    is_community: boolean
     channel_name: string | null
     author: string | null
     by_words: boolean
@@ -113,29 +115,38 @@ async function readMessages(
           where m.tenant_id = ${ctx.tenantId} and m.root_id is null and m.index_due_rev is not null
             and ${inReach(ctx, within)}
           order by m.updated_at desc limit ${MARKED_MAX})
+        -- A community channel is indexed for its members alone, so the index gives a colleague who has not
+        -- joined nothing of it: its threads are read directly, by their words.
+        union
+        (select m.id, m.channel_id from ${messagingMessages} m
+          join ${messagingChannels} on ${messagingChannels.id} = m.channel_id
+          where m.tenant_id = ${ctx.tenantId} and m.root_id is null
+            and ${messagingChannels.isCommunity} and not ${searcherIsIn(ctx)}
+            and ${inReach(ctx, within)}
+          order by m.updated_at desc limit ${MARKED_MAX})
         ${hit}
       ),
       threads as (
         select marked.id, marked.channel_id, ${messagingChannels.kind} as kind,
-          ${messagingChannels.name} as channel_name
+          ${messagingChannels.isCommunity} as is_community, ${messagingChannels.name} as channel_name
         from marked join ${messagingChannels} on ${messagingChannels.id} = marked.channel_id
         where ${inReach(ctx, within)}
       ),
       said as (
-        select t.id as thread_id, t.kind, t.channel_name, m.id, m.channel_id, m.root_id, m.seq,
+        select t.id as thread_id, t.kind, t.is_community, t.channel_name, m.id, m.channel_id, m.root_id, m.seq,
           m.body, m.author_user_id, m.created_at
         from threads t join ${messagingMessages} m
           on m.tenant_id = ${ctx.tenantId} and m.channel_id = t.channel_id and m.id = t.id
         where m.deleted_at is null
         union all
-        select t.id, t.kind, t.channel_name, m.id, m.channel_id, m.root_id, m.seq,
+        select t.id, t.kind, t.is_community, t.channel_name, m.id, m.channel_id, m.root_id, m.seq,
           m.body, m.author_user_id, m.created_at
         from threads t join ${messagingMessages} m
           on m.tenant_id = ${ctx.tenantId} and m.channel_id = t.channel_id and m.root_id = t.id
         -- Echo's own messages are never found.
         where m.deleted_at is null and m.echo_state is null
       )
-      select s.id, s.channel_id, s.root_id, s.seq, s.body, s.thread_id, s.kind, s.channel_name,
+      select s.id, s.channel_id, s.root_id, s.seq, s.body, s.thread_id, s.kind, s.is_community, s.channel_name,
         ${users.name} as author, w.words @@ query.words as by_words
       from said s
       cross join (select ${wordsQuery(q)} as words) query
@@ -232,7 +243,10 @@ export async function findMessages(
       seq: Number(row.seq),
       text: asText(row.body),
       author: row.author,
-      channel: { kind: row.kind, name: row.channel_name },
+      channel: {
+        kind: shownKind({ kind: row.kind, isCommunity: row.is_community }),
+        name: row.channel_name,
+      },
       byWords,
     })),
   }

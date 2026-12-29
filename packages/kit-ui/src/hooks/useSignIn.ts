@@ -31,10 +31,23 @@ import type { SetURLSearchParams } from 'react-router'
 import { ApiError } from '../api/api-client'
 import { callRoute } from '../api/route-call'
 import { fieldErrorFor } from '../components/shared'
-import { hardNavigate } from '../navigation/navigation'
+import { forgetCommunityPage, forgetLinkAsked, hardNavigate } from '../navigation/navigation'
 
 /** Dev login's 403 for a person whose rights come from the identity provider: OIDC only. */
 const OIDC_ONLY = 'oidc_only'
+
+/**
+ * App edit (Echo): what a refused request for a link says. Turnstile's two refusals
+ * (`@rocketflare/shared/turnstile`, which a kit package cannot import) get words of their own.
+ */
+export function signInLinkError(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'Could not send the link'
+  if (error.code === 'turnstile_failed')
+    return "We couldn't confirm you're a person, so nothing was sent. Try again once the check has finished."
+  if (error.code === 'turnstile_unavailable')
+    return "The check that you're a person isn't answering, so nothing was sent. Try again in a minute."
+  return error.message
+}
 
 /** `['acme.com', 'acme.co.uk']` → `@acme.com or @acme.co.uk`. */
 function domainList(domains: readonly string[]): string {
@@ -47,6 +60,7 @@ export function useSignIn({
   autoLoginEmail,
   authenticated,
   allowedEmailDomains = [],
+  turnstile,
 }: {
   /** Where to land after signing in (already made safe). */
   returnUrl: string
@@ -56,6 +70,8 @@ export function useSignIn({
   authenticated: boolean
   /** `/auth/methods`' `allowedEmailDomains`: the domains the server signs in (none = any). */
   allowedEmailDomains?: readonly string[]
+  /** App edit (Echo): Turnstile's answer for the next request; `spent` asks the widget for another. */
+  turnstile?: { token: string | null; spent: () => void }
 }) {
   const [email, setEmail] = useState('')
   const [fieldError, setFieldError] = useState<string | undefined>()
@@ -70,6 +86,7 @@ export function useSignIn({
   const redirectTo = returnUrl === '/' ? undefined : returnUrl
 
   const devLogin = async (devEmail: string) => {
+    forgetCommunityPage() // App edit (Echo), here and below: signed in another way.
     setBusy(`dev:${devEmail}`)
     try {
       await callRoute(devLoginRoute, { body: { email: devEmail, redirectTo } })
@@ -99,6 +116,7 @@ export function useSignIn({
   }, [autoLoginEmail, authenticated])
 
   const signInWith = (provider: string) => {
+    forgetCommunityPage()
     setBusy(provider)
     // The query written by hand, not `routeUrl`: a space is `%20` here, as it always was.
     hardNavigate(
@@ -109,7 +127,11 @@ export function useSignIn({
   const requestMagicLink = async (e: FormEvent) => {
     e.preventDefault()
     setSubmitError(null)
-    const parsed = magicLinkRequestSchema.safeParse({ email, redirectTo })
+    const parsed = magicLinkRequestSchema.safeParse({
+      email,
+      redirectTo,
+      turnstileToken: turnstile?.token ?? undefined,
+    })
     if (!parsed.success) {
       setFieldError(fieldErrorFor(parsed.error.issues, 'email') ?? 'Enter a valid email address')
       return
@@ -126,6 +148,8 @@ export function useSignIn({
     }
     setFieldError(undefined)
     setBusy('magic-link')
+    forgetCommunityPage()
+    forgetLinkAsked()
     try {
       await callRoute(
         requestMagicLinkRoute,
@@ -135,8 +159,10 @@ export function useSignIn({
       setSentOutsideOf(outside ? allowedEmailDomains : null)
       setSentTo(parsed.data.email)
     } catch (error) {
-      setSubmitError(error instanceof ApiError ? error.message : 'Could not send the link')
+      setSubmitError(signInLinkError(error))
     } finally {
+      // A token works once, whatever came of the request.
+      turnstile?.spent()
       setBusy(null)
     }
   }

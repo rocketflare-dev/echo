@@ -4,7 +4,7 @@
 
 `identityFor(c, pluginId)` — how a plugin signs a person in and provisions memberships without touching `user_sessions`, cookie flags, sign-up rules or `tenant_users` itself.
 
-**Functions:** [`accountDeletion`](#accountdeletion) · [`identityFor`](#identityfor) · [`memberInvitations`](#memberinvitations) · [`provisionFor`](#provisionfor) · [`resolveOwnerTenant`](#resolveownertenant)
+**Functions:** [`accountDeletion`](#accountdeletion) · [`identityFor`](#identityfor) · [`memberInvitations`](#memberinvitations) · [`provisionFor`](#provisionfor) · [`resolveOwnerTenant`](#resolveownertenant) · [`updateMyProfile`](#updatemyprofile)
 
 **Interfaces:** [`AccountDeletion`](#accountdeletion-1) · [`ExternalInvitation`](#externalinvitation) · [`ExternalRegistration`](#externalregistration) · [`InviteExternalInput`](#inviteexternalinput) · [`MemberInvitations`](#memberinvitations-1) · [`PluginDeprovisionResult`](#plugindeprovisionresult) · [`PluginIdentity`](#pluginidentity) · [`PluginIdentityUser`](#pluginidentityuser) · [`PluginLoginMethodDeclaration`](#pluginloginmethoddeclaration) · [`PluginMember`](#pluginmember) · [`PluginProvision`](#pluginprovision) · [`PluginSignInInput`](#pluginsignininput) · [`RegisterExternalInput`](#registerexternalinput) · [`SsoRequirement`](#ssorequirement)
 
@@ -296,3 +296,13 @@ interface SsoRequirement
 - `label?: string` — The connection's display name ("Acme SSO") — used in the "use single sign-on" email and logs.
 - `connectionId?: string` — WHICH connection claims the address, for a plugin holding several.
 - `tenantId?: string` — The organisation whose connection claims the address.
+
+## updateMyProfile
+
+function. Declared in `packages/kit-core/src/identity/profile.ts`.
+
+Change the caller's name or avatar (`PATCH /api/me`); the fields omitted are left alone.
+
+```ts
+async function updateMyProfile( scope: ProfileScope, patch: UpdateProfileRequest ): Promise<SessionResponse['user']>
+```

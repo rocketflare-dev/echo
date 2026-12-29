@@ -31,6 +31,7 @@ import { endStaleReplies } from './server/echo/settled-sweep'
 import { readDueChat } from './server/facts/sweep'
 import { messageFileTarget } from './server/files/target'
 import { deleteUnsentFiles } from './server/files/unsent'
+import { linkJoining } from './server/joining-page/link'
 import { noticeDue } from './server/noticing/sweep'
 import { listAllReports, settleAnyReport } from './server/reports/admin'
 import { deleteOldReports } from './server/reports/sweep'
@@ -48,10 +49,12 @@ export const messaging = defineDomain({
   publicMounts: [
     [
       '/api/hooks/messaging',
-      () => import('./server/reviewer/routes').then(m => m.reviewerRouter),
+      () => import('./server/public-routes').then(m => m.messagingPublicRouter),
       { rateLimit: { max: 60, windowSeconds: 60 } },
     ],
   ],
+  // A community channel's page: who its sign-in link brings into the workspace.
+  linkJoining,
   // Ask Echo's search, for the chat alone (docs/app/chat.md).
   uploadTargets: [messageFileTarget, channelPictureTarget],
   agents: { [ECHO_AGENT]: echoAgent },

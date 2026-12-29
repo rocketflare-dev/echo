@@ -35,7 +35,7 @@ import {
   NotFoundError,
   RateLimitedError,
 } from '../http/errors'
-import { isOwnerLevel, type RoleView } from '../http/middleware/internal/permissions'
+import { isOwnerLevel, type RoleView, rolesOf } from '../http/middleware/internal/permissions'
 import { asCount, pageWindow } from '../http/pagination'
 import { emailDomainAllowed } from '../identity/email-domains'
 import { markLetIn } from '../identity/external-only'
@@ -51,7 +51,7 @@ import {
   roleHolds,
   roleProperties,
 } from '../permissions/roles'
-import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
+import { closeUserSockets, nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
 import {
   type InvitationRole,
   invitationSendCounters,
@@ -186,6 +186,22 @@ function membersMayInviteTo(roles: RoleMatrix<string>, role: string): boolean {
   return roleIn(roleContractsOf(roles), role)?.membersInvite === true
 }
 
+/**
+ * App edit (Echo). Whether inviting somebody who holds `held` to `invited` brings them in from outside: a
+ * confined role that does not count as a member, raised. Never by a role any member may invite to, so no
+ * member raises anybody.
+ */
+function raises(roles: RoleMatrix<string>, held: string, invited: string): boolean {
+  const contracts = roleContractsOf(roles)
+  const current = roleIn(contracts, held)
+  return (
+    !!current?.confinedTo?.length &&
+    !current.countsAsMember &&
+    !membersMayInviteTo(roles, invited) &&
+    roleRankIn(contracts, invited) > current.rank
+  )
+}
+
 /** The invitation roles a member holding `role` could no longer issue — what a demotion ends. */
 export function rolesNotIssuableBy(roles: RoleMatrix<string>, role: string): InvitationRole[] {
   return roleContractsOf(roles).keys.filter(
@@ -273,7 +289,8 @@ async function holdAccountOf(tx: KitDatabase, email: string): Promise<void> {
 }
 
 /**
- * Insert the row and queue the email. Throws 409 when the address is a member or already invited,
+ * Insert the row and queue the email. Throws 409 when the address is a member (App edit (Echo): unless the
+ * invitation `raises` them) or already invited,
  * 403 `email_domain_not_allowed` when `ALLOWED_EMAIL_DOMAINS` would never let it sign in.
  */
 export async function createInvitation(
@@ -291,7 +308,7 @@ export async function createInvitation(
   const [member, pending] = await asDatabaseOwner(db, owner =>
     Promise.all([
       owner
-        .select({ userId: tenantUsers.userId })
+        .select({ role: tenantUsers.role, source: tenantUsers.source })
         .from(tenantUsers)
         .innerJoin(users, eq(users.id, tenantUsers.userId))
         .where(and(eq(tenantUsers.tenantId, input.tenantId), sql`lower(${users.email}) = ${email}`))
@@ -301,7 +318,8 @@ export async function createInvitation(
       }),
     ])
   )
-  if (member.length > 0)
+  const [held] = member
+  if (held && !(held.source !== 'idp' && raises(rolesOf(input.actor), held.role, input.role)))
     // Said of an external user too, whoever asks: hiding it would tell the sender an untruth.
     throw new ConflictError('Already a member of this organisation', 'already_member')
 
@@ -737,6 +755,8 @@ export async function acceptInvitation(
       where: and(eq(tenantUsers.tenantId, inv.tenantId), eq(tenantUsers.userId, input.user.id)),
     })
     let joined = false
+    // App edit (Echo): a confined role was raised, so what was opened under it starts again.
+    let reopen = false
     // An `idp` row follows the issuer; the invitation is accepted and the row stays as it is.
     const role = existing?.source === 'idp' ? existing.role : inv.role
     const becomesOwner = role === 'owner' && existing?.role !== 'owner'
@@ -766,6 +786,7 @@ export async function acceptInvitation(
         .update(tenantUsers)
         .set({ role: inv.role })
         .where(and(eq(tenantUsers.tenantId, inv.tenantId), eq(tenantUsers.userId, input.user.id)))
+      reopen = !!roleIn(ranks, existing.role)?.confinedTo
     }
     await markLetIn(tx, input.user.id)
     await tx
@@ -833,6 +854,7 @@ export async function acceptInvitation(
       role,
       invitation: inv,
       joined,
+      reopen,
     }
   }
   let result: Awaited<ReturnType<typeof accept>>
@@ -847,7 +869,9 @@ export async function acceptInvitation(
   // changes both. Deferred, so they fire after the transaction has committed.
   nudge(input.realtime, realtimeEvent('invitation.changed', inv.tenantId, { id: inv.id }))
   if (!result) throw new ApiError(410, 'This invitation is revoked', 'invitation_revoked')
-  if (result.joined) {
+  // App edit (Echo): as a role change does (`members.ts`).
+  if (result.reopen) closeUserSockets(input.realtime, inv.tenantId, input.user.id)
+  if (result.joined || result.reopen) {
     nudge(input.realtime, realtimeEvent('member.changed', inv.tenantId, { id: input.user.id }))
   }
   return result

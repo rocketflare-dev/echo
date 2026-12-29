@@ -135,15 +135,33 @@ export async function removePicture(ctx: RequestCtx, channelId: string): Promise
 export async function openPicture(ctx: RequestCtx, channelId: string): Promise<Shown> {
   const { channel } = await readableChannel(ctx, channelId)
   if (!channel.pictureFileId) ctx.notFound('Picture not found')
-  const [file] = await ctx.db
+  const file = await pictureFile(ctx.db, ctx.tenantId, channel.pictureFileId)
+  const shown = file ? await pictureBytes(ctx.storage(), file) : null
+  return shown ?? ctx.notFound('Picture not found')
+}
+
+/** Reading a picture asks nothing of who reads: `openPicture` and the channel's public page do that first. */
+export async function pictureFile(
+  db: RequestCtx['db'],
+  tenantId: string,
+  fileId: string
+): Promise<{ key: string; contentType: string } | null> {
+  const [file] = await db
     .select({ key: files.key, contentType: files.contentType })
     .from(files)
-    .where(and(eq(files.tenantId, ctx.tenantId), eq(files.id, channel.pictureFileId)))
-  if (!file) ctx.notFound('Picture not found')
-  const storage = ctx.storage()
+    .where(and(eq(files.tenantId, tenantId), eq(files.id, fileId)))
+  return file ?? null
+}
+
+/** The small square copy, or the picture itself where none was made; null when its bytes are gone. */
+export async function pictureBytes(
+  storage: StorageService,
+  file: { key: string; contentType: string }
+): Promise<Shown | null> {
   const small = await storage.get(squareKey(file.key))
   if (small) return { body: small.body, etag: small.etag, contentType: SQUARE_TYPE }
   const original = await storage.get(file.key)
-  if (!original) ctx.notFound('Picture not found')
-  return { body: original.body, etag: original.etag, contentType: file.contentType }
+  return original
+    ? { body: original.body, etag: original.etag, contentType: file.contentType }
+    : null
 }

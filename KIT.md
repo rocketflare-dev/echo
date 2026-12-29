@@ -50,7 +50,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
 |ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,AiDestination,aiDestinations,ChatContextInput,ChatMessage,defineChatContext,defineTool,InterruptRequest,isolateName,LOAD_TOOLS,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
 |assembly:{withPages,withRoutes}
-|auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,staffOnly,User}
+|auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,requireUnitOn,seesAllRows,staffOnly,User}
 |chat:{streamChat}
 |db:{affected,allTables,asDatabaseOwner,containsPattern,escapeLike,forgetForRequest,isUniqueViolation,newestFirst,pgErrorCode,prefixPattern,rememberForRequest,rows,SeedCtx,Tenant,tenantDatabase,transaction}
 |domain:{defineDomain,defineDomainUi}
@@ -59,7 +59,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |errors:{ApiError,BadRequestError,ConflictError,ForbiddenError,NotFoundError}
 |events:{nudge,nudgeEntity,nudgeUsers,realtimeEvent,recordActivityAs}
 |http:{cookieJar,createRouter,pageWindow,PersonCtx,RATE_LIMITS_PER_MINUTE,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
-|identity:{accountDeletion,AccountDeletion,identityFor,memberInvitations,provisionFor,resolveOwnerTenant}
+|identity:{accountDeletion,AccountDeletion,identityFor,memberInvitations,provisionFor,resolveOwnerTenant,updateMyProfile}
 |integrations:{alwaysAllowOwnTool,apiKeyAuth,defineIntegration,IntegrationAccount,IntegrationClient,IntegrationDefinition,IntegrationError,IntegrationHealth,integrationWebhookRouter,McpIntegrationServer,McpIntegrationTool,oauth2Auth,OwnChoice}
 |jobs:{backgroundMethods,cronCtx,jobCtx,JobCtx,JobHandler,perTenantTask,ScheduledTask,TenantCronCtx}
 |knowledge:{deleteIngestedDocument,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge,SearchKnowledgeHit}

@@ -6,6 +6,7 @@ import { ApiError } from '@rocketflare/kit-sdk/errors'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { memberInvitations } from '@rocketflare/kit-sdk/identity'
 import { teamInvitations, tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
+import { COMMUNITY_HAS_A_PAGE } from '@rocketflare/shared/community/index'
 import {
   GUEST_ROLE,
   GUESTS_IN_PRIVATE_CHANNELS,
@@ -41,6 +42,8 @@ const ofChannel = (tenantId: string, channelId: string) =>
 async function ownPrivateChannel(ctx: RequestCtx, channelId: string): Promise<MessagingChannelRow> {
   refuseGuest(ctx, 'Guests cannot invite people')
   const { channel } = await readableChannel(ctx, channelId)
+  if (channel.isCommunity)
+    ctx.conflict('People from outside join this channel from its page', COMMUNITY_HAS_A_PAGE)
   if (channel.kind !== 'private')
     ctx.forbidden('Guests can only be invited to a private channel', GUESTS_IN_PRIVATE_CHANNELS)
   return channel

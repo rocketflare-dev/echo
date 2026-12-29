@@ -140,6 +140,9 @@ messages, and may not ask @echo. They sign in by email link or Google.
 guests without anyone remembering to. The first design said an ordinary role, because a confined one gets no live updates. Echo edits the
 kit so that it does, and hears only what is sent to it by name.
 
+**Community channels** (added after 0.20.0) let outsiders join one channel themselves, from a public page, as guests. Stored as private
+channels so nothing learns from strangers' words, and shown to members as public ones: `docs/app/community.md`.
+
 ## AI
 
 **Decision:** on. Two features, both in Stage 5:

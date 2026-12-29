@@ -25,12 +25,17 @@ import {
 } from '@rocketflare/kit-core/identity/sessions/session-actions'
 import { requireMultiTenant } from '@rocketflare/kit-core/org/tenancy'
 import { serverUnits } from '../../../units/server'
+import { turnstileSiteKey } from '../../turnstile'
 
 export const sessionRouter = createRouter()
 
 sessionRouter.get('/methods', async c => {
   const deps = { db: c.get('db'), config: c.get('config'), logger: c.get('logger') }
-  return c.json(await authMethods(deps, serverUnits))
+  const siteKey = turnstileSiteKey(deps.config)
+  return c.json({
+    ...(await authMethods(deps, serverUnits)),
+    ...(siteKey && { turnstileSiteKey: siteKey }),
+  })
 })
 
 /**

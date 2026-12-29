@@ -14,5 +14,10 @@
  * The app's own file: an upgrade never writes it.
  */
 import type { CspSources } from '@rocketflare/kit-core/http/middleware/security-headers'
+import { TURNSTILE_ORIGIN } from '@rocketflare/shared/turnstile/index'
 
-export const APP_CSP_SOURCES: CspSources = {}
+// Turnstile's widget on the sign-in forms (`@rocketflare/shared/turnstile`).
+export const APP_CSP_SOURCES: CspSources = {
+  scriptSrc: [TURNSTILE_ORIGIN],
+  frameSrc: [TURNSTILE_ORIGIN],
+}

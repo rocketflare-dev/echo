@@ -43,6 +43,7 @@ async function takeRev(tx: Db, tenantId: string, channelId: string) {
     .returning({
       id: messagingChannels.id,
       kind: messagingChannels.kind,
+      isCommunity: messagingChannels.isCommunity,
       rev: messagingChannels.lastRev,
     })
   return taken ?? null

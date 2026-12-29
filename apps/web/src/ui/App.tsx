@@ -7,7 +7,8 @@
  * QueryClientProvider → AuthProvider → AbilityProvider → WebSocketProvider (connects once authenticated with a tenant, invalidates queries on events)
  * → BrowserRouter (NavigationBridge, ScrollToTop, routes, ToastContainer).
  *
- * Route tiers: public (`/login`, `/magic-link/sent`, `/magic-link/confirm`, `/invite/:token`);
+ * Route tiers: public (`/login`, `/magic-link/sent`, `/magic-link/confirm`, `/invite/:token`,
+ * `/community/:slug`);
  * signed-in-without-tenant (`/select-tenant`, `/pending`, `/no-access` — `ProtectedRoute
  * requireTenant={false}`); the shell (`/*` — `ProtectedRoute`, `Layout` mounted ONCE, nested
  * routes swap beneath it), which also renders a plugin's `workspace` routes: the same guards, but
@@ -89,6 +90,7 @@ const CliConfirm = lazyPage(() => import('@/ui/pages/CliConfirm'))
 const OAuthConsent = lazyPage(() => import('@/ui/pages/OAuthConsent'))
 const NativeConfirm = lazyPage(() => import('@/ui/pages/NativeConfirm'))
 const InviteAccept = lazyPage(() => import('@/ui/pages/InviteAccept'))
+const CommunityPage = lazyPage(() => import('@/ui/pages/CommunityPage'))
 const SelectTenant = lazyPage(() => import('@/ui/pages/SelectTenant'))
 const Pending = lazyPage(() => import('@/ui/pages/Pending'))
 const NoAccess = lazyPage(() => import('@/ui/pages/NoAccess'))
@@ -469,6 +471,15 @@ const APP_ROUTES = (
       element={
         <Suspense fallback={<LoadingIndicator size="lg" centered />}>
           <InviteAccept />
+        </Suspense>
+      }
+    />
+    {/* A community channel's own page: where people outside sign up, and sign in again. */}
+    <Route
+      path="/community/:slug"
+      element={
+        <Suspense fallback={<LoadingIndicator size="lg" centered />}>
+          <CommunityPage />
         </Suspense>
       }
     />

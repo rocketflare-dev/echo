@@ -26,6 +26,7 @@ import {
 } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
 import { hasBlocked } from '../blocking/rules'
+import { shownKind } from '../community/open'
 import { notEchoConversation } from '../echo/conversation'
 import { emailSeenBy, knownTo } from '../guests/rules'
 import { otherPeople } from '../places'
@@ -40,6 +41,7 @@ const guard = { action: 'read', subject: MESSAGING_CHANNEL_SUBJECT } as const
 const TITLE_MAX = 200
 const SNIPPET_MAX = 240
 
+/** `kind` as the client is told it: a community channel is public. */
 const place = ({ kind, name }: Pick<MessagingChannelRow, 'kind' | 'name'>) =>
   kind === 'dm' ? 'a direct message' : kind === 'public' ? `#${name}` : `${name}`
 
@@ -69,6 +71,7 @@ async function searchChannels(ctx: Searcher, { q, limit }: SearchInput) {
           .select({
             id: messagingChannels.id,
             kind: messagingChannels.kind,
+            isCommunity: messagingChannels.isCommunity,
             name: messagingChannels.name,
           })
           .from(messagingChannels)
@@ -118,12 +121,15 @@ async function searchChannels(ctx: Searcher, { q, limit }: SearchInput) {
     direct.map(channel => channel.id)
   )
   return [
-    ...named.map(channel => ({
-      title: place(channel),
-      detail: channel.kind === 'private' ? 'Private channel' : null,
-      id: channel.id,
-      href: channelHref(channel.id),
-    })),
+    ...named.map(({ id, name, ...channel }) => {
+      const kind = shownKind(channel)
+      return {
+        title: place({ kind, name }),
+        detail: kind === 'private' ? 'Private channel' : null,
+        id,
+        href: channelHref(id),
+      }
+    }),
     ...direct.map(({ id }) => ({
       title: (people.get(id) ?? [])
         .map(who => who.name || who.email)
@@ -196,7 +202,11 @@ async function searchFiles(ctx: Searcher, { q: asked, limit }: SearchInput) {
         rootId: messagingMessages.rootId,
         seq: messagingMessages.seq,
       },
-      channel: { kind: messagingChannels.kind, name: messagingChannels.name },
+      channel: {
+        kind: messagingChannels.kind,
+        isCommunity: messagingChannels.isCommunity,
+        name: messagingChannels.name,
+      },
       author: users.name,
       names: sql<string>`string_agg(${messagingFiles.name}, ', ' order by ${messagingFiles.position})`,
     })
@@ -232,7 +242,7 @@ async function searchFiles(ctx: Searcher, { q: asked, limit }: SearchInput) {
   )
   return found.map(({ message, channel, author, names }) => ({
     title: covered.has(message.id) ? BLOCKED_MESSAGE_WORDS : names.slice(0, TITLE_MAX),
-    detail: saidIn(author, channel),
+    detail: saidIn(author, { kind: shownKind(channel), name: channel.name }),
     id: message.id,
     href: messageHref(message),
   }))

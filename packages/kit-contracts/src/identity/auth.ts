@@ -129,6 +129,8 @@ export const authMethodsSchema = z.object({
    * control: the server refuses another domain at every sign-in path whatever the page does.
    */
   allowedEmailDomains: z.array(z.string()).optional(),
+  /** App edit (Echo): present only when a sign-in link asks for Turnstile's answer (`turnstileToken`). */
+  turnstileSiteKey: z.string().optional(),
 })
 export type AuthMethods = z.infer<typeof authMethodsSchema>
 
@@ -220,6 +222,8 @@ export type NativeRedeemRequest = z.infer<typeof nativeRedeemRequestSchema>
 export const magicLinkRequestSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   redirectTo: redirectToSchema.optional(),
+  // App edit (Echo): Turnstile's answer, asked for when `/auth/methods` gives a `turnstileSiteKey`.
+  turnstileToken: z.string().min(1).max(2048).optional(),
 })
 export type MagicLinkRequest = z.infer<typeof magicLinkRequestSchema>
 

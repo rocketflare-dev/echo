@@ -98,6 +98,16 @@ export const messagingChannels = pgTable(
     /** Everyone new to the workspace is put in it: `messagingPlacedMembers`. */
     isStarting: boolean('is_starting').notNull().default(false),
     pictureFileId: uuid('picture_file_id').references(() => files.id, { onDelete: 'set null' }),
+    /**
+     * Anyone on the internet may join it (`@rocketflare/shared/community`). Its `kind` is `private`, so whatever
+     * reads public channels leaves it alone; members are told it is public.
+     */
+    isCommunity: boolean('is_community').notNull().default(false),
+    /** Its page's address, one across every workspace. Never changed. */
+    communitySlug: text('community_slug'),
+    communityAbout: text('community_about').notNull().default(''),
+    /** It takes new people. */
+    communityOpen: boolean('community_open').notNull().default(true),
     ...timestamps(),
   },
   table => [
@@ -110,6 +120,11 @@ export const messagingChannels = pgTable(
     check(
       'messaging_channels_kind_fields',
       sql`(${table.kind} = 'dm') = (${table.name} is null) and (${table.kind} = 'dm') = (${table.dmKey} is not null)`
+    ),
+    uniqueIndex('messaging_channels_community_slug_key').on(table.communitySlug),
+    check(
+      'messaging_channels_community',
+      sql`${table.isCommunity} = (${table.communitySlug} is not null) and (not ${table.isCommunity} or ${table.kind} = 'private')`
     ),
     check('messaging_channels_starting', sql`not ${table.isStarting} or ${table.kind} = 'public'`),
     tenantIsolation('messaging_channels'),
@@ -124,6 +139,8 @@ export const messagingChannelMembers = pgTable(
     userId: uuid('user_id').notNull(),
     lastReadSeq: bigint('last_read_seq', { mode: 'number' }).notNull().default(0),
     notify: messagingNotifyLevel('notify').notNull().default('mentions'),
+    /** A guest in a community channel may send files there. Read for nobody else. */
+    mayUpload: boolean('may_upload').notNull().default(false),
     ...timestamps(),
   },
   table => [
@@ -164,6 +181,32 @@ export const messagingPlacedMembers = pgTable(
       foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
     }).onDelete('cascade'),
     tenantIsolation('messaging_placed_members'),
+  ]
+)
+
+/** Who was removed from a community channel: they cannot join it again until a member lets them. */
+export const messagingChannelBars = pgTable(
+  'messaging_channel_bars',
+  {
+    tenantId: tenantRef(tenants),
+    channelId: uuid('channel_id').notNull(),
+    // Not tied to their membership: leaving the workspace must not lift it.
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    removedByUserId: uuid('removed_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.channelId, table.userId] }),
+    foreignKey({
+      name: 'messaging_channel_bars_channel_fk',
+      columns: [table.tenantId, table.channelId],
+      foreignColumns: [messagingChannels.tenantId, messagingChannels.id],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_channel_bars'),
   ]
 )
 

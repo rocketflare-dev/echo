@@ -22,6 +22,7 @@ import {
 } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import { extensions } from '@rocketflare/kit-sdk/units'
 import { ssoDecisionFor } from '../../../units/sso'
+import { assertTurnstile } from '../../turnstile'
 
 export const magicLinkRouter = createRouter()
 
@@ -43,6 +44,13 @@ function magicLinkDeps(c: AppContext): MagicLinkDeps {
 magicLinkRouter.post('/request', validate('json', magicLinkRequestSchema), async c => {
   const platform = platformOf(c)
   const input = c.req.valid('json')
+  // Before anything that looks at the address, so a refusal says nothing about it.
+  await assertTurnstile({
+    config: c.get('config'),
+    logger: c.get('logger'),
+    token: input.turnstileToken,
+    remoteIp: c.req.header('cf-connecting-ip'),
+  })
   // An address a unit signs in with a password gets no link (extension `sign-in.password`).
   const hasPassword = extensions(hostOf(c), 'sign-in.password') as PasswordSignIn[]
   if (hasPassword.some(has => has(c.get('config'), input.email))) return c.json({ ok: true }, 202)

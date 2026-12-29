@@ -39,6 +39,18 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 - One panel holds everything a person uses: Home and Mentions, then Channels and Direct messages, which fold,
   then Settings. Unread conversations come first, and no row moves while the pointer is over the list. Its right edge
   drags, from 220 to 480px.
+- A community channel, which outsiders join, has the ordinary `#` or its picture, never a lock. To members it works as a
+  public one, listed apart: a Community section between Channels and Direct messages, and its own heading in Browse. Its
+  head says Community, and in a wide column that people outside the workspace read it. The message box says nothing more.
+  Nothing said of internal public channels is shown there.
+- A guest sees the sections they have something in, and no empty ones.
+- In a community channel the workspace's own people are marked Team and guests Guest, which stays on what they wrote after they leave. In a
+  conversation the word is under the picture with no box; in a list it is a badge beside the name, Team filled and Guest outlined.
+- A guest's conversation head has no Members, Decisions or Settings.
+- To a guest a profile is picture, name, badge, Report and Block: Message only where they share a private channel.
+  Someone Echo tells the reader nothing about has no dot, never a ring.
+- Its members list has icon actions beside each guest, to allow or stop files and to remove, and a list of who was removed.
+  Who may not send files has no attach button.
 - The members list has each person's picture, a Groups column only when someone has a group, and icon actions
   named for the person. In a narrow panel each person is a stacked block, never a table scrolling sideways.
 - Several pictures in a message are one row at one height, which scrolls sideways. One alone keeps its shape.

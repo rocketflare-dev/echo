@@ -52,6 +52,11 @@ export const messageSchema = z.object({
   rev: z.number().int(),
   /** `null` once the person's account is gone, and when Echo wrote it. */
   author: personSchema.nullable(),
+  /**
+   * What the author is now: a guest, wherever they wrote and though they have left since; or, in a community
+   * channel, one of the workspace's own people. Left out of everybody else's.
+   */
+  authorIs: z.enum(['guest', 'team']).optional(),
   /** Set when Echo wrote it (`../at-echo`). */
   echo: echoReplySchema.nullable(),
   /** On a question asked about one message (`../ask-about`): which. Left out of every other. */

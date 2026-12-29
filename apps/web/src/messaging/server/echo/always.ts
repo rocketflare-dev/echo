@@ -42,6 +42,11 @@ export interface AskFacts {
 
 const asksFirst = (tool: Tool) => Boolean(tool.requiresApproval || tool.requiresApprovalWhen)
 
+/** The web's two, which only read and say neither way. A service's tool always says. */
+const WEB_READS = new Set(['web_search', 'web_fetch_page'])
+/** Whether a call may change something elsewhere. One that does not say is taken to. */
+const mayChange = ({ name, sideEffects }: Tool) => sideEffects ?? !WEB_READS.has(name)
+
 async function workspaceAsksAlways(
   { db, tenantId }: Pick<Searcher, 'db' | 'tenantId'>,
   policyDefault: string | undefined
@@ -74,19 +79,25 @@ async function workspaceAsksAlways(
 /**
  * Lets what this person always allows run unasked. The run's own objects are changed, not copied: the
  * kit knows an audited tool by its identity. Answers which of the others they may be offered it for.
+ *
+ * `strangers`: people from outside wrote what Echo reads (a community channel). Every tool that may change
+ * something then asks each time, whatever anybody set to Always allow, and offers none.
  */
 export async function allowAlways(
   searcher: Pick<Searcher, 'db' | 'tenantId' | 'userId'>,
   tools: readonly Tool[],
-  policyDefault?: string
+  { policyDefault, strangers = false }: { policyDefault?: string; strangers?: boolean } = {}
 ): Promise<AskFacts> {
   const { db, tenantId, userId } = searcher
+  const held = new Set(strangers ? tools.filter(mayChange) : [])
+  for (const tool of held)
+    Object.assign(tool, { requiresApproval: true, requiresApprovalWhen: undefined })
   // However it is set, a tool that opens addresses asks about one of the model's own choosing.
   const ownAddress = (name: string) => {
     const tool = tools.find(one => one.name === name)
     return Boolean(tool?.egressGuard && !asksFirst(tool))
   }
-  const asking = tools.filter(asksFirst)
+  const asking = tools.filter(tool => asksFirst(tool) && !held.has(tool))
   if (!asking.length) return { alwaysFor: () => undefined, ownAddress }
   const [first, rows] = await Promise.all([
     workspaceAsksAlways(searcher, policyDefault),

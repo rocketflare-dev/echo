@@ -30,6 +30,7 @@ import {
 import { withoutNamedLinks } from '@rocketflare/shared/messages/format'
 import { REMEMBER_TOOL } from '@rocketflare/shared/remember/index'
 import { z } from 'zod'
+import { isCommunity } from '../community/lookup'
 import {
   CANNOT_REMEMBER,
   keptWords,
@@ -217,9 +218,13 @@ export const echoAgent: PluginAgent<AskEchoPayload, EchoOutput> = {
     )
     const resume = await ctx.checkpoint.load()
     const services = serviceTools(ctx.tools)
-    const facts = await allowAlways(searcher, services, ctx.cfg.INTEGRATIONS_MCP_SERVERS_DEFAULT)
+    const facts = await allowAlways(searcher, services, {
+      policyDefault: ctx.cfg.INTEGRATIONS_MCP_SERVERS_DEFAULT,
+      // Strangers write what Echo reads in a community channel, and could steer it.
+      strangers: await isCommunity(ctx.db, ctx.tenantId, ctx.input.channelId),
+    })
     const asker = services.length
-      ? await agentCtx(ctx).once('asker', () => askerOf(searcher, ctx.input.timeZone))
+      ? await agentCtx(ctx).once('asker', () => askerOf(searcher, ctx.input.timeZone, withGuest))
       : null
     // With a guest there are no documents, no facts and nothing to remember.
     const reach = withGuest

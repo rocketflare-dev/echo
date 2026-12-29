@@ -16,12 +16,17 @@ who may do what: the header of `packages/shared/src/guests/index.ts`. Why it is 
 - **Public channels** are "in it, or public and the reader is no guest". Write any new check of a public channel
   through that rule, and take the role from the database
 - **People.** A guest knows only the people they share a conversation with, without their email addresses
+- **Not offered to them:** a conversation's Members and Decisions, and Settings. The server still answers for who is in a conversation, which
+  naming someone with @ needs
+
+- **Community channels** are the other way in: outsiders join one themselves, as guests, with less allowed (`docs/app/community.md`)
 
 ## Echo beside a guest
 
 A guest cannot ask Echo. Asked by a member where a guest reads the answer, Echo is given that conversation alone: no
 public channels, no Knowledge base, no facts. An answer that used any connected service is private to its asker until they
 show it. If a guest joins while Echo is thinking, the answer is checked again before it is posted.
+It is not told the asker's email address.
 Code decides all of it, never the prompt (`docs/app/at-echo.md`).
 
 ## Limits
@@ -33,7 +38,7 @@ Code decides all of it, never the prompt (`docs/app/at-echo.md`).
 - No search, no end date on their access, and no public channels
 - A guest taken out of their last channel keeps an account, which opens only their old direct messages, until an admin
   removes them in Settings → People. They can write in one only while they share a channel with everyone in it
-- An owner or admin can make a guest a member there. Nobody can make a member a guest: they are removed, then invited
+- An owner or admin can make a guest a member there, or invite their address as one. Nobody can make a member a guest: they are removed, then invited
 - A guest has no profile picture of their own: the kit takes an upload only into a message
 - Every member sees waiting guest invitations, addresses included, among the kit's own (`GET /api/invitations`), without the channel
 

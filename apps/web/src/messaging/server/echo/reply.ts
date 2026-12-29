@@ -159,6 +159,7 @@ export async function endReply(
       .select({
         id: messagingChannels.id,
         kind: messagingChannels.kind,
+        isCommunity: messagingChannels.isCommunity,
         dmKey: messagingChannels.dmKey,
       })
       .from(messagingChannels)

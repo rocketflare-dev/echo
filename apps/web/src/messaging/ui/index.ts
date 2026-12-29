@@ -7,6 +7,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
+import { MESSAGING_COMMUNITY_ENTITY } from '@rocketflare/shared/community/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
 import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
 import { MESSAGING_HOME_ENTITY } from '@rocketflare/shared/home/index'
@@ -30,6 +31,7 @@ import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { DeleteAccountSection } from './account/DeleteAccountSection'
 import { BlockedPeople } from './blocking/BlockedPeople'
 import { takeChannelHint } from './channels/live'
+import { takeCommunity } from './community/live'
 import { AlwaysAllowed } from './echo/AlwaysAllowed'
 import type { EchoSettingsProps } from './echo/EchoSettings'
 import { takeSteps } from './echo/steps'
@@ -47,6 +49,7 @@ import { PresenceKeeper } from './presence/PresenceKeeper'
 import { takePresence } from './presence/usePresence'
 import {
   chatFactsKeys,
+  communityKeys,
   guestKeys,
   homeKeys,
   mentionKeys,
@@ -203,6 +206,7 @@ export const messagingUi = defineDomainUi({
     [MESSAGING_REPORTS_ENTITY]: reportKeys,
     [MESSAGING_CHAT_FACTS_ENTITY]: chatFactsKeys,
     [MESSAGING_GUESTS_ENTITY]: guestKeys,
+    [MESSAGING_COMMUNITY_ENTITY]: communityKeys,
     [MESSAGING_HOME_ENTITY]: homeKeys,
     [MESSAGING_NOTICING_ENTITY]: noticingKeys,
   },
@@ -215,6 +219,7 @@ export const messagingUi = defineDomainUi({
       noteForHome,
       takeMessage,
       takeChannelHint,
+      takeCommunity,
       takeTyping,
       takeSteps,
       takePresence,

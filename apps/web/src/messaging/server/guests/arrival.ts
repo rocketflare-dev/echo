@@ -45,7 +45,9 @@ export async function takeInvitedChannels(
       and(
         eq(g.tenantId, tenantId),
         eq(g.invitationId, latest.id),
-        eq(messagingChannels.kind, 'private')
+        eq(messagingChannels.kind, 'private'),
+        // A community channel is joined from its page alone.
+        eq(messagingChannels.isCommunity, false)
       )
     )
     // Everyone locks them in one order.

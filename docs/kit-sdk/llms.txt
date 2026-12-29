@@ -102,7 +102,7 @@ ToolSurface ai-3:277-284 type
 unitAi ai-3:285-294 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
 UnitAi ai-3:295-306 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
 UnitAiDeps ai-3:307-324 interface — What a context's `ai` is built from.
-UsageInput ai-3:325-342 interface
+UsageInput ai-3:325-343 interface
 PluginPages assembly:11-27 interface — What a plugin's UI assembly attaches to its engine's UI half.
 PluginRoutes assembly:28-42 interface — What a plugin's server assembly attaches to its engine.
 withPages assembly:43-52 function — The UI half of a plugin as installed.
@@ -264,7 +264,8 @@ PluginSignInInput identity:227-247 interface — What a plugin's IdP proved abou
 provisionFor identity:248-257 function — The cookie-free half.
 RegisterExternalInput identity:258-272 interface — `identityFor(c, id).register(…)`.
 resolveOwnerTenant identity:273-283 function — The tenant that owns a public surface.
-SsoRequirement identity:284-298 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
+SsoRequirement identity:284-299 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
+updateMyProfile identity:300-308 function — Change the caller's name or avatar (`PATCH /api/me`); the fields omitted are left alone.
 alwaysAllowOwnTool integrations:17-26 function — The person always allows this tool of the account they connected.
 apiKeyAuth integrations:27-36 function — `apiKeyAuth({ fields, place })`.
 ApiKeyAuth integrations:37-53 interface — An API-key credential.
@@ -424,26 +425,26 @@ PublicSitesDeclaration plugin-types-2:9-27 interface — A public website answer
 PublicSiteVisitors plugin-types-2:28-41 interface — What PublicSitesDeclaration.visitors may say beside `true`.
 RouterLoader plugin-types-2:42-51 type — A router loaded on first use.
 ServerDomain plugin-types-2:52-71 interface — A domain as the registries see it.
-ServerPlugin plugin-types-2:72-118 interface
-ServerUnit plugin-types-2:119-140 type — One entry of the unit list every server registry iterates (`apps/web/src/units/server.ts`).
-TenantDeletionRefusal plugin-types-2:141-152 interface — A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`.
-TenantSuspendedContext plugin-types-2:153-181 interface — What a unit's `onTenantSuspended` is handed besides the database and the tenant.
-UiDomain plugin-types-2:182-195 interface
-UiPlugin plugin-types-2:196-220 interface
-UiUnit plugin-types-2:221-238 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
-UnitKind plugin-types-2:239-248 type — What a unit is.
-UnitOutsideMount plugin-types-2:249-256 type
-UnitSection plugin-types-2:257-272 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
-UnitSectionProps plugin-types-2:273-286 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
-UserMenuLink plugin-types-2:287-302 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
-VisitorMail plugin-types-2:303-317 interface — One rendered mail.
-VisitorMailContent plugin-types-2:318-335 interface — What a public site's mail to an external person says, for the site to lay out and word.
-VisitorPage plugin-types-2:336-354 interface — How a site's sign-in pages look.
-VisitorPageColors plugin-types-2:355-369 interface — Each `#rrggbb`.
-VisitorPageContent plugin-types-2:370-382 interface — Which of the kit's pages under `/__auth/` a site is asked to give its look to.
-VisitorPageContext plugin-types-2:383-397 interface — Where a page's look is asked for.
-VisitorPageFont plugin-types-2:398-410 interface — One font file of a site's typeface.
-VisitorSiteContext plugin-types-2:411-423 interface — Where a mail renderer or a check is running.
+ServerPlugin plugin-types-2:72-119 interface
+ServerUnit plugin-types-2:120-141 type — One entry of the unit list every server registry iterates (`apps/web/src/units/server.ts`).
+TenantDeletionRefusal plugin-types-2:142-153 interface — A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`.
+TenantSuspendedContext plugin-types-2:154-182 interface — What a unit's `onTenantSuspended` is handed besides the database and the tenant.
+UiDomain plugin-types-2:183-196 interface
+UiPlugin plugin-types-2:197-221 interface
+UiUnit plugin-types-2:222-239 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
+UnitKind plugin-types-2:240-249 type — What a unit is.
+UnitOutsideMount plugin-types-2:250-257 type
+UnitSection plugin-types-2:258-273 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
+UnitSectionProps plugin-types-2:274-287 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
+UserMenuLink plugin-types-2:288-303 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
+VisitorMail plugin-types-2:304-318 interface — One rendered mail.
+VisitorMailContent plugin-types-2:319-336 interface — What a public site's mail to an external person says, for the site to lay out and word.
+VisitorPage plugin-types-2:337-355 interface — How a site's sign-in pages look.
+VisitorPageColors plugin-types-2:356-370 interface — Each `#rrggbb`.
+VisitorPageContent plugin-types-2:371-383 interface — Which of the kit's pages under `/__auth/` a site is asked to give its look to.
+VisitorPageContext plugin-types-2:384-398 interface — Where a page's look is asked for.
+VisitorPageFont plugin-types-2:399-411 interface — One font file of a site's typeface.
+VisitorSiteContext plugin-types-2:412-424 interface — Where a mail renderer or a check is running.
 memberCan public:15-24 function — Does this person hold this grant in this tenant RIGHT NOW? For a public callback completing something a signed state started — an OAuth connection, a consent — where the state only proves who minted it, and when.
 PUBLIC_MOUNT_ROOT public:25-34 const — The prefix every public mount lives under; the plugin's id is the next segment.
 PUBLIC_SITE_BY_VISITOR_HEADER public:35-44 const — Set by a router (to `1`) on an answer that would differ for a signed-in visitor.

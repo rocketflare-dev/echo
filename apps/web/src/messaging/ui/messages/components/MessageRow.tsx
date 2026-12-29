@@ -23,7 +23,7 @@ import { AssistantLabel, EchoAvatar } from '../../echo/EchoIdentity'
 import { EchoSpent } from '../../echo/EchoSpent'
 import type { MentionChannel } from '../../editor/useSuggestions'
 import { MessageFiles } from '../../files/MessageFiles'
-import { GuestBadge } from '../../guests/GuestBadge'
+import { type Standing, StandingUnderPicture } from '../../guests/StandingBadge'
 import { MessageText } from '../../mentions/MessageText'
 import { PersonAvatar } from '../../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../../people/PersonButton'
@@ -43,15 +43,15 @@ function Frame({
   echo = null,
   at,
   grouped,
-  guest = false,
+  standing,
   spentOn,
 }: {
   author: Author | null
   echo?: object | null
   at: Date
   grouped: boolean
-  /** The author is a guest in this conversation. */
-  guest?: boolean
+  /** Said of the author under their picture. */
+  standing?: Standing
   /** An answer of Echo's, to say what it cost. */
   spentOn?: Message
 }) {
@@ -75,7 +75,7 @@ function Frame({
         <span className={PERSON_NAME}>{name}</span>
       </PersonButton>
       {echo && <AssistantLabel />}
-      {guest && <GuestBadge />}
+      <StandingUnderPicture of={standing} />
       {!echo && <StatusEmoji userId={author?.id} />}
       <time className="text-muted text-xs tabular-nums" dateTime={at.toISOString()}>
         {formatDateTime(at)}
@@ -84,6 +84,10 @@ function Frame({
     </div>
   )
 }
+
+/** As tall as the picture and the word under it, or the next row's hover would paint over the word. */
+const rowHeight = (standing: Standing | undefined, grouped: boolean) =>
+  standing && !grouped ? 'min-h-15' : ''
 
 const BODY = 'message-text whitespace-pre-wrap break-words pl-9 text-sm'
 
@@ -220,6 +224,9 @@ export const MessageRow = memo(function MessageRow({
         {replies}
       </li>
     )
+  // Each answer of Echo's has its own cost, so its own first line. A covered run has no name above it, so one
+  // shown says whose it is.
+  const follows = grouped && !blocked && !message.echo
   return (
     <li
       data-row={message.id}
@@ -229,18 +236,16 @@ export const MessageRow = memo(function MessageRow({
       aria-current={target ? 'location' : undefined}
       // A finger has no hover: a tap focuses the message, which shows its buttons over it.
       tabIndex={-1}
-      className="message-row relative px-3 py-0.5 outline-none"
+      className={`message-row relative px-3 py-0.5 outline-none ${rowHeight(message.authorIs, follows)}`}
       title={grouped ? formatDateTime(message.createdAt) : undefined}
     >
-      {/* A covered run has no name above it, so one shown says whose it is. */}
       <Frame
         author={message.author}
         echo={message.echo}
         at={message.createdAt}
-        // Each answer has its own cost, so its own first line.
-        grouped={grouped && !blocked && !message.echo}
+        grouped={follows}
         spentOn={message.echo && !deleted ? message : undefined}
-        guest={!message.echo && channel.guestIds?.includes(message.author?.id ?? '')}
+        standing={message.authorIs}
       />
       {!deleted && message.about && (
         <AboutLink about={message.about} channelId={message.channelId} threadId={message.rootId} />
@@ -377,18 +382,18 @@ export const UnsentRow = memo(function UnsentRow({
   unsent,
   author,
   grouped,
-  guest = false,
+  standing,
   onRetry,
 }: {
   unsent: Unsent
   author: Author
   grouped: boolean
-  guest?: boolean
+  standing?: Standing
   onRetry: (unsent: Unsent) => void
 }) {
   return (
-    <li data-row={unsent.clientId} className="px-3 py-0.5">
-      <Frame author={author} at={unsent.createdAt} grouped={grouped} guest={guest} />
+    <li data-row={unsent.clientId} className={`px-3 py-0.5 ${rowHeight(standing, grouped)}`}>
+      <Frame author={author} at={unsent.createdAt} grouped={grouped} standing={standing} />
       {unsent.about && (
         <p className="truncate pl-9 text-muted text-xs">{aboutWords(unsent.about)}</p>
       )}
