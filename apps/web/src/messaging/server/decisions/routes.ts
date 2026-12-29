@@ -8,7 +8,13 @@ import {
   type RecordDecision,
   recordDecisionSchema,
 } from '@rocketflare/shared/decisions/index'
-import { changeDecision, listDecisions, recordDecision, removeDecision } from './service'
+import {
+  changeDecision,
+  listDecisions,
+  markedDecisions,
+  recordDecision,
+  removeDecision,
+} from './service'
 
 export const decisionsRouter = createRouter()
 
@@ -18,6 +24,10 @@ decisionsRouter.get('/channels/:id/decisions', validate('query', decisionQuerySc
   const { items, total } = await listDecisions(ctx, query)
   return c.json(ctx.page(items, total, query))
 })
+
+decisionsRouter.get('/channels/:id/decisions/marks', async c =>
+  c.json(await markedDecisions(requestCtx(c)))
+)
 
 decisionsRouter.post('/channels/:id/decisions', validate('json', recordDecisionSchema), async c => {
   const ctx = requestCtx(c)

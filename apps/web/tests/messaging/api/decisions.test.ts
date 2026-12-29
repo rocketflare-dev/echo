@@ -15,6 +15,7 @@ import {
 import {
   type Decision,
   decisionListSchema,
+  decisionMarksSchema,
   decisionSchema,
   messagingDecisionsEntity,
 } from '@rocketflare/shared/decisions/index'
@@ -341,5 +342,61 @@ describe('a decision for one occasion', () => {
     // With the later one gone, the first holds again.
     expect((await call(w.ann, 'DELETE', url(w.open, `decisions/${now}`))).status).toBe(204)
     expect((await read(w.ann, w.open, '?state=holding')).items.map(one => one.id)).toEqual([first])
+  })
+})
+
+describe('which messages are decisions', () => {
+  const marked = async (who: Person, channelId: string) => {
+    const res = await call(who, 'GET', url(channelId, 'decisions/marks'))
+    expect(res.status).toBe(200)
+    return decisionMarksSchema.parse(await json(res)).items
+  }
+
+  it('marks the recorded ones, says which hold, and forgets one removed or deleted', async () => {
+    const w = await world()
+    const [first, second, guess, gone, past] = [
+      await send(w.ann, w.open, 'launch is Monday'),
+      await send(w.ann, w.open, 'launch is Tuesday'),
+      await send(w.ann, w.open, 'maybe Wednesday'),
+      await send(w.ann, w.open, 'we go with blue'),
+      await send(w.ann, w.open, 'pub at five'),
+    ]
+    const old = await record(w.ann, w.open, { messageId: first.id })
+    const now = await record(w.ann, w.open, { messageId: second.id, replacesId: old.id })
+    await w.suggest(w.open, guess.id)
+    const removed = await record(w.ann, w.open, { messageId: gone.id })
+    const over = await record(w.ann, w.open, { messageId: past.id, lastDay: '2020-01-01' })
+    await remove(w.ann, w.open, removed.id)
+    const expected = [
+      { id: over.id, messageId: past.id, holds: false },
+      { id: now.id, messageId: second.id, holds: true },
+      { id: old.id, messageId: first.id, holds: false },
+    ]
+    expect(await marked(w.ben, w.open)).toEqual(expected)
+    // One alone, though it was replaced.
+    expect((await read(w.ben, w.open, `?id=${old.id}`)).items.map(one => one.id)).toEqual([old.id])
+    expect((await call(w.ann, 'DELETE', url(w.open, `messages/${second.id}`))).status).toBeLessThan(
+      300
+    )
+    expect(await marked(w.ben, w.open)).toEqual([
+      expected[0],
+      { id: old.id, messageId: first.id, holds: true },
+    ])
+  })
+
+  it('tells nobody who may not read the channel, and no other workspace', async () => {
+    const w = await world()
+    const other = await world()
+    const message = await send(w.ann, w.closed, 'we go with blue')
+    const made = await record(w.ann, w.closed, { messageId: message.id })
+    for (const [who, channelId, status] of [
+      [w.cat, w.closed, 404],
+      [other.ann, w.closed, 404],
+      [other.ann, w.open, 404],
+      [w.ann, w.dm, 409],
+    ] as const)
+      expect((await call(who, 'GET', url(channelId, 'decisions/marks'))).status).toBe(status)
+    // Its id says nothing in another channel.
+    expect((await read(w.ann, w.open, `?id=${made.id}`)).items).toEqual([])
   })
 })

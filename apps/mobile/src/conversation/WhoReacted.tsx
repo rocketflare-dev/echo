@@ -3,6 +3,7 @@ import { messageOf, useColors, useMobile, useQuery } from '@rocketflare/plugin-m
 import type { Message } from '@rocketflare/shared/messages/index'
 import { messageKeys } from '@rocketflare/shared/messaging/query-keys'
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native'
+import { EmojiGlyph } from '../emoji/OwnPicture'
 import { whoReactedReader } from '../server/read'
 import { routes } from '../server/routes'
 import { Picture } from './Picture'
@@ -42,13 +43,14 @@ export function WhoReacted({
           ) : null}
           {who.data.map(({ emoji, people }) => (
             <View key={emoji} style={{ paddingHorizontal: 20, paddingTop: 12 }}>
-              <Text
+              <View
+                accessible
                 accessibilityRole="header"
                 accessibilityLabel={`${emoji}, ${people.length}`}
-                style={{ fontSize: 22, color: c.text }}
+                style={{ alignItems: 'flex-start' }}
               >
-                {emoji}
-              </Text>
+                <EmojiGlyph emoji={emoji} size={22} color={c.text} />
+              </View>
               {people.map(person => (
                 <View
                   key={person.id}

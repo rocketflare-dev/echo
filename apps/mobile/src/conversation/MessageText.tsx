@@ -1,13 +1,18 @@
 import { openLink, useColors, useMobile, useSession } from '@rocketflare/plugin-mobile/native'
+import { splitEmoji } from '@rocketflare/shared/custom-emoji/index'
 import type { Named } from '@rocketflare/shared/mentions/draft'
 import { type Inline, labelOf, mentionOf } from '@rocketflare/shared/messages/format'
 import { Fragment, useMemo } from 'react'
 import { ScrollView, Text, type TextStyle, View } from 'react-native'
+import { useOwnEmoji } from '../emoji/OwnEmojiProvider'
+import { OwnPicture } from '../emoji/OwnPicture'
 import { CODE, LINK, MENTION } from '../theme'
 import { codeSays, type Piece, pieceSays, piecesOf } from './pieces'
 import { aloud } from './spoken'
 
 const LINE = { fontSize: 16, lineHeight: 23 } as const
+/** One of the workspace's own, as tall as a standard one in such a line. */
+const EMOJI = 20
 
 /** A message as it was formatted, by the same rules as on the web: an address opens, and a mention is a name. */
 export function MessageText({
@@ -34,6 +39,7 @@ export function MessageText({
   const { config } = useMobile()
   const { user } = useSession()
   const c = useColors()
+  const { find } = useOwnEmoji()
   const pieces = useMemo(() => piecesOf(body), [body])
   const label = labelOf(mentions)
   const words = { ...LINE, color }
@@ -81,12 +87,20 @@ export function MessageText({
             {text}
           </Text>
         )
-      return marks.length ? (
+      // In code a name is only its letters.
+      const shown = marks.includes('code')
+        ? text
+        : splitEmoji(text, find).map((piece, n) =>
+            typeof piece === 'string' ? (
+              piece
+            ) : (
+              <OwnPicture key={n} emoji={piece.emoji} size={EMOJI} inText />
+            )
+          )
+      return (
         <Text key={i} style={style}>
-          {text}
+          {shown}
         </Text>
-      ) : (
-        text
       )
     })
   const lines = (all: readonly Inline[][]) =>

@@ -6,13 +6,15 @@ import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import {
   type ChangeDecision,
+  DECISION_MARKS_MAX,
   type Decision,
+  type DecisionMarks,
   type DecisionQuery,
   messagingDecisionsEntity,
   type RecordDecision,
 } from '@rocketflare/shared/decisions/index'
 import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
-import { and, count, desc, eq, getTableColumns, inArray, isNull, ne } from 'drizzle-orm'
+import { and, count, desc, eq, getTableColumns, inArray, isNull, ne, sql } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
   messagingChannels,
@@ -133,7 +135,8 @@ export async function listDecisions(
     if (!(await workspaceNoticing(ctx.db, ctx.tenantId)).decisions) return { items: [], total: 0 }
   }
   const state = query.state === 'holding' ? holdsNow(ctx.db) : eq(d.state, query.state)
-  const where = and(inChannel(ctx, channel.id), state, mayBeShown(ctx))
+  const one = query.id ? eq(d.id, query.id) : undefined
+  const where = and(inChannel(ctx, channel.id), state, one, mayBeShown(ctx))
   const { limit, offset } = pageWindow(query)
   const [rows, totals] = await Promise.all([
     ctx.db
@@ -158,6 +161,25 @@ export async function listDecisions(
     rows.map(one => one.row)
   )
   return { items, total: totals[0]?.total ?? 0 }
+}
+
+/** Which messages are a recorded decision, for the mark each has in the conversation. */
+export async function markedDecisions(ctx: RequestCtx): Promise<DecisionMarks> {
+  const { channel } = await readableChannel(ctx, ctx.uuid('id'))
+  refuseDirectMessage(ctx, channel)
+  const items = await ctx.db
+    .select({
+      id: d.id,
+      messageId: d.messageId,
+      holds: sql<boolean>`coalesce(${holdsNow(ctx.db)}, false)`,
+    })
+    .from(d)
+    .innerJoin(m, ofDecision)
+    .innerJoin(c, and(eq(c.tenantId, m.tenantId), eq(c.id, m.channelId)))
+    .where(and(inChannel(ctx, channel.id), eq(d.state, 'recorded'), mayBeShown(ctx)))
+    .orderBy(desc(d.decidedAt), desc(d.id))
+    .limit(DECISION_MARKS_MAX)
+  return { items }
 }
 
 /**

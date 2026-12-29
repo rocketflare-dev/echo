@@ -1,6 +1,6 @@
 # Google Play listing
 
-The words and answers for Play Console, for the Android app 0.6.0. Change them when the app or the privacy policy does.
+The words and answers for Play Console, for the Android app 0.7.0. Change them when the app or the privacy policy does.
 
 ## App name (30)
 

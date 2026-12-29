@@ -4,6 +4,7 @@ import type { Message } from '@rocketflare/shared/messages/index'
 import type { Reaction } from '@rocketflare/shared/reactions/index'
 import { reactedBy } from '@rocketflare/shared/reactions/show'
 import { Pressable, Text, View } from 'react-native'
+import { EmojiGlyph } from '../emoji/OwnPicture'
 import { SymbolView } from '../symbol'
 import { MENTION } from '../theme'
 import { useReactions, useReactor } from './ReactionsProvider'
@@ -85,7 +86,7 @@ function Chip({
           backgroundColor: mine ? MENTION.other.backgroundColor : c.background,
         }}
       >
-        <Text style={{ fontSize: 15, color: c.text }}>{emoji}</Text>
+        <EmojiGlyph emoji={emoji} size={15} color={c.text} />
         <Text style={{ fontSize: 14, fontWeight: mine ? '700' : '500', color: c.text }}>
           {count}
         </Text>

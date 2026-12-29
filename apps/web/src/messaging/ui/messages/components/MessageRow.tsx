@@ -10,12 +10,13 @@ import {
 } from '@heroicons/react/24/outline'
 import { formatDateTime, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
-import type { Decision } from '@rocketflare/shared/decisions/index'
+import type { Decision, DecisionMark } from '@rocketflare/shared/decisions/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { aboutWords, authorName } from '@rocketflare/shared/messages/words'
 import { memo, useState } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { BLOCKED_TOGGLE, BlockedLine } from '../../blocking/BlockedLine'
+import { DecisionChip } from '../../decisions/DecisionChip'
 import { SuggestionBox } from '../../decisions/SuggestionBox'
 import { AboutLink } from '../../echo/AboutLine'
 import { EchoBody } from '../../echo/EchoBody'
@@ -124,6 +125,9 @@ interface MessageRowProps {
   /** Echo noticed a decision in it, and nobody has answered. */
   suggestion?: Decision
   onNotADecision?: (decision: Decision) => void
+  /** It is a recorded decision. */
+  mark?: DecisionMark
+  onShowDecision?: (id: string) => void
 }
 
 const TOOL = 'btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11'
@@ -199,6 +203,8 @@ export const MessageRow = memo(function MessageRow({
   onDecide,
   suggestion,
   onNotADecision,
+  mark,
+  onShowDecision,
 }: MessageRowProps) {
   const deleted = message.deletedAt !== null
   const canReact = channel.isMember
@@ -206,6 +212,9 @@ export const MessageRow = memo(function MessageRow({
   const [shown, setShown] = useState(false)
   if (shown && !blocked) setShown(false)
   const covered = blocked && !shown && !deleted
+  const chip = !deleted && mark && onShowDecision && (
+    <DecisionChip mark={mark} onOpen={onShowDecision} />
+  )
   const replies = onReply && message.thread && message.thread.replyCount > 0 && (
     <Replies thread={message.thread} onOpen={() => onReply(message.id)} />
   )
@@ -260,10 +269,12 @@ export const MessageRow = memo(function MessageRow({
           <div className={BODY}>
             <MessageText links body={message.body} mentions={message.mentions} />
             {message.editedAt && <span className="text-muted text-xs"> (edited)</span>}
+            {chip && <> {chip}</>}
           </div>
         )
       )}
       {!deleted && <MessageFiles files={message.files} sent />}
+      {chip && !message.body && !message.editedAt && <div className="pt-1 pl-9">{chip}</div>}
       {!deleted && (
         <ReactionChips
           reactions={message.reactions}

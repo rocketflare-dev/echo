@@ -138,6 +138,7 @@ export function show({
     }),
     [`POST ${BASE}/read`]: () => new Response(null, { status: 204 }),
     [`GET ${BASE}/members`]: { items: members.map(p => ({ ...p, isCreator: false })) },
+    [`GET ${BASE}/decisions/marks`]: { items: [] },
     [`GET ${API}/people`]: { items: people },
     [`GET ${API}/blocks`]: { items: [] },
     [`GET ${API}/emoji`]: { items: [], canAdd: true },

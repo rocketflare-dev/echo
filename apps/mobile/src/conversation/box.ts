@@ -27,9 +27,11 @@ export interface Query {
   indicator: string
   q: string
 }
-/** The name in `:tada`, once it is long enough to look for: `10:30` and `:)` are not one. */
+/** The name in `:tada`, once it is long enough to look for: `10:30` and `:)` are not one. A workspace's own may start with a number. */
 export const emojiIn = (query: Query | null) =>
-  query?.indicator === ':' ? (/^([a-z][\w+-]+|[+-]1):?$/i.exec(query.q)?.[1] ?? null) : null
+  query?.indicator === ':'
+    ? (/^([a-z][\w+-]+|\d+[a-z_-][\w+-]*|[+-]1):?$/i.exec(query.q)?.[1] ?? null)
+    : null
 /** `:tada:`, written out. */
 export const isClosed = (query: Query | null) => emojiIn(query) !== null && query?.q.at(-1) === ':'
 

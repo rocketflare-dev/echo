@@ -332,6 +332,12 @@ export type ReadAgreement = z.infer<typeof agreementReader>
 
 export const blocksReader = z.object({ items: itemsOf(by(lenientPerson), personSchema) })
 
+const ownEmojiSchema = z.object({ id: z.uuid(), name: z.string() })
+export type OwnEmoji = z.infer<typeof ownEmojiSchema>
+export const emojiReader = z.object({
+  items: z.unknown().transform(value => some(ownEmojiSchema, value)),
+})
+
 const workspacesSchema = z.array(z.object({ id: z.string(), name: z.string() }))
 /** A reason this app does not know still refuses. */
 export const deletionReader = z.object({

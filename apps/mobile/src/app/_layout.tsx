@@ -5,6 +5,7 @@ import { type ComponentProps, useEffect } from 'react'
 import { mobile } from '../../mobile.config'
 import { OutboxProvider } from '../conversation/OutboxProvider'
 import { ReactionsProvider } from '../conversation/ReactionsProvider'
+import { OwnEmojiProvider } from '../emoji/OwnEmojiProvider'
 import { clearPicked } from '../files/device'
 import { FilesProvider } from '../files/FilesProvider'
 import { withFreshTop } from '../fresh-on-top'
@@ -37,37 +38,39 @@ export default function RootLayout() {
       >
         <AgreementGate>
           <FilesProvider>
-            <OutboxProvider>
-              <ReactionsProvider>
-                <Stack
-                  UNSTABLE_router={freshOnTop}
-                  screenOptions={{
-                    headerStyle: { backgroundColor: background },
-                    headerShadowVisible: false,
-                    headerTintColor: text,
-                    // Without it an iPhone names the page behind, which is the tabs' folder.
-                    headerBackButtonDisplayMode: 'minimal',
-                    contentStyle: { backgroundColor: background },
-                  }}
-                >
-                  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                  {/* One screen for each conversation: a link to one already open goes back to it. */}
-                  <Stack.Screen
-                    name="conversation/[id]"
-                    dangerouslySingular
-                    options={{ title: ' ' }}
-                  />
-                  <Stack.Screen
-                    name="conversation/[id]/thread/[thread]"
-                    dangerouslySingular
-                    options={{ title: 'Thread' }}
-                  />
-                  <Stack.Screen name="approval/[run]" options={{ title: 'Request' }} />
-                  <Stack.Screen name="delete-account" options={{ title: 'Delete my account' }} />
-                  <Stack.Screen name="web" options={{ title: '' }} />
-                </Stack>
-              </ReactionsProvider>
-            </OutboxProvider>
+            <OwnEmojiProvider>
+              <OutboxProvider>
+                <ReactionsProvider>
+                  <Stack
+                    UNSTABLE_router={freshOnTop}
+                    screenOptions={{
+                      headerStyle: { backgroundColor: background },
+                      headerShadowVisible: false,
+                      headerTintColor: text,
+                      // Without it an iPhone names the page behind, which is the tabs' folder.
+                      headerBackButtonDisplayMode: 'minimal',
+                      contentStyle: { backgroundColor: background },
+                    }}
+                  >
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                    {/* One screen for each conversation: a link to one already open goes back to it. */}
+                    <Stack.Screen
+                      name="conversation/[id]"
+                      dangerouslySingular
+                      options={{ title: ' ' }}
+                    />
+                    <Stack.Screen
+                      name="conversation/[id]/thread/[thread]"
+                      dangerouslySingular
+                      options={{ title: 'Thread' }}
+                    />
+                    <Stack.Screen name="approval/[run]" options={{ title: 'Request' }} />
+                    <Stack.Screen name="delete-account" options={{ title: 'Delete my account' }} />
+                    <Stack.Screen name="web" options={{ title: '' }} />
+                  </Stack>
+                </ReactionsProvider>
+              </OutboxProvider>
+            </OwnEmojiProvider>
           </FilesProvider>
         </AgreementGate>
       </MobileRoot>

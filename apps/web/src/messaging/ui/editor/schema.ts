@@ -1,5 +1,6 @@
 /** What the message box can hold: exactly what a message can say (`messages/format.ts`), and nothing more. */
 import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
+import type { CustomEmoji } from '@rocketflare/shared/custom-emoji/index'
 import { type EmojiList, loadEmoji } from '@rocketflare/shared/reactions/names'
 import { Extension, InputRule, markInputRule, mergeAttributes, Node } from '@tiptap/core'
 import { Blockquote } from '@tiptap/extension-blockquote'
@@ -18,6 +19,7 @@ import { type EditorState, Plugin } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { STANDARD } from '../custom-emoji/standard'
 import { Link } from './link'
+import { OwnEmoji } from './own-emoji'
 
 /** `sign`words`sign` just closed, at the edge of a word. */
 const closed = (sign: string, times = 1) => {
@@ -128,8 +130,11 @@ const LargerEmoji = Extension.create({
 
 export const extensions = ({
   onLink,
+  findEmoji,
   ...options
 }: {
+  /** One of the workspace's own emoji by name, as known now. */
+  findEmoji: (name: string) => CustomEmoji | undefined
   asksEcho: (from: number) => boolean
   /** The keys for a link were pressed. */
   onLink: () => void
@@ -139,6 +144,7 @@ export const extensions = ({
   Text,
   UndoRedo,
   MentionChip,
+  OwnEmoji.configure({ find: findEmoji }),
   Typed.configure(options),
   LargerEmoji,
   Link.configure({ onAsk: onLink }),

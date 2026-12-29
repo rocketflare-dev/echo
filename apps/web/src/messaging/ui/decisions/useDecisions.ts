@@ -5,7 +5,9 @@ import {
   changeDecisionSchema,
   type Decision,
   type DecisionList,
+  type DecisionMark,
   decisionListSchema,
+  decisionMarksSchema,
   decisionSchema,
   type RecordDecision,
   recordDecisionSchema,
@@ -25,18 +27,24 @@ export function useDecisionList(
   page: number,
   size = DECISIONS_PAGE_SIZE,
   /** Those replaced or over too. */
-  past = false
+  past = false,
+  /** This one alone, whatever became of it. */
+  only?: string
 ) {
   return useQuery({
-    queryKey: decisionKeys.list(channelId, page, size, past),
+    queryKey: only
+      ? decisionKeys.one(channelId, only)
+      : decisionKeys.list(channelId, page, size, past),
     queryFn: () =>
       api.get(
-        `${base(channelId)}?state=${past ? 'recorded' : 'holding'}&page=${page}&pageSize=${size}`,
+        only
+          ? `${base(channelId)}?state=recorded&id=${only}`
+          : `${base(channelId)}?state=${past ? 'recorded' : 'holding'}&page=${page}&pageSize=${size}`,
         {
           schema: decisionListSchema,
         }
       ),
-    placeholderData: keepPreviousData,
+    placeholderData: only ? undefined : keepPreviousData,
     meta: { refetchOnSocketOpen: true },
   })
 }
@@ -61,6 +69,25 @@ export function useSuggestions(channelId: string, enabled: boolean) {
   })
   return useMemo(
     () => (enabled && data ? new Map(data.items.map(one => [one.message.id, one])) : NONE),
+    [enabled, data]
+  )
+}
+
+const UNMARKED: ReadonlyMap<string, DecisionMark> = new Map()
+
+/** The recorded decisions of the open channel, by message id. One query for it and its threads, as above. */
+export function useDecisionMarks(channelId: string, enabled: boolean) {
+  const { data } = useQuery({
+    queryKey: decisionKeys.marks(channelId),
+    queryFn: () =>
+      api.get(`${base(channelId)}/marks`, { schema: decisionMarksSchema, showErrorToast: false }),
+    enabled,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+    meta: { refetchOnSocketOpen: true },
+  })
+  return useMemo(
+    () => (enabled && data ? new Map(data.items.map(one => [one.messageId, one])) : UNMARKED),
     [enabled, data]
   )
 }

@@ -2,6 +2,7 @@
  * The decisions of a channel, newest first: contracts. Served under `/api/messaging`:
  *
  *   GET     /channels/:id/decisions               `decisionQuerySchema` → `decisionListSchema`
+ *   GET     /channels/:id/decisions/marks         → `decisionMarksSchema`, which messages are one
  *   POST    /channels/:id/decisions               `recordDecisionSchema` → 201 `decisionSchema`
  *   PATCH   /channels/:id/decisions/:decisionId   `changeDecisionSchema` → `decisionSchema`
  *   DELETE  /channels/:id/decisions/:decisionId   → 204
@@ -52,10 +53,28 @@ export type Decision = z.infer<typeof decisionSchema>
 export const decisionQuerySchema = paginationQuerySchema.extend({
   /** `holding`: of the recorded ones, those neither replaced nor over. */
   state: z.enum(['suggested', 'recorded', 'holding']).default('recorded'),
+  /** This one alone. */
+  id: z.uuid().optional(),
 })
 export type DecisionQuery = z.infer<typeof decisionQuerySchema>
 export const decisionListSchema = paginatedResponse(decisionSchema)
 export type DecisionList = z.infer<typeof decisionListSchema>
+
+/** The newest: an older message is a decision still, and is not marked. */
+export const DECISION_MARKS_MAX = 1000
+/** The recorded decisions of a channel by their messages, without a word of them. */
+export const decisionMarksSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.uuid(),
+      messageId: z.uuid(),
+      /** Neither replaced nor over. */
+      holds: z.boolean(),
+    })
+  ),
+})
+export type DecisionMarks = z.infer<typeof decisionMarksSchema>
+export type DecisionMark = DecisionMarks['items'][number]
 
 const wordsSchema = z.string().trim().min(1).max(DECISION_WORDS_MAX).nullable()
 export const recordDecisionSchema = z.object({

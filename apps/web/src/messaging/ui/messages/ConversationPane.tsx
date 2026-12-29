@@ -24,7 +24,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { ClosedBox } from '../blocking/ClosedBox'
 import { useBlockedIds } from '../blocking/useBlocks'
 import { RecordDialog } from '../decisions/DecisionDialog'
-import { useRemoveDecision, useSuggestions } from '../decisions/useDecisions'
+import { useDecisionMarks, useRemoveDecision, useSuggestions } from '../decisions/useDecisions'
 import { EchoStart } from '../echo/EchoStart'
 import type { MessageBox } from '../editor/MessageInput'
 import { FactsNotice } from '../facts/FactsNotice'
@@ -67,8 +67,8 @@ export interface ConversationPaneProps {
   onGone?: () => void
   /** Told whether anything has been said here. */
   onContent?: (some: boolean) => void
-  /** Opens the channel's list of decisions. */
-  onShowDecisions?: () => void
+  /** Opens the channel's list of decisions, or one of them. */
+  onShowDecisions?: (id?: string) => void
 }
 
 const asksEcho = (body: string) => splitMentions(body).some(part => part.kind === 'echo')
@@ -140,6 +140,11 @@ export function ConversationPane({
   const isPublic = channel.kind === 'public' && !channel.community && !channel.withEcho
   // Echo notices decisions in public channels only, and in none that outsiders join.
   const suggestions = useSuggestions(channel.id, mayDecide && isPublic)
+  // Whoever is offered the list sees which messages are in it.
+  const marks = useDecisionMarks(
+    channel.id,
+    !guest && channel.kind !== 'dm' && !channel.withEcho && onShowDecisions !== undefined
+  )
   const { mutate: dismiss } = useRemoveDecision(channel.id)
   const onNotADecision = useCallback((one: Decision) => dismiss(one.id), [dismiss])
   const [deciding, setDeciding] = useState<Message | null>(null)
@@ -171,8 +176,8 @@ export function ConversationPane({
   useEffect(markOpened, [markOpened])
   // A box that appears under a message moves the rows as a new message does: the reader's place is kept.
   const rows = useMemo(
-    () => [messages, pending.length, suggestions],
-    [messages, pending.length, suggestions]
+    () => [messages, pending.length, suggestions, marks],
+    [messages, pending.length, suggestions, marks]
   )
   const scroll = useScrollPlace({
     atBottom,
@@ -360,7 +365,13 @@ export function ConversationPane({
             : setReporting
         }
         onWho={setWho}
-        onDecide={mayDecide && !message.deletedAt && !message.echo ? setDeciding : undefined}
+        onDecide={
+          mayDecide && !message.deletedAt && !message.echo && !marks.has(message.id)
+            ? setDeciding
+            : undefined
+        }
+        mark={marks.get(message.id)}
+        onShowDecision={onShowDecisions}
         suggestion={suggestions.get(message.id)}
         onNotADecision={onNotADecision}
       />
@@ -581,7 +592,7 @@ export function ConversationPane({
           guess={suggestions.get(deciding.id)?.replaces ?? null}
           lastDay={suggestions.get(deciding.id)?.lastDay ?? null}
           onClose={() => setDeciding(null)}
-          onShowAll={onShowDecisions}
+          onShowAll={onShowDecisions && (() => onShowDecisions())}
         />
       )}
       {reporting && (
