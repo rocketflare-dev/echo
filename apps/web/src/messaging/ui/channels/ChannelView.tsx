@@ -72,11 +72,11 @@ function OpenChannel({ channel }: { channel: Channel }) {
   )
   const closePanel = useCallback(() => showThread(null), [showThread])
   const showDecisions = useCallback(
-    () =>
+    (id = '') =>
       setParams(current => {
         const next = new URLSearchParams(current)
         for (const key of ['message', 'profile', 'thread']) next.delete(key)
-        next.set('decisions', '')
+        next.set('decisions', id)
         return next
       }),
     [setParams]
@@ -148,7 +148,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
                     className={HEADER_BUTTON}
                     title="Decisions"
                     aria-expanded={decisions}
-                    onClick={decisions ? closePanel : showDecisions}
+                    onClick={() => (decisions ? closePanel() : showDecisions())}
                   >
                     <CheckBadgeIcon aria-hidden="true" className="h-4 w-4" />
                     <span className={HEADER_WORD}>Decisions</span>
@@ -316,7 +316,12 @@ function OpenChannel({ channel }: { channel: Channel }) {
               onShowDecisions={showDecisions}
             />
           ) : (
-            <DecisionList channel={channel} />
+            <DecisionList
+              key={params.get('decisions')}
+              channel={channel}
+              only={params.get('decisions') || undefined}
+              onShowAll={showDecisions}
+            />
           )}
         </SidePanel>
       )}

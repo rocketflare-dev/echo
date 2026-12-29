@@ -70,6 +70,8 @@ function server(recorded: Decision[] = [old], suggested: Decision[] = []) {
     [`GET ${URL_}`]: (_init: RequestInit | undefined, url: URL) => {
       const state = url.searchParams.get('state')
       if (state === 'suggested') return listed(held.suggested)
+      const id = url.searchParams.get('id')
+      if (id) return listed(held.recorded.filter(one => one.id === id))
       return listed(
         held.recorded.filter(one => state === 'recorded' || !(one.replaced || one.over))
       )
@@ -345,5 +347,47 @@ describe('a decision for one occasion', () => {
     await user.click(screen.getByRole('button', { name: 'Record' }))
     await waitFor(() => expect(sent('POST', URL_)).toHaveLength(1))
     expect(body(sent('POST', URL_)[0]?.[1])).toMatchObject({ lastDay: null })
+  })
+})
+
+describe('the mark on a message', () => {
+  const marks = {
+    [`GET ${URL_}/marks`]: {
+      items: [
+        { id: EARLIER, messageId: uuid(1), holds: false },
+        { id: LATER, messageId: uuid(2), holds: true },
+      ],
+    },
+  }
+
+  it('says which are decisions and which no longer hold, and opens that one', async () => {
+    const { routes } = server([
+      decision(LATER, 2, { words: 'Launch is on 14 January' }),
+      decision(EARLIER, 1, { replaced: true }),
+    ])
+    const { user } = open({ routes: { ...routes, ...marks } }, [message(1), message(2), message(3)])
+    await messages()
+    const mark = await within(row('message 2')).findByRole('button', { name: 'Decision' })
+    expect(within(row('message 1')).getByRole('button', { name: 'Past decision' })).toBeVisible()
+    expect(
+      within(row('message 3')).queryByRole('button', { name: /decision$/ })
+    ).toHaveAccessibleName('Record as a decision')
+    // One message is one decision: it is not offered again.
+    expect(
+      within(row('message 2')).queryByRole('button', { name: 'Record as a decision' })
+    ).toBeNull()
+    await user.click(mark)
+    const list = await screen.findByRole('list', { name: 'Decisions' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    expect(list).toHaveTextContent('Launch is on 14 January')
+    await user.click(screen.getByRole('button', { name: 'All decisions' }))
+    expect(await screen.findByRole('checkbox', { name: /Show replaced/ })).toBeVisible()
+  })
+
+  it('is not shown to a guest, nor asked for', async () => {
+    const { sent } = open({ role: 'guest', routes: marks })
+    await messages()
+    expect(screen.queryByRole('button', { name: 'Decision' })).toBeNull()
+    expect(sent('GET', `${URL_}/marks`)).toHaveLength(0)
   })
 })

@@ -3,6 +3,11 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
+## Unreleased
+
+- Your own emoji show as pictures in the message box too, however you put them there
+- A message recorded as a decision says so. Click it to open that decision
+
 ## 0.23.0 (2026-12-29)
 
 - Add your own emoji: in Settings → Emoji or from the emoji picker, drop in pictures or a zip, each named after its file, or bring them from your Slack. Everyone in the

@@ -12,6 +12,7 @@ may do what, is `packages/shared/src/custom-emoji/index.ts`; the server is `mess
   not name one after something people outside should not know
 - **A standard emoji keeps its name.** Nobody can change what `:tada:` means
 - **Limits**: PNG, GIF, JPEG or WebP, 512 KB each, 5,000 in a workspace. A still picture is made 128 pixels before it is sent
+- **The message box** draws one as its picture however it gets there: chosen, typed out, pasted or in a message being edited (`ui/editor/own-emoji.ts`)
 
 ## How it is stored
 

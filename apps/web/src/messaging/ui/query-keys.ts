@@ -91,4 +91,6 @@ export const decisionKeys = {
   list: (channelId: string, page: number, size: number, past: boolean) =>
     [messagingDecisionsEntity(channelId), past ? 'recorded' : 'holding', page, size] as const,
   suggested: (channelId: string) => [messagingDecisionsEntity(channelId), 'suggested'] as const,
+  marks: (channelId: string) => [messagingDecisionsEntity(channelId), 'marks'] as const,
+  one: (channelId: string, id: string) => [messagingDecisionsEntity(channelId), 'one', id] as const,
 }

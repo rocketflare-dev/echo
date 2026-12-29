@@ -18,6 +18,8 @@ All are on until turned off: a person's in their account, under Privacy, and a w
   Looking for words by pattern is not used and should not be added
 - `server/noticing/` reads a conversation for Home once it is quiet for 15 minutes, or at 50 messages, with one call for each stretch, as facts are read.
   It has its own marks, so it does not depend on facts being on
+- **A recorded decision is marked on its message** (`ui/decisions/DecisionChip.tsx`), for whoever is offered the list, which is no guest. One request for a channel says
+  which messages are one (`/decisions/marks`, the newest 1,000, no words); the mark opens the list on that decision (`?decisions=<id>`)
 - **Decisions are looked for in each message as it is sent**, in public channels and their threads (`server/decisions/noticed.ts`), so the suggestion comes while its writer is
   there. It is one more question in the call that asks whether the message is a question (`firstLook` in `server/earlier-answers/steps.ts`), with up to three lines said just
   before. An edit is looked at again. A look that fails, or comes after the day's budget is spent, is not tried again: a person can record any message by hand

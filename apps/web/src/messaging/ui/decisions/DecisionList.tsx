@@ -24,11 +24,20 @@ const LINK = 'link text-link pointer-coarse:inline-flex pointer-coarse:min-h-11 
 const hrefOf = ({ channelId, message }: Decision) =>
   messageHref({ channelId, rootId: message.rootId, seq: message.seq })
 
-export function DecisionList({ channel }: { channel: Channel }) {
+export function DecisionList({
+  channel,
+  only,
+  onShowAll,
+}: {
+  channel: Channel
+  /** One decision, by id: where a message's mark leads. */
+  only?: string
+  onShowAll: () => void
+}) {
   const mayChange = channel.isMember
   const [page, setPage] = useState(1)
   const [past, setPast] = useState(false)
-  const list = useDecisionList(channel.id, page, undefined, past)
+  const list = useDecisionList(channel.id, page, undefined, past, only)
   const blocked = useBlockedIds()
   const remove = useRemoveDecision(channel.id)
   const [editing, setEditing] = useState<Decision | null>(null)
@@ -44,6 +53,11 @@ export function DecisionList({ channel }: { channel: Channel }) {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-3 text-sm">
+      {only && (
+        <button type="button" className={`${ACTION} -ml-2`} onClick={() => onShowAll()}>
+          All decisions
+        </button>
+      )}
       {list.isPending || blocked.loading ? (
         <SkeletonRows rows={4} />
       ) : !list.data ? (
@@ -55,11 +69,15 @@ export function DecisionList({ channel }: { channel: Channel }) {
         </div>
       ) : list.data.items.length === 0 ? (
         <EmptyState
-          message={past ? 'No decisions yet' : 'No current decisions'}
+          message={
+            only ? 'No longer a decision' : past ? 'No decisions yet' : 'No current decisions'
+          }
           description={
-            mayChange
-              ? 'To keep one, choose “Record as a decision” on the message that settled it.'
-              : 'Decisions recorded in this channel appear here.'
+            only
+              ? 'Someone removed it, or its message was deleted.'
+              : mayChange
+                ? 'To keep one, choose “Record as a decision” on the message that settled it.'
+                : 'Decisions recorded in this channel appear here.'
           }
         />
       ) : (
@@ -143,18 +161,20 @@ export function DecisionList({ channel }: { channel: Channel }) {
           <PaginationControls pagination={list.data.pagination} onPageChange={setPage} />
         </>
       )}
-      <label className="flex cursor-pointer items-center gap-2 pt-3 pointer-coarse:min-h-11">
-        <input
-          type="checkbox"
-          className="checkbox checkbox-sm"
-          checked={past}
-          onChange={e => {
-            setPast(e.target.checked)
-            setPage(1)
-          }}
-        />
-        Show replaced and past decisions
-      </label>
+      {!only && (
+        <label className="flex cursor-pointer items-center gap-2 pt-3 pointer-coarse:min-h-11">
+          <input
+            type="checkbox"
+            className="checkbox checkbox-sm"
+            checked={past}
+            onChange={e => {
+              setPast(e.target.checked)
+              setPage(1)
+            }}
+          />
+          Show replaced and past decisions
+        </label>
+      )}
       {editing && <ChangeDialog decision={editing} onClose={() => setEditing(null)} />}
       <ConfirmModal
         isOpen={removing !== null}
