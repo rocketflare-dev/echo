@@ -107,7 +107,7 @@ export async function stopLooking(ctx: ReplyContext, asked: EarlierAnswerPayload
 export async function replyWithEarlier(
   ctx: ReplyContext,
   asked: EarlierAnswerPayload,
-  { userId, answer }: { userId: string; answer: AnswerPlace },
+  { userId, answer, words }: { userId: string; answer: AnswerPlace; words: string | null },
   stillOpen: (tx: Db) => Promise<boolean>
 ): Promise<string | null> {
   const { tenantId } = ctx
@@ -125,6 +125,7 @@ export async function replyWithEarlier(
         answerChannelId: answer.channelId,
         answerMessageId: answer.messageId,
         answerFactId: answer.factId,
+        answerWords: words,
       })
       .where(itsRow(tenantId, messageId))
       .returning({ messageId: e.messageId })

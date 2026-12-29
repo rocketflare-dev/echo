@@ -17,7 +17,7 @@ a few German, Norwegian and Spanish lines were tried.
 | Step | By | Goes on when |
 |---|---|---|
 | A new message in a public channel, not a reply, not to Echo, by a person | code | always |
-| Does the writer need something a colleague could know? | `clef-flash` | 0.4 or more |
+| Does the writer need something a colleague could know? | Clef (`clef-flash` in the trial) | 0.4 or more |
 | The 12 nearest earlier threads | search by meaning (`bge-m3`) | always |
 | Which line answers it, or none? Newer counts over older | Clef | some line at 0.5 or more |
 | Would that thread settle it, and does it still hold? | Clef | 0.5 or 0.7, below |
@@ -56,11 +56,18 @@ facts whatever the choice says: the nearest is at times about the other name in 
 
 | Level | Everyday questions | Kept facts | Hard, as people write | Shown wrongly |
 |---|---|---|---|---|
-| Careful | 14 of 40 | 26 of 35 | 9 of 71 | 2 of 281 |
-| Balanced | 32 of 40 | 32 of 35 | 25 of 71 | 8 of 281 |
-| Eager | 36 of 40 | 33 of 35 | 34 of 71 | 13 of 281 |
+| Careful | 9 of 40 | 25 of 35 | 6 of 71 | 1 of 279 |
+| Balanced | 29 of 40 | 30 of 35 | 22 of 71 | 6 of 279 |
+| Eager | 36 of 40 | 33 of 35 | 33 of 71 | 10 of 279 |
+
+Every step asks the workspace's decision model, here Clef. The first small check used to go to `clef-flash`, a sixth of the price (now about $0.00009 a message):
+that showed a few more right and a few more wrong.
 
 The limits were set after looking at these samples, so a real workspace will do somewhat worse. None of the wrong ones came from a no.
+
+**In a sentence.** The default model of Workers AI (`glm-4.7-flash`) worded 75 right answers: 68 passed the check, and the other 7 would be stated as they were kept.
+Without thinking it takes 0.4 s and 23 tokens; with it, 3.8 s and 380. Left to itself it muddled yes and no ("Yes, Ned Marsh works at Tessel", asked about Lovable), so
+the decision model settles that first. Of 12 bad sentences the check let 2 by: both added a small thing to a right answer. The source stands under every answer.
 
 ## 2 and 3. Decisions, promises, open questions
 

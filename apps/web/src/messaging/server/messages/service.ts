@@ -29,6 +29,7 @@ import {
   type MessagingMessageRow,
   messagingChannelMembers,
   messagingChannels,
+  messagingEarlierAnswers,
   messagingMessages,
   messagingReactions,
 } from '../../db/schema'
@@ -452,6 +453,16 @@ async function eraseMessage(
       echoServices: null,
     })
     .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, message.id)))
+  // What a model wrote from it goes too.
+  await tx
+    .update(messagingEarlierAnswers)
+    .set({ answerWords: null })
+    .where(
+      and(
+        eq(messagingEarlierAnswers.tenantId, ctx.tenantId),
+        eq(messagingEarlierAnswers.answerMessageId, message.id)
+      )
+    )
   await touchQuestionsAbout(tx, ctx, channelId, message.id, rev)
   if (message.rootId) {
     // `lastReplySeq` stays: a place in a thread is never used twice.

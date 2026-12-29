@@ -27,6 +27,7 @@ import { isAnswered, isLooking, replyWithEarlier, startLooking, stopLooking } fr
 import { earlierAnswersOn } from './service'
 import { bestOf, chooseLines, settlesIt, wantsToKnow } from './steps'
 import { earlierThreads } from './threads'
+import { answerInWords } from './words'
 
 const TEXT_MAX = 2000
 
@@ -101,18 +102,18 @@ async function lookForAnswer(
   asked: EarlierAnswerPayload
 ): Promise<'done' | 'edited'> {
   const { db, config, platform, logger, actor, tenantId } = ctx
-  const { clefIsThere, clefMaySpend } = await import('@rocketflare/kit-ai/decisions/clef-only')
-  const asker = { db, config, platform, tenantId, logger }
-  if (!clefIsThere(asker)) return 'done'
   const question = await openQuestion(db, tenantId, asked)
-  if (!question || !(await echoIsOn(ctx)) || !(await clefMaySpend(asker))) return 'done'
+  if (!question || !(await echoIsOn(ctx))) return 'done'
+  const { workspaceDecider } = await import('@rocketflare/kit-ai/decisions/workspace')
+  const decide = await workspaceDecider({ db, config, platform, tenantId, logger })
+  if (!decide) return 'done'
   const { userId, body, at } = question
   const searcher = searcherFor({ db, config, platform, actor, tenantId, userId })
   const text = (await plainText(db, tenantId, [body], searcher, false))(body).slice(0, TEXT_MAX)
   if (!text) return 'done'
 
   // Most messages end here, and nobody sees that they were looked at.
-  if (!(await wantsToKnow(asker, text))) return 'done'
+  if (!(await wantsToKnow(decide, text))) return 'done'
   if (!(await startLooking(ctx, asked, userId))) return 'done'
   let replyId: string | null = null
   try {
@@ -122,16 +123,18 @@ async function lookForAnswer(
       earlierThreads(searcher, { id: asked.messageId, text, at }),
     ])
     const channel = `#${question.channelName}`
-    const likely = await chooseLines(asker, { channel, text }, [...facts, ...threads])
+    const likely = await chooseLines(decide, { channel, text }, [...facts, ...threads])
     const settled = await Promise.all(
-      likely.map(one => settlesIt(asker, text, one, answerSureness))
+      likely.map(one => settlesIt(decide, text, one, answerSureness))
     )
     const chosen = bestOf(likely.filter((_, i) => settled[i]))
-    if (chosen) {
+    const verdict = chosen && settled[likely.indexOf(chosen)]
+    if (chosen && verdict) {
+      const words = await answerInWords(ctx, decide, { text, verdict }, chosen)
       replyId = await replyWithEarlier(
         ctx,
         asked,
-        { userId, answer: chosen.line.answer },
+        { userId, answer: chosen.line.answer, words },
         // Asked again: a reply, an edit or a switch may have come while the model was thinking.
         async tx => (await openQuestion(tx, tenantId, asked))?.body === body
       )

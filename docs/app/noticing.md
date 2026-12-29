@@ -35,7 +35,15 @@ All are on until turned off: a person's in their account, under Privacy, and a w
     so asking again does not hide the answer
   - What the asker once said themselves counts: everyone in the channel reads the reply
   - Its asker alone says Helpful or Not helpful, and the second deletes it. It needs Ask Echo on, as all that Echo says does
-- **Only Clef, on Cloudflare**, even where another engine is configured (kit edit `packages/kit-ai/src/decisions/clef-only.ts`). With none there, nothing is
+  - **The reply begins with the answer in a sentence**, "No, Ben Frost works at Mosaic.", above the source (`words.ts`). The decision model has settled which line
+    answers and whether that is a yes or a no; the workspace's own chat model only words it, from that source alone, and the decision model checks the
+    result. With no model, no budget, six seconds gone or a failed check, the reply states the fact or quotes the message as it is
+  - The sentence is kept (`answer_words`) and shown to whoever may see its source. It goes when the message is deleted, and is hidden once that is edited
+  - It asks for the lowest thinking (`light`). Three models of Workers AI only have on and off, and there it is off (kit edits `workersAiThinkingSwitch` in
+    kit-contracts and `workersAiChatInputs` in kit-ai). A model not known to take a setting is sent none
+  - **Its decision model is the workspace's** (kit edit `packages/kit-ai/src/decisions/workspace.ts`): its own from Settings → Providers, else the server's, else
+    Clef on Cloudflare. Never a chat model in its place: every message is asked about. The limits were measured with Clef
+- **For Home and decisions, only Clef, on Cloudflare**, even where another engine is configured (kit edit `packages/kit-ai/src/decisions/clef-only.ts`). With none there, nothing is
   read. The agreement people are asked for names Cloudflare for this reason (`docs/app/policies.md`)
 - Spending is counted as `knowledge.extraction`, under `KNOWLEDGE_TENANT_DAILY_COST_USD`
 

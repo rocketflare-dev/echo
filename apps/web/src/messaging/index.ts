@@ -2,7 +2,10 @@
 import { toolCtx } from '@rocketflare/kit-sdk/ai'
 import { defineDomain } from '@rocketflare/kit-sdk/domain'
 import { lazyHandler } from '@rocketflare/kit-sdk/units'
-import { EARLIER_ANSWER_JOB } from '@rocketflare/shared/answered-before/index'
+import {
+  EARLIER_ANSWER_JOB,
+  EARLIER_ANSWER_PROMPT,
+} from '@rocketflare/shared/answered-before/index'
 import { ASK_ECHO_JOB, ECHO_AGENT, ECHO_PROMPT } from '@rocketflare/shared/at-echo/index'
 import { DELETE_ACCOUNT_JOB } from '@rocketflare/shared/delete-account/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '@rocketflare/shared/echo-oversight/index'
@@ -20,6 +23,7 @@ import { CHAT_FACTS_SUBJECT, READ_CHAT_JOB } from '@rocketflare/shared/pause-rea
 import { NOTICE_JOB, NOTICING_SUBJECT } from '@rocketflare/shared/signals-reading/index'
 import { channelPictureTarget } from './server/channels/picture'
 import { finishAccountDeletions } from './server/delete-account/sweep'
+import { earlierAnswerPrompt } from './server/earlier-answers/prompt'
 import { echoAgent } from './server/echo/agent'
 import { echoPrompt } from './server/echo/prompt'
 import { echoRunSettled } from './server/echo/settled'
@@ -51,7 +55,7 @@ export const messaging = defineDomain({
   // Ask Echo's search, for the chat alone (docs/app/chat.md).
   uploadTargets: [messageFileTarget, channelPictureTarget],
   agents: { [ECHO_AGENT]: echoAgent },
-  prompts: { [ECHO_PROMPT]: echoPrompt },
+  prompts: { [ECHO_PROMPT]: echoPrompt, [EARLIER_ANSWER_PROMPT]: earlierAnswerPrompt },
   // For other AI apps alone, and loaded when one connects (docs/app/mcp.md).
   tools: async ctx =>
     (await import('./server/connected-apps/tools')).connectedAppTools(toolCtx(ctx)),

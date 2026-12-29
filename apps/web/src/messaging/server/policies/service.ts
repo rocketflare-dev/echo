@@ -4,6 +4,7 @@
  */
 import { type AiDestination, aiDestinations } from '@rocketflare/kit-sdk/ai'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import { EARLIER_ANSWER_PROMPT } from '@rocketflare/shared/answered-before/index'
 import { ECHO_PROMPT } from '@rocketflare/shared/at-echo/index'
 import {
   type Agree,
@@ -27,16 +28,22 @@ function companyOf({ provider, baseUrl }: AiDestination): string {
   }
   if (provider === 'anthropic') return 'Anthropic'
   if (provider === 'openai') return 'OpenAI'
+  if (provider === 'typesafe') return 'TypeSafe'
   return 'Cloudflare'
 }
 
-/** Whoever answers as Echo, then whoever indexes, then whoever reads for Home, when that is someone else. */
+/** Whoever answers as Echo, whoever words its earlier answers, then whoever indexes, then whoever reads for Home, when that is someone else. */
 async function aiCompanyOf(ctx: RequestCtx): Promise<string> {
-  const [{ chat, embeddings }, { clefIsThere }] = await Promise.all([
+  const [{ chat, embeddings }, { chat: words }, scorer, { clefIsThere }] = await Promise.all([
     aiDestinations(ctx, ctx.tenantId, ECHO_PROMPT),
+    aiDestinations(ctx, ctx.tenantId, EARLIER_ANSWER_PROMPT),
+    import('@rocketflare/kit-ai/decisions/workspace').then(kit =>
+      kit.decisionModelOf({ ...ctx, tenantId: ctx.tenantId })
+    ),
     import('@rocketflare/kit-ai/decisions/clef-only'),
   ])
-  const names = [chat, embeddings].flatMap(to => (to ? [companyOf(to)] : []))
+  const names = [chat, words, embeddings].flatMap(to => (to ? [companyOf(to)] : []))
+  if (scorer) names.push(companyOf({ provider: scorer.provider, baseUrl: null }))
   // What Echo notices (`../noticing/`) is read by Cloudflare's own model, whoever answers here.
   if (clefIsThere(ctx)) names.push('Cloudflare')
   // With no model at all nothing is sent; Cloudflare runs the server's own, so it is the one named.

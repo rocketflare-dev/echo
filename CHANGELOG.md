@@ -30,7 +30,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
   on Cloudflare.** Only you see what it finds, admins included, and you can turn it off in your account, under Privacy
 - Each channel has a list of its decisions. Echo suggests them in public channels and a person says yes; anywhere but in a direct message you can record
   one from the message's menu. An owner or admin can turn the suggestions off
-- Ask something in a public channel that was answered before, or that the workspace keeps as a fact, and Echo replies in the thread with the answer and where it is from. 👀 on your
+- Ask something in a public channel that was answered before, or that the workspace keeps as a fact, and Echo replies in the thread with the answer and where it is from. It answers the question itself, such as
+  "No, Ben works at Northwind.", with the source underneath 👀 on your
   question means it is looking. Press Not helpful and its reply is deleted. Turn it off for your own questions in your account, or for everyone in
   Settings → Ask Echo
 - One page in Settings, Ask Echo, holds all of a workspace's choices about Echo. Facts from chat moved there

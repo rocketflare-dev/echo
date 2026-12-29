@@ -57,6 +57,9 @@ export async function earlierQuotes(
       state: e.state,
       messageId: e.answerMessageId,
       factId: e.answerFactId,
+      words: e.answerWords,
+      lookedAt: e.createdAt,
+      editedAt: m.editedAt,
       body: m.body,
       at: m.createdAt,
       name: users.name,
@@ -92,19 +95,26 @@ export async function earlierQuotes(
   ])
   const factOf = new Map(facts.map(fact => [fact.id, fact]))
   return new Map(
-    found.map(({ questionId, askerId, state, messageId, factId, body, at, name }) => {
+    found.map(one => {
+      const { questionId, askerId, state, messageId, factId, body, at, name } = one
       const said = body && at ? { name, at, text: shortened(asText(body)) } : undefined
       const kept = factOf.get(factId ?? '')
       // Its message is not this reader's to see, or somebody said the fact is not right: then neither is shown.
       const hidden = (messageId && !said) || kept?.state === 'rejected'
       const mayJudge = askerId === userId && state === 'shown'
       if (hidden || !(said || kept)) return [questionId, { body: ANSWERED_BEFORE, mayJudge }]
-      if (!kept) return [questionId, { body: said ? answeredBefore(said) : '', mayJudge }]
+      // Edited since it was put into words, the message may say something else.
+      const words = one.editedAt && one.editedAt > one.lookedAt ? null : one.words
+      if (!kept) return [questionId, { body: said ? answeredBefore(said, words) : '', mayJudge }]
       const { about, key, valueText, quote } = kept
       const fact = { about: about.name, key: readableKey(key), value: valueText }
       return [
         questionId,
-        { body: answeredByFact(fact, said ?? { quote: shortened(quote) }), about, mayJudge },
+        {
+          body: answeredByFact(fact, said ?? { quote: shortened(quote) }, words),
+          about,
+          mayJudge,
+        },
       ]
     })
   )

@@ -5,6 +5,7 @@
  */
 import { allTables } from '@rocketflare/kit-sdk/db'
 import { tenants, tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
+import { scriptDecisions } from '@rocketflare/kit-testkit/fixtures/ai'
 import { setTestFeature } from '@rocketflare/kit-testkit/fixtures/auth'
 import {
   seedDocument,
@@ -15,6 +16,7 @@ import {
   createTestEnv,
   json,
   runQueuedJobs,
+  scriptPlatformChat,
   setupTestDatabase,
   stubs,
 } from '@rocketflare/kit-testkit/integration'
@@ -29,7 +31,7 @@ import { INDEX_THREAD_JOB, messagingChangesEntity } from '@rocketflare/shared/me
 import { chatFactsSource } from '@rocketflare/shared/pause-reading/index'
 import type { AnswerSureness } from '@rocketflare/shared/signals-reading/index'
 import { and, eq, sql } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   messagingBlocks,
   messagingChannels,
@@ -68,6 +70,8 @@ function fakeClef(env: Env) {
     some: 0.9,
     sure: 0.9,
     denies: 0,
+    agrees: 0,
+    faithful: 0.9,
     choose: ANSWER,
     /** Something that happens while this step is being thought about. */
     during: async (_step: string) => {},
@@ -358,7 +362,7 @@ describe('the steps', () => {
     const w = await answered()
     const question = await w.ask()
     expect(w.asked.map(({ step, model }) => [step, model])).toEqual([
-      ['wants', '@cf/cloudflare/clef-flash'],
+      ['wants', '@cf/cloudflare/clef'],
       ['line', '@cf/cloudflare/clef'],
       ['sure', '@cf/cloudflare/clef'],
     ])
@@ -541,6 +545,71 @@ describe('where an answer may come from', () => {
     expect((await w.seen(w.owner, id))[0]?.body).toContain(ANSWER)
     await w.ask()
     expect(w.asked.map(one => one.step)).toEqual(['wants'])
+  })
+})
+
+describe('the answer in a sentence', () => {
+  const WORDS = 'Yes, for 30 days from the invoice date.'
+  /** The workspace's model writes this. What it was given, by call. */
+  const writing = (w: Awaited<ReturnType<typeof answered>>, answer = WORDS) =>
+    scriptPlatformChat(w.env, [{ toolCalls: [{ name: 'submit_answer', input: { answer } }] }])
+
+  it('is written from the source alone, checked, and shown above who said what', async () => {
+    const w = await answered()
+    w.says.agrees = 0.9
+    const calls = writing(w)
+    const { id } = await w.ask()
+    expect(calls).toHaveLength(1)
+    const given = JSON.stringify(calls[0]?.messages)
+    expect(given).toContain('30 days')
+    expect(given).toContain('verdict')
+    expect(w.asked.map(one => one.step)).toEqual(['wants', 'line', 'sure', 'faithful'])
+    for (const reader of [w.ann, w.owner]) {
+      const [reply] = await w.seen(reader, id)
+      expect(reply?.body).toMatch(new RegExp(`^${WORDS}\\n.* said on .*:\\n> .*30 days`))
+    }
+  })
+
+  it('asks the default model of Cloudflare not to think, by the setting it is known to take', async () => {
+    const w = await answered()
+    writing(w)
+    await w.ask()
+    const runs = stubs(w.env).ai?.runs.filter(run => run.inputs.messages)
+    expect(runs?.map(run => run.inputs.chat_template_kwargs)).toEqual([{ enable_thinking: false }])
+  })
+
+  it.each([
+    ['the check says it is not what the source says', WORDS, 0.69],
+    ['nothing is written', '', 0.9],
+    ['a piece of a tool call is left in it', `${WORDS}</answer>`, 0.9],
+    ['it is far too long', 'long '.repeat(100), 0.9],
+  ])('is left out where %s', async (_, answer, faithful) => {
+    const w = await answered()
+    w.says.faithful = faithful
+    writing(w, answer)
+    const { id } = await w.ask()
+    expect((await w.seen(w.ann, id))[0]?.body).toMatch(new RegExp(`^${ANSWERED_BEFORE} `))
+  })
+
+  it('goes for a reader who may not see its source, once that is edited, and for good once it is deleted', async () => {
+    const w = await answered()
+    writing(w)
+    const { id } = await w.ask()
+    const body = async (who: Person) => (await w.seen(who, id))[0]?.body
+    await db
+      .insert(messagingBlocks)
+      .values({ tenantId: w.tenantId, userId: w.ann.id, blockedUserId: w.ben.id })
+    expect(await body(w.ann)).toBe(ANSWERED_BEFORE)
+    expect(await body(w.owner)).toContain(WORDS)
+    await db
+      .update(messagingMessages)
+      .set({ body: 'it is 45 days now', editedAt: new Date(Date.now() + 1000) })
+      .where(eq(messagingMessages.id, w.answer.id))
+    expect(await body(w.owner)).toContain('45 days')
+    expect(await body(w.owner)).not.toContain(WORDS)
+    await call(w.ben, 'DELETE', url(w.support, `messages/${w.answer.id}`))
+    expect(await body(w.owner)).toBe(ANSWERED_BEFORE)
+    expect((await w.kept())[0]?.answerWords).toBeNull()
   })
 })
 
@@ -928,3 +997,15 @@ it.each(['wants', 'line', 'sure'])(
   },
   20_000
 )
+
+// Last in the file: `scriptDecisions` answers for whatever comes after it.
+describe('a workspace with a decision model of its own', () => {
+  it('the workspace’s own decision model is asked in the place of Clef', async () => {
+    const w = await answered()
+    const ask = vi.fn(() => ({ wants: { type: 'noul' as const, noul: 0, confidence: 1 } }))
+    scriptDecisions(ask)
+    await w.ask()
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(w.asked).toEqual([])
+  })
+})

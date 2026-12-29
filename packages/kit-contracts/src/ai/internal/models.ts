@@ -237,6 +237,18 @@ const WORKERS_AI_EFFORT_MODELS: ReadonlySet<string> = new Set([
   '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
 ])
 
+/**
+ * App edit (Echo): the Workers AI models that think unless told `enable_thinking: false`, and have no level between. Each was asked
+ * with it and answered without thinking, 2026-12-29. A model not named here is sent nothing: some refuse a setting they do not know.
+ */
+const WORKERS_AI_SWITCH_MODELS: ReadonlySet<string> = new Set([
+  '@cf/zai-org/glm-4.7-flash',
+  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/qwen/qwen3.8-27b',
+])
+export const workersAiThinkingSwitch = (model: string): boolean =>
+  WORKERS_AI_SWITCH_MODELS.has(model.trim().toLowerCase())
+
 const VISION_MODELS: ReadonlySet<string> = new Set(WORKERS_AI_VISION_MODELS)
 
 // ---- Per provider --------------------------------------------------------------------------------

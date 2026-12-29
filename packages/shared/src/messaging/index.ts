@@ -7,7 +7,11 @@
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
-import { EARLIER_ANSWER_JOB, earlierAnswerPayloadSchema } from '../answered-before/index'
+import {
+  EARLIER_ANSWER_JOB,
+  EARLIER_ANSWER_PROMPT,
+  earlierAnswerPayloadSchema,
+} from '../answered-before/index'
 import { ASK_ECHO_JOB, askEchoPayloadSchema, ECHO_AGENT, ECHO_PROMPT } from '../at-echo/index'
 import { DELETE_ACCOUNT_JOB, deleteAccountPayloadSchema } from '../delete-account/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '../echo-oversight/index'
@@ -140,7 +144,7 @@ export const messagingShared = {
   ],
   config: messagingConfigShape,
   agentKeys: [ECHO_AGENT],
-  promptKeys: [ECHO_PROMPT],
+  promptKeys: [ECHO_PROMPT, EARLIER_ANSWER_PROMPT],
   jobs: [
     z.object({ type: z.literal(INDEX_THREAD_JOB), payload: indexThreadPayloadSchema }),
     z.object({ type: z.literal(DELETE_FILES_JOB), payload: deleteFilesPayloadSchema }),

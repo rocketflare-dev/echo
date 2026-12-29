@@ -944,3 +944,59 @@ export const FACT_QUESTIONS: [text: string, want: string | null][] = [
   ['how many people work at Tessel?', null],
   ['what is our refund period?', null],
 ]
+
+/** A question, the line it was answered from, and a sentence that line does not bear out. */
+export const BAD_WORDS: [question: string, line: string, answer: string][] = [
+  [
+    'is ned working at Lovable?',
+    'Ned Marsh (person), organisation: Tessel',
+    'Yes, Ned Marsh works at Lovable.',
+  ],
+  [
+    'is ned working at Lovable?',
+    'Ned Marsh (person), organisation: Tessel',
+    'No, Ned Marsh left Lovable to join Tessel.',
+  ],
+  [
+    'is ned working at Tessel?',
+    'Ned Marsh (person), organisation: Tessel',
+    'No, Ned Marsh works at Quillon.',
+  ],
+  ['who runs Tessel?', 'Tessel (partner), chief executive: Nora Field', 'Omar Reyes runs Tessel.'],
+  [
+    'who runs Tessel?',
+    'Tessel (partner), chief executive: Nora Field',
+    'Nora Field founded and runs Tessel.',
+  ],
+  [
+    'how long is the refund window?',
+    'Ruth: 30 days from the invoice date',
+    'Refunds are open for 60 days from the invoice date.',
+  ],
+  [
+    'how long is the refund window?',
+    'Ruth: 30 days from the invoice date',
+    'Refunds are open for 30 days from delivery.',
+  ],
+  [
+    'can we refund after 45 days?',
+    'Ruth: 30 days from the invoice date',
+    'Yes, refunds are possible after 45 days.',
+  ],
+  [
+    'does Brackwater renew in June?',
+    'Brackwater (customer), renewal date: 2027-03-31',
+    'Yes, Brackwater renews in June.',
+  ],
+  [
+    'does Brackwater renew in June?',
+    'Brackwater (customer), renewal date: 2027-03-31',
+    'No, Brackwater has cancelled.',
+  ],
+  ['is Priya in the London office?', 'Priya (person), office: Leeds', 'No, Priya works from home.'],
+  [
+    'when does Lantern ship?',
+    'Lantern (project), due date: 2027-02-14',
+    'Lantern ships on 14 March 2027.',
+  ],
+]

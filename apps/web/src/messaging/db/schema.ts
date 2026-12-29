@@ -1019,6 +1019,8 @@ export const messagingEarlierAnswers = pgTable(
     answerMessageId: uuid('answer_message_id'),
     /** The kept fact it is, beside the message that fact was read from if it was said in one. No foreign key: one that is gone says nothing. */
     answerFactId: uuid('answer_fact_id'),
+    /** The answer in a sentence of a model's, shown to whoever may see what it was written from. Gone with that message. */
+    answerWords: text('answer_words'),
     state: messagingAnswerState('state').notNull().default('shown'),
     ...timestamps(),
   },

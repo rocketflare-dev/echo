@@ -1,9 +1,16 @@
 /**
- * The three questions to Clef, in the words they were measured with (`funnel` in apps/evals/scripts/chat-signals/run.ts;
- * the numbers are in docs/design/signals-from-chat.md). Change a word or a limit only with that run.
+ * The three questions to the workspace's decision model, in the words they were measured with (`funnel` in apps/evals/scripts/chat-signals/run.ts;
+ * the numbers are in docs/design/signals-from-chat.md). Change a word or a limit only with that run. They were
+ * measured with Clef: another model's scores may lie elsewhere.
  */
 import type { AnswerSureness } from '@rocketflare/shared/signals-reading/index'
 import { dayOf, type EarlierLine, type EarlierThread } from './threads'
+
+/** How the workspace's decision model is asked. Its module is loaded when used (`job.ts`): it reaches the app's list of units, which holds this one. */
+const model = () => import('@rocketflare/kit-ai/decisions/workspace')
+export type Decide = NonNullable<
+  Awaited<ReturnType<Awaited<ReturnType<typeof model>>['workspaceDecider']>>
+>
 
 const WANTS_MIN = 0.4
 
@@ -19,32 +26,23 @@ const LEVELS: Record<AnswerSureness, { some: number; sure: number; no: number }>
 /** Under this no thread is looked at again. */
 const SOME_LEAST = 0.2
 
-/** Loaded when used: it reaches the app's list of units, which holds this one. */
-const clef = () => import('@rocketflare/kit-ai/decisions/clef-only')
-type ClefAsker = Parameters<Awaited<ReturnType<typeof clef>>['askClef']>[0]
-
-/** Does the writer need something a colleague could know? Asked of every message, so of the small model. */
-export async function wantsToKnow(asker: ClefAsker, text: string): Promise<boolean> {
-  const { askClef, CLEF_FLASH } = await clef()
-  const answers = await askClef(
-    asker,
-    {
-      state: { message: text },
-      questions: {
-        wants: {
-          type: 'noul',
-          instructions:
-            'Does the person writing this message need a piece of information that a colleague could give from what they know?',
-          criteria: {
-            true: 'They ask, or say they do not know, how something works, what a rule or a value is, who is responsible, where something is, or whether something is allowed',
-            false:
-              'They tell something, ask someone to do a task, ask for opinions, make small talk or a joke, or ask what is happening right now',
-          },
+/** Does the writer need something a colleague could know? Asked of every message. */
+export async function wantsToKnow(decide: Decide, text: string): Promise<boolean> {
+  const answers = await decide({
+    state: { message: text },
+    questions: {
+      wants: {
+        type: 'noul',
+        instructions:
+          'Does the person writing this message need a piece of information that a colleague could give from what they know?',
+        criteria: {
+          true: 'They ask, or say they do not know, how something works, what a rule or a value is, who is responsible, where something is, or whether something is allowed',
+          false:
+            'They tell something, ask someone to do a task, ask for opinions, make small talk or a joke, or ask what is happening right now',
         },
       },
     },
-    CLEF_FLASH
-  )
+  })
   return (answers?.wants?.noul ?? 0) >= WANTS_MIN
 }
 
@@ -65,7 +63,7 @@ export interface Chosen {
  * the channel reads the reply.
  */
 export async function chooseLines(
-  asker: ClefAsker,
+  decide: Decide,
   question: { channel: string; text: string },
   threads: EarlierThread[]
 ): Promise<Chosen[]> {
@@ -77,8 +75,7 @@ export async function chooseLines(
       options.set(`t${t}_l${l}`, { thread, line, words })
     }
   if (!options.size) return []
-  const { askClef } = await clef()
-  const answers = await askClef(asker, {
+  const answers = await decide({
     state: { new_message: { channel: question.channel, text: question.text } },
     questions: {
       line: {
@@ -108,15 +105,18 @@ export async function chooseLines(
   ]
 }
 
-/** Would that thread settle it, and does it still hold? A no settles it too: asked whether somebody works at one company, that they work at another. */
+/** What the answer is to a question whether something is so. `neither`: another kind of question. It is what the wording begins with. */
+export type Verdict = 'yes' | 'no' | 'neither'
+const SAID_MIN = 0.7
+
+/** `null` when it does not. Would that thread settle it, and does it still hold? A no settles it too: asked whether somebody works at one company, that they work at another. */
 export async function settlesIt(
-  asker: ClefAsker,
+  decide: Decide,
   text: string,
   { some, thread, line }: Chosen,
   sureness: AnswerSureness
-): Promise<boolean> {
-  const { askClef } = await clef()
-  const answers = await askClef(asker, {
+): Promise<Verdict | null> {
+  const answers = await decide({
     state: {
       new_message: text,
       today: dayOf(new Date()),
@@ -137,6 +137,16 @@ export async function settlesIt(
             'It is about another customer, product, country, place or detail, leaves the point out, only asks, or tells of a single event that is over',
         },
       },
+      agrees: {
+        type: 'noul',
+        instructions:
+          'The new message asks whether something is so. Does the earlier thread show that the answer is yes?',
+        criteria: {
+          true: 'It says of that very same thing just what the message supposes: the same person, place, date, value or permission',
+          false:
+            'The message asks who, what, where, when, how or how much, and not whether something is so. Or the thread says otherwise, or leaves it open',
+        },
+      },
       denies: {
         type: 'noul',
         instructions:
@@ -150,8 +160,12 @@ export async function settlesIt(
     },
   })
   const least = LEVELS[sureness]
-  const { sure, denies } = answers ?? {}
-  return (some >= least.some && (sure?.noul ?? 0) >= least.sure) || (denies?.noul ?? 0) >= least.no
+  const [sure, denies, agrees] = [answers?.sure, answers?.denies, answers?.agrees].map(
+    one => one?.noul ?? 0
+  ) as [number, number, number]
+  if (!((some >= least.some && sure >= least.sure) || denies >= least.no)) return null
+  if (Math.max(denies, agrees) < SAID_MIN) return 'neither'
+  return denies > agrees ? 'no' : 'yes'
 }
 
 /** Of those that settle it: a fact before the message it may have been read from, but never over something said on a later day. */

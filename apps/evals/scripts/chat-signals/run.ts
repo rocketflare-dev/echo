@@ -1,7 +1,7 @@
 /**
  * The trial in docs/design/signals-from-chat.md, on invented chats (`samples.ts`) with the live models:
  *
- *   cd apps/web && pnpm exec tsx ../evals/scripts/chat-signals/run.ts answers|asked|facts|funnel|lines|settled|replaces [--hard] [--top 12] [--model clef-flash] [--verbose]
+ *   cd apps/web && pnpm exec tsx ../evals/scripts/chat-signals/run.ts answers|asked|facts|funnel|lines|settled|replaces|words [--hard] [--top 12] [--model clef-flash] [--verbose]
  *
  * answers: a question said before, and the line that answered it. lines: decisions, promises and open questions from one
  * reading of a stretch. replaces: which earlier decision a new one replaces. No text is written by a model in any of them.
@@ -12,10 +12,16 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import { z } from 'zod'
 import { createClefClient } from '../../../../packages/kit-ai/src/decisions/clef'
+import { createChatClient } from '../../../../packages/kit-ai/src/models/internal/client'
+import { callStructuredTool } from '../../../../packages/kit-ai/src/tool-loop/agent-loop'
+import { WORKERS_AI_CHAT_MODEL } from '../../../../packages/kit-contracts/src/ai/config'
 import type { DecisionQuestion } from '../../../../packages/kit-contracts/src/ai/internal/decisions'
+import { earlierAnswerPrompt } from '../../../web/src/messaging/server/earlier-answers/prompt'
 import {
   ASKED,
+  BAD_WORDS,
   FACT_QUESTIONS,
   FACTS,
   INCOMING,
@@ -262,6 +268,127 @@ const kept = (): { past: Past[]; incoming: Incoming[] } => ({
 const TRIED = 3
 /** `a|b`: either is right. */
 const is = (m: Incoming, id?: string) => m.want?.past.split('|').includes(id ?? '') ?? false
+/** `answerInWords` in apps/web/src/messaging/server/earlier-answers/words.ts, with the model a workspace on Cloudflare has by default. */
+async function words() {
+  const writer = createChatClient({ provider: 'workers_ai', ai } as Parameters<
+    typeof createChatClient
+  >[0])
+  const system = earlierAnswerPrompt.defaultText
+    .replace('{{appName}}', 'Echo')
+    .replace('{{tenantName}}', 'Acme')
+  const took: number[] = []
+  const written = { in: 0, out: 0, failed: 0, empty: 0 }
+  const faithful = async (question: string, source: object, answer: string) => {
+    const got = await ask(
+      { question, source, answer },
+      {
+        faithful: {
+          type: 'noul',
+          instructions:
+            'Does the answer reply to the question, and does the source say everything the answer says?',
+          criteria: {
+            true: 'The answer is right going by the source alone, a yes or a no included, and adds nothing to it',
+            false:
+              'The answer adds, changes or guesses something, says yes or no where the source does not show it, mixes up who or what, or does not reply to the question',
+          },
+        },
+      }
+    )
+    return got?.faithful?.noul ?? 0
+  }
+  const facts = kept()
+  const all = [facts, easy].flatMap(({ past, incoming }) =>
+    incoming.flatMap(m => {
+      const from = past.find(p => is(m, p.id))
+      return from ? [{ m, from }] : []
+    })
+  )
+  const rows = await Promise.all(
+    all.map(async ({ m, from }, i) => {
+      await new Promise(go => setTimeout(go, i * 400))
+      const source = { day: from.day, lines: from.lines }
+      const settled = await ask(
+        {
+          new_message: m.text,
+          today: '2026-12-28',
+          earlier_thread: { day: from.day, channel: from.channel, lines: from.lines },
+        },
+        {
+          agrees: {
+            type: 'noul',
+            instructions:
+              'The new message asks whether something is so. Does the earlier thread show that the answer is yes?',
+            criteria: {
+              true: 'It says of that very same thing just what the message supposes: the same person, place, date, value or permission',
+              false:
+                'The message asks who, what, where, when, how or how much, and not whether something is so. Or the thread says otherwise, or leaves it open',
+            },
+          },
+          denies: {
+            type: 'noul',
+            instructions:
+              'The new message asks whether something is so. Does the earlier thread show that the answer is no?',
+            criteria: {
+              true: 'It says who, where, when, what or how much for that very same thing, and it is not what the message supposes: somebody works at another company, a date is another day, another person is in charge',
+              false:
+                'The message does not ask whether something is so, or the thread agrees with it, or the thread is about another person, thing or detail and leaves open whether it is so',
+            },
+          },
+        }
+      )
+      const [no, yes] = [settled?.denies?.noul ?? 0, settled?.agrees?.noul ?? 0]
+      const verdict = Math.max(no, yes) < 0.7 ? 'neither' : no > yes ? 'no' : 'yes'
+      const began = Date.now()
+      let answer = ''
+      try {
+        answer = (
+          await callStructuredTool(writer, {
+            model: WORKERS_AI_CHAT_MODEL,
+            system,
+            messages: [
+              { role: 'user', content: JSON.stringify({ question: m.text, verdict, source }) },
+            ],
+            tool: {
+              name: 'submit_answer',
+              description: 'Submit the answer.',
+              schema: z.object({ answer: z.string() }),
+            },
+            reasoning: 'light',
+            temperature: 0,
+            onUsage: usage => {
+              written.in += usage.inputTokens
+              written.out += usage.outputTokens
+            },
+          })
+        ).answer.trim()
+      } catch (error) {
+        written.failed++
+        console.log('FAILED', String(error).slice(0, 160))
+      }
+      const ms = Date.now() - began
+      took.push(ms)
+      return { m, verdict, answer, ms, sure: answer ? await faithful(m.text, source, answer) : 0 }
+    })
+  )
+  for (const r of rows)
+    console.log(
+      `  ${r.sure.toFixed(2)} ${r.ms} ms ${r.verdict}: ${r.m.text}\n        ${r.answer || '(empty)'}`
+    )
+  took.sort((a, b) => a - b)
+  console.log(
+    `${rows.length} answers, ${rows.filter(r => r.sure >= 0.7).length} pass at 0.7, ${rows.filter(r => !r.answer).length} empty. Median ${took[took.length >> 1]} ms, nine in ten under ${took[Math.floor(took.length * 0.9)]} ms, ${Math.round(written.in / rows.length)} tokens in and ${Math.round(written.out / rows.length)} out each`
+  )
+  const bad = await Promise.all(
+    BAD_WORDS.map(async ([question, line, answer]) => ({
+      question,
+      answer,
+      sure: await faithful(question, { day: '2026-12-01', lines: [line] }, answer),
+    }))
+  )
+  for (const b of bad) console.log(`  bad ${b.sure.toFixed(2)} ${b.question} → ${b.answer}`)
+  console.log(`${bad.filter(b => b.sure >= 0.7).length} of ${bad.length} bad sentences pass at 0.7`)
+}
+
 async function funnel() {
   const n = process.argv.indexOf('--top')
   const TOP = n < 0 ? 12 : Number(process.argv[n + 1])
@@ -317,8 +444,7 @@ async function funnel() {
                 'They tell something, ask someone to do a task, ask for opinions, make small talk or a joke, or ask what is happening right now',
             },
           },
-        },
-        '@cf/cloudflare/clef-flash'
+        }
       )
       const wants = first?.wants?.noul ?? 0
       if (wants < 0.4) return { ...miss, wants }
@@ -373,6 +499,16 @@ async function funnel() {
                   true: 'It states the answer, about the very same thing, and it is a rule, a value, a place or a person that still holds.',
                   false:
                     'It is about another customer, product, country, place or detail, leaves the point out, only asks, or tells of a single event that is over',
+                },
+              },
+              agrees: {
+                type: 'noul',
+                instructions:
+                  'The new message asks whether something is so. Does the earlier thread show that the answer is yes?',
+                criteria: {
+                  true: 'It says of that very same thing just what the message supposes: the same person, place, date, value or permission',
+                  false:
+                    'The message asks who, what, where, when, how or how much, and not whether something is so. Or the thread says otherwise, or leaves it open',
                 },
               },
               denies: {
@@ -574,7 +710,7 @@ async function replaces() {
 const began = Date.now()
 try {
   await (
-    { answers, asked, facts: funnel, funnel, lines, settled, replaces } as Record<
+    { answers, asked, facts: funnel, funnel, lines, settled, replaces, words } as Record<
       string,
       () => Promise<void>
     >

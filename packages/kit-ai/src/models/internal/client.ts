@@ -38,6 +38,7 @@ import {
   openAiModelTraits,
   reasoningControl,
   reasoningValue,
+  workersAiThinkingSwitch,
 } from '@rocketflare/kit-contracts/ai/internal/models'
 import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
 import { cachedSystem, withRollingCacheBreakpoints } from '../../tool-loop/agent-loop'
@@ -1594,6 +1595,12 @@ export function workersAiChatInputs(
   if (params.temperature !== undefined) inputs.temperature = params.temperature
   const effort = reasoningEffort('workers_ai', params, defaults)
   if (effort) inputs.reasoning_effort = effort
+  // App edit (Echo): only where this call itself asks for little thinking, so no other call changes.
+  if (
+    (params.reasoning === 'off' || params.reasoning === 'light') &&
+    workersAiThinkingSwitch(params.model)
+  )
+    inputs.chat_template_kwargs = { enable_thinking: false }
   if (params.tools?.length && params.toolChoice?.type !== 'none') {
     inputs.tools = params.tools.map(t => ({
       type: 'function',
