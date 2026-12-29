@@ -369,6 +369,19 @@ describe('an answer from a connected service', () => {
     expect(within(aside).getByText('Used Team Calendar and Linear')).toBeInTheDocument()
   })
 
+  it('says what it cost and how many tokens it took', async () => {
+    const spent = (tokens: number, costMicrocents: number | null) => ({
+      echo: { state: 'answered' as const, sources: [], spent: { tokens, costMicrocents } },
+    })
+    openThread([
+      echoed(1, 'answered', spent(28_104, 1_260_000)),
+      echoed(2, 'answered', spent(950, null)),
+    ])
+    const aside = await thread()
+    expect(await within(aside).findByText('$0.0126 · 28k tokens')).toBeInTheDocument()
+    expect(within(aside).getByText('950 tokens')).toBeInTheDocument()
+  })
+
   it('is shown to the channel once the asker says so twice', async () => {
     const mine = echoed(1, 'answered', {
       echo: { state: 'answered', sources: [], privateTo: { mine: true, name: 'Ann' } },

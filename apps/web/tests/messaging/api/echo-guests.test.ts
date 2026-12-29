@@ -178,6 +178,8 @@ describe('a member asking where a guest reads', () => {
       const theirs = await reply(reader)
       expect(theirs?.body).toBe('It flies on Friday.')
       expect(theirs?.echo?.privateTo).toBeUndefined()
+      // What it cost is the workspace's own business.
+      expect(Boolean(theirs?.echo?.spent)).toBe(reader === w.ben)
     }
   })
 

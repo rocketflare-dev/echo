@@ -5,6 +5,9 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Under each of Echo's answers: what it cost and how many tokens it took. Guests are not shown it
+- Agents → Runs lists everyone's Echo runs for owners and admins: who asked, when, how it ended, the tools it called, tokens and cost.
+  What was asked and answered, and where, stays with the person who asked
 - Echo answers faster when services such as Google are connected. It is told of each tool in a line and looks up the ones it needs, where it was
   sent all of them with every question. It no longer waits for a service's list of tools before it starts
 - Settings → Integrations has "MCP tool cache": how long a service's list of tools is kept before it is asked for again. An hour, unless you

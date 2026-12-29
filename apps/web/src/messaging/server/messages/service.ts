@@ -451,6 +451,7 @@ async function eraseMessage(
       echoAboutId: null,
       echoAsk: null,
       echoServices: null,
+      echoSpent: null,
     })
     .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, message.id)))
   // What a model wrote from it goes too.

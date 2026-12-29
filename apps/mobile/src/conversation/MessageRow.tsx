@@ -10,6 +10,7 @@ import {
   ECHO_WORKING,
   echoSays,
   saidIn,
+  spentWords,
   usedWords,
 } from '@rocketflare/shared/messages/words'
 import { memo, useCallback } from 'react'
@@ -81,6 +82,7 @@ export const MessageRow = memo(function MessageRow({
   const unknown = isUnknown(message)
   const menu = deleted || unknown || echo?.state === 'thinking' ? undefined : () => onMenu(message)
   const used = deleted ? '' : usedWords(echo?.services)
+  const spent = deleted || echo?.state === 'thinking' ? '' : spentWords(echo?.spent)
   const small = { fontSize: 13, color: c.muted }
   const onOpen = useCallback((file: MessageFile) => onPicture(message, file), [onPicture, message])
   const replies =
@@ -127,7 +129,12 @@ export const MessageRow = memo(function MessageRow({
       {echo?.ask && !deleted ? (
         <AskCard key={echo.ask.id} message={message} ask={echo.ask} />
       ) : null}
-      {used ? <Text style={small}>{used}</Text> : null}
+      {used || spent ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 }}>
+          {used ? <Text style={small}>{used}</Text> : null}
+          {spent ? <Text style={[small, { marginLeft: 'auto' }]}>{spent}</Text> : null}
+        </View>
+      ) : null}
       {echo?.state === 'answered' && !deleted ? <Sources sources={echo.sources} /> : null}
       {isPartly(message) ? <NewerNote /> : null}
       {deleted || unknown ? null : (
