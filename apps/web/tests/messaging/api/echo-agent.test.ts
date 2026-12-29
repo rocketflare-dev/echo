@@ -252,7 +252,7 @@ describe('what @echo can reach', () => {
 })
 
 describe('the run behind an answer', () => {
-  it('R6: is opened by whoever asked, and by no owner, admin or platform admin', async () => {
+  it('R6: is opened by whoever asked, and an owner or admin sees its outline alone', async () => {
     const w = await world()
     await leave(w.a, w.ben)
     const asked = await ask(w, w.a, [search(WORD), submit({ text: 'SECRETANSWER' })])
@@ -267,9 +267,20 @@ describe('the run behind an answer', () => {
 
     const platform = await person(w.tenantId, 'admin', true)
     const visitor = await person(w.tenantId, 'support', true)
-    for (const who of [w.owner, w.admin, platform, visitor, w.cat]) {
+    for (const who of [w.owner, w.admin, platform]) {
+      expect(await list(who)).toContain(asked.run.id)
+      const outline = await get(who, path)
+      expect(outline.status).toBe(200)
+      const text = await outline.text()
+      expect(JSON.parse(text).outline).toBe(true)
+      for (const secret of ['SECRETANSWER', WORD, w.a]) expect(text).not.toContain(secret)
+    }
+    for (const who of [visitor, w.cat]) {
       expect(await list(who)).not.toContain(asked.run.id)
-      for (const url of [path, `${path}/timeline`, `${path}/agui`]) {
+      expect((await get(who, path)).status).toBe(404)
+    }
+    for (const who of [w.owner, w.admin, platform, visitor, w.cat]) {
+      for (const url of [`${path}/timeline`, `${path}/agui`]) {
         const answer = await get(who, url)
         expect(answer.status, url).toBe(404)
         expect(await answer.text()).not.toContain('SECRETANSWER')

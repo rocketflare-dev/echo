@@ -44,7 +44,8 @@ What it needs:
   considered; it leaves platform admins with full sight, and hides unrelated documents from admins.
 - Threads are indexed with `domain: 'messaging'`, or the rule does not apply to them.
 - The same rule for @echo's runs (`canSeeRun` and `visibleRunsSql` in `packages/kit-agents/src/runs/internal/visibility.ts`):
-  a run holds the passages it read, and admins can open every run by default.
+  a run holds the passages it read, and admins can open every run by default. Owners and admins see an outline of others' runs
+  (owner, 2026-12-29): who asked, when, the tools, tokens and cost, and never the words or the conversation.
 - Nobody can change who sees an indexed thread on the Documents page, or a member could publish a private one.
 - **Home reads private conversations** (owner, 2026-12-28), each for its own members, and only the member sees what was found: no admin does, and it is
   in no index. On until the person turns it off ([signals-from-chat.md](signals-from-chat.md))

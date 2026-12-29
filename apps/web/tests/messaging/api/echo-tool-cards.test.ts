@@ -15,8 +15,8 @@ import { conversation } from './conversation'
 import { echoRuns, submit } from './echo-runs'
 
 const db = setupTestDatabase()
-const { workspace, channel, send, thread } = conversation(db)
-const { startJobs, finishRuns } = echoRuns(db)
+const { workspace, channel, send, thread, call } = conversation(db)
+const { startJobs, finishRuns, runsOf } = echoRuns(db)
 
 const LONG = 'What this one does, and when it is the one to use. '.repeat(30)
 withServerPlugins([
@@ -74,7 +74,18 @@ it('is sent a few tools, web search among them, and the one it loads from the ne
 })
 
 it('stays open to the channel when a tool was loaded and never called', async () => {
-  const { reply } = await asked([load, submit()])
+  const { w, reply } = await asked([
+    use('load_tools', { names: ['desk_7', 'zebra_words'] }),
+    submit(),
+  ])
   expect(reply?.body).toBe('It flies on Friday.')
   expect(reply?.echo?.privateTo).toBeUndefined()
+  // An owner's outline of the run names what it loaded, and not the name the model made up.
+  const [run] = await runsOf(w.tenantId)
+  const res = await call(w.owner, 'GET', `/api/agents/runs/${run?.id}`)
+  const { events } = (await res.json()) as { events: { type: string; data: object }[] }
+  expect(events.find(one => one.type === 'tool.start' && 'input' in one.data)?.data).toMatchObject({
+    name: 'load_tools',
+    input: { names: ['desk_7'] },
+  })
 })

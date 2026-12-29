@@ -66,6 +66,7 @@ import { RunOutputTab } from './run/output/RunOutputTab'
 import { RunUsageTab } from './run/output/RunUsageTab'
 import { RunErrorAlert } from './run/RunErrorAlert'
 import { RunHeader } from './run/RunHeader'
+import { RunOutline } from './run/RunOutline'
 import { SteerComposer } from './run/SteerComposer'
 
 /** The two splits as grid templates. Timeline left, output right, in both — only the share moves. */
@@ -142,6 +143,8 @@ export default function RunPage() {
             </Link>
           }
         />
+      ) : run.data.outline ? (
+        <RunOutline run={run.data} />
       ) : (
         <RunWorkspace run={run.data} agent={agent} />
       )}

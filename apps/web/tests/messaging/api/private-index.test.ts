@@ -485,7 +485,7 @@ describe("the kit's screens", () => {
 })
 
 describe('an agent run that read conversations', () => {
-  it('R5: is opened by whoever asked for it, and by no admin', async () => {
+  it('R5: is opened by whoever asked for it, and an admin is told nothing it read', async () => {
     const w = await workspace()
     const visitor = await person(w.tenantId, 'support', true)
     const { agentRuns } = allTables(db)
@@ -508,13 +508,18 @@ describe('an agent run that read conversations', () => {
       )
     expect(await list(w.ann)).toEqual([runId])
     expect((await get(w.ann, `/api/agents/runs/${runId}`)).status).toBe(200)
-    for (const who of [w.owner, w.admin, w.ben, visitor]) {
+    for (const who of [w.owner, w.admin]) {
+      expect(await list(who)).toEqual([runId])
+      const outline = await get(who, `/api/agents/runs/${runId}`)
+      expect(outline.status).toBe(200)
+      expect(await outline.text()).not.toContain(WORD)
+    }
+    for (const who of [w.ben, visitor]) {
       expect(await list(who)).toEqual([])
-      for (const path of [
-        `/api/agents/runs/${runId}`,
-        `/api/agents/runs/${runId}/timeline`,
-        `/api/agents/runs/${runId}/agui`,
-      ])
+      expect((await get(who, `/api/agents/runs/${runId}`)).status).toBe(404)
+    }
+    for (const who of [w.owner, w.admin, w.ben, visitor]) {
+      for (const path of [`/api/agents/runs/${runId}/timeline`, `/api/agents/runs/${runId}/agui`])
         expect((await get(who, path)).status, path).toBe(404)
       expect([403, 404]).toContain((await get(who, `/api/evals/export?runId=${runId}`)).status)
     }

@@ -65,9 +65,11 @@ rules for the screens (`DESIGN.md`). Read it before building.
   - kit-ai `knowledge/documents/{document-visibility,documents,reindex}.ts` and `knowledge/home-knowledge.ts` apply it, and
     leave conversations out of the Documents and Search pages, their counts and Home. `knowledge/facts/internal/extract.ts`
     reads no facts from them.
-  - kit-agents `runs/run-actions.ts` lists Echo to owners and admins, who see their own runs of it alone (`background-work.test.ts`);
+  - kit-agents `runs/run-actions.ts` lists Echo to owners and admins (`background-work.test.ts`);
     `runs/internal/visibility.ts` and `evals/evals.ts`: a run in `messaging` is its requester's alone, and only
-    the asker may export an assistant answer
+    the asker may export an assistant answer. Of others' runs owners and admins get an outline
+    (`runs/internal/outline.ts`): who, when, how it ended, tools, tokens and cost, written out field by field and never the words
+    or the conversation. Pinned in `run-outlines.test.ts`
 - **Guests** (`docs/app/guests.md`): a person from outside, in private channels only, by the confined role `guest`. A guest opens a
   public channel never, so a check of `kind === 'public'` also asks `messaging/server/guests/rules.ts`. Where a guest reads the answer Echo uses that
   conversation alone. Kit edits, listed there: live updates, files and member-sent invitations for a confined role. Pinned in
