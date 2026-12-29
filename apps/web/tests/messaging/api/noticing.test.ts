@@ -477,6 +477,43 @@ describe('the switch of a person’s own', () => {
     expect(await w.items()).toEqual([w.item(w.ben, 'asked', question)])
   })
 
+  it('R5: the workspace’s switch deletes everyone’s and reads nothing for Home, whatever they chose', async () => {
+    const [w, other] = [await world(), await world()]
+    const direct = await channel(w.tenantId, 'dm', [w.ann, w.ben])
+    const theirs = await channel(other.tenantId, 'dm', [other.ann, other.ben])
+    for (const one of [w, other]) one.clef.says({ open: ['the invoice'] })
+    await w.say(w.ann, direct, 'Where is the invoice?')
+    await other.say(other.ann, theirs, 'Where is the invoice?')
+    for (const one of [w, other]) await one.quiet()
+    expect(await w.items()).toHaveLength(2)
+    expect((await w.turn(w.ann, 'workspace', { home: false })).status).toBe(403)
+    expect(await w.items()).toHaveLength(2)
+    expect((await w.turn(w.admin, 'workspace', { home: false })).status).toBe(200)
+    expect(await w.items()).toEqual([])
+    expect(await other.items()).toHaveLength(2)
+
+    const asked = w.clef.calls().length
+    await w.mine(w.ann, true)
+    await w.say(w.ann, direct, 'And where is the invoice now?')
+    await w.quiet()
+    expect(await w.items()).toEqual([])
+    // A direct message has nothing else to be read for.
+    expect(w.clef.calls()).toHaveLength(asked)
+    const page = await json(await call(w.ann, 'GET', `${API}/home`, undefined, w.env))
+    expect(page).toMatchObject({ reading: false, readingAllowed: false, waiting: [] })
+  })
+
+  it('R5: a call in flight when the workspace turns it off writes nothing', async () => {
+    const w = await world()
+    const direct = await channel(w.tenantId, 'dm', [w.ann, w.ben])
+    w.clef.says({ open: ['the invoice'] })
+    await w.say(w.ann, direct, 'Where is the invoice?')
+    w.clef.during(async () => void (await w.turn(w.admin, 'workspace', { home: false })))
+    await w.quiet()
+    expect(w.clef.calls()).toHaveLength(1)
+    expect(await w.items()).toEqual([])
+  })
+
   it('R5: everyone reads the switches, each their own, and only owners and admins move the workspace’s', async () => {
     const w = await world()
     const get = async (who: Person): Promise<Noticing> =>
@@ -484,6 +521,7 @@ describe('the switch of a person’s own', () => {
     expect(await get(w.ann)).toEqual({
       available: true,
       workspace: {
+        home: true,
         decisions: true,
         earlierAnswers: true,
         answerSureness: 'balanced',

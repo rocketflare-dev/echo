@@ -2,6 +2,7 @@
 import { transaction } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { messagingDecisionsEntity } from '@rocketflare/shared/decisions/index'
+import { MESSAGING_HOME_ENTITY } from '@rocketflare/shared/home/index'
 import {
   MESSAGING_NOTICING_ENTITY,
   type Noticing,
@@ -18,7 +19,7 @@ import {
 import { requireOwnerOrAdmin, requireWorkspaceMember } from '../access'
 import { refuseGuest } from '../guests/rules'
 import { workspaceRole } from '../store'
-import { holdDecisions, holdPerson } from './locks'
+import { holdPerson, holdWorkspace } from './locks'
 import { READ_KINDS } from './note'
 import { nudgeHome, nudgeOwnSwitches } from './nudge'
 import { ownNoticing, workspaceNoticing } from './settings'
@@ -48,15 +49,17 @@ export async function getNoticing(ctx: RequestCtx): Promise<Noticing> {
 
 export async function setWorkspaceNoticing(
   ctx: RequestCtx,
-  { decisions, earlierAnswers, answerSureness, answersADay }: SetWorkspaceNoticing
+  { home, decisions, earlierAnswers, answerSureness, answersADay }: SetWorkspaceNoticing
 ): Promise<Noticing> {
   refuseGuest(ctx, NOT_FOR_GUESTS)
   await requireOwnerOrAdmin(ctx, 'Only an owner or admin can change this')
   const { tenantId, userId } = ctx
   const d = messagingDecisions
+  const h = messagingHomeItems
   const gone = await transaction(ctx.db, async tx => {
-    await holdDecisions(tx, tenantId)
+    await holdWorkspace(tx, tenantId)
     const set = {
+      ...(home !== undefined && { home }),
       ...(decisions !== undefined && { decisions }),
       ...(earlierAnswers !== undefined && { earlierAnswers }),
       ...(answerSureness !== undefined && { answerSureness }),
@@ -67,6 +70,9 @@ export async function setWorkspaceNoticing(
       .insert(messagingNoticing)
       .values({ tenantId, ...set })
       .onConflictDoUpdate({ target: messagingNoticing.tenantId, set })
+    // Everyone's: nobody's own switch outlasts the workspace's.
+    if (home === false)
+      await tx.delete(h).where(and(eq(h.tenantId, tenantId), inArray(h.kind, READ_KINDS)))
     if (decisions !== false) return []
     return tx
       .delete(d)
@@ -74,6 +80,7 @@ export async function setWorkspaceNoticing(
       .returning({ channelId: d.channelId })
   })
   ctx.nudge(MESSAGING_NOTICING_ENTITY)
+  if (home !== undefined) ctx.nudge(MESSAGING_HOME_ENTITY)
   // Only public channels have suggestions, so naming one tells nobody anything.
   for (const channelId of new Set(gone.map(one => one.channelId)))
     ctx.nudge(messagingDecisionsEntity(channelId))

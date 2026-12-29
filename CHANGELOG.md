@@ -28,7 +28,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
   Beside it is the most answers one person gets in a day, now 20 where it was a fixed 5
 - Home is a page of your own: who is waiting for you, what you said you would do, and which of your questions nobody has answered. Echo opens on
   it when something needs you. **To find these Echo reads the conversations you are in, private channels and direct messages too, with a small model
-  on Cloudflare.** Only you see what it finds, admins included, and you can turn it off in your account, under Privacy
+  on Cloudflare.** Only you see what it finds, admins included, and you can turn it off in your account, under Privacy.
+  An owner or admin can turn it off for the whole workspace, in Settings → Ask Echo
 - Each channel has a list of its decisions. Echo suggests them in public channels and a person says yes; anywhere but in a direct message you can record
   one from the message's menu. An owner or admin can turn the suggestions off
 - Ask something in a public channel that was answered before, or that the workspace keeps as a fact, and Echo replies in the thread. It

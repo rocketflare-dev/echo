@@ -43,7 +43,7 @@ import { requireWorkspaceMember } from '../access'
 import { mentionNotBlocked } from '../blocking/rules'
 import { notEchoConversation } from '../echo/conversation'
 import { refuseGuest } from '../guests/rules'
-import { ownNoticing } from '../noticing/settings'
+import { ownNoticing, workspaceNoticing } from '../noticing/settings'
 import { mayBeShown, shownMessages } from '../noticing/shown'
 
 const h = messagingHomeItems
@@ -236,15 +236,16 @@ export async function home(ctx: RequestCtx): Promise<Home> {
   await requireWorkspaceMember(ctx)
   refuseGuest(ctx, GUESTS_HAVE_NO_HOME)
   const since = new Date(Date.now() - HOME_DAYS * 24 * 60 * 60 * 1000)
-  const [own, promise, waiting, asked, mention, direct] = await Promise.all([
+  const [own, workspace, promise, waiting, asked, mention, direct] = await Promise.all([
     ownNoticing(ctx.db, ctx.tenantId, ctx.userId),
+    workspaceNoticing(ctx.db, ctx.tenantId),
     read(ctx, 'promise', since),
     read(ctx, 'waiting', since),
     read(ctx, 'asked', since),
     mentioned(ctx, since),
     unread(ctx, since),
   ])
-  const reading = own.home
+  const reading = own.home && workspace.home
   const askedHere = reading ? asked : []
   // One line for each message, `asked` before `mention` before `direct`.
   const once = new Map<string, Found>()
@@ -266,7 +267,13 @@ export async function home(ctx: RequestCtx): Promise<Home> {
       const message = shown.get(one.messageId)
       return message ? [{ ...one, author: message.author, text: message.text }] : []
     })
-  return { reading, needsYou: items(needsYou), promised: items(promised), waiting: items(open) }
+  return {
+    reading,
+    readingAllowed: workspace.home,
+    needsYou: items(needsYou),
+    promised: items(promised),
+    waiting: items(open),
+  }
 }
 
 export async function settle(ctx: RequestCtx, input: SettleItem): Promise<void> {

@@ -8,12 +8,12 @@
  *
  * - A thread, or what is said outside threads, is read once quiet for `QUIET_MINUTES`, or at `UNREAD_MAX` messages
  *   not yet read (`../pause-reading`). One call to the model for each, and it answers typed questions: it writes nothing
- * - For Home (`../home`): every conversation, private channels and direct messages too, while at least one of its members has
- *   `mine.home` on. For decisions (`../decisions`): public channels, while `workspace.decisions` is on
+ * - For Home (`../home`): every conversation, private channels and direct messages too, while `workspace.home` is on and at least
+ *   one of its members has `mine.home` on. For decisions (`../decisions`): public channels, while `workspace.decisions` is on
  * - Private text is read by Workers AI alone, never by a company added with a key
  * - Never read: Echo's answers, conversations with Echo, what one person alone may read, deleted messages
  * - What is found is kept as the message's id, never its words. An edited message is read again; a deleted one's finds go at once
- * - Turning `mine.home` off deletes what was found for that person. Everything is on until turned off
+ * - Turning `mine.home` off deletes what was found for that person, and `workspace.home` what was found for everyone. Everything is on until turned off
  */
 import { z } from 'zod'
 
@@ -31,6 +31,8 @@ export const ANSWERS_A_DAY = [5, 20, 50, 100] as const
 export const ANSWERS_A_DAY_DEFAULT = 20
 
 const workspaceNoticingSchema = z.object({
+  /** Echo may read people's conversations for their Home. Off, it does for nobody, whatever they chose. */
+  home: z.boolean(),
   /** Echo suggests decisions in public channels. */
   decisions: z.boolean(),
   /** Echo shows people an earlier answer (`../answered-before`). */

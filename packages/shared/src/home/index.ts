@@ -50,8 +50,10 @@ export const homeItemSchema = z.object({
 export type HomeItem = z.infer<typeof homeItemSchema>
 
 export const homeSchema = z.object({
-  /** Echo reads the caller's conversations (`noticingSchema.mine.home`). */
+  /** Echo reads the caller's conversations (`noticingSchema`: the workspace's switch and their own). */
   reading: z.boolean(),
+  /** The workspace lets it (`noticingSchema.workspace.home`). */
+  readingAllowed: z.boolean(),
   /** `asked`, `mention` and `direct`, newest first. One message is here once. */
   needsYou: z.array(homeItemSchema),
   /** `promise`, oldest first. */

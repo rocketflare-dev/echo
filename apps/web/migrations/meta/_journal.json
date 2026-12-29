@@ -764,6 +764,13 @@
       "when": 1798524650868,
       "tag": "0108_nervous_ultron",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1798527608907,
+      "tag": "0109_furry_talisman",
+      "breakpoints": true
     }
   ]
 }

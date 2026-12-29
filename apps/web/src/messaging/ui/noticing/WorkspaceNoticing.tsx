@@ -1,10 +1,11 @@
-/** Settings → Ask Echo, for owners and admins: what Echo does in public channels. */
-import { SettingToggle } from '@rocketflare/kit-sdk/ui-kit'
+/** Settings → Ask Echo, for owners and admins: what Echo reads and does by itself. */
+import { ConfirmModal, SettingToggle } from '@rocketflare/kit-sdk/ui-kit'
 import {
   ANSWERS_A_DAY,
   type AnswerSureness,
   answerSurenessSchema,
 } from '@rocketflare/shared/signals-reading/index'
+import { useState } from 'react'
 import { NoticingPanel } from './NoticingPanel'
 import { useSetWorkspaceNoticing } from './useNoticing'
 
@@ -16,12 +17,21 @@ const SURENESS: Record<AnswerSureness, { label: string; description: string }> =
 
 export default function WorkspaceNoticing() {
   const set = useSetWorkspaceNoticing()
+  const [confirming, setConfirming] = useState(false)
   return (
-    <NoticingPanel title="Decisions and earlier answers">
+    <NoticingPanel title="Home, decisions and earlier answers">
       {({ workspace }) => (
         <>
           {/* In a box of their own, so the last draws no line under itself. */}
           <div>
+            <SettingToggle
+              id="noticing-home-workspace"
+              label="Read conversations for each person's Home"
+              description="Echo reads the conversations people are in, private channels and direct messages too, to list what is waiting for them. Each person sees only their own, and you see none of it. They can turn it off for themselves."
+              checked={workspace.home}
+              disabled={set.isPending || !workspace.mayChange}
+              onChange={() => (workspace.home ? setConfirming(true) : set.mutate({ home: true }))}
+            />
             <SettingToggle
               id="noticing-decisions"
               label="Suggest decisions in public channels"
@@ -83,6 +93,16 @@ export default function WorkspaceNoticing() {
               <p className="text-base-content/70 text-sm">After that, Echo stays quiet for them.</p>
             </fieldset>
           )}
+          <ConfirmModal
+            isOpen={confirming}
+            title="Stop reading for Home?"
+            message="What Echo found is deleted for everyone in this workspace. Home still shows mentions and unread direct messages."
+            confirmText="Turn off and delete"
+            confirmButtonClass="btn-error"
+            isLoading={set.isPending}
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => set.mutate({ home: false }, { onSettled: () => setConfirming(false) })}
+          />
           {set.isError && (
             <p role="alert" className="text-error text-sm">
               {set.error.message}

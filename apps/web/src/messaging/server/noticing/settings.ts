@@ -20,6 +20,7 @@ export async function workspaceNoticing(
   const n = messagingNoticing
   const [row] = await db
     .select({
+      home: n.home,
       decisions: n.decisions,
       earlierAnswers: n.earlierAnswers,
       answerSureness: n.answerSureness,
@@ -29,6 +30,7 @@ export async function workspaceNoticing(
     .where(eq(n.tenantId, tenantId))
   return (
     row ?? {
+      home: true,
       decisions: true,
       earlierAnswers: true,
       answerSureness: 'balanced',
@@ -50,10 +52,11 @@ export async function ownNoticing(
   return row ?? { home: true, earlierAnswers: true }
 }
 
-/** The people in a conversation now whose Home may be read for: no guest, no visiting platform admin, nobody who turned it off. */
+/** The people in a conversation now whose Home may be read for: no guest, no visiting platform admin, nobody who turned it off. None where the workspace did. */
 export async function homeReaders(db: Db, tenantId: string, channelId: string): Promise<string[]> {
   const m = messagingChannelMembers
   const n = messagingOwnNoticing
+  const w = messagingNoticing
   const found = await db
     .select({ userId: m.userId })
     .from(m)
@@ -67,8 +70,13 @@ export async function homeReaders(db: Db, tenantId: string, channelId: string): 
       )
     )
     .leftJoin(n, and(eq(n.tenantId, m.tenantId), eq(n.userId, m.userId)))
+    .leftJoin(w, eq(w.tenantId, m.tenantId))
     .where(
-      and(eq(m.tenantId, tenantId), eq(m.channelId, channelId), sql`coalesce(${n.home}, true)`)
+      and(
+        eq(m.tenantId, tenantId),
+        eq(m.channelId, channelId),
+        sql`coalesce(${n.home}, true) and coalesce(${w.home}, true)`
+      )
     )
   return found.map(one => one.userId)
 }

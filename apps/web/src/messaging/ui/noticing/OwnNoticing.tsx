@@ -25,9 +25,13 @@ function Switches() {
           <SettingToggle
             id="noticing-home"
             label="Read my conversations for Home"
-            description={`${HOME_READING_NOTICE} Turning this off deletes what was found for you.`}
-            checked={mine.home}
-            disabled={set.isPending}
+            description={
+              workspace.home
+                ? `${HOME_READING_NOTICE} Turning this off deletes what was found for you.`
+                : 'Your workspace has turned this off, so Echo reads nothing for Home.'
+            }
+            checked={workspace.home && mine.home}
+            disabled={set.isPending || !workspace.home}
             onChange={() => (mine.home ? setConfirming(true) : set.mutate({ home: true }))}
           />
           <SettingToggle

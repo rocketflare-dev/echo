@@ -1,0 +1,1 @@
+ALTER TABLE "messaging_noticing" ADD COLUMN "home" boolean DEFAULT true NOT NULL;
