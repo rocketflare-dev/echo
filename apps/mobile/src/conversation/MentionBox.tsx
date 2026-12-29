@@ -5,6 +5,7 @@ import type { MentionOption } from '@rocketflare/shared/mentions/options'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { EnrichedTextInput, type HtmlStyle } from 'react-native-enriched-html'
+import { OwnPicture } from '../emoji/OwnPicture'
 import { SymbolView } from '../symbol'
 import { CODE, MENTION } from '../theme'
 import { emojiIn, isClosed } from './box'
@@ -98,7 +99,7 @@ export function MentionBox({
                 <Pressable
                   key={one.emoji}
                   accessibilityRole="button"
-                  accessibilityLabel={`Emoji ${one.names[0]}`}
+                  accessibilityLabel={`Emoji ${one.name}`}
                   onPress={() => emoji(one.emoji)}
                   android_ripple={{ color: '#00000014' }}
                   style={{
@@ -109,9 +110,13 @@ export function MentionBox({
                     paddingHorizontal: 12,
                   }}
                 >
-                  <Text style={{ fontSize: 21 }}>{one.emoji}</Text>
+                  {one.own ? (
+                    <OwnPicture emoji={one.own} size={26} />
+                  ) : (
+                    <Text style={{ fontSize: 21 }}>{one.emoji}</Text>
+                  )}
                   <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, color: c.text }}>
-                    :{one.names[0]}:
+                    :{one.name}:
                   </Text>
                 </Pressable>
               ))}

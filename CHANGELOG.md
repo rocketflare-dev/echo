@@ -3,10 +3,12 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
-## Unreleased
+## 0.24.0 (2026-12-29)
 
 - Your own emoji show as pictures in the message box too, however you put them there
 - A message recorded as a decision says so. Click it to open that decision
+- Android app 0.7.0: your own emoji are pictures in messages and reactions, and you can choose them when reacting or by typing `:`. While
+  you write a message, one shows as its name
 
 ## 0.23.0 (2026-12-29)
 

@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
+  "version": "2.5.0",
   "routes": {
     "channels": {
       "method": "GET",
@@ -17,7 +17,13 @@
                 "canMentionChannel": {
                   "type": "boolean"
                 },
+                "canRemoveGuests": {
+                  "type": "boolean"
+                },
                 "canRemoveMembers": {
+                  "type": "boolean"
+                },
+                "community": {
                   "type": "boolean"
                 },
                 "createdAt": {
@@ -34,6 +40,13 @@
                       "type": "null"
                     }
                   ]
+                },
+                "guestIds": {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 "id": {
                   "format": "uuid",
@@ -55,6 +68,9 @@
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
+                },
+                "mayUpload": {
+                  "type": "boolean"
                 },
                 "name": {
                   "type": ["string", "null"]
@@ -90,6 +106,13 @@
                 },
                 "pictureUrl": {
                   "type": "string"
+                },
+                "teamIds": {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 "unread": {
                   "type": "boolean"
@@ -143,7 +166,13 @@
           "canMentionChannel": {
             "type": "boolean"
           },
+          "canRemoveGuests": {
+            "type": "boolean"
+          },
           "canRemoveMembers": {
+            "type": "boolean"
+          },
+          "community": {
             "type": "boolean"
           },
           "createdAt": {
@@ -160,6 +189,13 @@
                 "type": "null"
               }
             ]
+          },
+          "guestIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
           },
           "id": {
             "format": "uuid",
@@ -181,6 +217,9 @@
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
+          },
+          "mayUpload": {
+            "type": "boolean"
           },
           "name": {
             "type": ["string", "null"]
@@ -216,6 +255,13 @@
           },
           "pictureUrl": {
             "type": "string"
+          },
+          "teamIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
           },
           "unread": {
             "type": "boolean"
@@ -263,7 +309,13 @@
           "canMentionChannel": {
             "type": "boolean"
           },
+          "canRemoveGuests": {
+            "type": "boolean"
+          },
           "canRemoveMembers": {
+            "type": "boolean"
+          },
+          "community": {
             "type": "boolean"
           },
           "createdAt": {
@@ -280,6 +332,13 @@
                 "type": "null"
               }
             ]
+          },
+          "guestIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
           },
           "id": {
             "format": "uuid",
@@ -301,6 +360,9 @@
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
+          },
+          "mayUpload": {
+            "type": "boolean"
           },
           "name": {
             "type": ["string", "null"]
@@ -336,6 +398,13 @@
           },
           "pictureUrl": {
             "type": "string"
+          },
+          "teamIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
           },
           "unread": {
             "type": "boolean"
@@ -383,7 +452,13 @@
           "canMentionChannel": {
             "type": "boolean"
           },
+          "canRemoveGuests": {
+            "type": "boolean"
+          },
           "canRemoveMembers": {
+            "type": "boolean"
+          },
+          "community": {
             "type": "boolean"
           },
           "createdAt": {
@@ -400,6 +475,13 @@
                 "type": "null"
               }
             ]
+          },
+          "guestIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
           },
           "id": {
             "format": "uuid",
@@ -421,6 +503,9 @@
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
+          },
+          "mayUpload": {
+            "type": "boolean"
           },
           "name": {
             "type": ["string", "null"]
@@ -456,6 +541,13 @@
           },
           "pictureUrl": {
             "type": "string"
+          },
+          "teamIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
           },
           "unread": {
             "type": "boolean"
@@ -745,6 +837,10 @@
                     }
                   ]
                 },
+                "authorIs": {
+                  "enum": ["guest", "team"],
+                  "type": "string"
+                },
                 "body": {
                   "type": "string"
                 },
@@ -779,6 +875,9 @@
                           "properties": {
                             "always": {
                               "enum": ["connection", "account"],
+                              "type": "string"
+                            },
+                            "alwaysWarning": {
                               "type": "string"
                             },
                             "choices": {
@@ -843,6 +942,27 @@
                           },
                           "type": "array"
                         },
+                        "kept": {
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["type", "id", "name"],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "mayJudge": {
+                          "type": "boolean"
+                        },
                         "mayStop": {
                           "type": "boolean"
                         },
@@ -899,6 +1019,29 @@
                             "type": "object"
                           },
                           "type": "array"
+                        },
+                        "spent": {
+                          "properties": {
+                            "costMicrocents": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "tokens": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": ["tokens", "costMicrocents"],
+                          "type": "object"
                         },
                         "state": {
                           "enum": ["thinking", "asking", "answered", "failed", "limit"],
@@ -1253,6 +1396,10 @@
                     }
                   ]
                 },
+                "authorIs": {
+                  "enum": ["guest", "team"],
+                  "type": "string"
+                },
                 "body": {
                   "type": "string"
                 },
@@ -1287,6 +1434,9 @@
                           "properties": {
                             "always": {
                               "enum": ["connection", "account"],
+                              "type": "string"
+                            },
+                            "alwaysWarning": {
                               "type": "string"
                             },
                             "choices": {
@@ -1351,6 +1501,27 @@
                           },
                           "type": "array"
                         },
+                        "kept": {
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["type", "id", "name"],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "mayJudge": {
+                          "type": "boolean"
+                        },
                         "mayStop": {
                           "type": "boolean"
                         },
@@ -1407,6 +1578,29 @@
                             "type": "object"
                           },
                           "type": "array"
+                        },
+                        "spent": {
+                          "properties": {
+                            "costMicrocents": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "tokens": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": ["tokens", "costMicrocents"],
+                          "type": "object"
                         },
                         "state": {
                           "enum": ["thinking", "asking", "answered", "failed", "limit"],
@@ -1713,6 +1907,10 @@
                   }
                 ]
               },
+              "authorIs": {
+                "enum": ["guest", "team"],
+                "type": "string"
+              },
               "body": {
                 "type": "string"
               },
@@ -1747,6 +1945,9 @@
                         "properties": {
                           "always": {
                             "enum": ["connection", "account"],
+                            "type": "string"
+                          },
+                          "alwaysWarning": {
                             "type": "string"
                           },
                           "choices": {
@@ -1811,6 +2012,27 @@
                         },
                         "type": "array"
                       },
+                      "kept": {
+                        "items": {
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["type", "id", "name"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "mayJudge": {
+                        "type": "boolean"
+                      },
                       "mayStop": {
                         "type": "boolean"
                       },
@@ -1867,6 +2089,29 @@
                           "type": "object"
                         },
                         "type": "array"
+                      },
+                      "spent": {
+                        "properties": {
+                          "costMicrocents": {
+                            "anyOf": [
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tokens": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["tokens", "costMicrocents"],
+                        "type": "object"
                       },
                       "state": {
                         "enum": ["thinking", "asking", "answered", "failed", "limit"],
@@ -2193,6 +2438,10 @@
                     }
                   ]
                 },
+                "authorIs": {
+                  "enum": ["guest", "team"],
+                  "type": "string"
+                },
                 "body": {
                   "type": "string"
                 },
@@ -2227,6 +2476,9 @@
                           "properties": {
                             "always": {
                               "enum": ["connection", "account"],
+                              "type": "string"
+                            },
+                            "alwaysWarning": {
                               "type": "string"
                             },
                             "choices": {
@@ -2291,6 +2543,27 @@
                           },
                           "type": "array"
                         },
+                        "kept": {
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["type", "id", "name"],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "mayJudge": {
+                          "type": "boolean"
+                        },
                         "mayStop": {
                           "type": "boolean"
                         },
@@ -2347,6 +2620,29 @@
                             "type": "object"
                           },
                           "type": "array"
+                        },
+                        "spent": {
+                          "properties": {
+                            "costMicrocents": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "tokens": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": ["tokens", "costMicrocents"],
+                          "type": "object"
                         },
                         "state": {
                           "enum": ["thinking", "asking", "answered", "failed", "limit"],
@@ -2703,6 +2999,10 @@
               }
             ]
           },
+          "authorIs": {
+            "enum": ["guest", "team"],
+            "type": "string"
+          },
           "body": {
             "type": "string"
           },
@@ -2737,6 +3037,9 @@
                     "properties": {
                       "always": {
                         "enum": ["connection", "account"],
+                        "type": "string"
+                      },
+                      "alwaysWarning": {
                         "type": "string"
                       },
                       "choices": {
@@ -2801,6 +3104,27 @@
                     },
                     "type": "array"
                   },
+                  "kept": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "id", "name"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "mayJudge": {
+                    "type": "boolean"
+                  },
                   "mayStop": {
                     "type": "boolean"
                   },
@@ -2857,6 +3181,29 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "spent": {
+                    "properties": {
+                      "costMicrocents": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "tokens": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": ["tokens", "costMicrocents"],
+                    "type": "object"
                   },
                   "state": {
                     "enum": ["thinking", "asking", "answered", "failed", "limit"],
@@ -3192,6 +3539,10 @@
               }
             ]
           },
+          "authorIs": {
+            "enum": ["guest", "team"],
+            "type": "string"
+          },
           "body": {
             "type": "string"
           },
@@ -3226,6 +3577,9 @@
                     "properties": {
                       "always": {
                         "enum": ["connection", "account"],
+                        "type": "string"
+                      },
+                      "alwaysWarning": {
                         "type": "string"
                       },
                       "choices": {
@@ -3290,6 +3644,27 @@
                     },
                     "type": "array"
                   },
+                  "kept": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "id", "name"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "mayJudge": {
+                    "type": "boolean"
+                  },
                   "mayStop": {
                     "type": "boolean"
                   },
@@ -3346,6 +3721,29 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "spent": {
+                    "properties": {
+                      "costMicrocents": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "tokens": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": ["tokens", "costMicrocents"],
+                    "type": "object"
                   },
                   "state": {
                     "enum": ["thinking", "asking", "answered", "failed", "limit"],
@@ -3691,6 +4089,10 @@
               }
             ]
           },
+          "authorIs": {
+            "enum": ["guest", "team"],
+            "type": "string"
+          },
           "body": {
             "type": "string"
           },
@@ -3725,6 +4127,9 @@
                     "properties": {
                       "always": {
                         "enum": ["connection", "account"],
+                        "type": "string"
+                      },
+                      "alwaysWarning": {
                         "type": "string"
                       },
                       "choices": {
@@ -3789,6 +4194,27 @@
                     },
                     "type": "array"
                   },
+                  "kept": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "id", "name"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "mayJudge": {
+                    "type": "boolean"
+                  },
                   "mayStop": {
                     "type": "boolean"
                   },
@@ -3845,6 +4271,29 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "spent": {
+                    "properties": {
+                      "costMicrocents": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "tokens": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": ["tokens", "costMicrocents"],
+                    "type": "object"
                   },
                   "state": {
                     "enum": ["thinking", "asking", "answered", "failed", "limit"],
@@ -4154,6 +4603,10 @@
               }
             ]
           },
+          "authorIs": {
+            "enum": ["guest", "team"],
+            "type": "string"
+          },
           "body": {
             "type": "string"
           },
@@ -4188,6 +4641,9 @@
                     "properties": {
                       "always": {
                         "enum": ["connection", "account"],
+                        "type": "string"
+                      },
+                      "alwaysWarning": {
                         "type": "string"
                       },
                       "choices": {
@@ -4252,6 +4708,27 @@
                     },
                     "type": "array"
                   },
+                  "kept": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "id", "name"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "mayJudge": {
+                    "type": "boolean"
+                  },
                   "mayStop": {
                     "type": "boolean"
                   },
@@ -4308,6 +4785,29 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "spent": {
+                    "properties": {
+                      "costMicrocents": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "tokens": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": ["tokens", "costMicrocents"],
+                    "type": "object"
                   },
                   "state": {
                     "enum": ["thinking", "asking", "answered", "failed", "limit"],
@@ -4617,6 +5117,10 @@
               }
             ]
           },
+          "authorIs": {
+            "enum": ["guest", "team"],
+            "type": "string"
+          },
           "body": {
             "type": "string"
           },
@@ -4651,6 +5155,9 @@
                     "properties": {
                       "always": {
                         "enum": ["connection", "account"],
+                        "type": "string"
+                      },
+                      "alwaysWarning": {
                         "type": "string"
                       },
                       "choices": {
@@ -4715,6 +5222,27 @@
                     },
                     "type": "array"
                   },
+                  "kept": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "id", "name"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "mayJudge": {
+                    "type": "boolean"
+                  },
                   "mayStop": {
                     "type": "boolean"
                   },
@@ -4771,6 +5299,29 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "spent": {
+                    "properties": {
+                      "costMicrocents": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "tokens": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": ["tokens", "costMicrocents"],
+                    "type": "object"
                   },
                   "state": {
                     "enum": ["thinking", "asking", "answered", "failed", "limit"],
@@ -5011,8 +5562,15 @@
       "body": {
         "properties": {
           "emoji": {
-            "maxLength": 40,
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "on": {
             "type": "boolean"
@@ -5092,6 +5650,10 @@
               }
             ]
           },
+          "authorIs": {
+            "enum": ["guest", "team"],
+            "type": "string"
+          },
           "body": {
             "type": "string"
           },
@@ -5126,6 +5688,9 @@
                     "properties": {
                       "always": {
                         "enum": ["connection", "account"],
+                        "type": "string"
+                      },
+                      "alwaysWarning": {
                         "type": "string"
                       },
                       "choices": {
@@ -5190,6 +5755,27 @@
                     },
                     "type": "array"
                   },
+                  "kept": {
+                    "items": {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "id", "name"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "mayJudge": {
+                    "type": "boolean"
+                  },
                   "mayStop": {
                     "type": "boolean"
                   },
@@ -5246,6 +5832,29 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "spent": {
+                    "properties": {
+                      "costMicrocents": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "tokens": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": ["tokens", "costMicrocents"],
+                    "type": "object"
                   },
                   "state": {
                     "enum": ["thinking", "asking", "answered", "failed", "limit"],
@@ -5521,6 +6130,75 @@
         "required": ["items"],
         "type": "object"
       },
+      "events": {}
+    },
+    "emoji": {
+      "method": "GET",
+      "path": "/api/messaging/emoji",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "canAdd": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "properties": {
+                "addedBy": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "canRemove": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name", "addedBy", "canRemove"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["items", "canAdd"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "emoji.picture": {
+      "method": "GET",
+      "path": "/api/messaging/emoji/:id/picture",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": null,
       "events": {}
     },
     "channel.read": {
@@ -6039,81 +6717,6 @@
                 "score": {
                   "type": "number"
                 },
-                "scoring": {
-                  "properties": {
-                    "fused": {
-                      "type": "number"
-                    },
-                    "rerank": {
-                      "properties": {
-                        "after": {
-                          "maximum": 9007199254740991,
-                          "minimum": -9007199254740991,
-                          "type": "integer"
-                        },
-                        "before": {
-                          "maximum": 9007199254740991,
-                          "minimum": -9007199254740991,
-                          "type": "integer"
-                        },
-                        "score": {
-                          "type": "number"
-                        }
-                      },
-                      "required": ["score", "before", "after"],
-                      "type": "object"
-                    },
-                    "sources": {
-                      "items": {
-                        "properties": {
-                          "contribution": {
-                            "type": "number"
-                          },
-                          "dense": {
-                            "anyOf": [
-                              {
-                                "maximum": 9007199254740991,
-                                "minimum": -9007199254740991,
-                                "type": "integer"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "lexical": {
-                            "anyOf": [
-                              {
-                                "maximum": 9007199254740991,
-                                "minimum": -9007199254740991,
-                                "type": "integer"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "list": {
-                            "type": "string"
-                          },
-                          "rank": {
-                            "maximum": 9007199254740991,
-                            "minimum": 1,
-                            "type": "integer"
-                          },
-                          "weight": {
-                            "type": "number"
-                          }
-                        },
-                        "required": ["list", "rank", "weight", "contribution"],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "required": ["sources", "fused"],
-                  "type": "object"
-                },
                 "snippet": {
                   "type": ["string", "null"]
                 },
@@ -6146,23 +6749,6 @@
                 "properties": {
                   "applied": {
                     "type": "boolean"
-                  },
-                  "candidates": {
-                    "maximum": 9007199254740991,
-                    "minimum": -9007199254740991,
-                    "type": "integer"
-                  },
-                  "latencyMs": {
-                    "maximum": 9007199254740991,
-                    "minimum": -9007199254740991,
-                    "type": "integer"
-                  },
-                  "model": {
-                    "type": "string"
-                  },
-                  "reason": {
-                    "enum": ["not_configured", "timeout", "error", "too_few"],
-                    "type": "string"
                   }
                 },
                 "required": ["applied"],
@@ -6440,6 +7026,10 @@
                       }
                     ]
                   },
+                  "authorIs": {
+                    "enum": ["guest", "team"],
+                    "type": "string"
+                  },
                   "body": {
                     "type": "string"
                   },
@@ -6474,6 +7064,9 @@
                             "properties": {
                               "always": {
                                 "enum": ["connection", "account"],
+                                "type": "string"
+                              },
+                              "alwaysWarning": {
                                 "type": "string"
                               },
                               "choices": {
@@ -6538,6 +7131,27 @@
                             },
                             "type": "array"
                           },
+                          "kept": {
+                            "items": {
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["type", "id", "name"],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "mayJudge": {
+                            "type": "boolean"
+                          },
                           "mayStop": {
                             "type": "boolean"
                           },
@@ -6594,6 +7208,29 @@
                               "type": "object"
                             },
                             "type": "array"
+                          },
+                          "spent": {
+                            "properties": {
+                              "costMicrocents": {
+                                "anyOf": [
+                                  {
+                                    "maximum": 9007199254740991,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "tokens": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              }
+                            },
+                            "required": ["tokens", "costMicrocents"],
+                            "type": "object"
                           },
                           "state": {
                             "enum": ["thinking", "asking", "answered", "failed", "limit"],
@@ -6958,6 +7595,29 @@
           "messageId": {
             "format": "uuid",
             "type": "string"
+          },
+          "spent": {
+            "properties": {
+              "costMicrocents": {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tokens": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": ["tokens", "costMicrocents"],
+            "type": "object"
           },
           "steps": {
             "items": {

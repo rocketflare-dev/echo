@@ -24,6 +24,7 @@ import {
   peopleQuerySchema,
   peopleResponseSchema,
 } from '@rocketflare/shared/channels/index'
+import { customEmojiListSchema } from '@rocketflare/shared/custom-emoji/index'
 import {
   accountDeletionSchema,
   deleteAccountSchema,
@@ -168,6 +169,19 @@ export const routes = {
     method: 'GET',
     path: `${MESSAGE}/reactions`,
     response: reactionPeopleResponseSchema,
+  }),
+  emoji: defineRoute({
+    id: 'emoji',
+    method: 'GET',
+    path: `${MESSAGING}/emoji`,
+    response: customEmojiListSchema,
+  }),
+  /** Bytes. */
+  emojiPicture: defineRoute({
+    id: 'emoji.picture',
+    method: 'GET',
+    path: `${MESSAGING}/emoji/:id/picture`,
+    response: null,
   }),
   readChannel: defineRoute({
     id: 'channel.read',
