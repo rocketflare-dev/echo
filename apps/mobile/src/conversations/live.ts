@@ -2,6 +2,8 @@
  * What this app takes from a live event by itself, with no request. An event it cannot read is not taken, so
  * what it is about is asked for again: a newer server says more in one than this app knows. Pure.
  */
+
+import type { Spent } from '@rocketflare/shared/at-echo/index'
 import { withArrived, withRead } from '@rocketflare/shared/channels/unread'
 import { type EchoStep, echoStepsHintSchema } from '@rocketflare/shared/echo-steps/index'
 import { noteThreadRead, type QueryCache } from '@rocketflare/shared/messaging/cache'
@@ -70,7 +72,11 @@ function takeTyping(payload: unknown, queries: QueryCache, me: string): boolean 
 /** Echo's steps are never asked for either. */
 function takeSteps(payload: unknown, queries: QueryCache): boolean {
   const hint = echoStepsHintSchema.safeParse(payload).data
-  if (hint) queries.setQueryData<EchoStep[]>(echoStepKeys.of(hint.messageId), hint.steps)
+  if (hint) {
+    queries.setQueryData<EchoStep[]>(echoStepKeys.of(hint.messageId), hint.steps)
+    if (hint.spent)
+      queries.setQueryData<Spent | null>(echoStepKeys.spent(hint.messageId), hint.spent)
+  }
   return true
 }
 

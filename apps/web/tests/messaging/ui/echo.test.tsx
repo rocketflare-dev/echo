@@ -303,6 +303,34 @@ it('shows the asker what it is doing, and stops when told to', async () => {
   expect(within(aside).queryByRole('list', { name: 'What Echo is doing' })).toBeNull()
 })
 
+it('counts up what it has spent while it works, and ends on the true amount', async () => {
+  const working = echoed(1, 'thinking')
+  const view = openThread([working])
+  const aside = await thread()
+  await within(aside).findByText(/looking for an answer/)
+  expect(within(aside).queryByText(/tokens/)).toBeNull()
+  const hear = (tokens: number, costMicrocents: number) =>
+    act(async () => {
+      takeSteps(
+        {
+          type: 'entity.changed',
+          payload: {
+            entity: MESSAGING_ECHO_STEPS_ENTITY,
+            messageId: working.id,
+            steps: [],
+            spent: { tokens, costMicrocents },
+          },
+        },
+        { queryClient: view.queryClient }
+      )
+    })
+  await hear(9000, 300_000)
+  const slow = { timeout: 4000 }
+  expect(await within(aside).findByText('$0.0030 · 9k tokens', {}, slow)).toBeInTheDocument()
+  await hear(149_080, 4_590_000)
+  expect(await within(aside).findByText('$0.0459 · 149k tokens', {}, slow)).toBeInTheDocument()
+})
+
 it('has no Stop for anyone else', async () => {
   openThread([echoed(1, 'thinking')])
   await within(await thread()).findByText(/looking for an answer/)
@@ -367,6 +395,19 @@ describe('an answer from a connected service', () => {
     const aside = await thread()
     expect(await within(aside).findByText('Only you can see this')).toBeInTheDocument()
     expect(within(aside).getByText('Used Team Calendar and Linear')).toBeInTheDocument()
+  })
+
+  it('says what it cost and how many tokens it took', async () => {
+    const spent = (tokens: number, costMicrocents: number | null) => ({
+      echo: { state: 'answered' as const, sources: [], spent: { tokens, costMicrocents } },
+    })
+    openThread([
+      echoed(1, 'answered', spent(28_104, 1_260_000)),
+      echoed(2, 'answered', spent(950, null)),
+    ])
+    const aside = await thread()
+    expect(await within(aside).findByText('$0.0126 · 28k tokens')).toBeInTheDocument()
+    expect(within(aside).getByText('950 tokens')).toBeInTheDocument()
   })
 
   it('is shown to the channel once the asker says so twice', async () => {

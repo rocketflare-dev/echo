@@ -52,6 +52,7 @@ import type { AgentDirectory } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
 import { announceRunSettled, type SettledDeps } from './internal/settled'
 import { nudgeSubject } from './internal/subject'
+import { listedRunsSql, mayOutline, outlineEvents, outlineOf } from './internal/outline'
 import { canSeeRun, type RunCaller, visibleRunsSql } from './internal/visibility'
 import { runTimeline } from './timeline'
 
@@ -104,6 +105,18 @@ export async function requireRun(
     throw new NotFoundError('Agent run not found')
   }
   return row
+}
+
+/**
+ * App edit (Echo): the run when this caller sees its outline and no more (`internal/outline.ts`). It is never settled,
+ * streamed or acted on through this: every other door asks `requireRun` or `canSeeRun`, which refuse it.
+ */
+async function outlinedRun(scope: RunReadScope, runId: string | undefined) {
+  const { db, tenantId, auth } = scope
+  assertCan(auth.ability, 'read', 'AgentRun')
+  const row = await getRun(db, tenantId, requireUuid(runId, 'id'))
+  if (!row || !mayOutline(auth, row) || canSeeRun(auth, row)) return null
+  return (await runAssignedTo(db, tenantId, row.id, auth.user.id)) ? null : row
 }
 
 /**
@@ -166,7 +179,8 @@ export async function listRuns(
   const { limit, offset } = pageWindow(query)
   const where = and(
     eq(agentRuns.tenantId, tenantId),
-    visibleRunsSql(auth),
+    // App edit (Echo). A record a run is about would say where a private one was asked, so that filter finds none.
+    query.subjectType || query.subjectId ? visibleRunsSql(auth) : listedRunsSql(auth),
     query.agentKey ? eq(agentRuns.agentKey, query.agentKey) : undefined,
     query.domain ? eq(agentRuns.domain, query.domain) : undefined,
     query.status ? eq(agentRuns.status, query.status) : undefined,
@@ -194,7 +208,7 @@ export async function listRuns(
     db.select({ n: count() }).from(agentRuns).where(where),
   ])
   const items: AgentRunListItem[] = rows.map(({ run, requesterName }) => ({
-    ...toAgentRun(run),
+    ...(canSeeRun(auth, run) || !mayOutline(auth, run) ? toAgentRun(run) : outlineOf(run)),
     requestedBy:
       run.requestedByUserId && requesterName !== null
         ? { id: run.requestedByUserId, name: requesterName }
@@ -209,7 +223,18 @@ export async function listRuns(
  * to prove liveness with, so it reconciles unconditionally.
  */
 export async function getRunRow(deps: RunReadDeps, runId: string | undefined): Promise<AgentRun> {
-  return toAgentRun(await loadRun(deps, runId))
+  const outlined = await outlinedRun(deps, runId)
+  return outlined ? outlineOf(outlined) : toAgentRun(await loadRun(deps, runId))
+}
+
+/** Named through the run, which is already this tenant's and visible to the caller. */
+async function requesterOf(db: AgentsDatabase, run: AgentRunRow) {
+  if (!run.requestedByUserId) return null
+  const [found] = await db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(eq(users.id, run.requestedByUserId))
+  return found ?? null
 }
 
 /**
@@ -223,6 +248,23 @@ export async function getRunDetail(
   runId: string | undefined
 ): Promise<AgentRunWithEvents> {
   const { db, tenantId } = deps
+  const outlined = await outlinedRun(deps, runId)
+  if (outlined) {
+    const [events, usage, requester] = await Promise.all([
+      listEvents(db, tenantId, outlined.id),
+      runSpend(db, tenantId, outlined.id),
+      requesterOf(db, outlined),
+    ])
+    return {
+      ...outlineOf(outlined),
+      requestedBy: requester,
+      events: outlineEvents(events.map(toAgentRunEvent)),
+      interrupts: [],
+      artifacts: [],
+      decisions: [],
+      usage,
+    }
+  }
   const row = await requireRun(deps, runId)
   const events = await listEvents(db, tenantId, row.id)
   const run = await settleOnRead(deps, row, { lastEventAt: events.at(-1)?.at ?? null })
@@ -231,14 +273,7 @@ export async function getRunDetail(
     listArtifacts(db, tenantId, run.id),
     listDecisions(db, tenantId, run.id),
     runSpend(db, tenantId, run.id),
-    // Named through the run, which is already this tenant's and visible to the caller.
-    run.requestedByUserId
-      ? db
-          .select({ id: users.id, name: users.name })
-          .from(users)
-          .where(eq(users.id, run.requestedByUserId))
-          .then(found => found[0] ?? null)
-      : Promise.resolve(null),
+    requesterOf(db, run),
   ])
   return {
     ...toAgentRun(run),

@@ -110,7 +110,9 @@ export const MessageRow = memo(function MessageRow({
       author={author}
       echo={echo}
       at={message.createdAt}
-      grouped={grouped}
+      // Each answer has its own cost, so its own first line.
+      grouped={grouped && !echo}
+      spentOn={echo && !deleted ? message : undefined}
       target={target}
       onLongPress={menu}
     >

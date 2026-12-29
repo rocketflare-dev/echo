@@ -43,7 +43,12 @@ import { CHAT_ON } from './chat-switch'
 import { type AppConfig, loadConfig } from './config'
 import { registeredSchema } from './db/registered-schema'
 import type { AppBindings } from './env'
-import { dbInstrumentationFor, telemetryFor, tracedSelf } from './observability/houston'
+import {
+  dbInstrumentationFor,
+  hubInstrumentationFor,
+  telemetryFor,
+  tracedSelf,
+} from './observability/houston'
 import { type AppUnit, serverUnits } from './units/server'
 
 /**
@@ -126,7 +131,7 @@ export const kit = {
    */
   platform: (env: AppBindings, config: AppConfig): Platform => {
     const platform = platformWithContracts(
-      cloudflarePlatform(tracedSelf(env, config), config),
+      cloudflarePlatform(tracedSelf(env, config), config, hubInstrumentationFor(config)),
       contracts
     )
     // Echo: logs and spans go to houston too (`observability/houston.ts`; nothing without its key).

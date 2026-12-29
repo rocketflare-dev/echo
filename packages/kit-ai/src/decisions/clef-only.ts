@@ -15,6 +15,7 @@ import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { AiConfig } from '../config'
 import { knowledgeExtractionAllowed, recordKnowledgeUsage } from '../spend/usage'
 import { createClefClient } from './clef'
+import { tracedAsk } from './traced'
 
 /** For the small question asked of every message: a sixth of the price, and less exact. */
 export const CLEF_FLASH = '@cf/cloudflare/clef-flash'
@@ -44,8 +45,11 @@ export async function askClef(
 ): Promise<DecisionAnswers | null> {
   const { platform, tenantId, db } = asker
   if (!platform.ai || !clefIsThere(asker)) return null
+  const client = createClefClient({ ai: platform.ai })
   try {
-    const { answers, usage } = await createClefClient({ ai: platform.ai }).ask(request, { model })
+    const { answers, usage } = await tracedAsk({ provider: 'workers_ai', model }, request, () =>
+      client.ask(request, { model })
+    )
     await recordKnowledgeUsage(db, [
       {
         tenantId,

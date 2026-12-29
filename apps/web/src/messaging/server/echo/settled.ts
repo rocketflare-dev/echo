@@ -11,6 +11,7 @@ import { messagingMessages } from '../../db/schema'
 import { pushKey } from '../notifications/key'
 import { type Db, inChannel } from '../store'
 import { endReply, type Outcome } from './reply'
+import { keepSpent } from './spent'
 
 /** A cap met while the run was going: the kit keeps it only as the run's sentence. */
 const SPENT = /daily spend cap|spend today has reached its cap/
@@ -65,6 +66,7 @@ export const echoRunSettled: EventHandler<'kit.agent-run.settled'> = {
     const ended =
       (await endReply(ctx, channelId, messageId, outcomeOf(run))) ??
       (await answeredReply(ctx, channelId, messageId))
+    await keepSpent(ctx, channelId, messageId, event.payload.runId)
     // Told of the answer as of any message: in a direct message, or where all are notified.
     if (ended?.state === 'answered' && pushKey(ctx.config))
       await ctx.enqueue({

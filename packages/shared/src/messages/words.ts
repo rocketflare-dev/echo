@@ -1,6 +1,6 @@
 /** What is said of a message where it is not drawn: to a screen reader, and in a line of a list. */
 import { ABOUT_TEXT_MAX, type About } from '../ask-about/index'
-import { ECHO_NAME } from '../at-echo/index'
+import { ECHO_NAME, type Spent } from '../at-echo/index'
 import { plainText } from './format'
 import type { Message } from './index'
 
@@ -31,6 +31,21 @@ export function usedWords(services: readonly string[] = []): string {
   if (!services.length) return ''
   const last = services.at(-1)
   return `Used ${services.length > 1 ? `${services.slice(0, -1).join(', ')} and ${last}` : last}`
+}
+
+/** 950, 1.2k, 149k, 2.4M. */
+function shortCount(count: number): string {
+  const short = (n: number) => String(n < 10 ? Math.round(n * 10) / 10 : Math.round(n))
+  if (count < 1000) return String(count)
+  return count < 999_500 ? `${short(count / 1000)}k` : `${short(count / 1_000_000)}M`
+}
+
+/** "$0.0459 · 149k tokens", or nothing. `exact`: every digit of the tokens. */
+export function spentWords(spent: Spent | null | undefined, exact = false): string {
+  if (!spent) return ''
+  const tokens = `${exact ? spent.tokens.toLocaleString('en') : shortCount(spent.tokens)} ${spent.tokens === 1 ? 'token' : 'tokens'}`
+  if (spent.costMicrocents === null) return tokens
+  return `$${(spent.costMicrocents / 100_000_000).toFixed(4)} · ${tokens}`
 }
 
 /** Its text, or the names of its files when it has none. */

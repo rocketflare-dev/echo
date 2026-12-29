@@ -114,6 +114,7 @@ describe('asking @echo', () => {
     expect(reply.rev).toBeGreaterThan(waiting.rev)
     expect(reply.echo).toEqual({
       state: 'answered',
+      spent: expect.any(Object),
       sources: [
         {
           id: fact.id,
@@ -172,17 +173,21 @@ describe('asking @echo', () => {
     expect(row?.ids).toEqual([])
   })
 
-  it('R6: an admin outside a private channel can open neither the answer nor its run', async () => {
+  it('R6: an admin outside a private channel can open neither the answer nor what its run says', async () => {
     const w = await asked('secret')
     await answer(w.env, w.tenantId)
     const [run] = await runsOf(w.tenantId)
     const path = `/api/agents/runs/${run?.id}`
     expect((await call(w.ann, 'GET', path)).status).toBe(200)
-    for (const who of [w.admin, w.owner, w.ben]) {
-      const refused = await call(who, 'GET', path)
-      expect(refused.status).toBe(404)
-      expect(await json(refused)).toMatchObject({ statusCode: 404 })
+    for (const who of [w.admin, w.owner]) {
+      const outline = await (await call(who, 'GET', path)).text()
+      expect(JSON.parse(outline)).toMatchObject({ outline: true, input: null, output: null })
+      for (const secret of ['It flies on Friday.', w.secret, w.question.id])
+        expect(outline).not.toContain(secret)
     }
+    const refused = await call(w.ben, 'GET', path)
+    expect(refused.status).toBe(404)
+    expect(await json(refused)).toMatchObject({ statusCode: 404 })
     const threadPath = url(w.secret, `messages/${w.question.id}/thread`)
     expect((await call(w.admin, 'GET', threadPath)).status).toBe(404)
     const elsewhere = await world()

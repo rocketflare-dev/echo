@@ -43,8 +43,8 @@ function Sources({
   const known = (id: string) => (id === channel.id ? channel : mine?.find(one => one.id === id))
   const names = sources.map(source => source.channelName ?? 'Direct message')
   return (
-    <div className="flex flex-wrap items-center gap-x-3 pt-1 pl-9 text-xs">
-      <span className="text-muted">Sources</span>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 pt-1">
+      <span>Sources</span>
       <ul aria-label="Sources" className="contents">
         {sources.map((source, i) => {
           const name = names[i] as string
@@ -159,13 +159,17 @@ export function EchoBody({
       {ask && <AskCard key={ask.id} message={message} ask={ask} />}
       {/* What was kept is corrected in the Knowledge base, which no guest opens. */}
       {!guest && state === 'answered' && <KeptLinks kept={message.echo?.kept ?? []} />}
-      {used && <p className="pt-1 pl-9 text-muted text-xs">{used}</p>}
-      {state === 'answered' && (
-        <Sources
-          sources={message.echo?.sources ?? []}
-          documents={message.echo?.documents ?? []}
-          channel={channel}
-        />
+      {(used || state === 'answered') && !thinking && (
+        <div className="flex flex-wrap items-center gap-x-3 pl-9 text-muted text-xs">
+          {used && <span className="pt-1">{used}</span>}
+          {state === 'answered' && (
+            <Sources
+              sources={message.echo?.sources ?? []}
+              documents={message.echo?.documents ?? []}
+              channel={channel}
+            />
+          )}
+        </div>
       )}
       {message.echo?.mayJudge && <JudgeEarlier message={message} />}
     </>

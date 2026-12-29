@@ -264,7 +264,8 @@ export async function confirmUpload(
     throw err
   }
 
-  // The session's fence leaves this one path to us (`http/middleware/auth.ts`).
+  // The session's fence leaves the kit's confirm route to us (`http/middleware/auth.ts`). App edit (Echo): asked of
+  // the upload's target, so a confined role that may use it confirms on the kit's route too.
   try {
     assertMayUseTarget(c, row.target)
   } catch (err) {

@@ -144,7 +144,17 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
   gets a 409 `choose_one` where there are several, and nothing is done. Pinned in `apps/web/tests/messaging/api/echo-google.test.ts`
 - An admin chooses for each tool. Off is final. Needs approval and Always allow are where it starts: each person may choose any of the
   three for their own connection. One on Always allow runs without asking, changes included. `trusted_only` still makes every tool ask
-- The kit edit is `Tool.service`, the name a person knows a service by (`agent-loop.ts`, `client/tools.ts`, `client/mcp-tools.ts`)
+- Many connected tools are sent as a line each, and the model loads the ones it needs with the kit's `load_tools` (`toolCards` in
+  `echo/agent.ts`). Web search is always sent in full. Loading reads nobody's data, so it never makes an answer private
+  (`aboutTools` in `echo/services.ts`), pinned in `echo-tool-cards.test.ts`. To compare it with sending every tool, with the live
+  model: `apps/evals/scripts/tool-cards/run.ts`
+
+- **What an answer cost** is at the right of Echo's name, with its tokens. The asker sees it grow: after each of the model's turns the total so far
+  is sent with the steps. `echo_spent` is written once, when the run has ended (`echo/spent.ts`). Everyone who may read the answer sees it but a guest. An answer with no run behind it (an earlier answer) has
+  none, and a model with no known price shows its tokens alone. Pinned in `echo-spent.test.ts`
+- **Runs, for owners and admins** (`/agents/runs`): everyone's are listed, with who asked. Somebody else's opens as an outline: when, how
+  it ended, the model, tokens, cost, which tools it called, which failed and which it loaded and never used. The server leaves out what was asked,
+  read and answered, and the conversation. Every other door to the run stays the asker's. Pinned in `run-outlines.test.ts`
 
 ### Owners reading it ("family mode")
 

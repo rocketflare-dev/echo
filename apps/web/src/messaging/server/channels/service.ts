@@ -36,6 +36,7 @@ import {
 } from '../../db/schema'
 import {
   belongsToWorkspace,
+  checkedBeside,
   joinedChannel,
   readableChannel,
   requireWorkspaceMember,
@@ -203,7 +204,9 @@ async function unreadMentionsIn(ctx: PersonCtx, channelIds: string[]) {
 export async function channelView(
   ctx: PersonCtx,
   channel: MessagingChannelRow,
-  membership: MessagingMemberRow | null
+  membership: MessagingMemberRow | null,
+  /** As `readableChannel` read it. */
+  role?: string
 ): Promise<Channel> {
   const mine = membership ? [channel] : []
   const [people, removers, unread, mentionable, read, guests] = await Promise.all([
@@ -213,7 +216,7 @@ export async function channelView(
       ctx,
       mine.map(c => c.id)
     ),
-    mentionableChannels(ctx.db, ctx, mine),
+    mentionableChannels(ctx.db, ctx, mine, role),
     isEchoConversation(channel) && saysOwnersRead(ctx.db, ctx.tenantId),
     guestsOf(ctx, [channel]),
   ])
@@ -367,18 +370,21 @@ async function placeNewcomer(ctx: PersonCtx): Promise<void> {
 }
 
 export async function listChannels(ctx: PersonCtx): Promise<Channel[]> {
-  if (!(await requireWorkspaceMember(ctx)).placed) await placeNewcomer(ctx)
-  return ownChannels(ctx)
+  const [{ placed, role }, rows] = await checkedBeside(requireWorkspaceMember(ctx), ownRows(ctx))
+  if (placed) return ownChannels(ctx, rows, role)
+  await placeNewcomer(ctx)
+  return ownChannels(ctx, await ownRows(ctx), role)
 }
 
 /** As `listChannels`, writing nothing: someone new, not placed yet, is in none. */
 export async function joinedChannels(ctx: PersonCtx): Promise<Channel[]> {
-  await requireWorkspaceMember(ctx)
-  return ownChannels(ctx)
+  const [{ role }, rows] = await checkedBeside(requireWorkspaceMember(ctx), ownRows(ctx))
+  return ownChannels(ctx, rows, role)
 }
 
-async function ownChannels(ctx: PersonCtx): Promise<Channel[]> {
-  const rows = await ctx.db
+/** Only those the caller is in, by the query itself. */
+const ownRows = async (ctx: PersonCtx) =>
+  ctx.db
     .select({ channel: messagingChannels, membership: messagingChannelMembers })
     .from(messagingChannelMembers)
     .innerJoin(
@@ -398,6 +404,12 @@ async function ownChannels(ctx: PersonCtx): Promise<Channel[]> {
       )
     )
     .orderBy(asc(messagingChannels.name), asc(messagingChannels.createdAt))
+
+async function ownChannels(
+  ctx: PersonCtx,
+  rows: Awaited<ReturnType<typeof ownRows>>,
+  role: string
+): Promise<Channel[]> {
   const channels = rows.map(row => row.channel)
   const [people, removers, unread, mentionable, guests] = await Promise.all([
     otherPeople(
@@ -409,7 +421,7 @@ async function ownChannels(ctx: PersonCtx): Promise<Channel[]> {
       ctx,
       channels.map(c => c.id)
     ),
-    mentionableChannels(ctx.db, ctx, channels),
+    mentionableChannels(ctx.db, ctx, channels, role),
     guestsOf(ctx, channels),
   ])
   return rows.map(row =>
@@ -568,8 +580,8 @@ export async function startDirectMessage(
     await nudgeMembership(ctx, result.channel)
     nudgeMentioned(ctx, await waitingFor(ctx, result.channel.id, result.added))
   }
-  const { channel, membership } = await readableChannel(ctx, result.channel.id)
-  return { channel: await channelView(ctx, channel, membership), created: result.created }
+  const { channel, membership, role } = await readableChannel(ctx, result.channel.id)
+  return { channel: await channelView(ctx, channel, membership, role), created: result.created }
 }
 
 /** The caller's own conversation with Echo, made on first use. Nobody is ever added to it. */
@@ -606,13 +618,13 @@ export async function openEchoConversation(
     return { id: channel.id, created: Boolean(inserted) }
   })
 
-  const { channel, membership } = await readableChannel(ctx, result.id)
-  return { channel: await channelView(ctx, channel, membership), created: result.created }
+  const { channel, membership, role } = await readableChannel(ctx, result.id)
+  return { channel: await channelView(ctx, channel, membership, role), created: result.created }
 }
 
 export async function getChannel(ctx: RequestCtx, channelId: string): Promise<Channel> {
-  const { channel, membership } = await readableChannel(ctx, channelId)
-  return channelView(ctx, channel, membership)
+  const { channel, membership, role } = await readableChannel(ctx, channelId)
+  return channelView(ctx, channel, membership, role)
 }
 
 async function membersOf(

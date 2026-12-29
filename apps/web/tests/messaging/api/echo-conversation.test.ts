@@ -234,7 +234,7 @@ describe('what asking there reaches', () => {
     const none = submit({ found: false, text: 'I found nothing about that.' })
     const { reply } = await ask(w.tenantId, w.ann, mine, 'anything?', [search('quokka'), none])
     expect(reply.body).toBe('I found nothing about that.')
-    expect(reply.echo).toEqual({ state: 'answered', sources: [] })
+    expect(reply.echo).toEqual({ state: 'answered', sources: [], spent: expect.any(Object) })
   })
 
   it('R5: the same person asking with @echo elsewhere still gets nothing from it', async () => {

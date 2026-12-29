@@ -262,6 +262,7 @@ function echoOf(
       ...(privateTo && { privateTo }),
       // What the workspace has connected, and what a tool is about to be given.
       ...(!guest && message.echoServices?.length && { services: message.echoServices }),
+      ...(!guest && message.echoSpent && { spent: message.echoSpent }),
       ...(!guest && state === 'asking' && 'id' in ask && { ask }),
       ...(mayStop && { mayStop }),
       ...(quote?.mayJudge && { mayJudge: true }),

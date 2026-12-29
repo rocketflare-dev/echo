@@ -23,7 +23,8 @@ import { and, desc, eq, gte, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
 import { agentRuns } from '../schema'
-import { type RunCaller, visibleRunsSql } from './internal/visibility'
+import { listedRunsSql } from './internal/outline'
+import type { RunCaller } from './internal/visibility'
 
 export async function agentStats(
   db: AgentsDatabase,
@@ -41,7 +42,8 @@ export async function agentStats(
   const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
   const visible: SQL | undefined = and(
     eq(agentRuns.tenantId, scope.tenantId),
-    visibleRunsSql(scope.auth)
+    // App edit (Echo): numbers of private runs too, for an owner or admin, who may open their outlines.
+    listedRunsSql(scope.auth)
   )
   const inWindow = and(visible, gte(agentRuns.createdAt, since))
 

@@ -28,6 +28,17 @@ export interface ChannelAccess {
   channel: MessagingChannelRow
   /** `null`: a public channel the caller reads without having joined. */
   membership: MessagingMemberRow | null
+  /** The caller's own in this workspace, as the check read it. */
+  role: string
+}
+
+/**
+ * A check, and what is read beside it to save a wait. Nothing read is given out before the check passes, and its
+ * refusal is the answer whatever became of the reading. Only for a reading that is safe to have made for anyone.
+ */
+export async function checkedBeside<C, R>(check: Promise<C>, reading: Promise<R>): Promise<[C, R]> {
+  reading.catch(() => {})
+  return [await check, await reading]
 }
 
 /** The channel, when the caller may read it; else the 404 an absent one gives. */
@@ -61,7 +72,7 @@ export async function readableChannel(ctx: PersonCtx, channelId: string): Promis
   // A public channel is everyone's but a guest's, who has none; the rest are their members'.
   if (!row || (row.channel.kind === 'public' ? isGuestRole(row.role) : !row.membership))
     ctx.notFound('Channel not found')
-  return { channel: row.channel, membership: row.membership }
+  return { channel: row.channel, membership: row.membership, role: row.role }
 }
 
 /** As `readableChannel`, for what only people in the channel may do: 403 until they join. */
@@ -78,10 +89,12 @@ export async function joinedChannel(
  * 403 for someone with no membership of this workspace: a visiting platform admin. `placed`: they have been
  * put in its starting channels, asked here because every list of channels makes this query anyway.
  */
-export async function requireWorkspaceMember(ctx: PersonCtx): Promise<{ placed: boolean }> {
+export async function requireWorkspaceMember(
+  ctx: PersonCtx
+): Promise<{ placed: boolean; role: string }> {
   ctx.guard('read', MESSAGING_CHANNEL_SUBJECT)
   const [row] = await ctx.db
-    .select({ placed: messagingPlacedMembers.userId })
+    .select({ placed: messagingPlacedMembers.userId, role: tenantUsers.role })
     .from(tenantUsers)
     .leftJoin(
       messagingPlacedMembers,
@@ -99,7 +112,7 @@ export async function requireWorkspaceMember(ctx: PersonCtx): Promise<{ placed: 
     )
     .limit(1)
   if (!row) ctx.forbidden('Only members of this workspace can use its channels', 'not_a_member')
-  return { placed: row.placed !== null }
+  return { placed: row.placed !== null, role: row.role }
 }
 
 /** Owners and admins, by the role the database holds: a platform admin has every right and no say here. */

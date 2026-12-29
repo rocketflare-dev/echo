@@ -17,7 +17,7 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { messagingAgreementSettings, messagingAgreements } from '../../db/schema'
-import { requireOwnerOrAdmin, requireWorkspaceMember } from '../access'
+import { checkedBeside, requireOwnerOrAdmin, requireWorkspaceMember } from '../access'
 
 const settings = z.object(policiesConfigShape)
 
@@ -124,8 +124,7 @@ export async function setAgreementSetting(
 }
 
 export async function agreement(ctx: RequestCtx): Promise<Agreement> {
-  await requireWorkspaceMember(ctx)
-  const { asks, now } = await asked(ctx)
+  const [, { asks, now }] = await checkedBeside(requireWorkspaceMember(ctx), asked(ctx))
   if (!asks) return { ...now, needed: false, agreedBefore: false }
   const agreed = await ctx.db
     .select({

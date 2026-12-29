@@ -478,12 +478,19 @@ describe('while Echo works', () => {
     expect(calls).toHaveLength(11)
     const mine = await w.replyTo(w.ann, rootId)
     const sent = told()
-    expect(sent.length).toBe(20)
+    // Two for each tool, and one for each of the model's turns with what it has spent.
+    expect(sent.length).toBe(31)
+    const spent = sent.flatMap(one => one.spent?.tokens ?? [])
+    expect(new Set(spent).size).toBe(11)
+    expect(spent).toEqual([...spent].sort((a, b) => a - b))
+    expect(mine.echo?.spent?.tokens).toBe(spent.at(-1))
     expect(sent.every(one => one.messageId === mine.id && one.steps.length <= 3)).toBe(true)
     expect(sent.every(one => one.to.includes(w.ann.id))).toBe(true)
     for (const other of [w.ben, w.owner, w.admin])
       expect(sent.some(one => one.to.includes(other.id))).toBe(false)
-    expect(sent[0]?.steps).toEqual([{ n: 1, text: 'Searching messages for “word 1”', done: false }])
+    expect(sent.find(one => one.steps.length)?.steps).toEqual([
+      { n: 1, text: 'Searching messages for “word 1”', done: false },
+    ])
     expect(sent.at(-1)?.steps.at(-1)).toEqual({
       n: 10,
       text: 'Team Calendar: cal free',

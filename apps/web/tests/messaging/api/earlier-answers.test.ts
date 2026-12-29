@@ -1056,6 +1056,22 @@ it.each(['wants', 'line', 'sure'])(
   20_000
 )
 
+describe('the trace of a search', () => {
+  it('says that it looked and what it asked of Clef, never the question', async () => {
+    const w = await answered({ OBSERVABILITY_CAPTURE_CONTENT: 'true' })
+    await w.ask()
+    const { aiSpans } = allTables(db)
+    const spans = await db.select().from(aiSpans).where(eq(aiSpans.tenantId, w.tenantId))
+    const root = spans.find(one => one.name === `invoke_workflow ${EARLIER_ANSWER_JOB}`)
+    const within = spans.filter(one => one.traceId === root?.traceId)
+    expect(within.map(one => one.name)).toEqual(
+      expect.arrayContaining(['decide workers_ai', 'retrieval search_chunks'])
+    )
+    expect(within.every(one => one.content === null)).toBe(true)
+    expect(JSON.stringify(within)).not.toMatch(/refund/)
+  })
+})
+
 // Last in the file: `scriptDecisions` answers for whatever comes after it.
 describe('a workspace with a decision model of its own', () => {
   it('the workspace’s own decision model is asked in the place of Clef', async () => {

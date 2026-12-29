@@ -72,16 +72,29 @@ const finishReasons: Rule = value => {
   const kept = [value].flat().filter(v => word(v) !== undefined)
   return kept.length > 0 ? kept : undefined
 }
-/** The tools an agent is given. A model may call one that does not exist, by any name it likes. */
+/**
+ * The tools an agent is given, for a log line or a metric. A model may call one that does not exist, by
+ * any name it likes. A span says which it was (`HELD`), so there any tool's name may leave: the code's,
+ * or a connected service's under the short name its server was added by.
+ */
+const HELD = 'rocketflare.tool.held'
 const TOOLS = new Set([
   'ask_human',
+  'find_people',
+  'load_tools',
+  'mcp_tool_instructions',
   'search_knowledge',
   'search_messages',
   'submit_answer',
   'submit_facts',
   'submit_judgments',
   'submit_summary',
+  'web_fetch_page',
+  'web_search',
 ])
+const heldTool = text(/^[a-zA-Z][a-zA-Z0-9_-]*$/)
+/** Names of tools the run held, which the kit alone writes: never one a model made up. */
+const heldTools: Rule = value => [value].flat().filter(v => heldTool(v) !== undefined)
 const tool: Rule = value => (typeof value === 'string' && TOOLS.has(value) ? value : 'other')
 
 // ---- Attributes --------------------------------------------------------------------------------
@@ -126,6 +139,24 @@ const ATTRIBUTES = new Map<string, Rule>([
   ...listed(number, 'rocketflare.attempt', 'rocketflare.embeddings.count'),
   ...listed(number, 'rocketflare.rerank.candidates', 'rocketflare.rerank.latency_ms'),
   ...listed(boolean, 'rocketflare.rerank.applied', 'rocketflare.eval'),
+  // Calls to a connected service: which, whose connection, and as whom. Ids and the code's own words.
+  ...listed(word, 'rocketflare.integration.id', 'rocketflare.integration.product'),
+  ...listed(uuid, 'rocketflare.integration.connection_id', 'rocketflare.integration.mcp_server_id'),
+  ...listed(uuid, 'rocketflare.integration.inbox_id', 'rocketflare.integration.delivery_id'),
+  ...listed(text(/^(?:org|user:[0-9a-f-]{36})$/), 'rocketflare.integration.connection_owner'),
+  ...listed(
+    text(/^(?:person|system:[a-z][a-z0-9:_-]*|act_as:[0-9a-f-]{36})$/),
+    'rocketflare.integration.acting_as'
+  ),
+  ...listed(boolean, HELD),
+  // Of a run's tools: how many it had and was sent, what that cost, and which it loaded to use.
+  ...listed(number, 'rocketflare.tools.held', 'rocketflare.tools.sent'),
+  ...listed(number, 'rocketflare.tools.definition_tokens', 'rocketflare.tools.card_tokens'),
+  ...listed(heldTools, 'rocketflare.tools.loaded'),
+  ...listed(number, 'rocketflare.tools.not_found'),
+  // Typed questions to a decision model: how many and by which, never what they ask.
+  ...listed(word, 'rocketflare.decision.key', 'rocketflare.decision.method'),
+  ...listed(number, 'rocketflare.decision.questions'),
   // Errors: `error.*` is added to a log line by `houston.ts`, since `exception.*` has no code.
   ...listed(errorType, 'error.type', 'error.code', 'error.cause.type', 'error.cause.code'),
   ...listed(errorType, 'exception.type', 'code'),
@@ -183,6 +214,10 @@ function kept(attributes: Read): Map<string, Value> {
   for (const [key, value] of attributes) {
     const safe = value === undefined ? undefined : ATTRIBUTES.get(key)?.(value)
     if (safe !== undefined) out.set(key, safe)
+  }
+  const called = attributes.get('gen_ai.tool.name')
+  if (attributes.get(HELD) === true && called !== undefined) {
+    out.set('gen_ai.tool.name', heldTool(called) ?? 'other')
   }
   return out
 }
@@ -301,20 +336,40 @@ const NAMED: Record<string, Rule> = {
   process: word,
   step: word,
   execute_tool: tool,
+  // A tool another app called over Echo's own MCP server: named by the code, or the call is refused.
+  mcp: heldTool,
   retrieval: oneOf('search_chunks'),
   cron,
 }
-const WHOLE_NAMES = oneOf('transaction', 'feedback', 'run started')
+const WHOLE_NAMES = oneOf(
+  'transaction',
+  'feedback',
+  'run started',
+  'ingest document',
+  'knowledge context',
+  'knowledge extract',
+  'knowledge judge entities',
+  'knowledge judge values',
+  'realtime.accept',
+  'realtime.toTenant',
+  'realtime.toUser',
+  'realtime.toUsers',
+  'realtime.closeSockets'
+)
 
 /** A span's name, made again from its attributes where they say it. */
 function spanName(name: string, attributes: Map<string, Value>): string {
+  const service = attributes.get('rocketflare.integration.id')
+  if (service && name.startsWith('integration.fetch ')) return `integration.fetch ${service}`
+  const called = attributes.get('gen_ai.tool.name')
+  if (called && name.startsWith('execute_tool ')) return `execute_tool ${called}`
   const verb = attributes.get('http.request.method')
   if (verb) return [verb, attributes.get('http.route')].filter(Boolean).join(' ')
   const statement = attributes.get('db.operation.name')
   if (statement) {
     return [statement, attributes.get('db.collection.name')].filter(Boolean).join(' ')
   }
-  if (WHOLE_NAMES(name) || /^execute#\d+$/.test(name)) return name
+  if (WHOLE_NAMES(name) || /^(?:execute#|extract section )\d+$/.test(name)) return name
   const [, first = '', rest = ''] = /^(\S+) (.+)$/.exec(name) ?? []
   const target = Object.hasOwn(NAMED, first) ? NAMED[first]?.(rest) : undefined
   if (target !== undefined) return `${first} ${target}`

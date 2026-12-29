@@ -20,8 +20,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - Production only, no staging. Publishing a GitHub Release deploys it: `docs/app/releasing.md`. The Worker runs beside the
   database in London and reaches Neon through Hyperdrive (`echo-production`, the `postgres` driver)
 - Logs, spans and metrics go to houston when `HOUSTON_API_KEY` is set, all through the allowlist in
-  `apps/web/src/observability/houston-filter.ts`: nothing a person typed or named may leave. After changing a log line,
-  regenerate its list (`docs/app/houston.md`)
+  `apps/web/src/observability/houston-filter.ts`: nothing a person typed or named may leave, but the short name of a connected server
+  and the names of tools a run holds. Every job that asks a model, and every tool call, is traced, private ones too, never what was read or answered. After changing a log
+  line, regenerate its list (`docs/app/houston.md`)
 - Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`: `docs/app/notifications.md`
 - A conversation shows a small copy of each picture, made by Cloudflare Images (`IMAGES`) and kept in R2: `docs/app/images.md`
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
@@ -64,9 +65,11 @@ rules for the screens (`DESIGN.md`). Read it before building.
   - kit-ai `knowledge/documents/{document-visibility,documents,reindex}.ts` and `knowledge/home-knowledge.ts` apply it, and
     leave conversations out of the Documents and Search pages, their counts and Home. `knowledge/facts/internal/extract.ts`
     reads no facts from them.
-  - kit-agents `runs/run-actions.ts` lists Echo to owners and admins, who see their own runs of it alone (`background-work.test.ts`);
+  - kit-agents `runs/run-actions.ts` lists Echo to owners and admins (`background-work.test.ts`);
     `runs/internal/visibility.ts` and `evals/evals.ts`: a run in `messaging` is its requester's alone, and only
-    the asker may export an assistant answer
+    the asker may export an assistant answer. Of others' runs owners and admins get an outline
+    (`runs/internal/outline.ts`): who, when, how it ended, tools, tokens and cost, written out field by field and never the words
+    or the conversation. Pinned in `run-outlines.test.ts`
 - **Guests** (`docs/app/guests.md`): a person from outside, in private channels only, by the confined role `guest`. A guest opens a
   public channel never, so a check of `kind === 'public'` also asks `messaging/server/guests/rules.ts`. Where a guest reads the answer Echo uses that
   conversation alone. Kit edits, listed there: live updates, files and member-sent invitations for a confined role. Pinned in
@@ -95,7 +98,7 @@ rules for the screens (`DESIGN.md`). Read it before building.
   - It uses connected services as the asker. An answer that used their own account is theirs alone where others read
     (`private_to_user_id`), until they choose Show to channel; the web, or a connection the whole workspace shares, is open. Decided
     by code from the calls made: anything new that reads `messaging_messages.body` must respect it (`docs/app/at-echo.md`).
-    Pinned in `apps/web/tests/messaging/api/echo-tools.test.ts`, with the kit edit `Tool.service`
+    Pinned in `apps/web/tests/messaging/api/echo-tools.test.ts`
 
 - **Google** is the plugin `packages/plugin-google`: each person connects their own account. Its secrets are `GOOGLE_APPS_CLIENT_ID` and
   `GOOGLE_APPS_CLIENT_SECRET`, not sign-in's `GOOGLE_CLIENT_ID`; `/google-setup` sets them up. An admin may save the workspace's own client

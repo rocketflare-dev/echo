@@ -32,7 +32,7 @@
  *   open, anywhere else only those open to the whole workspace, whoever asks
  * - The reply is saved at once, `thinking`, and filled in later: one per question
  * - Its own messages are never searched, indexed or given as a source
- * - Only the asker may open the run behind an answer, sees its steps as they are taken (`../echo-steps`), and may
+ * - Only the asker may open the run behind an answer (owners and admins see an outline with no words), sees its steps as they are taken (`../echo-steps`), and may
  *   stop it: POST /channels/:id/messages/:messageId/stop → `messageSchema`. To anyone else that is a 404
  */
 import { z } from 'zod'
@@ -98,6 +98,13 @@ export type EchoOutput = z.infer<typeof echoOutputSchema>
 export const echoStateSchema = z.enum(['thinking', 'asking', 'answered', 'failed', 'limit'])
 export type EchoState = z.infer<typeof echoStateSchema>
 
+/** What an answer spent. `costMicrocents` (1e-8 USD) is null where the model has no known price. */
+export const spentSchema = z.object({
+  tokens: z.number().int().nonnegative(),
+  costMicrocents: z.number().int().nonnegative().nullable(),
+})
+export type Spent = z.infer<typeof spentSchema>
+
 /** On a message Echo wrote; its `author` is `null`. */
 export const echoReplySchema = z.object({
   state: echoStateSchema,
@@ -120,6 +127,11 @@ export const echoReplySchema = z.object({
   privateTo: privateToSchema.optional(),
   /** The connected services the answer used. */
   services: z.array(z.string()).optional(),
+  /**
+   * What the run behind it spent in all, whatever its end: set a moment after the answer, and told to the asker as it
+   * grows (`../echo-steps`). Left out for a guest, and where no run answered.
+   */
+  spent: spentSchema.optional(),
   /** What waits for the caller's approval, while `asking`. */
   ask: echoAskSchema.optional(),
   /** While `thinking`: the caller asked, so they may stop it. */

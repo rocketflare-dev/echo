@@ -19,8 +19,8 @@ export function useAgreement(tenantId: string | undefined) {
     queryFn: () => api.get('/api/messaging/agreement', { schema: agreementSchema }),
     enabled: tenantId !== undefined,
     staleTime: 5 * 60 * 1000,
-    // Agreed meanwhile in another tab or on the phone.
-    refetchOnWindowFocus: 'always',
+    // Agreed meanwhile in another tab or on the phone: asked again once what is held is 5 minutes old.
+    refetchOnWindowFocus: true,
   })
 }
 

@@ -526,6 +526,8 @@ export const agentToolEndEventDataSchema = z
     name: z.string(),
     result: z.unknown().optional(),
     isError: z.boolean().optional(),
+    /** The call ran and its answer says it failed: a word of the tool's own (`Tool.failureType`). */
+    failure: z.string().optional(),
     toolCallId: z.string().optional(),
     /** As on `tool.start`. */
     kind: z.literal('model').optional(),
@@ -792,6 +794,11 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
      * it; optional like `domain`, so an older server's response and an existing fixture still parse.
      */
     subject: runSubjectSchema.nullable().optional(),
+    /**
+     * App edit (Echo): this is the outline of somebody else's private run (`runs/internal/outline.ts` in kit-agents). It
+     * holds no input, output or words of anybody's, and only its calls among the events.
+     */
+    outline: z.boolean().optional(),
   })
 
   /** A `GET /api/agents/runs` item: the run and its requester's name. Defaulted for an older server. */

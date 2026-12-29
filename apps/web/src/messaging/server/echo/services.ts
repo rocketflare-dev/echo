@@ -8,7 +8,7 @@
  * anything beyond the conversation and what they may save makes it the asker's (`calledBeyond`).
  */
 import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
-import type { ChatMessage, Tool } from '@rocketflare/kit-sdk/ai'
+import { type ChatMessage, LOAD_TOOLS, type Tool } from '@rocketflare/kit-sdk/ai'
 import { allTables } from '@rocketflare/kit-sdk/db'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { ECHO_SERVICES_MAX } from '@rocketflare/shared/echo-tools/index'
@@ -131,8 +131,14 @@ export const calledBeyond = (messages: readonly ChatMessage[], these: ReadonlySe
       content.some(block => block.type === 'tool_use' && !these.has(block.name))
   )
 
-/** Names and addresses every member can look up. */
-const OPEN_TOOLS = new Set<string>([PEOPLE_TOOL])
+/** The kit's own, which answer how a tool is used: a description, and nobody's data. */
+const ABOUT_TOOLS = [LOAD_TOOLS, 'mcp_tool_instructions']
+/** Those of them that no service here has a tool named like. */
+export const aboutTools = (services: readonly Tool[]) =>
+  ABOUT_TOOLS.filter(name => !services.some(tool => tool.service && tool.name === name))
+
+/** And names and addresses, which every member can look up. */
+const OPEN_TOOLS = new Set<string>([PEOPLE_TOOL, ...ABOUT_TOOLS])
 
 /**
  * Whether everything these calls read is the whole workspace's: a service through the connection an

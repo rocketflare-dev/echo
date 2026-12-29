@@ -2,19 +2,20 @@
  * `messaging.earlier-answer`: look for an earlier answer to one message (`@rocketflare/shared/answered-before`).
  *
  * Whatever goes wrong, nothing is said and it is not tried again: a question is worth answering now or not at all.
- * It keeps no trace either, since the search would note the question in one.
+ * Its trace says that it looked and what it called, never the question (`recordJob`).
  */
 import { tenantDatabase } from '@rocketflare/kit-sdk/db'
 import { type JobCtx, type JobHandler, jobCtx } from '@rocketflare/kit-sdk/jobs'
 import { tenants, tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
-import type {
+import {
   EARLIER_ANSWER_JOB,
-  EarlierAnswerPayload,
+  type EarlierAnswerPayload,
 } from '@rocketflare/shared/answered-before/index'
 import { PUSH_MESSAGE_JOB } from '@rocketflare/shared/messaging/index'
 import { and, count, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { messagingChannels, messagingEarlierAnswers, messagingMessages } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
+import { recordJob } from '../background/record'
 import { echoIsOn } from '../echo/ask'
 import { searcherFor } from '../echo/search'
 import { readsPublicChannels } from '../guests/rules'
@@ -173,8 +174,11 @@ export const handleEarlierAnswer: JobHandler<typeof EARLIER_ANSWER_JOB> = async 
     const { tenantId } = channel
     const here = { ...ctx, tenantId, db: tenantDatabase(ctx.db, tenantId) }
     // Once more for an edit, and no more: somebody still writing has not asked yet.
-    if ((await lookForAnswer(here, job.payload)) === 'edited')
-      await lookForAnswer(here, job.payload)
+    const { channelId } = job.payload
+    await recordJob(raw, EARLIER_ANSWER_JOB, { tenantId, channelId }, async () => {
+      if ((await lookForAnswer(here, job.payload)) === 'edited')
+        await lookForAnswer(here, job.payload)
+    })
   } catch (error) {
     // The kind of failure alone: a message could carry what was read.
     const kind = error instanceof Error ? error.name : 'unknown'

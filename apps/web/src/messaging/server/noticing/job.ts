@@ -93,9 +93,10 @@ export const handleNotice: JobHandler<typeof NOTICE_JOB> = async (job, raw) => {
   const { tenantId, ...channel } = found
   const run = () =>
     notice({ ...ctx, db: tenantDatabase(ctx.db, tenantId) }, tenantId, channel, payload)
-  // What is recorded is listed for owners and admins with its time, and the trace holds the channel's id. That much would
-  // tell them when a private conversation was going on, so only a public channel's is.
-  if (channel.kind === 'public')
-    await recordJob(raw, NOTICE_JOB, { tenantId, channelId: channel.id }, run)
-  else await run()
+  await recordJob(
+    raw,
+    NOTICE_JOB,
+    { tenantId, ...(channel.kind === 'public' && { channelId: channel.id }) },
+    run
+  )
 }

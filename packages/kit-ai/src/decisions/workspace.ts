@@ -19,6 +19,7 @@ import { AiNotConfiguredError } from '../models/internal/errors'
 import { resolveDecisions } from '../models/internal/resolve'
 import { knowledgeExtractionAllowed, recordKnowledgeUsage } from '../spend/usage'
 import { createClefClient } from './clef'
+import { tracedAsk } from './traced'
 
 export interface DeciderDeps {
   db: Parameters<typeof resolveDecisions>[0] & Parameters<typeof knowledgeExtractionAllowed>[0]
@@ -57,7 +58,9 @@ export async function workspaceDecider(deps: DeciderDeps): Promise<Decide | null
   const { client, provider, model } = found
   return async request => {
     try {
-      const { answers, usage } = await client.ask(request, { model })
+      const { answers, usage } = await tracedAsk({ provider, model }, request, () =>
+        client.ask(request, { model })
+      )
       await recordKnowledgeUsage(db, [
         {
           tenantId,
