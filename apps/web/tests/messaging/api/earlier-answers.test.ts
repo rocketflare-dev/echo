@@ -42,6 +42,7 @@ import {
   messagingNoticing,
   messagingOwnNoticing,
 } from '@/messaging/db/schema'
+import * as decided from '@/messaging/server/earlier-answers/decisions'
 import { handleEarlierAnswer } from '@/messaging/server/earlier-answers/job'
 import { type JustSent, queueFirstLook } from '@/messaging/server/earlier-answers/queue'
 import { bestOf, firstOf } from '@/messaging/server/earlier-answers/steps'
@@ -764,6 +765,61 @@ describe('the answer in a sentence', () => {
     await call(w.ben, 'DELETE', url(w.support, `messages/${w.answer.id}`))
     expect(await body(w.owner)).toBe(ANSWERED_BEFORE)
     expect((await w.kept())[0]?.answerWords).toBeNull()
+  })
+})
+
+describe('what a look spent', () => {
+  const { aiUsage } = allTables(db)
+  /** What the decision model spent, and the write each row came with: rows of one statement share it. */
+  const spent = (tenantId: string) =>
+    db
+      .select({ tokens: aiUsage.inputTokens, at: aiUsage.at, write: sql<string>`xmin::text` })
+      .from(aiUsage)
+      .where(and(eq(aiUsage.tenantId, tenantId), eq(aiUsage.feature, 'knowledge.extraction')))
+      .orderBy(aiUsage.at)
+
+  it('is a row for each question asked, written together, each with its own time', async () => {
+    const w = await answered()
+    await w.ask()
+    const rows = await spent(w.tenantId)
+    expect(w.asked).toHaveLength(4)
+    expect(rows.map(one => one.tokens)).toEqual([10, 10, 10, 10])
+    expect(new Set(rows.map(one => one.write)).size).toBe(1)
+    expect(rows.at(-1)?.at.getTime()).toBeGreaterThan(rows[0]?.at.getTime() ?? Infinity)
+  })
+
+  it('is written when the look fails part of the way', async () => {
+    const w = await answered()
+    const broken = vi.spyOn(decided, 'withDecisions').mockRejectedValue(new Error('down'))
+    try {
+      const question = await w.ask()
+      expect(broken).toHaveBeenCalled()
+      expect(await w.seen(w.ann, question.id)).toEqual([])
+    } finally {
+      broken.mockRestore()
+    }
+    expect(await spent(w.tenantId)).toHaveLength(1)
+  })
+
+  it('counts an answer that comes after the look has ended', async () => {
+    const { tenantId } = await workspace()
+    const { knowledgeUsageBook } = await import('@rocketflare/kit-ai/decisions/workspace')
+    const book = knowledgeUsageBook(db)
+    const row = {
+      tenantId,
+      feature: 'knowledge.extraction',
+      provider: 'workers_ai',
+      model: '@cf/cloudflare/clef',
+      inputTokens: 10,
+    } as const
+    await book.add(row)
+    expect(await spent(tenantId)).toEqual([])
+    await book.close()
+    expect(await spent(tenantId)).toHaveLength(1)
+    await book.add(row)
+    expect(await spent(tenantId)).toHaveLength(2)
+    await book.close()
+    expect(await spent(tenantId)).toHaveLength(2)
   })
 })
 

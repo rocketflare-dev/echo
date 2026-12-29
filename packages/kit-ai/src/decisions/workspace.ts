@@ -17,9 +17,15 @@ import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { AiConfig } from '../config'
 import { AiNotConfiguredError } from '../models/internal/errors'
 import { resolveDecisions } from '../models/internal/resolve'
-import { knowledgeExtractionAllowed, recordKnowledgeUsage } from '../spend/usage'
+import {
+  type KnowledgeUsageBook,
+  knowledgeExtractionAllowed,
+  recordKnowledgeUsage,
+} from '../spend/usage'
 import { createClefClient } from './clef'
 import { tracedAsk } from './traced'
+
+export { type KnowledgeUsageBook, knowledgeUsageBook } from '../spend/usage'
 
 export interface DeciderDeps {
   db: Parameters<typeof resolveDecisions>[0] & Parameters<typeof knowledgeExtractionAllowed>[0]
@@ -27,6 +33,8 @@ export interface DeciderDeps {
   platform: Pick<Platform, 'ai'>
   tenantId: string
   logger?: { warn: (fields: object, message: string) => void }
+  /** Where a job of many questions keeps what they spent, to write it once; each is written at once when absent. */
+  book?: KnowledgeUsageBook
 }
 
 export type Decide = (request: DecisionRequest) => Promise<DecisionAnswers | null>
@@ -52,7 +60,7 @@ export async function decisionModelOf({ db, config, platform, tenantId }: Decide
 
 /** To ask with for one job. `null` where there is no decision model, or today's spending has reached the workspace's cap. */
 export async function workspaceDecider(deps: DeciderDeps): Promise<Decide | null> {
-  const { db, config, tenantId, logger } = deps
+  const { db, config, tenantId, logger, book } = deps
   const found = await decisionModelOf(deps)
   if (!found || !(await knowledgeExtractionAllowed(db, config, tenantId))) return null
   const { client, provider, model } = found
@@ -61,15 +69,14 @@ export async function workspaceDecider(deps: DeciderDeps): Promise<Decide | null
       const { answers, usage } = await tracedAsk({ provider, model }, request, () =>
         client.ask(request, { model })
       )
-      await recordKnowledgeUsage(db, [
-        {
-          tenantId,
-          feature: KNOWLEDGE_USAGE_FEATURES.extraction,
-          provider,
-          model,
-          inputTokens: usage.inputTokens,
-        },
-      ])
+      const spent = {
+        tenantId,
+        feature: KNOWLEDGE_USAGE_FEATURES.extraction,
+        provider,
+        model,
+        inputTokens: usage.inputTokens,
+      }
+      await (book ? book.add(spent) : recordKnowledgeUsage(db, [spent]))
       return answers
     } catch (error) {
       // The kind of failure alone: a message could carry what was read.
