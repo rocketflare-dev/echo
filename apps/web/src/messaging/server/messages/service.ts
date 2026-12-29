@@ -35,7 +35,7 @@ import {
 } from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
 import { refuseClosedDirectMessage } from '../blocking/rules'
-import { queueEarlierAnswer } from '../earlier-answers/queue'
+import { queueDecisionLook, queueFirstLook } from '../earlier-answers/queue'
 import { isInThread, touchQuestionsAbout } from '../echo/about'
 import { asksEcho, echoIsOn, mayAskEcho, postThinking } from '../echo/ask'
 import { clearedBetween } from '../echo/clear'
@@ -308,7 +308,7 @@ export async function sendMessage(
   queueNotice(ctx, { channelId, rootId: sent.rootId }, sent.noticing)
   if (!own) queueThread(ctx, channelId, thread)
   queuePush(ctx, channelId, sent.id)
-  queueEarlierAnswer(ctx, { ...sent, body, fromApp })
+  queueFirstLook(ctx, { ...sent, body, fromApp })
   nudgeMentioned(ctx, sent.mentions.reached)
   // Only an Echo conversation asks with no text: files alone, which it cannot read.
   if (sent.asked && !body.trim()) await endReply(ctx, channelId, sent.id, { kind: 'textOnly' })
@@ -390,7 +390,10 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
   if (edited.reread) queueRereading(ctx, channelId, messageId, edited.rootId)
   const { noticed } = edited
   for (const place of noticed?.again ?? []) queueNotice(ctx, place, 'pause')
-  if (noticed) ctx.defer(() => nudgeNoticed(ctx, edited.channel, noticed))
+  if (noticed) {
+    ctx.defer(() => nudgeNoticed(ctx, edited.channel, noticed))
+    queueDecisionLook(ctx, { channel: edited.channel, id: messageId, body })
+  }
   ctx.defer(() => nudgeMessages(ctx, edited.channel))
   nudgeMentioned(ctx, [...edited.mentions.reached, ...edited.mentions.lost])
   return sentMessage(ctx.db, ctx, channelId, messageId, isEchoConversation(edited.channel))

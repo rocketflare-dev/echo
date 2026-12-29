@@ -12,19 +12,14 @@ import { tenants } from '@rocketflare/kit-sdk/schema-symbols'
 import { NOTICE_JOB, type NoticePayload } from '@rocketflare/shared/signals-reading/index'
 import { and, eq } from 'drizzle-orm'
 import { messagingChannels } from '../../db/schema'
-import { recordJob } from '../background/record'
+import { type JobOutcome, recordJob } from '../background/record'
 import { isEchoConversation } from '../echo/conversation'
-import type { Db } from '../store'
 import { type Found, keepFound } from './keep'
 import { nudgeNoticed } from './nudge'
-import { askOfStretch, type ClefAsker, whichReplaced, YES } from './questions'
-import { type Conversation, decisionsThatHold, type Stretch, takeStretch } from './stretch'
-
-/** The newest decisions a new one is held against. */
-const EARLIER_MAX = 20
+import { askOfStretch, type ClefAsker } from './questions'
+import { type Conversation, type Stretch, takeStretch } from './stretch'
 
 async function ask(
-  db: Db,
   asker: ClefAsker,
   channel: Conversation,
   { lines }: Stretch
@@ -32,35 +27,25 @@ async function ask(
   const where = channel.kind === 'dm' ? 'A direct message' : `#${channel.name ?? ''}`
   const chance = await askOfStretch(asker, where, lines)
   if (!chance) return null
-  const decided = lines.flatMap(({ id, asks }, i) =>
-    asks.includes('decision') && chance(i, 'decision') >= YES ? [{ id, i }] : []
-  )
-  const earlier = decided.length
-    ? await decisionsThatHold(db, asker.tenantId, channel.id, EARLIER_MAX)
-    : []
-  const replaces = await Promise.all(
-    decided.map(async ({ id, i }) => [id, await whichReplaced(asker, lines, i, earlier)] as const)
-  )
-  return {
-    chance,
-    replaces: new Map(replaces.flatMap(([id, earlierId]) => (earlierId ? [[id, earlierId]] : []))),
-  }
+  return { chance }
 }
 
 async function notice(
   ctx: JobCtx,
   tenantId: string,
   channel: Conversation,
-  payload: NoticePayload
+  payload: NoticePayload,
+  say: (outcome: JobOutcome) => void
 ): Promise<void> {
   const { db, config, platform, logger } = ctx
   const asker = { db, config, platform, tenantId, logger }
   const place = { tenantId, ...payload }
   const { stretch, ...taken } = await transaction(db, tx => takeStretch(tx, asker, channel, place))
   let { again } = taken
+  if (taken.later) say({ later: true })
   if (stretch) {
-    const found = await ask(db, asker, channel, stretch)
-    if (!found) return
+    const found = await ask(asker, channel, stretch)
+    if (!found) return say({ later: true })
     const kept = await transaction(db, tx => keepFound(tx, channel, place, stretch, found))
     again = kept.again
     const step = stepRealtime(platform.realtime)
@@ -91,12 +76,10 @@ export const handleNotice: JobHandler<typeof NOTICE_JOB> = async (job, raw) => {
     .where(eq(c.id, payload.channelId))
   if (!found || isEchoConversation(found)) return
   const { tenantId, ...channel } = found
-  const run = () =>
-    notice({ ...ctx, db: tenantDatabase(ctx.db, tenantId) }, tenantId, channel, payload)
   await recordJob(
     raw,
     NOTICE_JOB,
     { tenantId, ...(channel.kind === 'public' && { channelId: channel.id }) },
-    run
+    say => notice({ ...ctx, db: tenantDatabase(ctx.db, tenantId) }, tenantId, channel, payload, say)
   )
 }

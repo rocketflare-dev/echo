@@ -85,6 +85,7 @@ const TOOLS = new Set([
   'mcp_tool_instructions',
   'search_knowledge',
   'search_messages',
+  'list_decisions',
   'submit_answer',
   'submit_facts',
   'submit_judgments',

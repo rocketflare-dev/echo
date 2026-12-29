@@ -1,0 +1,1 @@
+ALTER TABLE "messaging_decisions" ADD COLUMN "last_day" date;

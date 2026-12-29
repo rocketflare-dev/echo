@@ -24,15 +24,18 @@ export function useDecisionList(
   channelId: string,
   page: number,
   size = DECISIONS_PAGE_SIZE,
-  enabled = true
+  /** Those replaced or over too. */
+  past = false
 ) {
   return useQuery({
-    queryKey: decisionKeys.list(channelId, page, size),
+    queryKey: decisionKeys.list(channelId, page, size, past),
     queryFn: () =>
-      api.get(`${base(channelId)}?state=recorded&page=${page}&pageSize=${size}`, {
-        schema: decisionListSchema,
-      }),
-    enabled,
+      api.get(
+        `${base(channelId)}?state=${past ? 'recorded' : 'holding'}&page=${page}&pageSize=${size}`,
+        {
+          schema: decisionListSchema,
+        }
+      ),
     placeholderData: keepPreviousData,
     meta: { refetchOnSocketOpen: true },
   })

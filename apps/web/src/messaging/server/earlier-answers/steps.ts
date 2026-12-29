@@ -1,5 +1,5 @@
 /**
- * The three questions to the workspace's decision model, in the words they were measured with (`funnel` in apps/evals/scripts/chat-signals/run.ts;
+ * The questions to the workspace's decision model, in the words they were measured with (`funnel` and `decided` in apps/evals/scripts/chat-signals/run.ts;
  * the numbers are in docs/design/signals-from-chat.md). Change a word or a limit only with that run. They were
  * measured with Clef: another model's scores may lie elsewhere.
  */
@@ -27,30 +27,65 @@ const LEVELS: Record<AnswerSureness, { some: number; sure: number; no: number }>
 /** Under this no thread is looked at again. */
 const SOME_LEAST = 0.2
 
-/** Does the writer need something a colleague could know? Asked of every message. */
-export async function wantsToKnow(decide: Decide, text: string): Promise<boolean> {
+/** As sure as this that a message is a decision, or it is not suggested. */
+const DECISION_MIN = 0.6
+
+const WANTS = {
+  type: 'noul',
+  instructions:
+    'Does the person writing the new message need a piece of information that a colleague could give from what they know?',
+  criteria: {
+    true: 'They ask, or say they do not know, how something works, what a rule or a value is, who is responsible, where something is, or whether something is allowed',
+    false:
+      'They tell something, ask someone to do a task, ask for opinions, make small talk or a joke, or ask what is happening right now',
+  },
+} as const
+const DECIDES = {
+  type: 'noul',
+  instructions: 'Does the new message say what the group will do or how it will work from now on?',
+  criteria: {
+    true: 'It states it as settled or puts it to the group to go by: a plan for the group with a time, a rule, a choice made, who is responsible, “we will …”, “let’s use …”, “let’s agree that …”',
+    false:
+      'It is an idea or a maybe, a question, an opinion, a joke, something that happened, news or a reminder, one person’s own plan or task, or a vague “let’s see”',
+  },
+} as const
+
+export interface FirstLook {
+  /** The writer needs something a colleague could know. */
+  asks: boolean
+  /** The message settles something for the group. */
+  decides: boolean
+}
+
+/** Asked of every message, in one call: is it a question, and is it a decision? Two questions and not one choice, which was right less often. */
+export async function firstLook(
+  decide: Decide,
+  { from, text, before }: { from?: string; text: string; before: readonly string[] },
+  look: FirstLook
+): Promise<FirstLook> {
   const answers = await decide({
-    state: { message: text },
-    questions: {
-      wants: {
-        type: 'noul',
-        instructions:
-          'Does the person writing this message need a piece of information that a colleague could give from what they know?',
-        criteria: {
-          true: 'They ask, or say they do not know, how something works, what a rule or a value is, who is responsible, where something is, or whether something is allowed',
-          false:
-            'They tell something, ask someone to do a task, ask for opinions, make small talk or a joke, or ask what is happening right now',
-        },
-      },
+    // With who wrote it: without a name a decision was missed one time in six.
+    state: {
+      ...(look.decides && { said_just_before: before }),
+      new_message: from ? `${from}: ${text}` : text,
     },
+    // Both also where only a decision is looked for: asked alone, that was wrong more often.
+    questions: { wants: WANTS, ...(look.decides && { decides: DECIDES }) },
   })
-  return (answers?.wants?.noul ?? 0) >= WANTS_MIN
+  return {
+    asks: look.asks && (answers?.wants?.noul ?? 0) >= WANTS_MIN,
+    decides: (answers?.decides?.noul ?? 0) >= DECISION_MIN,
+  }
 }
 
 /** Looked at again before one is shown. The likeliest line is at times about the other name in the question. */
 const TRIED = 3
-/** Of the kept facts, however unlikely the choice finds them: it takes a fact that says no for no answer. */
-const FACTS_TRIED = 2
+/** Of the kept facts, and of the decisions, however unlikely the choice finds them: it takes one that says no for no answer. */
+const KEPT_TRIED = 2
+
+type Source = Pick<Chosen, 'thread' | 'line'>
+const isDecided = ({ thread }: Source) => !!thread.decided
+const isKept = (one: Source) => isDecided(one) || !!one.line.answer.factId
 
 export interface Chosen {
   /** How likely it is that any line answers it. */
@@ -60,7 +95,7 @@ export interface Chosen {
 }
 
 /**
- * The lines that may answer it, facts first, then likeliest first and one of a thread. What the asker said themselves counts too: everyone in
+ * The lines that may answer it, decisions first, then facts, then likeliest first and one of a thread. What the asker said themselves counts too: everyone in
  * the channel reads the reply.
  */
 export async function chooseLines(
@@ -71,6 +106,7 @@ export async function chooseLines(
   const options = new Map<string, { thread: EarlierThread; line: EarlierLine; words: string }>()
   for (const [t, thread] of threads.entries())
     for (const [l, line] of thread.lines.entries()) {
+      if (line.context) continue
       const before = thread.lines[l - 1]
       const words = `${line.day}. ${before ? `After "${before.said}": ` : ''}${line.said}`
       options.set(`t${t}_l${l}`, { thread, line, words })
@@ -95,14 +131,14 @@ export async function chooseLines(
   const best = new Map<EarlierThread, Chosen>()
   for (const [id, probability] of Object.entries(lines).sort(([, a], [, b]) => b - a)) {
     const one = options.get(id)
-    if (one && (probability > 0 || one.line.answer.factId) && !best.has(one.thread))
+    if (one && (probability > 0 || isKept(one)) && !best.has(one.thread))
       best.set(one.thread, { some, ...one })
   }
   const likely = [...best.values()]
-  const isFact = ({ line }: Chosen) => !!line.answer.factId
   return [
-    ...likely.filter(isFact).slice(0, FACTS_TRIED),
-    ...(some < SOME_LEAST ? [] : likely.filter(one => !isFact(one)).slice(0, TRIED)),
+    ...likely.filter(isDecided).slice(0, KEPT_TRIED),
+    ...likely.filter(one => isKept(one) && !isDecided(one)).slice(0, KEPT_TRIED),
+    ...(some < SOME_LEAST ? [] : likely.filter(one => !isKept(one)).slice(0, TRIED)),
   ]
 }
 
@@ -217,7 +253,7 @@ export function afterVerdict(words: string, verdict: Verdict): string | null {
   return rest
 }
 
-/** Of those that settle it: a fact before the message it may have been read from, but never over something said on a later day. */
+/** Of those that settle it: a decision that holds before all else, then a fact before the message it may have been read from, but never over something said on a later day. */
 export function bestOf(settled: Chosen[]): Chosen | undefined {
   const [first, ...others] = settled
   return others.reduce(

@@ -14,6 +14,7 @@ You are given what a search for the question's own words found.
 
 - If those results and the thread settle the question, call \`submit_answer\` at once.
 - Otherwise search with \`search_messages\`, in as many steps as the question needs. Make the searches you can think of now together, in one turn, each with different words. Read what they return before you search again.
+- What people recorded as a decision counts over whatever else was said about it. A message whose \`decision\` is "no longer holds" was replaced: answer with what replaced it. \`list_decisions\` gives every decision that holds: call it when you are asked what was decided or agreed.
 - Stop as soon as you can answer. If two rounds of searches in different words turn up nothing that bears on the question, more will not: finding nothing is a good answer.
 
 - Answer only from the messages the searches return and the thread you are given. Never from your own knowledge, and never guess.

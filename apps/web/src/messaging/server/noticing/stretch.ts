@@ -6,12 +6,10 @@ import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import { HOME_DAYS } from '@rocketflare/shared/home/index'
 import { UNREAD_MAX } from '@rocketflare/shared/pause-reading/index'
 import { and, asc, desc, eq, gt, inArray, isNull, lte, type SQL, sql } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/pg-core'
 import {
   type MessagingChannelRow,
   messagingBlocks,
   messagingChannelMembers,
-  messagingDecisions,
   messagingHomeItems,
   messagingMentions,
   messagingMessages,
@@ -32,11 +30,10 @@ import {
 } from './marks'
 import { READ_KINDS } from './note'
 import type { Asked, ClefAsker, Line } from './questions'
-import { homeReaders, workspaceNoticing } from './settings'
+import { homeReaders } from './settings'
 
 const m = messagingMessages
 const h = messagingHomeItems
-const d = messagingDecisions
 
 /** Of one message, so that fifty long ones still fit the model. */
 const WORDS_MAX = 1000
@@ -78,6 +75,8 @@ export interface Taken {
   stretch?: Stretch
   /** Look at this place again, after so many seconds. */
   again?: number
+  /** Nothing was read yet: it is too soon, or today's budget is spent. */
+  later?: boolean
 }
 
 /**
@@ -154,22 +153,14 @@ async function foundIn(tx: Db, tenantId: string, channelId: string, messageIds: 
         inArray(h.kind, READ_KINDS)
       )
     )
-  const decisions = await tx
-    .select({ messageId: d.messageId })
-    .from(d)
-    .where(
-      and(eq(d.tenantId, tenantId), eq(d.channelId, channelId), inArray(d.messageId, messageIds))
-    )
   const key = (kind: string, id: string) => `${kind === 'promise' ? 'promise' : 'open'} ${id}`
   const all = new Set(items.map(one => key(one.kind, one.messageId)))
   const open = new Set(
     items.filter(one => !one.doneAt && !one.settledAt).map(one => key(one.kind, one.messageId))
   )
-  const decided = new Set(decisions.map(one => one.messageId))
   return {
     has: (kind: 'promise' | 'open', id: string) => all.has(key(kind, id)),
     isOpen: (kind: 'promise' | 'open', id: string) => open.has(key(kind, id)),
-    isDecision: (id: string) => decided.has(id),
   }
 }
 
@@ -236,21 +227,19 @@ export async function takeStretch(
   if (!mark || mark.unread === 0) return {}
   const quietFor = Date.now() - mark.lastMessageAt.getTime()
   if (quietFor < QUIET_MS && mark.unread < UNREAD_MAX)
-    return { again: Math.ceil((QUIET_MS - quietFor) / 1000) }
+    return { again: Math.ceil((QUIET_MS - quietFor) / 1000), later: true }
   // Another delivery is asking about it now.
-  if (isClaimed(mark)) return { again: CLAIM_SECONDS }
+  if (isClaimed(mark)) return { again: CLAIM_SECONDS, later: true }
 
   const { clefIsThere, clefMaySpend } = await import('@rocketflare/kit-ai/decisions/clef-only')
   const there = clefIsThere(asker)
   const readers = new Set(there ? await homeReaders(tx, tenantId, channelId) : [])
-  const decisions =
-    there && channel.kind === 'public' && (await workspaceNoticing(tx, tenantId)).decisions
-  if (!readers.size && !decisions) {
+  if (!readers.size) {
     await moveMark(tx, place, mark, null)
     return {}
   }
   // Left unread: the hourly sweep looks again, and the new day finds it.
-  if (!(await clefMaySpend({ ...asker, db: tx }))) return {}
+  if (!(await clefMaySpend({ ...asker, db: tx }))) return { later: true }
 
   const unread = await selectLines(
     tx,
@@ -290,7 +279,6 @@ export async function takeStretch(
     // Nothing comes after the last line that could settle it.
     const settles = i < said.length - 1
     const asks: Asked[] = []
-    if (fresh && decisions && !found.isDecision(id)) asks.push('decision')
     if (!found.has('promise', id)) {
       if (fresh && authorReads) asks.push('promise')
     } else if (settles && found.isOpen('promise', id)) asks.push('done')
@@ -316,46 +304,4 @@ export async function takeStretch(
   }
   await claim(tx, place)
   return { stretch: { mark, lines, lastSeq: last.seq } }
-}
-
-/** The newest decisions of the channel that still hold, for a new one to take the place of. */
-export async function decisionsThatHold(
-  db: Db,
-  tenantId: string,
-  channelId: string,
-  most: number
-): Promise<{ id: string; text: string }[]> {
-  const later = alias(messagingDecisions, 'later')
-  const found = await db
-    .select({ id: d.id, words: d.words, body: m.body })
-    .from(d)
-    .innerJoin(m, and(spoken(tenantId, channelId), eq(m.id, d.messageId)))
-    .leftJoin(
-      later,
-      and(
-        eq(later.tenantId, d.tenantId),
-        eq(later.channelId, d.channelId),
-        eq(later.replacesId, d.id),
-        eq(later.state, 'recorded')
-      )
-    )
-    .where(
-      and(
-        eq(d.tenantId, tenantId),
-        eq(d.channelId, channelId),
-        eq(d.state, 'recorded'),
-        isNull(later.id)
-      )
-    )
-    .orderBy(desc(d.decidedAt), desc(d.id))
-    .limit(most)
-  const asText = await plainText(
-    db,
-    tenantId,
-    found.map(one => one.body)
-  )
-  return found.flatMap(({ id, words, body }) => {
-    const text = (words ?? asText(body)).replace(/\s+/g, ' ').trim().slice(0, WORDS_MAX)
-    return text ? [{ id, text }] : []
-  })
 }

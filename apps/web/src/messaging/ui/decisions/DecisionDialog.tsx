@@ -1,8 +1,12 @@
 /** Recording a decision, or changing one: the message, the reader's own words and what it replaces. */
 import { Modal, showToast } from '@rocketflare/kit-sdk/ui-kit'
-import { DECISION_WORDS_MAX, type Decision } from '@rocketflare/shared/decisions/index'
+import {
+  type ChangeDecision,
+  DECISION_WORDS_MAX,
+  type Decision,
+} from '@rocketflare/shared/decisions/index'
 import type { Message } from '@rocketflare/shared/messages/index'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import { MessageText } from '../mentions/MessageText'
 import {
   DECISIONS_AT_ONCE,
@@ -13,6 +17,8 @@ import {
 
 const BUTTON = 'btn btn-sm pointer-coarse:min-h-11'
 
+type Saved = Required<ChangeDecision>
+
 function DecisionForm({
   channelId,
   title,
@@ -20,6 +26,7 @@ function DecisionForm({
   quote,
   words: before,
   replaces,
+  lastDay: dayBefore,
   own,
   saving,
   onSave,
@@ -31,14 +38,17 @@ function DecisionForm({
   quote: ReactNode
   words: string | null
   replaces: Decision['replaces']
+  lastDay: string | null
   /** The decision being changed, which cannot replace itself. */
   own?: string
   saving: boolean
-  onSave: (words: string | null, replacesId: string | null) => void
+  onSave: (saved: Saved) => void
   onClose: () => void
 }) {
   const [words, setWords] = useState(before ?? '')
   const [chosen, setChosen] = useState(replaces?.id ?? '')
+  const [lastDay, setLastDay] = useState(dayBefore ?? '')
+  const dayHint = useId()
   const list = useDecisionList(channelId, 1, DECISIONS_AT_ONCE)
   const earlier = (list.data?.items ?? [])
     .filter(one => one.id !== own)
@@ -60,7 +70,13 @@ function DecisionForm({
             type="button"
             className={`${BUTTON} btn-primary`}
             disabled={saving}
-            onClick={() => onSave(words.trim() || null, chosen || null)}
+            onClick={() =>
+              onSave({
+                words: words.trim() || null,
+                replacesId: chosen || null,
+                lastDay: lastDay || null,
+              })
+            }
           >
             {action}
           </button>
@@ -96,6 +112,19 @@ function DecisionForm({
             ))}
           </select>
         </label>
+        <label className="block">
+          <span className="block pb-1 font-medium">Holds until (optional)</span>
+          <input
+            type="date"
+            className="input w-full pointer-coarse:min-h-11"
+            aria-describedby={dayHint}
+            value={lastDay}
+            onChange={e => setLastDay(e.target.value)}
+          />
+          <span id={dayHint} className="text-muted block pt-1 text-sm">
+            For a plan that is over after a day. Leave it empty for a decision that stands.
+          </span>
+        </label>
         <p className="text-muted text-sm">Everyone who can read this channel sees its decisions.</p>
       </div>
     </Modal>
@@ -106,6 +135,7 @@ export function RecordDialog({
   channelId,
   message,
   guess,
+  lastDay: dayGuess,
   onClose,
   onShowAll,
 }: {
@@ -113,12 +143,15 @@ export function RecordDialog({
   message: Message
   /** The earlier decision Echo thinks this one replaces. */
   guess: Decision['replaces']
+  /** The day after which Echo thinks it is over. */
+  lastDay: string | null
   onClose: () => void
   onShowAll?: () => void
 }) {
   const record = useRecordDecision(channelId)
   // As it was when the dialog opened: recording takes the suggestion away.
   const [replaces] = useState(guess)
+  const [lastDay] = useState(dayGuess)
   return (
     <DecisionForm
       channelId={channelId}
@@ -127,11 +160,12 @@ export function RecordDialog({
       quote={<MessageText body={message.body} mentions={message.mentions} />}
       words={null}
       replaces={replaces}
+      lastDay={lastDay}
       saving={record.isPending}
       onClose={onClose}
-      onSave={(words, replacesId) =>
+      onSave={saved =>
         record.mutate(
-          { messageId: message.id, words, replacesId },
+          { messageId: message.id, ...saved },
           {
             onSuccess: () => {
               onClose()
@@ -157,12 +191,11 @@ export function ChangeDialog({ decision, onClose }: { decision: Decision; onClos
       quote={decision.message.text}
       words={decision.words}
       replaces={decision.replaces}
+      lastDay={decision.lastDay}
       own={decision.id}
       saving={change.isPending}
       onClose={onClose}
-      onSave={(words, replacesId) =>
-        change.mutate({ id: decision.id, words, replacesId }, { onSuccess: onClose })
-      }
+      onSave={saved => change.mutate({ id: decision.id, ...saved }, { onSuccess: onClose })}
     />
   )
 }

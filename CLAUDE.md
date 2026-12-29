@@ -83,12 +83,12 @@ rules for the screens (`DESIGN.md`). Read it before building.
   people in the place of the kit's and keeps agents for admins. Threads are found as messages, never as documents. Installed phones ask
   `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons in
   `search-parts.tsx`. Pinned in `apps/web/tests/messaging/{api,ui}/search.test.ts*`
-- **Home, decisions and earlier answers** (`docs/app/noticing.md`): Clef answers typed questions about what is said and writes nothing. Home reads
+- **Home, decisions and earlier answers** (`docs/app/noticing.md`): Clef answers typed questions about what is said and writes nothing. Answers go by `decisions/standing.ts`: one replaced or past its `last_day` is no answer. Home reads
   private conversations too, for each of their members alone, until they, or an owner or admin for the workspace, turn it off: no admin, tool, search or log may read `messaging_home_items`. Words
   reach a person only through `messaging/server/noticing/shown.ts`. How sure Echo must be before it answers from an earlier answer or a fact,
-  and how often a day, are settings (`earlier-answers/steps.ts`): measure before changing a limit. Kit edit: `clef-only.ts` in kit-ai, so private text goes to Cloudflare and no other company. Earlier answers read public channels
+  and how often a day, are settings (`earlier-answers/steps.ts`): measure before changing a limit. Kit edit: `clef-only.ts` in kit-ai, so private text goes to Cloudflare and no other company. Earlier answers and decisions read public channels
   alone, so they ask the workspace's own decision model (`decisions/workspace.ts`) and its chat model words them: name no model there.
-  Pinned in `apps/web/tests/messaging/api/{noticing,home,decisions,earlier-answers}.test.ts`
+  Pinned in `apps/web/tests/messaging/api/{noticing,home,decisions,noticed-decisions,earlier-answers}.test.ts`
 - `Layout`'s `navPanel` draws Echo's one navigation panel (`apps/web/src/ui/shell/EchoPanel.tsx`) in place of the kit's
   side nav. Pinned in `apps/web/tests/ui/shell/panel.test.tsx`
 - **Echo, the assistant** (`docs/app/at-echo.md`) is an agent of `messaging` that replies in the thread. Ask Echo is a

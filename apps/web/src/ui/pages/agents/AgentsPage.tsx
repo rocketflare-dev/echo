@@ -2,9 +2,8 @@
  * `/agents`: every registered agent as one row — what it does, its newest run, and its last 30
  * days (runs, tokens, mean duration, cost) — with Run for a person who may start agents (an agent
  * only its own unit's code starts says so instead). Built to stay readable at fifty agents: one
- * row each, one request for every metric (`GET /api/agents/stats`). Under it the latest runs of them all, then what
- * units add (extension `agents.sections`): messaging's background work. `/agents/runs` is the runs alone, where
- * the "waiting on you" link points.
+ * row each, one request for every metric (`GET /api/agents/stats`). Beside it, in tabs (`?view=`): every run, where
+ * the "waiting on you" link points, and what units add (extension `agents.sections`): messaging's background work.
  *
  * Members see metrics over their own runs, admin+ over every run — the stats route decides, as the
  * runs list does. Lazy in `App.tsx`.
@@ -27,6 +26,8 @@ import {
   PageHeader,
   SectionPanel,
   SkeletonRows,
+  type TabConfig,
+  URLTabs,
 } from '@rocketflare/kit-ui/components/shared'
 import { timeAgo } from '@rocketflare/kit-ui/display/format'
 import {
@@ -36,6 +37,7 @@ import {
 } from '@rocketflare/kit-ui/hooks/useAgents'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import {
+  EDGE_TABLE,
   STACK_BODY,
   STACK_CELL,
   STACK_END,
@@ -51,8 +53,12 @@ import { Link, useNavigate } from 'react-router'
 import { formFor } from './forms'
 
 export const STATS_DAYS = 30
+/** The runs tab. `/agents/runs` leads here too. */
+export const RUNS_PATH = '/agents?view=runs'
 
 interface AgentsSection {
+  id: string
+  label: string
   guard: { action: Actions; subject: Subjects }
   panel: ComponentType
 }
@@ -64,7 +70,7 @@ export default function AgentsPage() {
   const awaiting = useAwaitingInterruptCount()
   const { can } = usePermissions()
   const canRun = can('create', 'AgentRun')
-  // What a unit adds under the runs, for those who may do what its guard says.
+  // The tabs a unit adds, for those who may do what its guard says.
   const sections = useUiExtensions('agents.sections') as AgentsSection[]
   const [running, setRunning] = useState<AgentInfo | null>(null)
 
@@ -79,76 +85,89 @@ export default function AgentsPage() {
     cost: statItems.some(s => s.costUsd > 0),
   }
 
+  const overview = (
+    <SectionPanel
+      flush
+      title={`Last ${STATS_DAYS} days`}
+      description={`${metricWords(columns)} for each agent`}
+    >
+      {agents.isLoading ? (
+        <div className="p-4">
+          <SkeletonRows rows={4} />
+        </div>
+      ) : items.length === 0 ? (
+        <EmptyState icon={CpuChipIcon} size="sm" message="No agents registered" />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className={`data-table ${STACK_TABLE} ${EDGE_TABLE}`} aria-label="Agents">
+            <thead className={STACK_HEAD}>
+              <tr>
+                <th>Agent</th>
+                <th>Last run</th>
+                <th className="text-right">Runs</th>
+                {columns.tokens && <th className="text-right">Tokens</th>}
+                <th className="text-right">Avg time</th>
+                {columns.cost && <th className="text-right">Cost</th>}
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className={STACK_BODY}>
+              {items.map(agent => (
+                <AgentRow
+                  key={agent.key}
+                  agent={agent}
+                  stats={statsOf(agent.key)}
+                  columns={columns}
+                  loading={stats.isLoading}
+                  onRun={canRun ? () => setRunning(agent) : undefined}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </SectionPanel>
+  )
+  const tabs: TabConfig[] = [
+    { id: 'agents', label: 'Agents', content: overview },
+    {
+      id: 'runs',
+      label: 'Runs',
+      content: (
+        <div className={EDGE_TABLE}>
+          <RunsTable titleOf={titleOf} />
+        </div>
+      ),
+    },
+    ...sections
+      .filter(({ guard }) => can(guard.action, guard.subject))
+      .map(({ id, label, panel: Panel }) => ({
+        id,
+        label,
+        content: (
+          <Suspense fallback={<SkeletonRows rows={6} />}>
+            <Panel />
+          </Suspense>
+        ),
+      })),
+  ]
+
   return (
     <div className="space-y-4">
       <PageHeader
         title="Agents"
-        description="Start an agent and watch it work. Every run is durable — come back to it any time."
+        description="What Echo's agents and background jobs have been doing, and what they cost."
         actions={
-          <div className="flex items-center gap-2">
-            {(awaiting.data ?? 0) > 0 && (
-              <Link to="/agents/runs?awaiting=1" className="btn btn-sm btn-warning">
-                {awaiting.data} waiting on you
-              </Link>
-            )}
-            <Link to="/agents/runs" className="btn btn-sm">
-              All runs
+          (awaiting.data ?? 0) > 0 && (
+            <Link to={`${RUNS_PATH}&awaiting=1`} className="btn btn-sm btn-warning">
+              {awaiting.data} waiting on you
             </Link>
-          </div>
+          )
         }
       />
-      <SectionPanel
-        flush
-        title={`Last ${STATS_DAYS} days`}
-        description={`${metricWords(columns)} for each agent`}
-      >
-        {agents.isLoading ? (
-          <div className="p-4">
-            <SkeletonRows rows={4} />
-          </div>
-        ) : items.length === 0 ? (
-          <EmptyState icon={CpuChipIcon} size="sm" message="No agents registered" />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className={`data-table ${STACK_TABLE}`} aria-label="Agents">
-              <thead className={STACK_HEAD}>
-                <tr>
-                  <th>Agent</th>
-                  <th>Last run</th>
-                  <th className="text-right">Runs</th>
-                  {columns.tokens && <th className="text-right">Tokens</th>}
-                  <th className="text-right">Avg time</th>
-                  {columns.cost && <th className="text-right">Cost</th>}
-                  <th>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className={STACK_BODY}>
-                {items.map(agent => (
-                  <AgentRow
-                    key={agent.key}
-                    agent={agent}
-                    stats={statsOf(agent.key)}
-                    columns={columns}
-                    loading={stats.isLoading}
-                    onRun={canRun ? () => setRunning(agent) : undefined}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </SectionPanel>
-
-      <RunsTable title="Recent runs" titleOf={titleOf} />
-      {sections.map(({ guard, panel: Panel }) =>
-        can(guard.action, guard.subject) ? (
-          <Suspense key={guard.subject} fallback={null}>
-            <Panel />
-          </Suspense>
-        ) : null
-      )}
+      <URLTabs param="view" tabs={tabs} />
 
       <RunAgentModal
         agent={running}
@@ -216,7 +235,7 @@ function AgentRow({
 }) {
   const metric = (value: string) => (loading ? '…' : value)
   return (
-    <tr data-agent-key={agent.key} className={`${LINK_ROW} ${STACK_ROW}`}>
+    <tr data-agent-key={agent.key} className={`${LINK_ROW} ${STACK_ROW} sm:[&>td]:py-3`}>
       {/* Below `sm` the row stacks (`lib/stacked-table.ts`): the agent, then its last run and Run.
           The 30-day figures stay on the agent's own page, a tap away. */}
       <td className={`sm:min-w-[18rem] ${STACK_LEAD}`}>
@@ -227,7 +246,10 @@ function AgentRow({
           </Link>
           <AgentBadges agent={agent} />
         </div>
-        <p className="text-xs text-secondary line-clamp-1 max-w-2xl" title={agent.description}>
+        <p
+          className="mt-0.5 text-xs text-secondary line-clamp-1 max-w-2xl"
+          title={agent.description}
+        >
           {agent.description}
         </p>
       </td>

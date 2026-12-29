@@ -55,7 +55,12 @@ export function answeredByFact(
 export const judgeEarlierAnswerSchema = z.object({ verdict: z.enum(['helped', 'not_helpful']) })
 export type JudgeEarlierAnswer = z.infer<typeof judgeEarlierAnswerSchema>
 
-/** Look for an earlier answer to one message. Safe to run twice. */
+/** Look at one message: for an earlier answer to it, and for a decision in it (`../decisions`). Safe to run twice. */
 export const EARLIER_ANSWER_JOB = 'messaging.earlier-answer'
-export const earlierAnswerPayloadSchema = z.object({ channelId: z.uuid(), messageId: z.uuid() })
+export const earlierAnswerPayloadSchema = z.object({
+  channelId: z.uuid(),
+  messageId: z.uuid(),
+  /** A reply, an edit or a post by an app: no answer is looked for. */
+  decisionOnly: z.boolean().optional(),
+})
 export type EarlierAnswerPayload = z.infer<typeof earlierAnswerPayloadSchema>

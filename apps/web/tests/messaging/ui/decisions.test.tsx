@@ -46,6 +46,8 @@ const decision = (id: string, seq: number, patch: Partial<Decision> = {}): Decis
   recordedBy: { id: IDS.user, name: 'Me', avatarUrl: null, email: 'me@example.test' },
   replaces: null,
   replaced: false,
+  lastDay: null,
+  over: false,
   ...patch,
 })
 
@@ -65,8 +67,13 @@ const listed = (items: Decision[]) => ({
 function server(recorded: Decision[] = [old], suggested: Decision[] = []) {
   const held = { recorded, suggested }
   const routes: RouteTable = {
-    [`GET ${URL_}`]: (_init: RequestInit | undefined, url: URL) =>
-      listed(held[url.searchParams.get('state') as 'recorded' | 'suggested']),
+    [`GET ${URL_}`]: (_init: RequestInit | undefined, url: URL) => {
+      const state = url.searchParams.get('state')
+      if (state === 'suggested') return listed(held.suggested)
+      return listed(
+        held.recorded.filter(one => state === 'recorded' || !(one.replaced || one.over))
+      )
+    },
     [`POST ${URL_}`]: (init: RequestInit | undefined) => {
       held.suggested = []
       return jsonResponse(
@@ -122,6 +129,7 @@ describe('the suggestion', () => {
       messageId: uuid(2),
       words: 'Launch is on 14 January',
       replacesId: EARLIER,
+      lastDay: null,
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -223,6 +231,7 @@ describe('the message’s menu', () => {
       messageId: uuid(5),
       words: null,
       replacesId: null,
+      lastDay: null,
     })
   })
 })
@@ -235,11 +244,16 @@ describe('the list', () => {
   const replaced = { ...old, replaced: true }
   const panel = () => screen.findByRole('complementary', { name: 'Decisions' })
 
-  it('R3: opens from the head, newest first, a replaced one struck through with a link', async () => {
+  const showPast = /Show replaced and past decisions/
+
+  it('R3: opens from the head with those that hold, and on request a replaced one struck through with a link', async () => {
     const { routes } = server([later, replaced])
     const { user } = open({ routes })
     await user.click(await screen.findByRole('button', { name: 'Decisions' }))
     const list = await within(await panel()).findByRole('list', { name: 'Decisions' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    await user.click(screen.getByRole('checkbox', { name: showPast }))
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2))
     const [first, second] = within(list).getAllByRole('listitem') as [HTMLElement, HTMLElement]
     expect(first).toHaveTextContent('Launch is on 14 January')
     expect(first).toHaveTextContent('said by Sam Other, recorded by Me')
@@ -273,6 +287,7 @@ describe('the list', () => {
     expect(body(sent('PATCH', `${URL_}/${EARLIER}`)[0]?.[1])).toEqual({
       words: null,
       replacesId: null,
+      lastDay: null,
     })
     await user.click(screen.getByRole('button', { name: /^Remove decision/ }))
     await user.click(await screen.findByRole('button', { name: 'Remove' }))
@@ -282,7 +297,7 @@ describe('the list', () => {
   it('R3: says how to record one when there are none', async () => {
     const { routes } = server([])
     open({ route: `/channels/${CHANNEL}?decisions=`, routes })
-    expect(await within(await panel()).findByText('No decisions yet')).toBeInTheDocument()
+    expect(await within(await panel()).findByText('No current decisions')).toBeInTheDocument()
     expect(await panel()).toHaveTextContent('Record as a decision')
   })
 
@@ -308,5 +323,39 @@ describe('the list', () => {
     expect(screen.queryByRole('button', { name: 'Decisions' })).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
     expect(sent('GET', URL_)).toHaveLength(0)
+  })
+})
+
+describe('a decision for one occasion', () => {
+  it('says until when it holds, or that it is over', async () => {
+    const { routes } = server([
+      decision(EARLIER, 20, { words: 'The pub on Friday', lastDay: '2027-01-01', over: true }),
+      decision(LATER, 21, { words: 'Demo on the 5th', lastDay: '2027-01-05' }),
+    ])
+    const { user } = open({ routes })
+    await messages()
+    await user.click(screen.getByRole('button', { name: 'Decisions' }))
+    const rows = () =>
+      within(screen.getByRole('list', { name: 'Decisions' })).getAllByRole('listitem')
+    await screen.findByRole('list', { name: 'Decisions' })
+    expect(rows()).toHaveLength(1)
+    await user.click(screen.getByRole('checkbox', { name: /past decisions/ }))
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    expect(rows()[0]).toHaveTextContent(/Over\. It held until 1 Jan/)
+    expect(rows()[1]).toHaveTextContent(/Holds until 5 Jan/)
+  })
+
+  it('shows Echo’s guess of the day, which whoever records it may take away', async () => {
+    const { routes } = server([old], [{ ...noticed, lastDay: '2027-01-01' }])
+    const { sent, user } = open({ routes })
+    await messages()
+    await waitFor(() => expect(box()).toHaveTextContent(/Looks like a decision, until 1 Jan/))
+    await user.click(screen.getByRole('button', { name: 'Record it' }))
+    const day = screen.getByLabelText(/Holds until/)
+    expect(day).toHaveValue('2027-01-01')
+    await user.clear(day)
+    await user.click(screen.getByRole('button', { name: 'Record' }))
+    await waitFor(() => expect(sent('POST', URL_)).toHaveLength(1))
+    expect(body(sent('POST', URL_)[0]?.[1])).toMatchObject({ lastDay: null })
   })
 })

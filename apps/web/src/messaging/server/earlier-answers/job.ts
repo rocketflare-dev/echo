@@ -1,5 +1,6 @@
 /**
- * `messaging.earlier-answer`: look for an earlier answer to one message (`@rocketflare/shared/answered-before`).
+ * `messaging.earlier-answer`: the look at one message as it is sent. Is it a decision to suggest (`../decisions/noticed.ts`), and is
+ * it a question that was answered before (`@rocketflare/shared/answered-before`)?
  *
  * Whatever goes wrong, nothing is said and it is not tried again: a question is worth answering now or not at all.
  * Its trace says that it looked and what it called, never the question (`recordJob`).
@@ -15,7 +16,8 @@ import { PUSH_MESSAGE_JOB } from '@rocketflare/shared/messaging/index'
 import { and, count, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { messagingChannels, messagingEarlierAnswers, messagingMessages } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
-import { recordJob } from '../background/record'
+import { type JobOutcome, recordJob } from '../background/record'
+import { suggestDecision, undecided } from '../decisions/noticed'
 import { echoIsOn } from '../echo/ask'
 import { searcherFor } from '../echo/search'
 import { readsPublicChannels } from '../guests/rules'
@@ -23,10 +25,11 @@ import { workspaceNoticing } from '../noticing/settings'
 import { pushKey } from '../notifications/key'
 import { plainText } from '../search/text'
 import { type Db, inChannel } from '../store'
+import { withDecisions } from './decisions'
 import { earlierFacts } from './facts'
 import { isAnswered, isLooking, replyWithEarlier, startLooking, stopLooking } from './looking'
 import { earlierAnswersOn } from './service'
-import { bestOf, chooseLines, settlesIt, wantsToKnow } from './steps'
+import { bestOf, chooseLines, firstLook, settlesIt } from './steps'
 import { earlierThreads } from './threads'
 import { answerInWords } from './words'
 
@@ -100,21 +103,42 @@ async function openQuestion(
 /** `edited`: the question was changed while Echo looked, so what it found is for other words. */
 async function lookForAnswer(
   ctx: JobCtx & { tenantId: string },
-  asked: EarlierAnswerPayload
+  asked: EarlierAnswerPayload,
+  say: (outcome: JobOutcome) => void
 ): Promise<'done' | 'edited'> {
   const { db, config, platform, logger, actor, tenantId } = ctx
-  const question = await openQuestion(db, tenantId, asked)
-  if (!question || !(await echoIsOn(ctx))) return 'done'
+  const [question, message] = await Promise.all([
+    asked.decisionOnly
+      ? null
+      : openQuestion(db, tenantId, asked).then(async one =>
+          one && (await echoIsOn(ctx)) ? one : null
+        ),
+    undecided(db, tenantId, asked),
+  ])
+  if (!question && !message) return 'done'
   const { workspaceDecider } = await import('@rocketflare/kit-ai/decisions/workspace')
   const decide = await workspaceDecider({ db, config, platform, tenantId, logger })
   if (!decide) return 'done'
+  const look = { asks: !!question, decides: !!message }
+  if (!question) {
+    if (message && (await firstLook(decide, message, look)).decides)
+      if (await suggestDecision(ctx, decide, asked.channelId, message)) say({ decisions: 1 })
+    return 'done'
+  }
   const { userId, body, at } = question
   const searcher = searcherFor({ db, config, platform, actor, tenantId, userId })
   const text = (await plainText(db, tenantId, [body], searcher, false))(body).slice(0, TEXT_MAX)
   if (!text) return 'done'
 
   // Most messages end here, and nobody sees that they were looked at.
-  if (!(await wantsToKnow(decide, text))) return 'done'
+  const first = await firstLook(
+    decide,
+    { from: message?.from, text, before: message?.before ?? [] },
+    look
+  )
+  if (message && first.decides)
+    if (await suggestDecision(ctx, decide, asked.channelId, message)) say({ decisions: 1 })
+  if (!first.asks) return 'done'
   if (!(await startLooking(ctx, asked, userId))) return 'done'
   let replyId: string | null = null
   try {
@@ -124,7 +148,11 @@ async function lookForAnswer(
       earlierThreads(searcher, { id: asked.messageId, text, at }),
     ])
     const channel = `#${question.channelName}`
-    const likely = await chooseLines(decide, { channel, text }, [...facts, ...threads])
+    const earlier = await withDecisions(searcher, { channelId: asked.channelId, at }, [
+      ...facts,
+      ...threads,
+    ])
+    const likely = await chooseLines(decide, { channel, text }, earlier)
     const settled = await Promise.all(
       likely.map(one => settlesIt(decide, text, one, answerSureness))
     )
@@ -175,9 +203,9 @@ export const handleEarlierAnswer: JobHandler<typeof EARLIER_ANSWER_JOB> = async 
     const here = { ...ctx, tenantId, db: tenantDatabase(ctx.db, tenantId) }
     // Once more for an edit, and no more: somebody still writing has not asked yet.
     const { channelId } = job.payload
-    await recordJob(raw, EARLIER_ANSWER_JOB, { tenantId, channelId }, async () => {
-      if ((await lookForAnswer(here, job.payload)) === 'edited')
-        await lookForAnswer(here, job.payload)
+    await recordJob(raw, EARLIER_ANSWER_JOB, { tenantId, channelId }, async say => {
+      if ((await lookForAnswer(here, job.payload, say)) === 'edited')
+        await lookForAnswer(here, job.payload, say)
     })
   } catch (error) {
     // The kind of failure alone: a message could carry what was read.

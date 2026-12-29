@@ -571,6 +571,7 @@ export function ConversationPane({
           channelId={channel.id}
           message={deciding}
           guess={suggestions.get(deciding.id)?.replaces ?? null}
+          lastDay={suggestions.get(deciding.id)?.lastDay ?? null}
           onClose={() => setDeciding(null)}
           onShowAll={onShowDecisions}
         />

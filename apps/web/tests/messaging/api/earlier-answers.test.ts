@@ -35,6 +35,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   messagingBlocks,
   messagingChannels,
+  messagingDecisions,
   messagingEarlierAnswers,
   messagingFactStretches,
   messagingMessages,
@@ -42,7 +43,7 @@ import {
   messagingOwnNoticing,
 } from '@/messaging/db/schema'
 import { handleEarlierAnswer } from '@/messaging/server/earlier-answers/job'
-import { type JustSent, queueEarlierAnswer } from '@/messaging/server/earlier-answers/queue'
+import { type JustSent, queueFirstLook } from '@/messaging/server/earlier-answers/queue'
 import { bestOf, firstOf } from '@/messaging/server/earlier-answers/steps'
 import { readQuestion } from '@/messaging/server/echo/thread'
 import { conversation, type Person, told } from './conversation'
@@ -118,6 +119,8 @@ function fakeClef(env: Env) {
 
 async function world(settings: Parameters<typeof createTestEnv>[0] = {}) {
   const w = await workspace()
+  // The look for a decision in the same message has tests of its own (`noticed-decisions.test.ts`).
+  await db.insert(messagingNoticing).values({ tenantId: w.tenantId, decisions: false })
   const env = createTestEnv(settings)
   const { says, asked } = stubs(env).ai ? fakeClef(env) : { says: undefined, asked: [] as Asked[] }
   const open = await channel(w.tenantId, 'public', [w.ann, w.ben, w.owner], w.ann)
@@ -168,8 +171,9 @@ async function world(settings: Parameters<typeof createTestEnv>[0] = {}) {
   const turnOff = async (whose: 'workspace' | 'own') => {
     if (whose === 'workspace')
       await db
-        .insert(messagingNoticing)
-        .values({ tenantId: w.tenantId, decisions: true, earlierAnswers: false })
+        .update(messagingNoticing)
+        .set({ earlierAnswers: false })
+        .where(eq(messagingNoticing.tenantId, w.tenantId))
     else
       await db
         .insert(messagingOwnNoticing)
@@ -217,7 +221,7 @@ describe('which messages are looked into', () => {
     const ctx = makeRequestCtx({ db, env, tenantId: w.tenantId, userId: w.ann.id })
     const waiting: (() => Promise<unknown>)[] = []
     const jobs: unknown[] = []
-    queueEarlierAnswer(
+    queueFirstLook(
       {
         ...ctx,
         defer: (run: () => Promise<unknown>) => void waiting.push(run),
@@ -239,18 +243,31 @@ describe('which messages are looked into', () => {
     ])
   })
 
-  it.each<[string, Partial<JustSent>, object?]>([
+  it.each<[string, Partial<JustSent>]>([
     ['in a private channel', { channel: { ...sent.channel, kind: 'private' } }],
     ['in a direct message', { channel: { ...sent.channel, kind: 'dm' } }],
+    ['with only files', { body: ' ' }],
+    ['that is an ok', { body: 'ok' }],
+  ])('R6: never one %s', async (_, change) => {
+    expect(await queued(change, { actor: session })).toEqual([])
+    expect(await queued({ ...change, rootId: crypto.randomUUID() }, { actor: session })).toEqual([])
+  })
+
+  it.each<[string, Partial<JustSent>, object?]>([
     ['that is a reply', { rootId: crypto.randomUUID() }],
     ['that asks Echo', { asked: true }],
     ['from a connected app', { fromApp: true }],
-    ['with only files', { body: ' ' }],
-    ['that is an ok', { body: 'ok' }],
     ['by a guest', {}, { role: GUEST_ROLE }],
     ['by an API key', {}, { actor: { kind: 'person', via: 'apiKey' } }],
-  ])('R6: never one %s', async (_, change, as = {}) => {
-    expect(await queued(change, { actor: session, ...as })).toEqual([])
+  ])('R6: for a decision alone, one %s', async (_, change, as = {}) => {
+    expect(await queued(change, { actor: session, ...as })).toEqual([
+      [
+        {
+          type: EARLIER_ANSWER_JOB,
+          payload: { channelId: sent.channel.id, messageId: sent.id, decisionOnly: true },
+        },
+      ],
+    ])
   })
 })
 
@@ -261,13 +278,15 @@ describe('a real send', () => {
       return job.type === EARLIER_ANSWER_JOB ? [job.payload] : []
     })
 
-  it('R6: queues the look for a message in a public channel, and for no reply to it', async () => {
+  it('R6: queues the look for a message in a public channel, and for a reply to it a look for a decision alone', async () => {
     const w = await world()
     stubs(w.env).queue.clear()
     const { id } = await send(w.ann, w.open, QUESTION, undefined, w.env)
     expect(looked(w.env)).toEqual([{ channelId: w.open, messageId: id }])
-    await send(w.ben, w.open, 'let me look', id, w.env)
-    expect(looked(w.env)).toHaveLength(1)
+    const reply = await send(w.ben, w.open, 'let me look', id, w.env)
+    expect(looked(w.env).slice(1)).toEqual([
+      { channelId: w.open, messageId: reply.id, decisionOnly: true },
+    ])
   })
 
   it('R6: queues none for a private channel', async () => {
@@ -351,7 +370,10 @@ describe('what is asked before a model is', () => {
   it('R6: as many a day for one person as the workspace says, and the next day again', async () => {
     const w = await answered()
     const most = 2
-    await db.insert(messagingNoticing).values({ tenantId: w.tenantId, answersADay: most })
+    await db
+      .update(messagingNoticing)
+      .set({ answersADay: most })
+      .where(eq(messagingNoticing.tenantId, w.tenantId))
     for (let n = 0; n < most; n++) await w.ask()
     expect(await w.kept()).toHaveLength(most)
     const passedOver = await w.ask()
@@ -467,7 +489,10 @@ describe('the steps', () => {
     async ({ level, says, steps, shown }) => {
       const w = await answered()
       if (level)
-        await db.insert(messagingNoticing).values({ tenantId: w.tenantId, answerSureness: level })
+        await db
+          .update(messagingNoticing)
+          .set({ answerSureness: level })
+          .where(eq(messagingNoticing.tenantId, w.tenantId))
       Object.assign(w.says, says)
       const { id } = await w.ask()
       expect(w.asked.map(one => one.step)).toEqual(steps)
@@ -507,7 +532,7 @@ describe('the steps', () => {
     const question = await send(w.ann, w.open, 'lunch, anyone?', undefined, w.env)
     await call(w.ann, 'PATCH', url(w.open, `messages/${question.id}`), { body: QUESTION })
     await w.look(question.id)
-    expect(w.asked[0]?.state).toEqual({ message: QUESTION })
+    expect(w.asked[0]?.state).toEqual({ new_message: QUESTION })
   })
 
   it('R4: what the asker said themselves is an answer too, as everyone reads it', async () => {
@@ -577,6 +602,99 @@ describe('where an answer may come from', () => {
     expect((await w.seen(w.owner, id))[0]?.body).toContain(ANSWER)
     await w.ask()
     expect(w.asked.map(one => one.step)).toEqual(['wants'])
+  })
+})
+
+describe('what was decided', () => {
+  const OLD = 'we meet at the pub on Friday at 6pm'
+  const NOW = 'ok, the Red Lion at 5pm'
+  type Extra = Partial<typeof messagingDecisions.$inferInsert>
+  async function decided(extra: Extra = {}, oldExtra: Extra = {}) {
+    const w = await world()
+    const decide = async (messageId: string, more: Extra = {}) => {
+      const [row] = await db
+        .insert(messagingDecisions)
+        .values({
+          tenantId: w.tenantId,
+          channelId: w.open,
+          messageId,
+          state: 'recorded',
+          decidedAt: new Date(),
+          ...more,
+        })
+        .returning()
+      return row?.id ?? ''
+    }
+    const old = await w.said(w.ann, OLD, w.open)
+    const root = await w.said(w.ben, 'which pub?', w.open)
+    // Not in the index yet, as a message of a moment ago is not.
+    const now = await send(w.ben, w.open, NOW, root.id, w.env)
+    const oldId = await decide(old.id, oldExtra)
+    await decide(now.id, { replacesId: oldId, ...extra })
+    return { ...w, old, now, decide }
+  }
+  const options = (w: { asked: Asked[] }) =>
+    Object.values(w.asked.find(one => one.step === 'line')?.options ?? {}).slice(1)
+
+  it('answers with the decision that holds, and never offers the one it replaced', async () => {
+    const w = await decided()
+    w.says.choose = 'Red Lion'
+    const question = await w.ask(w.ann, 'when do we meet at the pub?')
+    expect(options(w)).toEqual([expect.stringContaining(NOW)])
+    // What it is about, from the decision before it.
+    expect(options(w)[0]).toContain(`No longer holds: ${w.ann.name}: ${OLD}`)
+    expect((await w.kept())[0]).toMatchObject({
+      messageId: question.id,
+      answerMessageId: w.now.id,
+    })
+    expect((await w.seen(w.cat, question.id))[0]?.body).toContain(NOW)
+  })
+
+  it('before all else that settles it, whatever the choice finds likeliest', async () => {
+    const w = await decided()
+    await w.said(w.cat, 'the pub is at 9 I think')
+    w.says.choose = 'at 9'
+    await w.ask(w.ann, 'when do we meet at the pub?')
+    expect((await w.kept())[0]?.answerMessageId).toBe(w.now.id)
+  })
+
+  it('neither one that is only suggested nor one dismissed changes anything', async () => {
+    for (const state of ['suggested', 'dismissed'] as const) {
+      const w = await decided({ state })
+      w.says.choose = '6pm'
+      await w.ask(w.ann, 'when do we meet at the pub?')
+      expect((await w.kept())[0]?.answerMessageId).toBe(w.old.id)
+    }
+  })
+
+  it('one that is over answers nothing, nor does what it replaced', async () => {
+    const w = await decided({ lastDay: '2020-01-01' })
+    w.says.choose = 'pub'
+    await w.ask(w.ann, 'when do we meet at the pub?')
+    expect(options(w).join()).not.toMatch(/Red Lion at 5pm|6pm/)
+    expect(await w.kept()).toEqual([])
+  })
+
+  it('nothing of it for one who blocked its author, not even what it replaced', async () => {
+    const w = await decided()
+    await db
+      .insert(messagingBlocks)
+      .values({ tenantId: w.tenantId, userId: w.ann.id, blockedUserId: w.ben.id })
+    w.says.choose = 'pub'
+    await w.ask(w.ann, 'when do we meet at the pub?')
+    expect(options(w)).toEqual([])
+    expect(await w.kept()).toEqual([])
+  })
+
+  it('never one of a private channel or of another workspace', async () => {
+    const [w, other] = [await decided(), await decided()]
+    const closed = await channel(w.tenantId, 'private', [w.ann, w.ben], w.ann)
+    const secret = await send(w.ann, closed, 'SECRET pub at 3pm', undefined, w.env)
+    await w.decide(secret.id, { channelId: closed })
+    await other.said(other.ann, 'ELSEWHERE')
+    await w.ask(w.ann, 'when do we meet at the pub?')
+    expect(options(w)).toHaveLength(1)
+    expect(options(w).join()).not.toContain('SECRET')
   })
 })
 
@@ -1023,7 +1141,7 @@ describe('the reply', () => {
       })
     }
     expect(await w.look(question.id)).toHaveLength(8)
-    expect(w.asked[4]?.state).toEqual({ message: `${QUESTION} (1)` })
+    expect(w.asked[4]?.state).toEqual({ new_message: `${QUESTION} (1)` })
     // Changed again: whoever is still writing has not asked yet.
     expect(await w.kept()).toEqual([])
     expect(await w.onQuestion(w.ann, question.id)).toEqual({ reactions: [], replies: 0 })

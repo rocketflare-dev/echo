@@ -27,7 +27,7 @@ import {
 import { INDEX_THREAD_JOB } from '@rocketflare/shared/messaging/index'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { messagingMessages } from '@/messaging/db/schema'
+import { messagingBlocks, messagingDecisions, messagingMessages } from '@/messaging/db/schema'
 import { ANSWER_DEADLINE_MS, echoAgent, TURN_MAX_TOKENS } from '@/messaging/server/echo/agent'
 import { searcherFor, searchReach } from '@/messaging/server/echo/search'
 import { conversation, type Person } from './conversation'
@@ -251,6 +251,87 @@ describe('what @echo can reach', () => {
   })
 })
 
+describe('what @echo knows of decisions', () => {
+  const list = (input: object = {}): PlatformChatTurn => ({
+    toolCalls: [{ name: 'list_decisions', input }],
+  })
+  /** What each call of a tool gave back. */
+  const results = (asked: Awaited<ReturnType<typeof run>>) =>
+    ((asked.calls.at(-1)?.messages ?? []) as { role: string; content?: unknown }[])
+      .filter(one => one.role === 'tool')
+      .map(one => JSON.parse(String(one.content)).messages as Record<string, unknown>[])
+  const decide = async (
+    w: World,
+    channelId: string,
+    messageId: string,
+    more: Partial<typeof messagingDecisions.$inferInsert> = {}
+  ) => {
+    const [row] = await db
+      .insert(messagingDecisions)
+      .values({
+        tenantId: w.tenantId,
+        channelId,
+        messageId,
+        state: 'recorded',
+        decidedAt: new Date(),
+        ...more,
+      })
+      .returning()
+    return row?.id ?? ''
+  }
+  /** One of each: replaced, holding, over and only suggested, in the public channel, and one in each private place. */
+  async function decided() {
+    const w = await world()
+    const say = async (text: string, channelId = w.open) => (await send(w.ben, channelId, text)).id
+    const before = await decide(w, w.open, w.ids.open)
+    const now = await say('NOWFACT at five')
+    await decide(w, w.open, now, { replacesId: before })
+    const over = await say(`${WORD} OVERFACT`)
+    await decide(w, w.open, over, { lastDay: '2020-01-01' })
+    const maybe = await say(`${WORD} MAYBEFACT`)
+    await decide(w, w.open, maybe, { state: 'suggested' })
+    await decide(w, w.a, w.ids.a)
+    await decide(w, w.b, w.ids.b)
+    return { ...w, now, over, maybe }
+  }
+
+  it('its search marks them, and gives what holds in the place of one replaced', async () => {
+    const w = await decided()
+    const asked = await ask(w, w.open)
+    const byId = new Map(results(asked)[0]?.map(one => [one.id, one]))
+    expect(byId.get(w.ids.open)).toMatchObject({ decision: 'no longer holds', replacedBy: w.now })
+    expect(byId.get(w.now)).toMatchObject({ decision: 'holds', text: 'NOWFACT at five' })
+    expect(byId.get(w.over)).toMatchObject({ decision: 'is over', lastDay: '2020-01-01' })
+    expect(byId.get(w.maybe)).not.toHaveProperty('decision')
+  })
+
+  it('lists those that hold, with what each replaced, and only where the asker may look', async () => {
+    const w = await decided()
+    const there = async (channelId: string, input?: object) => {
+      const asked = await ask(w, channelId, [list(input), submit({ sourceIds: [w.now] })], 'and?')
+      expect(asked.output?.private).toBe(false)
+      return { asked, texts: results(asked)[0]?.map(one => one.text) }
+    }
+    const open = await there(w.open)
+    expect(open.texts).toEqual(['NOWFACT at five'])
+    expect(results(open.asked)[0]?.[0]).toMatchObject({ inPlaceOf: `${WORD} OPENFACT` })
+    expect(open.asked.output?.sourceIds).toEqual([w.now])
+    // Its own conversation first, and no other private one.
+    expect((await there(w.a)).texts).toEqual([`${WORD} AFACT`, 'NOWFACT at five'])
+    expect((await there(w.a, { channel: '#nowhere' })).texts).toEqual([])
+  })
+
+  it('nothing by somebody the asker blocked, and nothing of another workspace', async () => {
+    const [w, other] = [await decided(), await decided()]
+    await db
+      .insert(messagingBlocks)
+      .values({ tenantId: w.tenantId, userId: w.ann.id, blockedUserId: w.ben.id })
+    const asked = await ask(w, w.open, [list(), submit({ sourceIds: [other.now] })], 'and?')
+    expect(results(asked)[0]).toEqual([])
+    expect(asked.output?.sourceIds).toEqual([])
+  })
+})
+
 describe('the run behind an answer', () => {
   it('R6: is opened by whoever asked, and an owner or admin sees its outline alone', async () => {
     const w = await world()
@@ -294,9 +375,9 @@ describe('the run behind an answer', () => {
     const w = await world()
     const asked = await ask(w, w.a)
     expect(asked.calls.map(c => c.model)).toEqual([MODEL, MODEL])
-    // One search tool and the answer: none of the kit's knowledge tools.
+    // Messages, decisions and the answer: none of the kit's knowledge tools.
     expect(JSON.stringify(asked.calls[0]?.tools)).not.toMatch(/search_knowledge|get_document/)
-    expect(asked.calls[0]?.tools).toHaveLength(2)
+    expect(asked.calls[0]?.tools).toHaveLength(3)
   })
 
   /** `respond` in place of the model, for its first call or for all of them. */

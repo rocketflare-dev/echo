@@ -16,7 +16,6 @@ import {
   stubs,
 } from '@rocketflare/kit-testkit/integration'
 import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
-import { messagingDecisionsEntity } from '@rocketflare/shared/decisions/index'
 import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import { MESSAGING_HOME_ENTITY } from '@rocketflare/shared/home/index'
 import { UNREAD_MAX } from '@rocketflare/shared/pause-reading/index'
@@ -31,7 +30,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   messagingBlocks,
   messagingChannels,
-  messagingDecisions,
   messagingHomeItems,
   messagingMessages,
   messagingNoticeReading,
@@ -51,12 +49,9 @@ interface Asked {
 }
 /** What Clef says yes to: a piece of the line, for each kind. An `open` line stays open when asked again. */
 interface Yes {
-  decision?: string[]
   promise?: string[]
   open?: string[]
   done?: string[]
-  /** The text of the decision a new one replaces. */
-  replaces?: string
 }
 
 async function world(overrides: Parameters<typeof createTestEnv>[0] = {}) {
@@ -79,19 +74,7 @@ async function world(overrides: Parameters<typeof createTestEnv>[0] = {}) {
     await meanwhile?.()
     return {
       answers: Object.fromEntries(
-        Object.entries(questions).map(([id, question]) => {
-          if (question.type === 'choice') {
-            const chosen = Object.entries(question.criteria ?? {}).find(
-              ([key, text]) => key !== 'none' && yes.replaces && text.includes(yes.replaces)
-            )?.[0]
-            const probabilities = Object.fromEntries(
-              Object.keys(question.criteria ?? {}).map(key => [
-                key,
-                key === (chosen ?? 'none') ? 1 : 0,
-              ])
-            )
-            return [id, { type: 'choice', choice: chosen ?? 'none', probabilities }]
-          }
+        Object.keys(questions).map(id => {
           const [kind = '', line] = id.split('_')
           const said = state.chat?.[Number(line)]?.said ?? ''
           const wanted = yes[(kind === 'answered' ? 'open' : kind) as keyof Yes] ?? []
@@ -166,12 +149,6 @@ async function world(overrides: Parameters<typeof createTestEnv>[0] = {}) {
     done: false,
     settled,
   })
-  const decisions = () =>
-    db
-      .select()
-      .from(messagingDecisions)
-      .where(eq(messagingDecisions.tenantId, w.tenantId))
-      .orderBy(messagingDecisions.createdAt)
   const marks = () =>
     db.select().from(messagingNoticeReading).where(eq(messagingNoticeReading.tenantId, w.tenantId))
   const queued = () =>
@@ -181,8 +158,6 @@ async function world(overrides: Parameters<typeof createTestEnv>[0] = {}) {
     call(who, 'PUT', `${API}/noticing/${which}`, body, env)
   const mine = async (who: Person, home: boolean) =>
     expect((await turn(who, 'mine', { home })).status).toBe(200)
-  const noDecisions = async () =>
-    expect((await turn(w.owner, 'workspace', { decisions: false })).status).toBe(200)
   return {
     ...w,
     env,
@@ -193,13 +168,11 @@ async function world(overrides: Parameters<typeof createTestEnv>[0] = {}) {
     quiet,
     items,
     item,
-    decisions,
     marks,
     queued,
     sweep,
     turn,
     mine,
-    noDecisions,
   }
 }
 
@@ -248,7 +221,6 @@ describe('what is read, and who it is for', () => {
         w.item(w.ben, 'asked', question),
       ])
     )
-    expect(await w.decisions()).toEqual([])
     // Nor was it asked for: a private conversation suggests none.
     const asked = w.clef.calls().flatMap(one => Object.keys(one.questions))
     expect(asked.filter(id => id.startsWith('decision'))).toEqual([])
@@ -298,7 +270,6 @@ describe('what is read, and who it is for', () => {
 
   it('R3: a busy place is read at once at 50 messages, all of them in one stretch', async () => {
     const w = await world()
-    await w.noDecisions()
     const closed = await channel(w.tenantId, 'private', [w.ann], w.ann)
     for (let n = 1; n <= UNREAD_MAX; n++) await w.say(w.ann, closed, `Line ${n}`)
     await w.read()
@@ -313,7 +284,6 @@ describe('what is read, and who it is for', () => {
     const w = await world()
     const open = await channel(w.tenantId, 'public', [w.ann])
     await w.mine(w.ann, false)
-    await w.noDecisions()
     w.clef.says({ promise: ['call them'] })
     await w.say(w.ann, open, 'I will call them')
     await w.quiet()
@@ -403,71 +373,6 @@ describe('what is read, and who it is for', () => {
     await w.say(w.ann, open, 'I will call them')
     await w.quiet()
     expect(await jobs()).toHaveLength(1)
-  })
-})
-
-describe('decisions', () => {
-  it('R3: one is suggested in a public channel, once, with the earlier one it replaces', async () => {
-    const w = await world()
-    const open = await channel(w.tenantId, 'public', [w.ann, w.ben])
-    const before = await w.say(w.ann, open, 'Launch is on the 7th')
-    const [earlier] = await db
-      .insert(messagingDecisions)
-      .values({
-        tenantId: w.tenantId,
-        channelId: open,
-        messageId: before.id,
-        state: 'recorded',
-        decidedAt: new Date(),
-      })
-      .returning()
-    await w.quiet()
-    w.clef.says({ decision: ['the 14th'], replaces: 'the 7th' })
-    const message = await w.say(w.ben, open, 'We launch on the 14th then')
-    await w.quiet()
-    const [, suggested] = await w.decisions()
-    expect(suggested).toMatchObject({
-      messageId: message.id,
-      state: 'suggested',
-      replacesId: earlier?.id,
-      recordedByUserId: null,
-    })
-    expect(suggested?.decidedAt.getTime()).toBeLessThan(Date.now() - 15 * 60_000)
-    expect(told(w.env, messagingDecisionsEntity(open))).toEqual(['everyone'])
-  })
-
-  it('R3: a dismissed one stays dismissed, however often it is read', async () => {
-    const w = await world()
-    const open = await channel(w.tenantId, 'public', [w.ann])
-    w.clef.says({ decision: ['the 14th'] })
-    const message = await w.say(w.ann, open, 'We launch on the 14th')
-    await w.quiet()
-    await db.update(messagingDecisions).set({ state: 'dismissed' })
-    const edit = { body: 'We launch on the 14th!' }
-    expect(
-      (await call(w.ann, 'PATCH', url(open, `messages/${message.id}`), edit, w.env)).status
-    ).toBe(200)
-    await w.quiet()
-    expect(await w.decisions()).toMatchObject([{ state: 'dismissed' }])
-  })
-
-  it('R5: an owner turns them off: suggestions go, recorded ones stay, and none is made while a call is in flight', async () => {
-    const w = await world()
-    const open = await channel(w.tenantId, 'public', [w.ann])
-    w.clef.says({ decision: ['launch', 'hire'] })
-    const kept = await w.say(w.ann, open, 'We launch on the 14th')
-    await w.say(w.ann, open, 'We hire two people')
-    await w.quiet()
-    expect(await w.decisions()).toHaveLength(2)
-    await db
-      .update(messagingDecisions)
-      .set({ state: 'recorded' })
-      .where(eq(messagingDecisions.messageId, kept.id))
-    expect((await w.turn(w.ann, 'workspace', { decisions: false })).status).toBe(403)
-    await w.say(w.ann, open, 'We hire a third')
-    w.clef.during(w.noDecisions)
-    await w.quiet()
-    expect(await w.decisions()).toMatchObject([{ messageId: kept.id, state: 'recorded' }])
   })
 })
 
@@ -698,23 +603,23 @@ describe('what changes later', () => {
     expect(await w.items()).toEqual([w.item(w.ann, 'promise', stays)])
   })
 
-  it('R2: a deleted message takes its rows and its decision with it, done or recorded', async () => {
+  it('R2: a deleted message takes its rows with it, done or not', async () => {
     const w = await world()
     const open = await channel(w.tenantId, 'public', [w.ann, w.ben])
-    w.clef.says({ promise: ['I will'], decision: ['I will'] })
+    w.clef.says({ promise: ['I will'] })
     const message = await w.say(w.ann, open, 'I will move it to the 14th')
     await w.quiet()
-    await db.update(messagingHomeItems).set({ doneAt: new Date() })
-    await db.update(messagingDecisions).set({ state: 'recorded' })
+    await db
+      .update(messagingHomeItems)
+      .set({ doneAt: new Date() })
+      .where(eq(messagingHomeItems.tenantId, w.tenantId))
     expect(await w.items()).toHaveLength(1)
     stubs(w.env).hub.broadcasts.length = 0
     const path = url(open, `messages/${message.id}`)
     expect((await call(w.ann, 'DELETE', path, undefined, w.env)).status).toBeLessThan(300)
     expect(await w.items()).toEqual([])
-    expect(await w.decisions()).toEqual([])
     await vi.waitFor(() => {
       expect(told(w.env, MESSAGING_HOME_ENTITY)).toEqual([w.ann.id])
-      expect(told(w.env, messagingDecisionsEntity(open))).toEqual(['everyone'])
     })
   })
 
@@ -793,7 +698,7 @@ describe('when it cannot be read', () => {
 
 it('R2: another workspace is neither read nor changed', async () => {
   const [w, other] = [await world(), await world()]
-  for (const one of [w, other]) one.clef.says({ promise: ['I will'], decision: ['I will'] })
+  for (const one of [w, other]) one.clef.says({ promise: ['I will'] })
   const [here, there] = [
     await channel(w.tenantId, 'public', [w.ann]),
     await channel(other.tenantId, 'public', [other.ann]),
@@ -804,11 +709,9 @@ it('R2: another workspace is neither read nor changed', async () => {
   await other.quiet()
   expect(await w.items()).toHaveLength(1)
   expect(w.clef.lines()).toEqual([[`${w.ann.name}: I will call them`]])
-  await w.noDecisions()
   await w.mine(w.ann, false)
   expect(await w.items()).toEqual([])
   expect(await other.items()).toEqual([other.item(other.ann, 'promise', theirs)])
-  expect(await other.decisions()).toHaveLength(1)
   const [kept] = await db
     .select()
     .from(messagingNoticeReading)

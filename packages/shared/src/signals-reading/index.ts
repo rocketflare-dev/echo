@@ -9,7 +9,8 @@
  * - A thread, or what is said outside threads, is read once quiet for `QUIET_MINUTES`, or at `UNREAD_MAX` messages
  *   not yet read (`../pause-reading`). One call to the model for each, and it answers typed questions: it writes nothing
  * - For Home (`../home`): every conversation, private channels and direct messages too, while `workspace.home` is on and at least
- *   one of its members has `mine.home` on. For decisions (`../decisions`): public channels, while `workspace.decisions` is on
+ *   one of its members has `mine.home` on. Decisions (`../decisions`) are looked for in each message of a public channel as it is sent
+ *   (`../answered-before`), by the workspace's own decision model, while `workspace.decisions` is on
  * - Private text is read by Workers AI alone, never by a company added with a key
  * - Never read: Echo's answers, conversations with Echo, what one person alone may read, deleted messages
  * - What is found is kept as the message's id, never its words. An edited message is read again; a deleted one's finds go at once
@@ -47,7 +48,7 @@ const ownNoticingSchema = z.object({
   earlierAnswers: z.boolean(),
 })
 export const noticingSchema = z.object({
-  /** A model to read with is there. Without one nothing is read, whatever the switches say. */
+  /** A model to read for Home with is there. Without one nothing is read for it, whatever the switches say. */
   available: z.boolean(),
   workspace: workspaceNoticingSchema.extend({ mayChange: z.boolean() }),
   mine: ownNoticingSchema,

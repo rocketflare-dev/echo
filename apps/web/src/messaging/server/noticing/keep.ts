@@ -5,25 +5,22 @@
  */
 import { QUIET_MINUTES } from '@rocketflare/shared/pause-reading/index'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
-import { messagingDecisions, messagingHomeItems, messagingMessages } from '../../db/schema'
+import { messagingHomeItems, messagingMessages } from '../../db/schema'
 import { type Db, inChannel } from '../store'
 import { shareSwitches } from './locks'
 import { lockMark, moveMark, type Place } from './marks'
 import type { Gone } from './note'
 import { type Asked, STILL_OPEN, YES } from './questions'
-import { homeReaders, workspaceNoticing } from './settings'
+import { homeReaders } from './settings'
 import { type Conversation, putTo, type Stretch, type StretchLine } from './stretch'
 
 const h = messagingHomeItems
-const d = messagingDecisions
 
 type Item = Pick<typeof h.$inferInsert, 'userId' | 'kind' | 'messageId'>
 
 export interface Found {
   /** The model's answer to what was asked of a line: how likely it is a yes. */
   chance: (line: number, asked: Asked) => number
-  /** Echo's guess for a decision, by its message. */
-  replaces: ReadonlyMap<string, string>
 }
 
 /** Whether each message still says what was read, says something else, or is gone. */
@@ -48,7 +45,7 @@ export async function keepFound(
   channel: Conversation,
   place: Place,
   { mark: seen, lines, lastSeq }: Stretch,
-  { chance, replaces }: Found
+  { chance }: Found
 ): Promise<Gone & { again?: number }> {
   const { tenantId, channelId } = place
   const nothing: Gone = { userIds: [], decisions: false }
@@ -66,7 +63,6 @@ export async function keepFound(
   const sure = (p: number) => p >= YES
   const promises = those('promise', sure)
   const questions = those('open', sure)
-  const decided = those('decision', sure)
   const done = those('done', sure)
   const answered = those('answered', p => p < STILL_OPEN)
 
@@ -88,15 +84,11 @@ export async function keepFound(
   const mayGet = promises.length || questions.length ? await itemsFor(await readersNow()) : []
   await shareSwitches(tx, tenantId, {
     userIds: [...new Set(mayGet.map(one => one.userId))],
-    decisions: decided.length > 0,
+    decisions: false,
   })
   // Asked again now that no switch can move until this is written.
   const still = mayGet.length ? await readersNow() : new Set<string>()
   const items = mayGet.filter(one => still.has(one.userId))
-  const suggests =
-    decided.length > 0 &&
-    channel.kind === 'public' &&
-    (await workspaceNoticing(tx, tenantId)).decisions
 
   const told = new Set<string>()
   if (items.length) {
@@ -129,27 +121,10 @@ export async function keepFound(
   await settle(done, ['promise'])
   await settle(answered, ['waiting', 'asked'])
 
-  const suggested = suggests
-    ? await tx
-        .insert(d)
-        .values(
-          decided.map(({ id, sentAt }) => ({
-            tenantId,
-            channelId,
-            messageId: id,
-            state: 'suggested' as const,
-            decidedAt: sentAt,
-            replacesId: replaces.get(id) ?? null,
-          }))
-        )
-        // One a person recorded, or dismissed, stays as it is.
-        .onConflictDoNothing()
-        .returning({ id: d.id })
-    : []
   const left = await moveMark(tx, place, mark, lastSeq)
   return {
     userIds: [...told],
-    decisions: suggested.length > 0,
+    decisions: false,
     ...(left > 0 && { again: 0 }),
   }
 }

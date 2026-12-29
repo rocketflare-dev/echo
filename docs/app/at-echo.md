@@ -76,6 +76,8 @@ A direct message with one member, made on first use (`POST /api/messaging/direct
 
 - Every message in it asks. A top-level message starts a thread and a reply asks again; the thread is
   all the context the model is given. A message of files alone is told Echo reads text only.
+- **Decisions**: `list_decisions` gives those people recorded and that still hold, within the same reach as the search. The search marks a message that is one
+  (`holds`, `no longer holds`, `is over`) and adds what replaced it (`echo/search.ts`)
 - Echo searches everything the asker may read (`askedReach` in `conversation.ts`, read from the
   database in the query). Elsewhere it searches public channels and that conversation. An answer that
   drew on a channel the asker has since left is not posted.
@@ -115,7 +117,7 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
 - With such tools it is also told who asks, their time (`timeZone`, sent with the
   message) and may look up people by name (`find_people`)
 - **Who sees the answer is decided by code** (`sharedWithAll` in `echo/services.ts`; with a guest, see Guests above), from the calls the run made. It is open to
-  the conversation when each was `search_messages`, a document tool, web search, `find_people`, or a service through the connection an admin
+  the conversation when each was `search_messages`, `list_decisions`, a document tool, web search, `find_people`, or a service through the connection an admin
   made for the whole workspace. Whose connection acted is read from the kit's record of each call (`audit_events`,
   `connectionOwner`), so a tool that may use either is judged by the one it used. A person's own connection, a call with no
   record, any other tool, or being given an earlier private answer makes it the asker's alone (`private_to_user_id`). Nothing
