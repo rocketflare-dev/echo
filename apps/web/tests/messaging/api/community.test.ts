@@ -42,7 +42,8 @@ import { conversation, ids, type Person, told } from './conversation'
 import { echoRuns, submit } from './echo-runs'
 
 const db = setupTestDatabase()
-const { workspace, person, channel, join, url, call, post, send, view, page } = conversation(db)
+const { workspace, person, channel, join, url, call, post, send, view, page, thread } =
+  conversation(db)
 const { startJobs, finishRuns, runsOf } = echoRuns(db)
 const API = '/api/messaging'
 type Env = ReturnType<typeof createTestEnv>
@@ -160,6 +161,61 @@ describe('making one and finding it', () => {
     expect(row?.kind).toBe('private')
   })
 
+  it('R3 a new guest is welcomed there once, by Echo, and a reply to it asks Echo nothing', async () => {
+    const w = await scene()
+    const welcomes = async (reader: Person) =>
+      (await page(reader, w.room)).items.filter(m => m.echo && m.body.includes(w.guest.id))
+    const [hello, ...more] = await welcomes(w.ann)
+    expect(more).toEqual([])
+    expect(hello).toMatchObject({ author: null, rootId: null, echo: { state: 'answered' } })
+    expect(hello?.mentions).toEqual([expect.objectContaining({ id: w.guest.id })])
+    // Unread to those in it, and a mention to nobody.
+    expect(await view(w.ann, w.room)).toMatchObject({ unread: true, unreadMentions: 0 })
+    expect((await view(w.guest, w.room)).unreadMentions).toBe(0)
+
+    await answered(post(w.ann, w.room, 'Hello, and welcome', hello?.id), 201)
+    const replies = (await thread(w.ann, w.room, hello?.id as string)).items
+    expect(replies.filter(m => m.rootId && m.echo)).toEqual([])
+
+    await answered(call(w.guest, 'POST', url(w.room, 'leave')), 204)
+    await answered(joinPage(w.guest, w.slug))
+    expect(await welcomes(w.ann)).toHaveLength(1)
+    // A colleague joins as in any public channel.
+    const before = (await page(w.ann, w.room)).items.length
+    await answered(call(w.ben, 'POST', url(w.room, 'join')))
+    expect((await page(w.ann, w.room)).items).toHaveLength(before)
+  })
+
+  it('R6 says who is of the workspace and who a guest, on what they wrote after they have gone too', async () => {
+    const w = await scene()
+    await send(w.ann, w.room, 'from us')
+    await send(w.guest, w.room, 'from outside')
+    const written = async (reader: Person) =>
+      new Map((await page(reader, w.room)).items.map(m => [m.body, m.authorIs]))
+    for (const reader of [w.ann, w.ben, w.guest]) {
+      expect(await written(reader)).toEqual(
+        expect.objectContaining(
+          new Map([
+            ['from us', 'team'],
+            ['from outside', 'guest'],
+          ])
+        )
+      )
+      const { teamIds, guestIds } = await view(reader, w.room)
+      expect(teamIds).toContain(w.ann.id)
+      expect(teamIds).not.toContain(w.guest.id)
+      expect(guestIds).toContain(w.guest.id)
+    }
+    await answered(call(w.ann, 'DELETE', url(w.room, `members/${w.guest.id}`)), 204)
+    expect((await written(w.ann)).get('from outside')).toBe('guest')
+    expect((await view(w.ann, w.room)).teamIds).not.toContain(w.guest.id)
+    // Of a colleague it is said in community channels alone.
+    const room = await channel(w.tenantId, 'private', [w.ann], w.ann)
+    await send(w.ann, room, 'just us')
+    expect((await page(w.ann, room)).items[0]?.authorIs).toBeUndefined()
+    expect((await view(w.ann, room)).teamIds).toBeUndefined()
+  })
+
   it('R9 a member reads, searches and opens its files without joining, and joins to write', async () => {
     const w = await scene()
     await send(w.ann, w.room, 'the quokka has landed')
@@ -167,7 +223,8 @@ describe('making one and finding it', () => {
     const file = await upload(w.ann, w.room, env)
     await answered(sendFiles(w.ann, w.room, [file.id]), 201)
 
-    expect((await page(w.ben, w.room)).items.length).toBe(2)
+    const said = (await page(w.ben, w.room)).items.filter(m => !m.echo)
+    expect(said.length).toBe(2)
     const opened = await request(`/api/files/${file.id}`, { headers: w.ben.headers }, { env })
     expect(opened.status).toBe(200)
     await opened.arrayBuffer()
@@ -420,7 +477,9 @@ describe('removing a guest', () => {
       .select()
       .from(messagingMessages)
       .where(eq(messagingMessages.channelId, w.room))
-    expect(said.map(m => m.body)).toEqual(sent.status === 201 ? ['racing'] : [])
+    expect(said.filter(m => !m.echoState).map(m => m.body)).toEqual(
+      sent.status === 201 ? ['racing'] : []
+    )
   })
 })
 

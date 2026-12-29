@@ -131,11 +131,11 @@ export async function nudgeArrived(
   channel: Told,
   { seq, rev, authorId }: { seq: number; rev: number; authorId: string },
   /** As the API answers it. If that fails, the tabs are still told to ask. */
-  answer: Promise<Message>
+  answer?: Promise<Message>
 ): Promise<void> {
   const [members, message] = await Promise.all([
     membersNow(ctx, channel),
-    answer.catch(() => undefined),
+    answer?.catch(() => undefined),
   ])
   const people = idsOf(members)
   // A community channel's message is never sent with its nudge: it names people a guest may not know of.

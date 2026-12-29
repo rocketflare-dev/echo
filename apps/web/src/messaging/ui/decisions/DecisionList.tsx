@@ -13,7 +13,6 @@ import { messageHref } from '@rocketflare/shared/search/index'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useBlockedIds } from '../blocking/useBlocks'
-import { useIsGuest } from '../guests/useIsGuest'
 import { ChangeDialog } from './DecisionDialog'
 import { dayInWords } from './last-day'
 import { useDecisionList, useRemoveDecision } from './useDecisions'
@@ -25,8 +24,7 @@ const hrefOf = ({ channelId, message }: Decision) =>
   messageHref({ channelId, rootId: message.rootId, seq: message.seq })
 
 export function DecisionList({ channel }: { channel: Channel }) {
-  const guest = useIsGuest()
-  const mayChange = channel.isMember && !guest
+  const mayChange = channel.isMember
   const [page, setPage] = useState(1)
   const [past, setPast] = useState(false)
   const list = useDecisionList(channel.id, page, undefined, past)

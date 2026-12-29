@@ -10,6 +10,10 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
   link and see that channel alone. They cannot use @echo, write directly to anyone, or see anyone's email address, role or status
 - Members find community channels in a section of their own, and read and join them as they do public channels. Any member in one can
   let a person send files, or remove them for good, and let them back in
+- Guests are no longer offered Members and Decisions in a conversation
+- Echo says in the channel when somebody new joins, and welcomes them
+- In a community channel your own people are marked Team, so outsiders see who speaks for you. A guest's messages stay marked Guest after they
+  leave or are removed
 - Asked in a community channel, @echo can use your connected services. Anything that changes something asks you first there, even
   what you always allow. Your own Ask Echo does not read community channels
 - An owner or admin can invite a guest's address to make them a full member. They keep their channels and messages

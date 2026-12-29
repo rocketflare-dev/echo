@@ -93,6 +93,11 @@ export const channelSchema = z.object({
   pictureUrl: z.string().optional(),
   /** Who in it is a guest (`../guests`), the caller included; absent when nobody is. */
   guestIds: z.array(z.uuid()).optional(),
+  /**
+   * In a community channel, who in it is of the workspace. Said, and never worked out from `guestIds`: a guest who
+   * has left or was removed is in neither.
+   */
+  teamIds: z.array(z.uuid()).optional(),
   /** Anyone on the internet may join it (`../community`): of kind `public`, and in a list of its own. */
   community: z.boolean().optional(),
   /** The caller may remove its guests, let them back in, and say who sends files. */

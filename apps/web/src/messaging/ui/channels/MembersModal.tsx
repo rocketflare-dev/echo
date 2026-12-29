@@ -4,9 +4,8 @@ import { useState } from 'react'
 import { GuestActions } from '../community/GuestActions'
 import { RemovedList } from '../community/RemovedList'
 import { useAllowFiles, useCommunityPeople } from '../community/useCommunity'
-import { GuestBadge } from '../guests/GuestBadge'
 import { GuestInvites } from '../guests/GuestInvites'
-import { useIsGuest } from '../guests/useIsGuest'
+import { StandingBadge, standingOf } from '../guests/StandingBadge'
 import { PersonAvatar } from '../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../people/PersonButton'
 import { PersonDot, StatusEmoji } from '../presence/Presence'
@@ -25,11 +24,10 @@ export function MembersModal({ channel, onClose }: { channel: Channel; onClose: 
   const [chosen, setChosen] = useState<Person[]>([])
   const [view, setView] = useState<keyof typeof TITLES>('members')
   const [removing, setRemoving] = useState<Person>()
-  const guest = useIsGuest()
-  const canAdd = !guest && channel.isMember && channel.kind !== 'dm'
+  const canAdd = channel.isMember && channel.kind !== 'dm'
   const canInvite = canAdd && channel.kind === 'private'
   // A community channel's guests are anyone's to remove, and to let send files.
-  const runsGuests = !guest && channel.community === true && channel.canRemoveGuests === true
+  const runsGuests = channel.community === true && channel.canRemoveGuests === true
   const community = useCommunityPeople(channel.id, runsGuests)
   const allow = useAllowFiles(channel.id)
   const items = members.data?.items ?? []
@@ -157,8 +155,8 @@ export function MembersModal({ channel, onClose }: { channel: Channel; onClose: 
                     </PersonButton>
                     <span className="ml-auto flex shrink-0 items-center gap-2">
                       <StatusEmoji userId={person.id} />
-                      <PersonDot userId={person.id} activeOnly={guest && channel.community} />
-                      {outsider && <GuestBadge />}
+                      <PersonDot userId={person.id} />
+                      <StandingBadge of={standingOf(channel, person.id)} />
                       {outsider && runsGuests && person.id !== user?.id ? (
                         <GuestActions
                           name={name}
@@ -168,7 +166,6 @@ export function MembersModal({ channel, onClose }: { channel: Channel; onClose: 
                           onRemove={() => setRemoving(person)}
                         />
                       ) : (
-                        !guest &&
                         channel.canRemoveMembers &&
                         person.id !== user?.id && (
                           <button

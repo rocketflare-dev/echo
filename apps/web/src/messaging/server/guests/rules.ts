@@ -20,12 +20,17 @@ import {
   inArray,
   ne,
   not,
+  notInArray,
   or,
   type SQL,
   sql,
 } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import { messagingChannelMembers, messagingChannels } from '../../db/schema'
+import {
+  type MessagingChannelRow,
+  messagingChannelMembers,
+  messagingChannels,
+} from '../../db/schema'
 import { isOpenToMembers } from '../community/open'
 
 type Reading = Pick<RequestCtx, 'db' | 'tenantId'>
@@ -216,6 +221,33 @@ export async function guestsIn(
   for (const { channelId, userId } of found)
     guests.set(channelId, [...(guests.get(channelId) ?? []), userId])
   return guests
+}
+
+/** The workspace's own people in each of these community channels, now. */
+export async function teamIn(
+  { db, tenantId }: Reading,
+  channels: Pick<MessagingChannelRow, 'id' | 'isCommunity'>[]
+): Promise<Map<string, string[]>> {
+  const team = new Map<string, string[]>()
+  const ids = channels.filter(c => c.isCommunity).map(c => c.id)
+  if (!ids.length) return team
+  const m = messagingChannelMembers
+  const found = await db
+    .select({ channelId: m.channelId, userId: m.userId })
+    .from(m)
+    .innerJoin(
+      tenantUsers,
+      and(
+        eq(tenantUsers.tenantId, m.tenantId),
+        eq(tenantUsers.userId, m.userId),
+        notInArray(tenantUsers.role, [GUEST_ROLE, 'support'])
+      )
+    )
+    .where(and(eq(m.tenantId, tenantId), inArray(m.channelId, ids)))
+    .orderBy(asc(m.createdAt), asc(m.userId))
+  for (const { channelId, userId } of found)
+    team.set(channelId, [...(team.get(channelId) ?? []), userId])
+  return team
 }
 
 /**

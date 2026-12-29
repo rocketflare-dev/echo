@@ -16,6 +16,7 @@
  *   `community_owners_and_admins`. A channel never becomes one, or stops being one
  * - To the workspace's members it is a public channel (`kind: 'public'`, `community: true`): they find it, read
  *   it, and join to write. A guest reads only those they joined
+ * - Echo welcomes each new guest in the channel, once: a message, and no notification
  * - Any member in it removes a guest, for good, and lets one back in. A colleague is removed by nobody, as in
  *   any public channel
  * - A guest sends files there once a member in it allows it: else 403 `community_files_not_allowed`. Being

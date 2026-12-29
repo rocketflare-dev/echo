@@ -20,8 +20,9 @@ import {
 } from '../../db/schema'
 import { requireWorkspaceMember } from '../access'
 import { admit, waitingFor } from '../channels/admit'
-import { nudgeMembership, nudgeMentioned } from '../nudges'
+import { nudgeArrived, nudgeMembership, nudgeMentioned } from '../nudges'
 import type { Db } from '../store'
+import { welcome } from './welcome'
 
 export type Standing = 'in' | 'may_join' | 'removed' | 'closed' | 'full'
 
@@ -65,10 +66,10 @@ function refuse(ctx: RequestCtx, found: Standing): void {
   if (found === 'full') ctx.conflict('This channel is full', COMMUNITY_FULL)
 }
 
-/** Puts the caller in. Already in, nothing happens. */
+/** Puts the caller in, and Echo welcomes a guest. Already in, nothing happens. */
 export async function enterCommunity(ctx: RequestCtx, channel: MessagingChannelRow): Promise<void> {
   const { role } = await requireWorkspaceMember(ctx)
-  const added = await ctx.db.transaction(async tx => {
+  const { added, welcomed } = await ctx.db.transaction(async tx => {
     const [locked] = await tx
       .select()
       .from(messagingChannels)
@@ -82,11 +83,16 @@ export async function enterCommunity(ctx: RequestCtx, channel: MessagingChannelR
       .for('no key update')
     if (!locked) ctx.notFound('Channel not found')
     const found = await standing(tx, ctx.tenantId, ctx.userId, locked, isGuestRole(role))
-    if (found === 'in') return []
+    if (found === 'in') return { added: [], welcomed: null }
     refuse(ctx, found)
-    return admit(tx, ctx, locked, [ctx.userId])
+    const added = await admit(tx, ctx, locked, [ctx.userId])
+    return {
+      added,
+      welcomed: added.length && isGuestRole(role) ? await welcome(tx, ctx, channel.id) : null,
+    }
   })
   if (!added.length) return
   await nudgeMembership(ctx, channel)
+  if (welcomed) await nudgeArrived(ctx, channel, { ...welcomed, authorId: ctx.userId })
   nudgeMentioned(ctx, await waitingFor(ctx, channel.id, added))
 }

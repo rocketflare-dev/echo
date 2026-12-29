@@ -138,7 +138,7 @@ describe('inviting someone from outside', () => {
 })
 
 describe('saying who is from outside', () => {
-  const inChannel = { props: WITH_SAM, items: [message(1)], members: [SAM] }
+  const inChannel = { props: WITH_SAM, items: [message(1, { authorIs: 'guest' })], members: [SAM] }
 
   it('R6: the head, the author and the member list say so to a member', async () => {
     const { user } = show(inChannel)
@@ -153,7 +153,7 @@ describe('saying who is from outside', () => {
     show({
       role: 'guest',
       props: { ...PRIVATE, guestIds: [IDS.user] },
-      items: [message(1), mine(2)],
+      items: [message(1), mine(2, { authorIs: 'guest' })],
     })
     expect(await screen.findByText('Includes guests')).toBeVisible()
     const list = await messages()
@@ -181,18 +181,14 @@ describe('saying who is from outside', () => {
 describe('what a guest is not offered', () => {
   const asGuest = { role: 'guest' as const, props: { ...PRIVATE, guestIds: [IDS.user] } }
 
-  it('R5: no settings, adding, removing, inviting or asking Echo', async () => {
-    const { user, sent } = show({ ...asGuest, items: [message(1)], members: [SAM] })
+  it('R5: no settings, members, decisions, inviting or asking Echo', async () => {
+    const { sent } = show({ ...asGuest, items: [message(1)], members: [SAM] })
     await messages()
     expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Browse channels' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Create channel' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ask Echo about this' })).toBeNull()
-    const dialog = await openMembers(user)
-    await dialog.findByText('Sam Other')
-    expect(dialog.queryByRole('button', { name: 'Add people' })).toBeNull()
-    expect(dialog.queryByRole('button', { name: /^Remove/ })).toBeNull()
-    expect(dialog.queryByRole('button', { name: 'Invite someone from outside' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Members|Decisions)$/ })).toBeNull()
     expect(sent('GET', `${BASE}/guests`)).toHaveLength(0)
   })
 
@@ -270,7 +266,14 @@ describe('what a guest is not offered', () => {
       props: WITH_SAM,
       routes: {
         [`GET ${API}/mentions`]: {
-          items: [{ channel: place, message: message(1), viaChannel: false, unread: false }],
+          items: [
+            {
+              channel: place,
+              message: message(1, { authorIs: 'guest' }),
+              viaChannel: false,
+              unread: false,
+            },
+          ],
           pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
           unreadCount: 0,
         },

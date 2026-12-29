@@ -30,6 +30,7 @@ import type { MessageBox } from '../editor/MessageInput'
 import { FactsNotice } from '../facts/FactsNotice'
 import { addFiles, FILES_NOT_ALLOWED, refuseFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
+import { standingOf } from '../guests/StandingBadge'
 import { useIsGuest } from '../guests/useIsGuest'
 import { OutsiderNotice } from '../mentions/OutsiderNotice'
 import { EmojiPicker } from '../reactions/EmojiPicker'
@@ -475,7 +476,7 @@ export function ConversationPane({
                         unsent={one}
                         author={myself}
                         grouped={grouped}
-                        guest={guestIds?.includes(myself.id)}
+                        standing={standingOf(channel, myself.id)}
                         onRetry={retry}
                       />
                     </Fragment>
@@ -569,7 +570,7 @@ export function ConversationPane({
         <ReactionPeople
           channelId={channel.id}
           messageId={who}
-          guestIds={guestIds}
+          place={channel}
           onClose={() => setWho(null)}
         />
       )}

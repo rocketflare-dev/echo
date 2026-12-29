@@ -230,7 +230,7 @@ async function stoppable(db: Db, ctx: PersonCtx, found: Found[]): Promise<Set<st
  * given the words, and of what hangs under them only the messages they may read themselves.
  */
 function echoOf(
-  { message }: Found,
+  { message }: Pick<Found, 'message'>,
   privateTo: PrivateTo | undefined,
   sources: Map<string, Source>,
   documents: Map<string, { id: string; title: string }>,
@@ -330,7 +330,7 @@ export async function toMessages(db: Db, ctx: PersonCtx, found: Found[]): Promis
   ])
   const opened = new Map(documents.open.map(one => [one.id, one]))
   const kept = new Map(saved.map(one => [one.id, one.entity]))
-  return found.map(({ message, author }, i) => {
+  return found.map(({ message, author, authorIs }, i) => {
     const read = reads.get(message.id)
     const about = message.deletedAt ? undefined : abouts.get(message.echoAboutId ?? '')
     return {
@@ -341,8 +341,9 @@ export async function toMessages(db: Db, ctx: PersonCtx, found: Found[]): Promis
       seq: message.seq,
       rev: message.rev,
       author,
+      ...(authorIs && !message.echoState && { authorIs }),
       ...echoOf(
-        { message, author },
+        { message },
         privates.get(message.id),
         sources,
         opened,

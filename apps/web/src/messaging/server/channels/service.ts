@@ -63,6 +63,7 @@ import {
   readsChannel,
   readsPublicChannels,
   refuseGuest,
+  teamIn,
 } from '../guests/rules'
 import { mentionableChannels } from '../mentions/permission'
 import { forgetNoticedFor } from '../noticing/note'
@@ -91,6 +92,7 @@ function toChannel(
     unreadMentions = 0,
     canMentionChannel,
     guestIds,
+    teamIds,
   }: {
     people: Person[]
     /** Who may take people out of it: `removersOf`. */
@@ -98,6 +100,7 @@ function toChannel(
     unreadMentions?: number
     canMentionChannel: boolean
     guestIds?: string[]
+    teamIds?: string[]
   }
 ): Channel {
   const isMember = membership !== null
@@ -128,6 +131,7 @@ function toChannel(
       pictureUrl: channelPictureUrl(channel.id, channel.pictureFileId),
     }),
     ...(guestIds?.length && { guestIds }),
+    ...(teamIds?.length && { teamIds }),
   }
 }
 
@@ -224,7 +228,7 @@ export async function channelView(
   role?: string
 ): Promise<Channel> {
   const mine = membership ? [channel] : []
-  const [people, removers, unread, mentionable, read, guests] = await Promise.all([
+  const [people, removers, unread, mentionable, read, guests, team] = await Promise.all([
     otherPeople(ctx, channel.kind === 'dm' ? [channel.id] : []),
     removersOf(ctx, mine),
     unreadMentionsIn(
@@ -234,6 +238,7 @@ export async function channelView(
     mentionableChannels(ctx.db, ctx, mine, role),
     isEchoConversation(channel) && saysOwnersRead(ctx.db, ctx.tenantId),
     guestsOf(ctx, [channel]),
+    teamIn(ctx, [channel]),
   ])
   return {
     ...toChannel(ctx, channel, membership, {
@@ -242,6 +247,7 @@ export async function channelView(
       unreadMentions: unread.get(channel.id),
       canMentionChannel: mentionable.has(channel.id),
       guestIds: guests.get(channel.id),
+      teamIds: team.get(channel.id),
     }),
     ...(read && { ownersRead: true }),
   }
@@ -383,7 +389,7 @@ async function ownChannels(
   role: string
 ): Promise<Channel[]> {
   const channels = rows.map(row => row.channel)
-  const [people, removers, unread, mentionable, guests] = await Promise.all([
+  const [people, removers, unread, mentionable, guests, team] = await Promise.all([
     otherPeople(
       ctx,
       channels.filter(c => c.kind === 'dm').map(c => c.id)
@@ -395,6 +401,7 @@ async function ownChannels(
     ),
     mentionableChannels(ctx.db, ctx, channels, role),
     guestsOf(ctx, channels),
+    teamIn(ctx, channels),
   ])
   return rows.map(row =>
     toChannel(ctx, row.channel, row.membership, {
@@ -403,6 +410,7 @@ async function ownChannels(
       unreadMentions: unread.get(row.channel.id),
       canMentionChannel: mentionable.has(row.channel.id),
       guestIds: guests.get(row.channel.id),
+      teamIds: team.get(row.channel.id),
     })
   )
 }
@@ -435,6 +443,23 @@ export async function browseChannels(
     .limit(limit)
     .offset(offset)
     .as('page')
+  // Counted channel by channel: as an ordinary join, the planner may read every member of every channel instead.
+  const people = ctx.db
+    .select({
+      total: count().as('total'),
+      isMember:
+        sql<boolean>`coalesce(bool_or(${messagingChannelMembers.userId} = ${ctx.userId}), false)`.as(
+          'is_member'
+        ),
+    })
+    .from(messagingChannelMembers)
+    .where(
+      and(
+        eq(messagingChannelMembers.tenantId, ctx.tenantId),
+        eq(messagingChannelMembers.channelId, page.id)
+      )
+    )
+    .as('people')
   const [rows, totals] = await Promise.all([
     ctx.db
       .select({
@@ -442,18 +467,11 @@ export async function browseChannels(
         name: page.name,
         pictureFileId: page.pictureFileId,
         isCommunity: page.isCommunity,
-        memberCount: count(messagingChannelMembers.userId),
-        isMember: sql<boolean>`coalesce(bool_or(${messagingChannelMembers.userId} = ${ctx.userId}), false)`,
+        memberCount: people.total,
+        isMember: people.isMember,
       })
       .from(page)
-      .leftJoin(
-        messagingChannelMembers,
-        and(
-          eq(messagingChannelMembers.tenantId, ctx.tenantId),
-          eq(messagingChannelMembers.channelId, page.id)
-        )
-      )
-      .groupBy(page.id, page.name, page.pictureFileId, page.isCommunity)
+      .innerJoinLateral(people, sql`true`)
       .orderBy(asc(page.isCommunity), asc(page.name)),
     ctx.db.select({ total: count() }).from(messagingChannels).where(where),
   ])
@@ -534,6 +552,7 @@ export async function createChannel(ctx: PersonCtx, input: CreateChannel): Promi
     remover: channel.kind === 'private' && !channel.isCommunity ? ctx.userId : undefined,
     canMentionChannel: true,
     guestIds: guests,
+    teamIds: community && [ctx.userId, ...userIds],
   })
 }
 

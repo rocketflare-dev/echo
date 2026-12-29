@@ -301,18 +301,6 @@ describe('the list', () => {
     expect(await panel()).toHaveTextContent('Record as a decision')
   })
 
-  it('R3: a guest reads it and changes nothing', async () => {
-    const { routes } = server([old])
-    open({
-      route: `/channels/${CHANNEL}?decisions=`,
-      props: { kind: 'private', name: 'deals', guestIds: [IDS.user] },
-      role: 'guest',
-      routes,
-    })
-    expect(await within(await panel()).findByText('Launch is on 7 January')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /decision:/ })).not.toBeInTheDocument()
-  })
-
   it('R3: a direct message has no list and asks for none', async () => {
     const { sent } = open({
       route: `/channels/${CHANNEL}?decisions=`,

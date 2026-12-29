@@ -24,6 +24,8 @@ It is for signing up and for signing in again, by an emailed link alone. Nobody 
   writes the `guest` membership itself (`identity/address-joining.ts`). A path changed in the form does nothing, and Google places nobody
 - Only the Join button puts them in the channel (`community/enter.ts`), where a removal, the channel being closed and its limit are asked
   under the channel's lock. A new person says what to be called first, so nobody sees a name made from their address
+- Echo then says in the channel that they joined (`community/welcome.ts`): once for each person, so joining again and again says nothing
+  more. It is an ordinary message, unread to members, and notifies nobody. A reply to it does not ask Echo
 - A member stays a member, and a colleague on the company's domain arrives as one. Someone removed from the workspace is not put back
 - The browser keeps the page's path for a guest, so signing out leads back to it and not to `/login`
 
@@ -42,6 +44,12 @@ admin may delete any message there. A channel holds 500 people.
 
 An owner or admin makes one a member in Settings → People, or by inviting their address. They keep their channels and messages, and
 none of the above holds them.
+
+## Who is who
+
+The workspace's own people are marked Team there, and guests Guest. A message says what its author is (`authorIs`), so what
+somebody wrote stays marked when they leave; the members list goes by `teamIds` beside `guestIds`. Never work out Team as "not a
+guest": someone removed would look like one of ours. It says nothing of who is an owner or admin.
 
 ## Echo there
 

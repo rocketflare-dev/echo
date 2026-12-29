@@ -39,11 +39,10 @@ const settings = (patch = {}) => ({
 })
 
 /** The members list of a community channel with one guest, open. */
-async function members(filesAllowed: string[] = [], role: 'member' | 'guest' = 'member') {
+async function members(filesAllowed: string[] = []) {
   const server = { filesAllowed }
   const view = show({
-    role,
-    props: { ...COMMUNITY, guestIds: [GUEST.id], canRemoveGuests: role !== 'guest' },
+    props: { ...COMMUNITY, guestIds: [GUEST.id], canRemoveGuests: true },
     members: [SAM, GUEST],
     routes: {
       [`GET ${PEOPLE}`]: () => ({
@@ -181,15 +180,26 @@ describe('what a guest is told of people', () => {
     expect(panel.getByText('Away')).toBeInTheDocument()
     expect(panel.queryByText('Role')).toBeNull()
   })
-
-  it('R11 draws no away ring for someone nothing is known of', async () => {
-    const { dialog } = await members([], 'guest')
-    expect(dialog.getByRole('button', { name: new RegExp(SAM.name as string) })).toBeInTheDocument()
-    expect(dialog.queryByRole('img', { name: 'Away' })).toBeNull()
-  })
 })
 
 describe('removing someone', () => {
+  it('R6 marks the workspace’s own people Team and guests Guest, one gone from the channel too', async () => {
+    show({
+      props: COMMUNITY,
+      items: [
+        message(1, { body: 'from us', authorIs: 'team' }),
+        message(2, {
+          author: { id: GUEST.id, name: GUEST.name, avatarUrl: null },
+          body: 'from outside',
+          authorIs: 'guest',
+        }),
+      ],
+    })
+    await screen.findByText('from outside')
+    expect(screen.getAllByText('Team')).toHaveLength(1)
+    expect(screen.getAllByText('Guest')).toHaveLength(1)
+  })
+
   it('R4 lets a member remove a guest, saying they cannot come back unless let in', async () => {
     const { user, dialog, sent } = await members()
     expect(dialog.queryByRole('button', { name: `Remove ${SAM.name}` })).toBeNull()
@@ -213,9 +223,15 @@ describe('removing someone', () => {
     )
   })
 
-  it('R4 gives a guest neither Remove nor the files switch', async () => {
-    const { dialog, sent } = await members([], 'guest')
-    expect(dialog.queryByRole('button', { name: /^(Remove|Allow files|Removed)/ })).toBeNull()
+  it('R4 offers a guest neither Members nor Decisions, by a link either', async () => {
+    const { sent } = show({
+      role: 'guest',
+      route: `/channels/${CHANNEL}?decisions=`,
+      props: COMMUNITY,
+    })
+    await box()
+    expect(screen.queryByRole('button', { name: /^(Members|Decisions)$/ })).toBeNull()
+    expect(screen.queryByRole('complementary', { name: 'Decisions' })).toBeNull()
     expect(sent('GET', PEOPLE)).toHaveLength(0)
   })
 })

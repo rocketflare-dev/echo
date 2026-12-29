@@ -44,7 +44,10 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
   head says Community, and in a wide column that people outside the workspace read it. The message box says nothing more.
   Nothing said of internal public channels is shown there.
 - A guest sees the sections they have something in, and no empty ones.
-- To a guest a profile is picture, name, Guest badge, Report and Block: Message only where they share a private channel.
+- In a community channel the workspace's own people are marked Team and guests Guest, which stays on what they wrote after they leave. In a
+  conversation the word is under the picture with no box; in a list it is a badge beside the name, Team filled and Guest outlined.
+- A guest's conversation head has no Members, Decisions or Settings.
+- To a guest a profile is picture, name, badge, Report and Block: Message only where they share a private channel.
   Someone Echo tells the reader nothing about has no dot, never a ring.
 - Its members list has icon actions beside each guest, to allow or stop files and to remove, and a list of who was removed.
   Who may not send files has no attach button.

@@ -1,5 +1,6 @@
 import { Modal, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
-import { GuestBadge } from '../guests/GuestBadge'
+import type { Channel } from '@rocketflare/shared/channels/index'
+import { StandingBadge, standingOf } from '../guests/StandingBadge'
 import { PersonAvatar } from '../people/PersonAvatar'
 import { PERSON_NAME, PersonButton } from '../people/PersonButton'
 import { useReactionPeople } from './useReactions'
@@ -8,12 +9,12 @@ import { useReactionPeople } from './useReactions'
 export function ReactionPeople({
   channelId,
   messageId,
-  guestIds,
+  place,
   onClose,
 }: {
   channelId: string
   messageId: string
-  guestIds?: readonly string[]
+  place: Pick<Channel, 'guestIds' | 'teamIds'>
   onClose: () => void
 }) {
   const reactions = useReactionPeople(channelId, messageId)
@@ -43,7 +44,7 @@ export function ReactionPeople({
                         size="sm"
                       />
                       <span className={PERSON_NAME}>{person.name ?? 'Unnamed'}</span>
-                      {guestIds?.includes(person.id) && <GuestBadge />}
+                      <StandingBadge of={standingOf(place, person.id)} />
                     </PersonButton>
                   </li>
                 ))}

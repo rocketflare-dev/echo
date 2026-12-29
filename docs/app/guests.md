@@ -16,6 +16,8 @@ who may do what: the header of `packages/shared/src/guests/index.ts`. Why it is 
 - **Public channels** are "in it, or public and the reader is no guest". Write any new check of a public channel
   through that rule, and take the role from the database
 - **People.** A guest knows only the people they share a conversation with, without their email addresses
+- **Not offered to them:** a conversation's Members and Decisions, and Settings. The server still answers for who is in a conversation, which
+  naming someone with @ needs
 
 - **Community channels** are the other way in: outsiders join one themselves, as guests, with less allowed (`docs/app/community.md`)
 

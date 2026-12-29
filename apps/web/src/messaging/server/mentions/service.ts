@@ -1,4 +1,5 @@
 /** The caller's Mentions list: what reaches them in channels they are in now. */
+
 import { pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { Mention, MentionListQuery } from '@rocketflare/shared/mentions/index'
@@ -14,6 +15,7 @@ import { hasBlocked, mentionNotBlocked } from '../blocking/rules'
 import { toMessages } from '../extras'
 import { readsChannel } from '../guests/rules'
 import { placesOf } from '../places'
+import { authorIs } from '../store'
 
 /** Someone outside the channel has rows that stay hidden until they are in it. */
 const present = and(
@@ -62,6 +64,7 @@ export async function listMentions(
       .select({
         message: m,
         author: { id: users.id, name: users.name, avatarUrl: users.avatarUrl },
+        authorIs,
         channel: messagingChannels,
         viaChannel: n.viaChannel,
         readAt: n.readAt,

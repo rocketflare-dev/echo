@@ -50,8 +50,8 @@ function OpenChannel({ channel }: { channel: Channel }) {
   const [params, setParams] = useSearchParams()
   const thread = params.get('thread')
   const profile = params.get('profile')
-  // The channel's decisions share the third column with a thread and a profile.
-  const decisions = params.has('decisions') && channel.kind !== 'dm'
+  // The channel's decisions share the third column with a thread and a profile. A guest is not offered them.
+  const decisions = !guest && params.has('decisions') && channel.kind !== 'dm'
   const beside = profile || thread || (decisions ? 'decisions' : null)
   // With a thread open, the linked message is one of its replies.
   const linked = Number(params.get('message') ?? Number.NaN)
@@ -131,16 +131,18 @@ function OpenChannel({ channel }: { channel: Channel }) {
               )
             ) : (
               <>
-                <button
-                  type="button"
-                  className={HEADER_BUTTON}
-                  title="Members"
-                  onClick={() => setShowMembers(true)}
-                >
-                  <UsersIcon aria-hidden="true" className="h-4 w-4" />
-                  <span className={HEADER_WORD}>Members</span>
-                </button>
-                {channel.kind !== 'dm' && (
+                {!guest && (
+                  <button
+                    type="button"
+                    className={HEADER_BUTTON}
+                    title="Members"
+                    onClick={() => setShowMembers(true)}
+                  >
+                    <UsersIcon aria-hidden="true" className="h-4 w-4" />
+                    <span className={HEADER_WORD}>Members</span>
+                  </button>
+                )}
+                {!guest && channel.kind !== 'dm' && (
                   <button
                     type="button"
                     className={HEADER_BUTTON}

@@ -35,12 +35,21 @@ export const ownMembership = (
     eq(messagingChannelMembers.userId, ctx.userId)
   )
 
+/** `authorIs` in `messageSchema`, for a query with `messaging_messages` in its `from`. */
+export const authorIs = sql<'guest' | 'team' | null>`(
+  select case when a.role = ${GUEST_ROLE} then 'guest'
+    when c.is_community and a.role <> 'support' then 'team' end
+  from tenant_users a join messaging_channels c on c.tenant_id = a.tenant_id
+  where a.tenant_id = ${messagingMessages.tenantId} and a.user_id = ${messagingMessages.authorUserId}
+    and c.id = ${messagingMessages.channelId})`
+
 /** Messages with their authors, in one query. */
 export function selectMessages(db: Db, tenantId: string, where: SQL | undefined) {
   return db
     .select({
       message: messagingMessages,
       author: { id: users.id, name: users.name, avatarUrl: users.avatarUrl },
+      authorIs,
     })
     .from(messagingMessages)
     .leftJoin(users, eq(users.id, messagingMessages.authorUserId))

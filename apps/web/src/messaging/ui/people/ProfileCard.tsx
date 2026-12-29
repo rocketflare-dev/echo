@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { BlockButton } from '../blocking/BlockButton'
 import { avatarOf, personName } from '../channels/names'
-import { GuestBadge } from '../guests/GuestBadge'
+import { StandingBadge } from '../guests/StandingBadge'
 import { useIsGuest } from '../guests/useIsGuest'
 import { useSharesPrivately } from '../guests/useSharesPrivately'
 import { PresenceLine } from '../presence/Presence'
@@ -61,7 +61,8 @@ export function ProfileCard({ userId }: { userId: string }) {
       <PersonAvatar person={avatarOf(person)} size="lg" />
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 break-words font-semibold text-xl">{personName(person)}</h3>
-        {isGuestRole(person.role) && <GuestBadge />}
+        {/* A colleague reads the role below. */}
+        <StandingBadge of={isGuestRole(person.role) ? 'guest' : guest ? 'team' : undefined} />
       </div>
       {(!guest || shares || presence.active) && (
         <PresenceLine userId={person.id} className="text-sm" />
