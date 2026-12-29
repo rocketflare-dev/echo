@@ -4,18 +4,23 @@ import { ids, mobile } from './mobile.config.ts'
 
 /** Behind the icon, on the home screen and while the app opens: the olive of the app's top bar. */
 const iconBackground = '#32371a'
+/** The project on expo.dev that builds it: docs/app/mobile.md. */
+const projectId = 'e8e17133-7c63-41d3-8074-4f724a136b2e'
 const verified = mobile.verifiedOrigins?.includes(mobile.origin)
 
 const config: ExpoConfig = {
   name: mobile.name,
   slug: mobile.scheme,
   scheme: mobile.scheme,
-  version: '0.7.0',
+  version: '0.7.1',
+  // An update sent over the air reaches only the apps built from the same native code: docs/app/mobile.md.
+  runtimeVersion: { policy: 'fingerprint' },
+  updates: { url: `https://u.expo.dev/${projectId}` },
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
   android: {
     package: ids.android,
-    versionCode: 7,
+    versionCode: 9,
     adaptiveIcon: {
       foregroundImage: './assets/icon-foreground.png',
       backgroundColor: iconBackground,
@@ -32,12 +37,11 @@ const config: ExpoConfig = {
     ],
   },
   ios: { bundleIdentifier: ids.ios, buildNumber: '1' },
-  // The project on expo.dev that builds it: docs/app/mobile.md.
   owner: 'rocketflare',
   extra: {
     // Read by `mobile doctor`.
     origin: mobile.origin,
-    eas: { projectId: 'e8e17133-7c63-41d3-8074-4f724a136b2e' },
+    eas: { projectId },
   },
   // The engine is a workspace package with copies of its own: build with this app's React and
   // native libraries, once each.

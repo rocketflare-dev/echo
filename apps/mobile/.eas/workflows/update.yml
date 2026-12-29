@@ -1,0 +1,21 @@
+# Sends the app's JavaScript and pictures to installed phones, with no new version in the store. It reaches every
+# phone whose app has the same native code. Started by hand, from main only. docs/app/mobile.md
+name: Android over the air
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        type: string
+        required: true
+        description: What changed
+
+jobs:
+  update:
+    name: Send to phones
+    type: update
+    environment: production
+    params:
+      platform: android
+      channel: production
+      message: ${{ inputs.message }}
