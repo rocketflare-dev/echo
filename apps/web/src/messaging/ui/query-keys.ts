@@ -1,3 +1,4 @@
+import { MESSAGING_COMMUNITY_ENTITY } from '@rocketflare/shared/community/index'
 import { messagingDecisionsEntity } from '@rocketflare/shared/decisions/index'
 import { MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
 import { MESSAGING_HOME_ENTITY } from '@rocketflare/shared/home/index'
@@ -58,6 +59,13 @@ export const reportKeys = {
 export const guestKeys = {
   all: [MESSAGING_GUESTS_ENTITY] as const,
   waiting: (channelId: string) => [MESSAGING_GUESTS_ENTITY, channelId] as const,
+}
+
+/** A community channel's page and people. The root is the entity nudged when either changes. */
+export const communityKeys = {
+  all: [MESSAGING_COMMUNITY_ENTITY] as const,
+  settings: (channelId: string) => [MESSAGING_COMMUNITY_ENTITY, 'settings', channelId] as const,
+  people: (channelId: string) => [MESSAGING_COMMUNITY_ENTITY, 'people', channelId] as const,
 }
 
 /** The reader's Home. The root is the entity nudged when their page has changed. */

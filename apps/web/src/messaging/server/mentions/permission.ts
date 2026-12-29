@@ -1,5 +1,6 @@
 /** Who may use `@channel`: the one answer for sending and for `canMentionChannel`. */
 import type { PersonCtx } from '@rocketflare/kit-sdk/http'
+import { isGuestRole } from '@rocketflare/shared/guests/index'
 import { CHANNEL_MENTION_OPEN_MAX } from '@rocketflare/shared/mentions/index'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import {
@@ -9,7 +10,7 @@ import {
 } from '../../db/schema'
 import { type Db, workspaceRole } from '../store'
 
-type Asked = Pick<MessagingChannelRow, 'id' | 'kind' | 'createdByUserId'>
+type Asked = Pick<MessagingChannelRow, 'id' | 'kind' | 'createdByUserId' | 'isCommunity'>
 
 /**
  * Of channels the caller is in, those where they may use it. Three queries at most for any number:
@@ -52,7 +53,12 @@ export async function mentionableChannels(
     .where(
       and(eq(messagingChannels.tenantId, ctx.tenantId), inArray(messagingChannels.id, unsettled))
     )
-  for (const row of counted) if (row.people <= CHANNEL_MENTION_OPEN_MAX) allowed.add(row.id)
+  // A guest does not call a whole community channel, however few are in it yet.
+  const closed = new Set(
+    isGuestRole(role) ? channels.filter(c => c.isCommunity).map(c => c.id) : []
+  )
+  for (const row of counted)
+    if (row.people <= CHANNEL_MENTION_OPEN_MAX && !closed.has(row.id)) allowed.add(row.id)
   return allowed
 }
 

@@ -23,6 +23,11 @@
       "unit": "messaging"
     },
     {
+      "name": "TURNSTILE_SECRET_KEY",
+      "description": "checks Cloudflare Turnstile on the sign-in forms (docs/app/community.md), with TURNSTILE_SITE_KEY in both tomls. Optional: unset, the check is off",
+      "unit": "messaging"
+    },
+    {
       "name": "HOUSTON_API_KEY",
       "description": "houston ingest key (docs/app/houston.md): with HOUSTON_OTLP_ENDPOINT it sends logs, request, SQL and AI spans and metrics to houston, without content. Optional: unset, nothing is sent"
     }

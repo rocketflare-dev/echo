@@ -74,6 +74,11 @@ rules for the screens (`DESIGN.md`). Read it before building.
   public channel never, so a check of `kind === 'public'` also asks `messaging/server/guests/rules.ts`. Where a guest reads the answer Echo uses that
   conversation alone. Kit edits, listed there: live updates, files and member-sent invitations for a confined role. Pinned in
   `apps/web/tests/messaging/api/{guests,guest-kit,echo-guests}.test.ts`
+- **Community channels** (`docs/app/community.md`): anyone on the internet joins one from its page, `/community/<slug>`, by emailed link, as a
+  guest held to it. Stored `private` with `is_community` and sent to members as public, so never compare `kind` to say who reads a channel: ask
+  `messaging/server/community/open.ts`. There a changing tool of Echo's always asks. Turnstile guards the emailed link, on only with both its
+  keys. Kit edits, listed there: `linkJoining`, inviting a guest as a member. Pinned in
+  `apps/web/tests/messaging/api/{community,community-echo,joining-page,turnstile,guest-to-member}.test.ts`
 - **Who is active, and statuses** (`docs/app/presence.md`): a guest is told only of people they share a conversation with, and someone who appears
   offline is told of as anyone away is. Rows read what `PresenceKeeper` holds and never fetch. Pinned in `apps/web/tests/messaging/{api,ui}/presence.test.ts*`
 - **Echo from other apps**, over the kit's MCP server (`docs/app/mcp.md`): messaging's tools call the services the pages call, which take a

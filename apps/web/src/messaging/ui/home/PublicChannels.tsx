@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ChannelIcon } from '../channels/ChannelIcon'
 import { useBrowseChannels, useJoinChannel } from '../channels/hooks/useChannels'
+import { ChannelGroups } from '../community/ChannelGroups'
 
 export function PublicChannels() {
   const [page, setPage] = useState(1)
@@ -38,10 +39,10 @@ export function PublicChannels() {
         />
       ) : (
         <>
-          <ul className="divide-y divide-[color:var(--border-subtle)]">
-            {channels.data.items.map(c => (
+          <ChannelGroups items={channels.data.items}>
+            {c => (
               <li key={c.id} className="flex min-h-12 items-center gap-2 py-1 text-sm">
-                <ChannelIcon kind="public" pictureUrl={c.pictureUrl} />
+                <ChannelIcon kind="public" pictureUrl={c.pictureUrl} community={c.community} />
                 <Link
                   to={`/channels/${c.id}`}
                   className="link-hover link min-w-0 truncate font-medium pointer-coarse:py-3"
@@ -67,8 +68,8 @@ export function PublicChannels() {
                   </button>
                 )}
               </li>
-            ))}
-          </ul>
+            )}
+          </ChannelGroups>
           <PaginationControls pagination={channels.data.pagination} onPageChange={setPage} />
         </>
       )}

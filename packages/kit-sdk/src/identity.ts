@@ -160,6 +160,8 @@ import type { PluginContext } from './types'
 export type { IdpAppRole } from '@rocketflare/kit-contracts/identity/internal/idp'
 export type { PluginLoginMethodDeclaration } from '@rocketflare/kit-core/identity/sign-in/internal/plugin-login-methods'
 export type { SsoRequirement } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
+/** App edit (Echo). The signed-in person's own name, saved as their profile page saves it. */
+export { updateMyProfile } from '@rocketflare/kit-core/identity/profile'
 export { resolveOwnerTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
 
 /** A person as this module answers them: plain fields, never the row. */

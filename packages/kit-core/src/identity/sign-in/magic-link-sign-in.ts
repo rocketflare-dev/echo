@@ -33,7 +33,7 @@ import { assertSameOrigin } from '../../http/middleware/csrf'
 import type { Logger } from '../../observability/logger'
 import type { Mailer, RateLimiter } from '../../platform/types'
 import type { CoreUnit } from '../../units/units'
-import { joinByProvedAddress } from '../address-joining'
+import { joinByLinkedPage, joinByProvedAddress, linkWithheld } from '../address-joining'
 import { admitUser, emailDomainAllowed, findUserByEmail } from '../admission'
 import { refusesNonOidcSignIn } from '../idp/internal/idp-tenancy'
 import type { CookieJar } from '../sessions/cookies'
@@ -153,6 +153,10 @@ export async function requestEmailSignIn(
   const known = await findUserByEmail(deps.db, input.email)
   if (await refusesNonOidcSignIn(deps.db, deps.config, known)) return
   if (!(await recipientMailAllowed(deps.rateLimiter, input.email))) return
+  // App edit (Echo): a unit's page that takes nobody new sends a link only to those already in.
+  const returnTo = input.redirectTo ? safeRedirectPath(input.redirectTo) : null
+  const page = { email: input.email, returnTo }
+  if (await linkWithheld(deps.db, deps.config, deps, page)) return
   await requestSignInEmail(deps, input)
 }
 
@@ -200,11 +204,20 @@ export async function verifyMagicLinkSignIn(
   if (await refusesNonOidcSignIn(db, cfg, known)) return loginError('oidc_only')
 
   // The link reached this mailbox, so the address is theirs now.
-  const join = (user: User) =>
-    joinByProvedAddress(db, cfg, logger, deps, user, {
+  // App edit (Echo): the page the link was asked for on may bring them in too, after the address has,
+  // and the session opens there. By the path kept with the token, whatever the form says now.
+  let opens: string | null = null
+  const join = async (user: User) => {
+    const byAddress = await joinByProvedAddress(db, cfg, logger, deps, user, {
       address: consumed.email,
       by: 'magic_link',
     })
+    opens = await joinByLinkedPage(db, cfg, logger, deps, user, {
+      address: consumed.email,
+      returnTo: consumed.redirectTo,
+    })
+    return byAddress || opens !== null
+  }
   const admitted = await admitUser(
     db,
     cfg,
@@ -215,7 +228,7 @@ export async function verifyMagicLinkSignIn(
   if (!admitted.ok) return loginError(admitted.reason)
   await join(admitted.user)
 
-  await establishSession(deps, jar, loginRequestMeta(request.headers), admitted.user)
+  await establishSession(deps, jar, loginRequestMeta(request.headers), admitted.user, opens)
   // 303: the browser follows a POST's redirect with a GET.
   return { location: safeRedirectPath(requested || consumed.redirectTo), status: 303 }
 }

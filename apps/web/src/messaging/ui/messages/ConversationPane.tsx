@@ -28,7 +28,7 @@ import { useRemoveDecision, useSuggestions } from '../decisions/useDecisions'
 import { EchoStart } from '../echo/EchoStart'
 import type { MessageBox } from '../editor/MessageInput'
 import { FactsNotice } from '../facts/FactsNotice'
-import { addFiles } from '../files/attachments'
+import { addFiles, FILES_NOT_ALLOWED, refuseFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
 import { useIsGuest } from '../guests/useIsGuest'
 import { OutsiderNotice } from '../mentions/OutsiderNotice'
@@ -136,8 +136,8 @@ export function ConversationPane({
   // A guest reads a channel's decisions, and records none. A direct message has none.
   const guest = useIsGuest()
   const mayDecide = !guest && channel.isMember && channel.kind !== 'dm' && !channel.withEcho
-  const isPublic = channel.kind === 'public' && !channel.withEcho
-  // Echo notices decisions in public channels only.
+  const isPublic = channel.kind === 'public' && !channel.community && !channel.withEcho
+  // Echo notices decisions in public channels only, and in none that outsiders join.
   const suggestions = useSuggestions(channel.id, mayDecide && isPublic)
   const { mutate: dismiss } = useRemoveDecision(channel.id)
   const onNotADecision = useCallback((one: Decision) => dismiss(one.id), [dismiss])
@@ -368,15 +368,20 @@ export function ConversationPane({
   // A deleted message with no replies takes none.
   const closed = root?.deletedAt != null && !root.thread?.replyCount
 
-  const drop = useFileDrop(channel.isMember && !closed && !shut && !channel.withEcho, files =>
-    addFiles({ client, channelId: channel.id, rootId }, files)
-  )
+  const mayUpload = channel.mayUpload !== false
+  const drop = useFileDrop(channel.isMember && !closed && !shut && !channel.withEcho, files => {
+    const into = { client, channelId: channel.id, rootId }
+    if (mayUpload) addFiles(into, files)
+    else refuseFiles(into, FILES_NOT_ALLOWED)
+  })
 
   return (
     <div className="relative flex h-full min-h-0 flex-1 flex-col" {...drop.handlers}>
       {drop.over && (
         <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-lg border-2 border-primary border-dashed bg-base-100/90 p-4 text-center font-medium text-sm">
-          Drop files to share {rootId ? 'in this thread' : `in ${to}`}
+          {mayUpload
+            ? `Drop files to share ${rootId ? 'in this thread' : `in ${to}`}`
+            : FILES_NOT_ALLOWED}
         </div>
       )}
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -517,7 +522,9 @@ export function ConversationPane({
       {channel.isMember && !closed && !channel.withEcho && (
         <TypingLine channelId={channel.id} rootId={rootId} messages={messages} />
       )}
-      {channel.isMember && !closed && !rootId && <FactsNotice kind={channel.kind} />}
+      {channel.isMember && !closed && !rootId && !channel.community && (
+        <FactsNotice kind={channel.kind} />
+      )}
       {channel.ownersRead && <p className="px-4 pb-1 text-muted text-xs">{OWNERS_READ}</p>}
       {channel.isMember && !closed && editing && (
         <EditComposer

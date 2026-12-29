@@ -16,12 +16,16 @@ export function ChannelIcon({
   kind,
   pictureUrl,
   large = false,
+  community = false,
 }: {
   kind: ChannelKind
   pictureUrl?: string | null
   large?: boolean
+  /** Outsiders join it (`@rocketflare/shared/community`): the same `#`, named for what it is. */
+  community?: boolean
 }) {
-  const { Icon, label } = KINDS[kind]
+  const { Icon } = KINDS[kind]
+  const label = community ? 'Community channel' : KINDS[kind].label
   // The address that did not load: another picture has another one, and is tried.
   const [broken, setBroken] = useState<string>()
   const picture = pictureUrl && pictureUrl !== broken ? pictureUrl : undefined

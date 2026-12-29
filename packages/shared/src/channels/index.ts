@@ -23,11 +23,12 @@
  *   themselves that way: they leave
  * - A channel's name, picture and what Echo knows of it are changed in `../channel-settings`
  * - The conversation with Echo is served by its own two routes (`../at-echo`)
- * - Guests, and what they may not do: `../guests`
+ * - Guests, and what they may not do: `../guests`. A community channel, which outsiders join: `../community`
  * - A direct message has a fixed set of people: nobody is added, removed, or leaves
  */
 import { paginatedResponse, paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
 import { z } from 'zod'
+import { newCommunitySchema } from '../community/index'
 import { notifyLevelSchema } from '../notifications/index'
 
 export const CHANNEL_NAME_MAX = 60
@@ -92,6 +93,12 @@ export const channelSchema = z.object({
   pictureUrl: z.string().optional(),
   /** Who in it is a guest (`../guests`), the caller included; absent when nobody is. */
   guestIds: z.array(z.uuid()).optional(),
+  /** Anyone on the internet may join it (`../community`): of kind `public`, and in a list of its own. */
+  community: z.boolean().optional(),
+  /** The caller may remove its guests, let them back in, and say who sends files. */
+  canRemoveGuests: z.boolean().optional(),
+  /** `false`: the caller may not send files here until a member allows it. */
+  mayUpload: z.boolean().optional(),
 })
 export type Channel = z.infer<typeof channelSchema>
 
@@ -111,17 +118,26 @@ export const browseChannelSchema = z.object({
   isMember: z.boolean(),
   /** Its picture (`../channel-settings`); absent when it has none. */
   pictureUrl: z.string().optional(),
+  /** As in `channelSchema`. */
+  community: z.boolean().optional(),
 })
 export type BrowseChannel = z.infer<typeof browseChannelSchema>
 export const browseChannelsResponseSchema = paginatedResponse(browseChannelSchema)
 export type BrowseChannelsResponse = z.infer<typeof browseChannelsResponseSchema>
 
-export const createChannelSchema = z.object({
-  kind: z.enum(['public', 'private']),
-  name: channelNameSchema,
-  /** People to add at once, the creator aside. */
-  userIds: z.array(z.uuid()).max(ADD_MEMBERS_MAX).default([]),
-})
+export const createChannelSchema = z
+  .object({
+    kind: z.enum(['public', 'private']),
+    name: channelNameSchema,
+    /** People to add at once, the creator aside. */
+    userIds: z.array(z.uuid()).max(ADD_MEMBERS_MAX).default([]),
+    /** Makes it a community channel: owners and admins only. 409 `community_address_taken`. */
+    community: newCommunitySchema.optional(),
+  })
+  .refine(input => !input.community || input.kind === 'public', {
+    path: ['kind'],
+    message: 'A community channel is a public one',
+  })
 export type CreateChannel = z.infer<typeof createChannelSchema>
 
 export const addChannelMembersSchema = z.object({

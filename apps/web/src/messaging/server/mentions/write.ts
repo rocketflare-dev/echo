@@ -20,7 +20,7 @@ import { mentionsIn } from './parse'
 import { requireChannelMention } from './permission'
 
 export interface MentionTarget {
-  channel: Pick<MessagingChannelRow, 'id' | 'kind' | 'createdByUserId'>
+  channel: Pick<MessagingChannelRow, 'id' | 'kind' | 'createdByUserId' | 'isCommunity'>
   messageId: string
   rootId: string | null
   seq: number

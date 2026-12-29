@@ -7,7 +7,7 @@
  * nothing, public channels included: the kit gives them no `tenant_users` row, or one whose role is
  * `support`, which it gives to nobody else.
  */
-import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import { isGuestRole } from '@rocketflare/shared/guests/index'
 import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
@@ -19,6 +19,7 @@ import {
   messagingChannels,
   messagingPlacedMembers,
 } from '../db/schema'
+import { mayRead } from './community/open'
 import { workspaceRole } from './store'
 
 /** Someone who belongs to the workspace, as opposed to a visiting platform admin. */
@@ -26,7 +27,7 @@ export const belongsToWorkspace = ne(tenantUsers.role, 'support')
 
 export interface ChannelAccess {
   channel: MessagingChannelRow
-  /** `null`: a public channel the caller reads without having joined. */
+  /** `null`: a public or community channel the caller reads without having joined. */
   membership: MessagingMemberRow | null
   /** The caller's own in this workspace, as the check read it. */
   role: string
@@ -69,8 +70,9 @@ export async function readableChannel(ctx: PersonCtx, channelId: string): Promis
     )
     .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channelId)))
     .limit(1)
-  // A public channel is everyone's but a guest's, who has none; the rest are their members'.
-  if (!row || (row.channel.kind === 'public' ? isGuestRole(row.role) : !row.membership))
+  // A public channel is everyone's but a guest's, who has none; a community channel is its members' and
+  // every colleague's; the rest are their members'.
+  if (!row || !mayRead(row.channel, isGuestRole(row.role), row.membership !== null))
     ctx.notFound('Channel not found')
   return { channel: row.channel, membership: row.membership, role: row.role }
 }
@@ -117,7 +119,7 @@ export async function requireWorkspaceMember(
 
 /** Owners and admins, by the role the database holds: a platform admin has every right and no say here. */
 export async function requireOwnerOrAdmin(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   words: string,
   code = 'owners_and_admins_only'
 ): Promise<void> {

@@ -240,8 +240,9 @@ describe('what a guest is not offered', () => {
     })
     await user.click(within(await messages()).getByRole('button', { name: /Sam Other/ }))
     const card = within(await screen.findByRole('complementary', { name: 'Profile' }))
-    expect(await card.findByText('Role')).toBeVisible()
+    expect(await card.findByRole('heading', { name: 'Sam Other' })).toBeVisible()
     expect(card.queryByText('Email')).toBeNull()
+    expect(card.queryByText('Role')).toBeNull()
   })
 
   it('R8: a channel taken away is not there, with a way back and none to browse', async () => {

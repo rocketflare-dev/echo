@@ -4,7 +4,7 @@
  * sent are lower-cased before they are compared or joined into a `dm_key`: the database reads
  * either case as the same person, so the code here must too.
  */
-import { containsPattern, transaction } from '@rocketflare/kit-sdk/db'
+import { containsPattern, isUniqueViolation, transaction } from '@rocketflare/kit-sdk/db'
 import { type PersonCtx, pageWindow, type RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { channelPictureUrl } from '@rocketflare/shared/channel-settings/index'
@@ -19,6 +19,11 @@ import type {
   Person,
   StartDirectMessage,
 } from '@rocketflare/shared/channels/index'
+import {
+  COMMUNITY_ADDRESS_TAKEN,
+  COMMUNITY_HAS_A_PAGE,
+  COMMUNITY_OWNERS_AND_ADMINS,
+} from '@rocketflare/shared/community/index'
 import { GUESTS_IN_PRIVATE_CHANNELS, isGuestRole } from '@rocketflare/shared/guests/index'
 import {
   MESSAGING_CHANNEL_SUBJECT,
@@ -39,10 +44,14 @@ import {
   checkedBeside,
   joinedChannel,
   readableChannel,
+  requireOwnerOrAdmin,
   requireWorkspaceMember,
 } from '../access'
 import { joinAccessGroup, removeFromChannel } from '../access-group'
 import { mentionNotBlocked, refuseClosedDirectMessage } from '../blocking/rules'
+import { nameIsTaken } from '../community/names'
+import { isOpenToMembers, openToMembers, shownKind } from '../community/open'
+import { removeGuest } from '../community/remove'
 import { echoDmKey, isEchoConversation, notEchoConversation } from '../echo/conversation'
 import { saysOwnersRead } from '../echo/oversight'
 import { takeInvitedChannels } from '../guests/arrival'
@@ -60,8 +69,7 @@ import { forgetNoticedFor } from '../noticing/note'
 import { nudgeHome } from '../noticing/nudge'
 import { nudgeGuests, nudgeMembership, nudgeMentioned } from '../nudges'
 import { otherPeople } from '../places'
-import type { Db } from '../store'
-import { joinWaitingThreads } from '../threads/members'
+import { admit, memberRows, waitingFor } from './admit'
 
 const PEOPLE_LIMIT = 50
 
@@ -94,9 +102,15 @@ function toChannel(
 ): Channel {
   const isMember = membership !== null
   const lastReadSeq = membership?.lastReadSeq ?? 0
+  const guest = isGuest(ctx)
   return {
     id: channel.id,
-    kind: channel.kind,
+    kind: shownKind(channel),
+    ...(channel.isCommunity && {
+      community: true,
+      ...(isMember && !guest && { canRemoveGuests: true }),
+      ...(guest && !membership?.mayUpload && { mayUpload: false }),
+    }),
     withEcho: isEchoConversation(channel),
     name: channel.name,
     createdByUserId: channel.createdByUserId,
@@ -134,12 +148,13 @@ const notGuest = and(
 /**
  * Who may take people out of each of these private channels: its creator while in it, else whoever
  * has been in it longest, and never a guest. The members are read only for a channel its creator has left.
+ * A community channel has none: any of its members removes a guest, and nobody a colleague.
  */
 export async function removersOf(
   ctx: PersonCtx,
   channels: MessagingChannelRow[]
 ): Promise<Map<string, string>> {
-  const ids = channels.filter(channel => channel.kind === 'private').map(channel => channel.id)
+  const ids = channels.filter(c => c.kind === 'private' && !c.isCommunity).map(c => c.id)
   const removers = new Map<string, string>()
   if (!ids.length) return removers
   const creators = await ctx.db
@@ -259,45 +274,15 @@ function refuseGuestInPublic(ctx: PersonCtx, kind: string, guests: string[]): vo
     ctx.forbidden('A guest can only be in private channels', GUESTS_IN_PRIVATE_CHANNELS)
 }
 
+/** Guests join one from its page alone, where a removal and the channel being closed are asked. */
+function refuseGuestInCommunity(ctx: PersonCtx, guests: string[]): void {
+  if (guests.length)
+    ctx.conflict('People from outside join this channel from its page', COMMUNITY_HAS_A_PAGE)
+}
+
 /** The ids once each, lower-cased, without the caller's own. */
 function otherIds(ctx: PersonCtx, userIds: string[]): string[] {
   return [...new Set(userIds.map(id => id.toLowerCase()))].filter(id => id !== ctx.userId)
-}
-
-function memberRows(tenantId: string, channel: MessagingChannelRow, userIds: string[]) {
-  return userIds.map(userId => ({
-    tenantId,
-    channelId: channel.id,
-    userId,
-    // What was said before they arrived is not unread.
-    lastReadSeq: channel.lastSeq,
-  }))
-}
-
-/**
- * Put people in, under the same lock a message is written with, so one naming them cannot slip
- * between their arrival and the threads they are owed.
- */
-async function admit(
-  tx: Db,
-  ctx: PersonCtx,
-  channel: MessagingChannelRow,
-  userIds: string[]
-): Promise<string[]> {
-  await tx
-    .select({ id: messagingChannels.id })
-    .from(messagingChannels)
-    .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channel.id)))
-    .for('no key update')
-  const added = await tx
-    .insert(messagingChannelMembers)
-    .values(memberRows(ctx.tenantId, channel, userIds))
-    .onConflictDoNothing()
-    .returning({ userId: messagingChannelMembers.userId })
-  const ids = added.map(row => row.userId)
-  await joinAccessGroup(tx, ctx.tenantId, channel, ids)
-  await joinWaitingThreads(tx, ctx, channel.id, ids)
-  return ids
 }
 
 /** Put people in a channel that is there already, and tell its people. */
@@ -310,19 +295,6 @@ export async function bringIn(
   if (!added.length) return
   await nudgeMembership(ctx, channel)
   nudgeMentioned(ctx, await waitingFor(ctx, channel.id, added))
-}
-
-/** Which of these people have a mention in this channel: it appears or goes. */
-async function waitingFor(ctx: RequestCtx, channelId: string, userIds: string[]) {
-  if (!userIds.length) return []
-  const m = messagingMentions
-  const found = await ctx.db
-    .selectDistinct({ userId: m.userId })
-    .from(m)
-    .where(
-      and(eq(m.tenantId, ctx.tenantId), eq(m.channelId, channelId), inArray(m.userId, userIds))
-    )
-  return found.map(row => row.userId)
 }
 
 export function refuseDirectMessage(ctx: RequestCtx, channel: MessagingChannelRow): void {
@@ -443,7 +415,7 @@ export async function browseChannels(
   refuseGuest(ctx, 'Guests cannot browse channels')
   const where = and(
     eq(messagingChannels.tenantId, ctx.tenantId),
-    eq(messagingChannels.kind, 'public'),
+    isOpenToMembers,
     query.q ? ilike(messagingChannels.name, containsPattern(query.q)) : undefined
   )
   const { limit, offset } = pageWindow(query)
@@ -454,10 +426,12 @@ export async function browseChannels(
       id: messagingChannels.id,
       name: messagingChannels.name,
       pictureFileId: messagingChannels.pictureFileId,
+      isCommunity: messagingChannels.isCommunity,
     })
     .from(messagingChannels)
     .where(where)
-    .orderBy(asc(messagingChannels.name))
+    // The client groups community channels under their own heading: a group must not start again on a later page.
+    .orderBy(asc(messagingChannels.isCommunity), asc(messagingChannels.name))
     .limit(limit)
     .offset(offset)
     .as('page')
@@ -467,6 +441,7 @@ export async function browseChannels(
         id: page.id,
         name: page.name,
         pictureFileId: page.pictureFileId,
+        isCommunity: page.isCommunity,
         memberCount: count(messagingChannelMembers.userId),
         isMember: sql<boolean>`coalesce(bool_or(${messagingChannelMembers.userId} = ${ctx.userId}), false)`,
       })
@@ -478,15 +453,16 @@ export async function browseChannels(
           eq(messagingChannelMembers.channelId, page.id)
         )
       )
-      .groupBy(page.id, page.name, page.pictureFileId)
-      .orderBy(asc(page.name)),
+      .groupBy(page.id, page.name, page.pictureFileId, page.isCommunity)
+      .orderBy(asc(page.isCommunity), asc(page.name)),
     ctx.db.select({ total: count() }).from(messagingChannels).where(where),
   ])
   return {
     // A public channel always has a name (the table's check).
-    items: rows.map(({ pictureFileId, ...row }) => ({
+    items: rows.map(({ pictureFileId, isCommunity, ...row }) => ({
       ...row,
       name: row.name ?? '',
+      ...(isCommunity && { community: true }),
       ...(pictureFileId && { pictureUrl: channelPictureUrl(row.id, pictureFileId) }),
     })),
     total: totals[0]?.total ?? 0,
@@ -497,21 +473,36 @@ export async function createChannel(ctx: PersonCtx, input: CreateChannel): Promi
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   await requireWorkspaceMember(ctx)
   refuseGuest(ctx, 'Guests cannot create channels')
+  const { community } = input
+  if (community)
+    await requireOwnerOrAdmin(
+      ctx,
+      'Only owners and admins create a community channel',
+      COMMUNITY_OWNERS_AND_ADMINS
+    )
   const userIds = otherIds(ctx, input.userIds)
   const guests = await requirePeople(ctx, userIds)
+  if (community) refuseGuestInCommunity(ctx, guests)
   refuseGuestInPublic(ctx, input.kind, guests)
-  const channel = await ctx.db.transaction(async tx => {
-    const [row] = await tx
-      .insert(messagingChannels)
-      .values({
-        tenantId: ctx.tenantId,
-        kind: input.kind,
-        name: input.name,
-        createdByUserId: ctx.userId,
-      })
-      // Only public names are unique, so a private channel's name is never given away here.
-      .onConflictDoNothing()
-      .returning()
+  const create = ctx.db.transaction(async tx => {
+    if (input.kind === 'public' && (await nameIsTaken(tx, ctx.tenantId, input.name))) return null
+    const insert = tx.insert(messagingChannels).values({
+      tenantId: ctx.tenantId,
+      // Stored private, so whatever learns from public channels leaves it alone (`../community/open.ts`).
+      kind: community ? 'private' : input.kind,
+      name: input.name,
+      createdByUserId: ctx.userId,
+      ...(community && {
+        isCommunity: true,
+        communitySlug: community.slug,
+        communityAbout: community.about,
+      }),
+    })
+    // Only public names are unique, so a private channel's name is never given away here. A community
+    // channel's address clashing is the one conflict it can have, and is told below.
+    const [row] = community
+      ? await insert.returning()
+      : await insert.onConflictDoNothing().returning()
     if (!row) return null
     await tx
       .insert(messagingChannelMembers)
@@ -519,10 +510,15 @@ export async function createChannel(ctx: PersonCtx, input: CreateChannel): Promi
     await joinAccessGroup(tx, ctx.tenantId, row, [ctx.userId, ...userIds])
     return row
   })
+  const channel = await create.catch(err => {
+    if (isUniqueViolation(err, 'messaging_channels_community_slug_key'))
+      ctx.conflict('Another channel already has this address', COMMUNITY_ADDRESS_TAKEN)
+    throw err
+  })
   if (!channel) ctx.conflict('A public channel with this name already exists', 'channel_name_taken')
   await nudgeMembership(ctx, channel)
   // People with Browse open are not in it yet.
-  if (channel.kind === 'public') ctx.nudge(MESSAGING_CHANNELS_ENTITY)
+  if (openToMembers(channel)) ctx.nudge(MESSAGING_CHANNELS_ENTITY)
   const [membership] = await ctx.db
     .select()
     .from(messagingChannelMembers)
@@ -535,7 +531,7 @@ export async function createChannel(ctx: PersonCtx, input: CreateChannel): Promi
     )
   return toChannel(ctx, channel, membership ?? null, {
     people: [],
-    remover: channel.kind === 'private' ? ctx.userId : undefined,
+    remover: channel.kind === 'private' && !channel.isCommunity ? ctx.userId : undefined,
     canMentionChannel: true,
     guestIds: guests,
   })
@@ -656,6 +652,7 @@ export async function addMembers(ctx: RequestCtx, channelId: string, input: AddC
   refuseDirectMessage(ctx, channel)
   const userIds = otherIds(ctx, input.userIds)
   const guests = await requirePeople(ctx, userIds)
+  if (channel.isCommunity) refuseGuestInCommunity(ctx, guests)
   refuseGuestInPublic(ctx, channel.kind, guests)
   if (userIds.length) await bringIn(ctx, channel, userIds)
   return membersOf(ctx, channel)
@@ -680,10 +677,11 @@ export async function removeMember(
   const { channel, membership } = await readableChannel(ctx, channelId)
   refuseDirectMessage(ctx, channel)
   const removers = await removersOf(ctx, [channel])
-  if (!membership || removers.get(channel.id) !== ctx.userId)
+  if (!membership || (!channel.isCommunity && removers.get(channel.id) !== ctx.userId))
     ctx.forbidden('You cannot remove people from this channel', 'cannot_remove_members')
   const target = userId.toLowerCase()
   if (target === ctx.userId) ctx.badRequest('Leave the channel instead', 'leave_instead')
+  if (channel.isCommunity) return removeGuest(ctx, channel, target)
   const waiting = await waitingFor(ctx, channel.id, [target])
   if (!(await takeOut(ctx, channel.id, target))) ctx.notFound('Not in this channel')
   await nudgeMembership(ctx, channel, [target])
@@ -692,7 +690,8 @@ export async function removeMember(
 
 export async function joinChannel(ctx: RequestCtx, channelId: string): Promise<Channel> {
   refuseGuest(ctx, 'Guests cannot join channels')
-  // Readable without a membership means public, so nothing else can be joined here.
+  // Readable without a membership means public or community, so nothing else can be joined here. Only
+  // colleagues come this way, whom no bar and no closed door holds; `admit` keeps a community channel's limit.
   const { channel, membership } = await readableChannel(ctx, channelId)
   if (membership) return channelView(ctx, channel, membership)
   const added = await ctx.db.transaction(tx => admit(tx, ctx, channel, [ctx.userId]))

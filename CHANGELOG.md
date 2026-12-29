@@ -3,6 +3,19 @@
 Releases of this app. The kit releases it has absorbed are recorded in `.rocketflare.json`
 (`kit`, `history`); the kit's repository describes each one in its own `CHANGELOG.md`.
 
+## Unreleased
+
+- Community channels: a channel anyone on the internet can join, from a public page of its own that never changes, to link to from your website.
+  Owners and admins create one (New channel → Community), write what its page says and can close it to new people. People join with an emailed
+  link and see that channel alone. They cannot use @echo, write directly to anyone, or see anyone's email address, role or status
+- Members find community channels in a section of their own, and read and join them as they do public channels. Any member in one can
+  let a person send files, or remove them for good, and let them back in
+- Asked in a community channel, @echo can use your connected services. Anything that changes something asks you first there, even
+  what you always allow. Your own Ask Echo does not read community channels
+- An owner or admin can invite a guest's address to make them a full member. They keep their channels and messages
+- The login page checks that you are a person, with Cloudflare Turnstile, before it emails a link
+- Guests no longer see the role of the people they share a channel with, and Echo is not told your email address where a guest reads the answer
+
 ## 0.20.0 (2026-12-29)
 
 - The Agents page has tabs: Agents, Runs and, for owners and admins, Background work

@@ -195,6 +195,12 @@ WEB_PUSH_PRIVATE_KEY=
 REVIEWER_EMAIL=
 REVIEWER_PASSWORD=
 
+# Cloudflare Turnstile on the forms that email a sign-in link (docs/app/community.md). Both blank = off. The site
+# key is a var (both tomls), the secret a Worker secret. Cloudflare's test keys, which always pass, work here:
+# 1x00000000000000000000AA and 1x0000000000000000000000000000000AA
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+
 # --- RLS (docs/RLS.md): needs nothing here. Only for a connection of your own as the app role ---
 # App-role credential for packages/kit-tools/src/database/db-roles.ts; username must equal APP_ROLE in packages/kit-core/src/db/internal/rls.ts
 APP_DATABASE_URL=

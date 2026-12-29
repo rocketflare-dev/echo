@@ -17,10 +17,13 @@ export function Dot({ active, named = true }: { active: boolean; named?: boolean
   )
 }
 
-/** Nothing until it is known: a person is not shown away and then active. */
-export function PersonDot({ userId }: { userId: string }) {
+/**
+ * Nothing until it is known: a person is not shown away and then active. `activeOnly` where the
+ * reader may know nothing of the person, so silence does not mean away.
+ */
+export function PersonDot({ userId, activeOnly }: { userId: string; activeOnly?: boolean }) {
   const { known, active } = usePersonPresence(userId)
-  return known ? <Dot active={active} /> : null
+  return known && (active || !activeOnly) ? <Dot active={active} /> : null
 }
 
 /** "until 14:00", with the day when it is another. */

@@ -447,6 +447,8 @@ describe('what a guest reaches', () => {
     const bodies: Record<string, unknown> = {
       'POST /channels': { kind: 'private', name: 'mine', userIds: [] },
       'PATCH /channels/:id': { name: 'mine' },
+      'PATCH /channels/:id/community': { open: false },
+      'PUT /channels/:id/community/people/:userId/files': { allowed: true },
       'POST /channels/:id/members': { userIds: [w.ann.id] },
       'POST /direct-messages': { userIds: [w.cat.id] },
       'POST /channels/:id/guests': { email: address() },

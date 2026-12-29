@@ -1,4 +1,4 @@
-/** The Channels and Direct messages sections of the navigation panel (`ui/shell/EchoPanel.tsx`). */
+/** The Channels, Community and Direct messages sections of the navigation panel (`ui/shell/EchoPanel.tsx`). */
 import {
   BellSlashIcon,
   ChevronDownIcon,
@@ -64,7 +64,11 @@ function Row({
             <PersonDot userId={only.id} />
           </span>
         ) : (
-          <ChannelIcon kind={channel.kind} pictureUrl={channel.pictureUrl} />
+          <ChannelIcon
+            kind={channel.kind}
+            pictureUrl={channel.pictureUrl}
+            community={channel.community}
+          />
         )}
         <span className="min-w-0 flex-1 truncate">
           {channelTitle(channel)}
@@ -202,7 +206,13 @@ export function ChannelList({
   const list = useChannelList()
   const guest = useIsGuest()
   const { over, ...pointer } = usePointerOver()
-  const { channels, directs } = useUnreadFirst(list.data?.items ?? [], currentId, hold || over)
+  const sorted = useUnreadFirst(list.data?.items ?? [], currentId, hold || over)
+  const { directs } = sorted
+  const channels = sorted.channels.filter(c => !c.community)
+  const community = sorted.channels.filter(c => c.community)
+  // A guest is shown what they have something in. Only a channel of ours lets them write to someone.
+  const showChannels = !guest || channels.length > 0 || community.length === 0
+  const showDirects = !guest || directs.length > 0 || channels.length > 0
 
   return (
     <div role="group" aria-label="Your conversations" className="space-y-4" {...pointer}>
@@ -217,25 +227,40 @@ export function ChannelList({
         </div>
       ) : (
         <>
-          <Section
-            id="channels"
-            title="Channels"
-            channels={channels}
-            currentId={currentId}
-            empty={guest ? 'You are not in any channel now.' : 'No channels yet.'}
-            // A guest cannot browse or create one.
-            actions={guest ? [] : CHANNEL_ACTIONS}
-            onChoose={onChoose}
-          />
-          <Section
-            id="directs"
-            title="Direct messages"
-            channels={directs}
-            currentId={currentId}
-            empty="No direct messages yet."
-            actions={DIRECT_ACTIONS}
-            onChoose={onChoose}
-          />
+          {showChannels && (
+            <Section
+              id="channels"
+              title="Channels"
+              channels={channels}
+              currentId={currentId}
+              empty={guest ? 'You are not in any channel now.' : 'No channels yet.'}
+              // A guest cannot browse or create one.
+              actions={guest ? [] : CHANNEL_ACTIONS}
+              onChoose={onChoose}
+            />
+          )}
+          {community.length > 0 && (
+            <Section
+              id="community"
+              title="Community"
+              channels={community}
+              currentId={currentId}
+              empty=""
+              actions={[]}
+              onChoose={onChoose}
+            />
+          )}
+          {showDirects && (
+            <Section
+              id="directs"
+              title="Direct messages"
+              channels={directs}
+              currentId={currentId}
+              empty="No direct messages yet."
+              actions={DIRECT_ACTIONS}
+              onChoose={onChoose}
+            />
+          )}
         </>
       )}
     </div>

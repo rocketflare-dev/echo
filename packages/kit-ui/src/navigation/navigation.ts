@@ -84,3 +84,57 @@ export function loginUrl(returnUrl?: string): string {
   if (!target || target === '/' || target.startsWith('/login')) return '/login'
   return `/login?returnUrl=${encodeURIComponent(target)}`
 }
+
+/*
+ * App edit (Echo): a community channel's page (`/community/<slug>`) is also where its guests sign in, so
+ * a signed-out guest goes back to it and not to `/login`. The browser keeps the page's path and nothing
+ * about the person. The keys are under `echo.`, which deleting an account clears.
+ */
+const COMMUNITY_PAGE = 'echo.community-page'
+const LINK_ASKED = 'echo.link-asked'
+/** A used or expired link older than this is no longer taken to be from that page. */
+const LINK_ASKED_FOR_MS = 7 * 24 * 60 * 60 * 1000
+
+/** A kept value is honoured only while it is exactly one of those pages. */
+const isCommunityPage = (path: unknown): path is string =>
+  typeof path === 'string' && /^\/community\/[a-z0-9-]+$/.test(path)
+
+/** Storage may be refused; the person then lands on `/login`. */
+function store(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+  } catch {}
+}
+
+function stored(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+/** A guest came in by this page. */
+export const rememberCommunityPage = (path: string) => store(COMMUNITY_PAGE, path)
+/** They signed in another way, or are no longer a guest. */
+export const forgetCommunityPage = () => store(COMMUNITY_PAGE, null)
+
+export function communityPage(): string | null {
+  const path = stored(COMMUNITY_PAGE)
+  return isCommunityPage(path) ? path : null
+}
+
+/** A sign-in link was asked for on this page, so a link that fails is shown there. */
+export const rememberLinkAsked = (path: string) =>
+  store(LINK_ASKED, JSON.stringify({ path, at: Date.now() }))
+export const forgetLinkAsked = () => store(LINK_ASKED, null)
+
+export function linkAskedFrom(): string | null {
+  try {
+    const { path, at } = JSON.parse(stored(LINK_ASKED) ?? 'null') ?? {}
+    return isCommunityPage(path) && Date.now() - at < LINK_ASKED_FOR_MS ? path : null
+  } catch {
+    return null
+  }
+}

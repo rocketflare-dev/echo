@@ -9,6 +9,7 @@ import type { PluginFileOwner } from '@rocketflare/kit-sdk/uploads'
 import { and, eq, isNotNull, ne, or } from 'drizzle-orm'
 import { messagingChannelMembers, messagingChannels, messagingFiles } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
+import { isOpenToMembers } from '../community/open'
 import { readsPublicChannels } from '../guests/rules'
 
 export const messageFileOwner: PluginFileOwner = {
@@ -49,7 +50,7 @@ export const messageFileOwner: PluginFileOwner = {
           eq(messagingFiles.tenantId, tenantId),
           eq(messagingFiles.fileId, fileId),
           or(
-            and(eq(messagingChannels.kind, 'public'), readsPublicChannels),
+            and(isOpenToMembers, readsPublicChannels),
             and(ne(messagingChannels.kind, 'public'), isNotNull(messagingChannelMembers.userId))
           ),
           // Not yet in a message: its uploader's alone.

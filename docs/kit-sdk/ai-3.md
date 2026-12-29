@@ -340,3 +340,4 @@ interface UsageInput
 - `agentRunId?: string | null` — The agent run this call was billed to — set by the run's meter, never by an agent.
 - `domain?: string` — The unit the spend belongs to (an agent run's `domain`, a unit's `streamChat`); `core` when absent.
 - `unitCall?: boolean` — A unit's one-shot model call (`ctx.ai.structured`).
+- `at?: Date` — When the call was made, for a row written later; the time of the write when absent.

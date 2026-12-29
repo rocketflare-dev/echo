@@ -296,6 +296,26 @@ export interface UnitAddressJoining {
   ): Promise<void>
 }
 
+/**
+ * App edit (Echo). A unit's page that people join an organisation from, by the sign-in link it asked for.
+ * It only decides, from the path kept with the link; kit-core writes the membership and holds every
+ * refusal (`identity/address-joining.ts`). `db` is not scoped to an organisation.
+ */
+export interface UnitLinkJoining {
+  /**
+   * `join`: the organisation whose page `returnTo` is. `role`: the confined role someone new is added
+   * in, or null while it takes nobody new, when a link is sent only to someone already in it.
+   */
+  place(
+    db: Database,
+    asked: {
+      readonly email: string
+      readonly returnTo: string | null
+      readonly config: CoreConfig
+    }
+  ): Promise<{ readonly join: string; readonly role: string | null } | null>
+}
+
 /** The slots kit-core's dispatch reads. A plugin's or domain's `ServerUnit` is assignable to it. */
 export interface CoreUnit {
   readonly id: string
@@ -353,6 +373,8 @@ export interface CoreUnit {
   readonly uploadTargetHandlers?: readonly UploadTarget[]
   /** Which organisation a proved email address belongs to ({@link UnitAddressJoining}). */
   readonly addressJoining?: UnitAddressJoining
+  /** App edit (Echo). Which organisation a page people join from belongs to ({@link UnitLinkJoining}). */
+  readonly linkJoining?: UnitLinkJoining
   /** What the unit does when an organisation or a person changes ({@link UnitHooks}). */
   readonly hooks?: UnitHooks
   /**

@@ -6,6 +6,7 @@ import type { Person } from '@rocketflare/shared/channels/index'
 import type { MessagePlace } from '@rocketflare/shared/mentions/index'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import { type MessagingChannelRow, messagingChannelMembers } from '../db/schema'
+import { shownKind } from './community/open'
 import { emailSeenBy } from './guests/rules'
 
 /** The other people in each of these direct messages, in one query. */
@@ -49,11 +50,11 @@ export async function placesOf(
     ...new Set(channels.filter(c => c.kind === 'dm').map(c => c.id)),
   ])
   return new Map(
-    channels.map(({ id, kind, name, pictureFileId }) => [
+    channels.map(({ id, kind, isCommunity, name, pictureFileId }) => [
       id,
       {
         id,
-        kind,
+        kind: shownKind({ kind, isCommunity }),
         name,
         people: people.get(id) ?? [],
         ...(pictureFileId && { pictureUrl: channelPictureUrl(id, pictureFileId) }),

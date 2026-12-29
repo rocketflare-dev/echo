@@ -51,6 +51,7 @@ a guest reads the answer, it holds nothing they could not read. Code decides it,
 - **A guest who joins while Echo works**: the run records at its start whether a guest was there (`withGuest` in its output).
   As the answer is posted, under the channel's lock, one made without a guest where there is one now is the asker's alone.
   Searches made after they joined are already narrowed
+- **A community channel** always counts as read by a guest, and there every change asks first (`docs/app/community.md`)
 - An answer Echo gave before the guest came is history, like any message
 
 ## What a channel tells Echo

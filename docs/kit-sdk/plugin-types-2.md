@@ -110,6 +110,7 @@ interface ServerPlugin<S extends SharedPlugin = SharedPlugin>
 - `grants?: Partial<Record<EffectiveRole, RoleGrant>>` — Per-role CASL rules, applied after the core matrix — additive, never a replacement.
 - `uploadTargets?: readonly PluginUploadTarget[]` — Kinds of file people upload STRAIGHT to storage — never through the Worker.
 - `addressJoining?: CoreUnit['addressJoining']` — Which organisation an email address a sign-in proved belongs to (`UnitAddressJoining`).
+- `linkJoining?: CoreUnit['linkJoining']` — App edit (Echo).
 - `rlsExcludedTables?: readonly string[]` — Plugin tables with no `tenant_id`, unioned into `RLS_EXCLUDED_TABLES` with a reason each.
 - `unscopedAllowlist?: Readonly<Record<string, string>>` — Source files the cross-tenant allow-list scan may skip, keyed the way that test keys its own.
 - `visibilityResources?: readonly VisibilityResource[]` — Rows of this plugin that a group may restrict.

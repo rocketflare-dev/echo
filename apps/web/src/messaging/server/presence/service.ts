@@ -15,7 +15,7 @@ import { and, eq, gt, isNotNull, isNull, lt, or } from 'drizzle-orm'
 import type { z } from 'zod'
 import { messagingPresence } from '../../db/schema'
 import { belongsToWorkspace, requireWorkspaceMember } from '../access'
-import { knownTo } from '../guests/rules'
+import { toldAboutTo } from '../guests/rules'
 import { nudgePresence } from '../nudges'
 
 type Row = Pick<
@@ -60,7 +60,7 @@ export async function getPresence(ctx: RequestCtx): Promise<Presence> {
     .where(
       and(
         eq(p.tenantId, ctx.tenantId),
-        knownTo(ctx, p.userId),
+        toldAboutTo(ctx, p.userId),
         or(
           eq(p.userId, ctx.userId),
           gt(p.activeUntil, now),

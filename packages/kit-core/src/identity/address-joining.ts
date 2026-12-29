@@ -5,6 +5,9 @@
  * API keys never do.
  *
  * Nothing here fails a sign-in: a fault is logged and the person waits for approval instead.
+ *
+ * App edit (Echo): a unit may also place someone by the page their sign-in link was asked for on
+ * (`UnitLinkJoining`), in a confined role, by an emailed link alone.
  */
 import { and, eq, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
@@ -15,7 +18,7 @@ import type { Logger } from '../observability/logger'
 import { barredFromRejoining } from '../org/departures'
 import { isUnitOff } from '../org/internal/domain-switch'
 import { createTenantForUser } from '../org/internal/tenant-creation'
-import { roleMatrixOf } from '../permissions/internal'
+import { roleContractsOf, roleMatrixOf } from '../permissions/internal'
 import type { HostSlice } from '../platform/host'
 import { accessRequests, tenants, tenantUsers, type User, users } from '../schema'
 import type { CoreUnit } from '../units/units'
@@ -45,7 +48,7 @@ async function closePendingRequest(db: KitDatabase, user: User): Promise<void> {
     )
 }
 
-/** Join `tenantId` as a member, unless any rule below says no. */
+/** Join `tenantId` as `role` (`member` by a company's domain), unless any rule below says no. */
 async function joinTenant(
   db: KitDatabase,
   cfg: CoreConfig,
@@ -53,7 +56,8 @@ async function joinTenant(
   unitId: string,
   tenantId: string,
   user: User,
-  by: ProvedAddress['by']
+  metadata: { via: 'email_domain' | 'page'; provedBy: ProvedAddress['by'] },
+  role: (typeof tenantUsers.$inferInsert)['role'] = 'member'
 ): Promise<boolean> {
   return asDatabaseOwner(db, owner =>
     owner.transaction(async tx => {
@@ -70,7 +74,7 @@ async function joinTenant(
       if (await hasPendingInvitation(tx, roles, user.email, tenantId)) return false
       const joined = await tx
         .insert(tenantUsers)
-        .values({ tenantId, userId: user.id, role: 'member' })
+        .values({ tenantId, userId: user.id, role })
         .onConflictDoNothing()
         .returning({ userId: tenantUsers.userId })
       if (joined.length === 0) return false
@@ -83,7 +87,7 @@ async function joinTenant(
           type: 'member.joined',
           subjectType: 'TenantMember',
           subjectId: user.id,
-          metadata: { via: 'email_domain', provedBy: by, role: 'member' },
+          metadata: { ...metadata, role },
         },
         null
       )
@@ -120,7 +124,10 @@ export async function joinByProvedAddress(
         })
         if (!placement) break
         if ('join' in placement) {
-          return await joinTenant(db, cfg, host, unit.id, placement.join, user, proved.by)
+          return await joinTenant(db, cfg, host, unit.id, placement.join, user, {
+            via: 'email_domain',
+            provedBy: proved.by,
+          })
         }
         // A new organisation is only for someone who has none at all.
         if ((await asDatabaseOwner(db, owner => membershipCount(owner, user.id))) > 0) return false
@@ -154,6 +161,104 @@ export async function joinByProvedAddress(
     logger.error({ err, userId: user.id }, 'joining by address failed')
   }
   return false
+}
+
+// App edit (Echo) from here to `tieNewTenantToAddress`: joining from a unit's page.
+
+/** A role a page may give: an outside party's, held to some paths and given by no invitation or approval. */
+function pageMayGive(host: HostSlice<'features'>, role: string): boolean {
+  const contract = roleContractsOf(roleMatrixOf(host.units)).definitions[role]
+  return !!contract?.confinedTo?.length && !contract.external && !contract.invite
+}
+
+/** Where the page at `returnTo` says its people belong: the first unit that knows it. */
+async function pageOf(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
+  asked: { email: string; returnTo: string | null }
+) {
+  for (const unit of host.units) {
+    const placement = await unit.linkJoining?.place(asAppDatabase(db), {
+      email: asked.email.toLowerCase(),
+      returnTo: asked.returnTo,
+      config: cfg,
+    })
+    if (placement) return { unitId: unit.id, ...placement }
+  }
+  return null
+}
+
+/** Whether this address is in `tenantId`, the organisation being active. */
+async function isIn(db: KitDatabase, tenantId: string, email: string): Promise<boolean> {
+  const [row] = await asDatabaseOwner(db, owner =>
+    owner
+      .select({ userId: tenantUsers.userId })
+      .from(tenantUsers)
+      .innerJoin(users, eq(users.id, tenantUsers.userId))
+      .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
+      .where(
+        and(
+          eq(tenantUsers.tenantId, tenantId),
+          eq(tenants.status, 'active'),
+          sql`lower(${users.email}) = ${email.toLowerCase()}`
+        )
+      )
+      .limit(1)
+  )
+  return row !== undefined
+}
+
+/**
+ * Whether a sign-in link asked for from `returnTo` is not to be sent: the page takes nobody new and
+ * the address is not in its organisation. The caller answers the same either way.
+ */
+export async function linkWithheld(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
+  asked: { email: string; returnTo: string | null }
+): Promise<boolean> {
+  const page = await pageOf(db, cfg, host, asked)
+  if (!page || page.role !== null) return false
+  return !(await isIn(db, page.join, asked.email))
+}
+
+/**
+ * Put `user` in the organisation of the page their emailed link was asked for on, and answer it when
+ * they are in it, for the session to open there. `returnTo` is the path kept with the link, never one
+ * sent with the click. Someone already in it keeps their role. Safe to repeat.
+ */
+export async function joinByLinkedPage(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  logger: JoinLogger,
+  host: HostSlice<'features'>,
+  user: User,
+  link: { address: string; returnTo: string | null }
+): Promise<string | null> {
+  if (link.address.toLowerCase() !== user.email.toLowerCase() || user.blockedAt) return null
+  try {
+    const page = await pageOf(db, cfg, host, { email: user.email, returnTo: link.returnTo })
+    if (!page) return null
+    if (page.role !== null) {
+      if (!pageMayGive(host, page.role)) throw new Error('joining by page: not a role a page gives')
+      await joinTenant(
+        db,
+        cfg,
+        host,
+        page.unitId,
+        page.join,
+        user,
+        { via: 'page', provedBy: 'magic_link' },
+        page.role as (typeof tenantUsers.$inferInsert)['role']
+      )
+    }
+    return (await isIn(db, page.join, user.email)) ? page.join : null
+  } catch (err) {
+    logger.error({ err, userId: user.id }, 'joining by page failed')
+  }
+  return null
 }
 
 /**

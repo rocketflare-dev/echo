@@ -2,6 +2,7 @@ import { createRouter } from '@rocketflare/kit-sdk/http'
 import { backgroundRouter } from './background/routes'
 import { blockingRouter } from './blocking/routes'
 import { channelsRouter } from './channels/routes'
+import { communityRouter } from './community/routes'
 import { decisionsRouter } from './decisions/routes'
 import { earlierAnswersRouter } from './earlier-answers/routes'
 import { alwaysRouter } from './echo/always-routes'
@@ -10,6 +11,7 @@ import { chatFactsRouter } from './facts/routes'
 import { filesRouter } from './files/routes'
 import { guestsRouter } from './guests/routes'
 import { homeRouter } from './home/routes'
+import { joiningPageMemberRouter } from './joining-page/routes'
 import { mentionsRouter } from './mentions/routes'
 import { messagesRouter } from './messages/routes'
 import { noticingRouter } from './noticing/routes'
@@ -23,6 +25,7 @@ import { threadsRouter } from './threads/routes'
 
 export const messagingRouter = createRouter()
 messagingRouter.route('/', channelsRouter)
+messagingRouter.route('/', communityRouter)
 messagingRouter.route('/', guestsRouter)
 messagingRouter.route('/', messagesRouter)
 messagingRouter.route('/', threadsRouter)
@@ -43,3 +46,4 @@ messagingRouter.route('/', noticingRouter)
 messagingRouter.route('/', homeRouter)
 messagingRouter.route('/', decisionsRouter)
 messagingRouter.route('/', earlierAnswersRouter)
+messagingRouter.route('/', joiningPageMemberRouter)

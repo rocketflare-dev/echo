@@ -8,7 +8,7 @@ import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import { and, eq, exists, or, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingChannels } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
-import { readsChannel } from '../guests/rules'
+import { readsChannel, readsUnjoined } from '../guests/rules'
 
 /** What a search reads of a request: a search list's, a tool's or an agent run's. */
 export type Searcher = Pick<
@@ -39,19 +39,20 @@ export const readableBy = (ctx: Reading) =>
     eq(messagingChannels.tenantId, ctx.tenantId),
     searcherBelongs(ctx),
     readsChannel(ctx),
-    or(
-      eq(messagingChannels.kind, 'public'),
-      exists(
-        ctx.db
-          .select({ one: sql`1` })
-          .from(messagingChannelMembers)
-          .where(
-            and(
-              eq(messagingChannelMembers.tenantId, ctx.tenantId),
-              eq(messagingChannelMembers.channelId, messagingChannels.id),
-              eq(messagingChannelMembers.userId, ctx.userId)
-            )
-          )
+    or(readsUnjoined(ctx), searcherIsIn(ctx))
+  )
+
+/** For a query with `messaging_channels` in its `from`: the searcher has joined it. */
+export const searcherIsIn = (ctx: Reading) =>
+  exists(
+    ctx.db
+      .select({ one: sql`1` })
+      .from(messagingChannelMembers)
+      .where(
+        and(
+          eq(messagingChannelMembers.tenantId, ctx.tenantId),
+          eq(messagingChannelMembers.channelId, messagingChannels.id),
+          eq(messagingChannelMembers.userId, ctx.userId)
+        )
       )
-    )
   )

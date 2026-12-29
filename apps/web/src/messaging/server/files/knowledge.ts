@@ -19,6 +19,7 @@ import {
 import { MESSAGING_CHANNEL_SUBJECT, MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import { messagingChannels, messagingFiles } from '../../db/schema'
+import { joinedChannel } from '../access'
 import { ensureAccessGroup } from '../access-group'
 import { openDocuments } from '../echo/documents'
 import { refuseGuest } from '../guests/rules'
@@ -42,6 +43,7 @@ async function sentFile(ctx: RequestCtx) {
         senderId: files.ownerUserId,
         channelId: messagingFiles.channelId,
         kind: messagingChannels.kind,
+        isCommunity: messagingChannels.isCommunity,
       })
       .from(messagingFiles)
       .innerJoin(files, and(eq(files.id, messagingFiles.fileId), eq(files.tenantId, ctx.tenantId)))
@@ -65,6 +67,11 @@ async function sentFile(ctx: RequestCtx) {
   return file
 }
 type SentFile = Awaited<ReturnType<typeof sentFile>>
+
+/** A community channel's file is read without joining; only those in it change what Echo knows from it. */
+async function requireInCommunity(ctx: RequestCtx, file: SentFile) {
+  if (file.isCommunity) await joinedChannel(ctx, file.channelId)
+}
 
 const sourceOf = (file: Pick<SentFile, 'kind' | 'channelId'>) =>
   file.kind === 'public' ? PUBLIC_FILE_SOURCE : privateFileSource(file.channelId)
@@ -98,6 +105,7 @@ export const readFileKnowledge = async (ctx: RequestCtx) => stateOf(ctx, await s
 
 export async function addFileKnowledge(ctx: RequestCtx): Promise<FileKnowledge> {
   const file = await sentFile(ctx)
+  await requireInCommunity(ctx, file)
   ctx.guard('create', 'Document')
   if (!isKnowledgeFile(file))
     throw new ApiError(
@@ -146,6 +154,7 @@ export async function addFileKnowledge(ctx: RequestCtx): Promise<FileKnowledge> 
 
 export async function removeFileKnowledge(ctx: RequestCtx): Promise<FileKnowledge> {
   const file = await sentFile(ctx)
+  await requireInCommunity(ctx, file)
   const { added, mayRemove } = await stateOf(ctx, file)
   if (added && !mayRemove)
     throw new ApiError(403, 'Only who added or sent this file may take it out', 'forbidden')

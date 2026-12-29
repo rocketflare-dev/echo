@@ -21,6 +21,7 @@ import { MESSAGING_CHANNEL_SUBJECT, MESSAGING_ID } from '@rocketflare/shared/mes
 import { messagingFiles } from '../../db/schema'
 import { joinedChannel } from '../access'
 import { refuseClosedDirectMessage } from '../blocking/rules'
+import { requireMayUpload } from '../community/limits'
 import { messageFileOwner } from './access'
 import { isWhatItSays } from './sniff'
 import { makeThumbnail } from './thumbnail'
@@ -45,7 +46,8 @@ export const messageFileTarget: PluginUploadTarget<MessageFileFields> = {
   owner: messageFileOwner,
 
   async prepare(ctx, { uploadId, fields }) {
-    const { channel } = await joinedChannel(ctx, fields.channelId)
+    const { channel, membership } = await joinedChannel(ctx, fields.channelId)
+    requireMayUpload(ctx, channel, membership)
     await refuseClosedDirectMessage(ctx.db, ctx, channel)
     // Ids only: the key travels in the deletion job, and a file's name is content.
     const key = `tenants/${ctx.tenantId}/${MESSAGING_ID}/${uploadId}`
@@ -54,8 +56,9 @@ export const messageFileTarget: PluginUploadTarget<MessageFileFields> = {
 
   async confirm(ctx, upload) {
     const { channelId, name, width, height } = messageFileFieldsSchema.parse(upload.state)
-    // Asked again: they may have left, or been blocked, while the bytes were on their way.
-    const { channel } = await joinedChannel(ctx, channelId)
+    // Asked again: they may have left, been blocked or had files stopped while the bytes were on their way.
+    const { channel, membership } = await joinedChannel(ctx, channelId)
+    requireMayUpload(ctx, channel, membership)
     await refuseClosedDirectMessage(ctx.db, ctx, channel)
     const contentType = await servedType(upload)
     const size = isInlineImage(contentType)

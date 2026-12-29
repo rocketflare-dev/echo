@@ -9,6 +9,7 @@ import {
   DIRECT_MESSAGE_CLOSED,
   DIRECT_MESSAGE_CLOSED_WORDS,
 } from '@rocketflare/shared/blocking/index'
+import { COMMUNITY_FILES_NOT_ALLOWED } from '@rocketflare/shared/community/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import type { Named } from '@rocketflare/shared/mentions/draft'
 import { type Message, sentMessageSchema } from '@rocketflare/shared/messages/index'
@@ -176,7 +177,11 @@ async function post(client: QueryClient, channelId: string, rootId: string | nul
   } catch (error) {
     const explained =
       error instanceof ApiError &&
-      (error.code === 'channel_mention_limited' || error.code === 'about_not_in_thread')
+      (error.code === 'channel_mention_limited' ||
+        error.code === 'about_not_in_thread' ||
+        error.code === COMMUNITY_FILES_NOT_ALLOWED ||
+        // Sent too fast.
+        error.status === 429)
     const closed = error instanceof ApiError && error.code === DIRECT_MESSAGE_CLOSED
     if (closed) mark(true, DIRECT_MESSAGE_CLOSED_WORDS, true)
     else mark(true, explained ? error.message : undefined)

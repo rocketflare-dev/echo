@@ -73,7 +73,11 @@ export async function showAsk(
   const { tenantId } = ctx
   const channel = await transaction(ctx.db, async tx => {
     const [found] = await tx
-      .select({ id: messagingChannels.id, kind: messagingChannels.kind })
+      .select({
+        id: messagingChannels.id,
+        kind: messagingChannels.kind,
+        isCommunity: messagingChannels.isCommunity,
+      })
       .from(messagingChannels)
       .where(and(eq(messagingChannels.tenantId, tenantId), eq(messagingChannels.id, channelId)))
       .for('no key update')

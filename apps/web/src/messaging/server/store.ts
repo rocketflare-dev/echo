@@ -16,6 +16,7 @@ import {
   messagingMessages,
   messagingNoticeReading,
 } from '../db/schema'
+import { mayRead } from './community/open'
 import { echoDmKey } from './echo/conversation'
 
 export type Db = RequestCtx['db']
@@ -23,7 +24,11 @@ export type Db = RequestCtx['db']
 export const inChannel = (tenantId: string, channelId: string) =>
   and(eq(messagingMessages.tenantId, tenantId), eq(messagingMessages.channelId, channelId))
 
-export const ownMembership = (tenantId: string, ctx: RequestCtx, channelId: string) =>
+export const ownMembership = (
+  tenantId: string,
+  ctx: Pick<RequestCtx, 'userId'>,
+  channelId: string
+) =>
   and(
     eq(messagingChannelMembers.tenantId, tenantId),
     eq(messagingChannelMembers.channelId, channelId),
@@ -88,6 +93,7 @@ export async function lockChannel(tx: Db, ctx: RequestCtx, channelId: string) {
       kind: messagingChannels.kind,
       createdByUserId: messagingChannels.createdByUserId,
       dmKey: messagingChannels.dmKey,
+      isCommunity: messagingChannels.isCommunity,
       guest: callerIsGuest(ctx),
     })
     .from(messagingChannels)
@@ -100,7 +106,7 @@ export async function lockChannel(tx: Db, ctx: RequestCtx, channelId: string) {
     .where(ownMembership(ctx.tenantId, ctx, channelId))
     .for('no key update')
   const { guest, ...found } = channel
-  if (found.kind === 'public' ? guest : !member) ctx.notFound('Channel not found')
+  if (!mayRead(found, guest, Boolean(member))) ctx.notFound('Channel not found')
   return { ...found, isMember: Boolean(member) }
 }
 
@@ -122,6 +128,7 @@ export async function lockAndTake(
     kind: MessagingChannelRow['kind']
     createdByUserId: string | null
     dmKey: string | null
+    isCommunity: boolean
     seq: string
     rev: string
     isMember: boolean
@@ -134,7 +141,7 @@ export async function lockAndTake(
         update messaging_channels
         set last_rev = last_rev + 1, last_seq = last_seq + ${rootId ? 0 : 1}::int
         where tenant_id = ${ctx.tenantId}::uuid and id = ${channelId}::uuid
-        returning kind, created_by_user_id, dm_key, last_seq, last_rev
+        returning kind, is_community, created_by_user_id, dm_key, last_seq, last_rev
       ), m as (
         ${
           rootId
@@ -149,19 +156,20 @@ export async function lockAndTake(
       ), n as (
         ${countForNotices(ctx.tenantId, channelId, rootId)}
       )
-      select c.kind, c.created_by_user_id as "createdByUserId", c.dm_key as "dmKey", c.last_seq as seq,
+      select c.kind, c.is_community as "isCommunity", c.created_by_user_id as "createdByUserId",
+        c.dm_key as "dmKey", c.last_seq as seq,
         c.last_rev as rev, m.user_id is not null as "isMember",
         f.unread as "unreadFacts", n.unread as "unreadNotices",
-        case when c.kind = 'public' then ${callerIsGuest(ctx)} else false end as "isGuest"
+        case when c.kind = 'public' or c.is_community then ${callerIsGuest(ctx)} else false end as "isGuest"
       from c left join m on true left join f on true left join n on true`)
   )
-  if (!taken || (taken.kind === 'public' ? taken.isGuest : !taken.isMember))
-    ctx.notFound('Channel not found')
+  if (!taken || !mayRead(taken, taken.isGuest, taken.isMember)) ctx.notFound('Channel not found')
   if (!taken.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
   return {
     channel: {
       id: channelId,
       kind: taken.kind,
+      isCommunity: taken.isCommunity,
       createdByUserId: taken.createdByUserId,
       dmKey: taken.dmKey,
     },
@@ -199,7 +207,10 @@ const countForFacts = (tenantId: string, channelId: string) =>
     where: sql`c.kind = 'public'`,
   })
 
-/** Every conversation but one with Echo. A reply to nothing is refused after this, which undoes it. */
+/**
+ * Every conversation but one with Echo and a community channel, which strangers write in. A reply to nothing is
+ * refused after this, which undoes it.
+ */
 const countForNotices = (tenantId: string, channelId: string, rootId: string | null) =>
   countUnread(messagingNoticeReading, tenantId, channelId, {
     placeId: rootId ?? channelId,
@@ -207,7 +218,7 @@ const countForNotices = (tenantId: string, channelId: string, rootId: string | n
       ? sql`coalesce((select o.last_reply_seq from messaging_messages o where o.tenant_id = ${tenantId}::uuid
           and o.channel_id = ${channelId}::uuid and o.id = ${rootId}::uuid), 0)`
       : sql`c.last_seq - 1`,
-    where: sql`(c.dm_key is null or c.dm_key not like ${`${echoDmKey('')}%`})`,
+    where: sql`not c.is_community and (c.dm_key is null or c.dm_key not like ${`${echoDmKey('')}%`})`,
   })
 
 /** The channel's next `rev`. */

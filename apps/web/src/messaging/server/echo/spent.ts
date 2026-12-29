@@ -50,7 +50,7 @@ export async function keepSpent(
     )
     // The channel first, as everything that writes a message does.
     const [held] = await tx
-      .select({ id: c.id, kind: c.kind })
+      .select({ id: c.id, kind: c.kind, isCommunity: c.isCommunity })
       .from(c)
       .where(and(eq(c.tenantId, tenantId), eq(c.id, channelId)))
       .for('no key update')

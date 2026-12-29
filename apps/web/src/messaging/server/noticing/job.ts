@@ -56,7 +56,8 @@ async function notice(
         realtime: step.realtime,
         nudge: entity => nudgeEntity(step.realtime, tenantId, entity),
       },
-      channel,
+      // `handleNotice` leaves community channels out.
+      { ...channel, isCommunity: false },
       kept
     )
     await step.settle()
@@ -70,10 +71,18 @@ export const handleNotice: JobHandler<typeof NOTICE_JOB> = async (job, raw) => {
   const { payload } = job
   const c = messagingChannels
   const [found] = await ctx.db
-    .select({ tenantId: c.tenantId, id: c.id, kind: c.kind, name: c.name, dmKey: c.dmKey })
+    .select({
+      tenantId: c.tenantId,
+      id: c.id,
+      kind: c.kind,
+      isCommunity: c.isCommunity,
+      name: c.name,
+      dmKey: c.dmKey,
+    })
     .from(c)
     .innerJoin(tenants, and(eq(tenants.id, c.tenantId), eq(tenants.status, 'active')))
-    .where(eq(c.id, payload.channelId))
+    // Strangers write in a community channel: nothing is noticed there.
+    .where(and(eq(c.id, payload.channelId), eq(c.isCommunity, false)))
   if (!found || isEchoConversation(found)) return
   const { tenantId, ...channel } = found
   await recordJob(

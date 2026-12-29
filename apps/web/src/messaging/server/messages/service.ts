@@ -35,6 +35,8 @@ import {
 } from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
 import { refuseClosedDirectMessage } from '../blocking/rules'
+import { limitGuest, requireMayUpload } from '../community/limits'
+import { openToMembers } from '../community/open'
 import { queueDecisionLook, queueFirstLook } from '../earlier-answers/queue'
 import { isInThread, touchQuestionsAbout } from '../echo/about'
 import { asksEcho, echoIsOn, mayAskEcho, postThinking } from '../echo/ask'
@@ -130,6 +132,18 @@ async function refuseReply(tx: Db, ctx: PersonCtx, channelId: string, rootId: st
   ctx.conflict('This message was deleted', 'message_deleted')
 }
 
+async function refuseUnallowedFiles(
+  tx: Db,
+  ctx: PersonCtx,
+  channel: Pick<MessagingChannelRow, 'id' | 'isCommunity'>
+) {
+  const [membership] = await tx
+    .select({ mayUpload: messagingChannelMembers.mayUpload })
+    .from(messagingChannelMembers)
+    .where(ownMembership(ctx.tenantId, ctx, channel.id))
+  requireMayUpload(ctx, channel, membership)
+}
+
 /** Thrown to undo a send whose message an earlier try already saved. */
 class AlreadySent extends Error {}
 
@@ -171,7 +185,9 @@ export async function sendMessage(
   { fromApp = false }: SendOptions = {}
 ): Promise<{ message: SentMessage; created: boolean }> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
-  const own = isEchoConversation((await joinedChannel(ctx, channelId)).channel)
+  const { channel: there } = await joinedChannel(ctx, channelId)
+  await limitGuest(ctx, there, 'send')
+  const own = isEchoConversation(there)
   // In the person's own conversation with Echo everything asks, and nothing is sent while it is off.
   // A guest asks nothing: their @echo is only words.
   if (own) {
@@ -247,7 +263,11 @@ export async function sendMessage(
         questionId: row.id,
         body,
       })
-    if (fileIds?.length) await attachFiles(tx, ctx, channelId, row.id, fileIds)
+    if (fileIds?.length) {
+      // Uploaded while allowed, the permission may have been taken back since.
+      if (channel.isCommunity && isGuest(ctx)) await refuseUnallowedFiles(tx, ctx, channel)
+      await attachFiles(tx, ctx, channelId, row.id, fileIds)
+    }
     // Nobody else can be in an Echo conversation, so a name there reaches nobody.
     const mentions = own
       ? { reached: [], named: [] }
@@ -335,7 +355,7 @@ export async function sendMessage(
 export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promise<SentMessage> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const channelId = ctx.uuid('id')
-  await readableChannel(ctx, channelId)
+  await limitGuest(ctx, (await readableChannel(ctx, channelId)).channel, 'change')
   const messageId = ctx.uuid('messageId')
 
   const edited = await transaction(ctx.db, async tx => {
@@ -406,7 +426,7 @@ async function askerOf(tx: Db, ctx: RequestCtx, channelId: string, questionId: s
 }
 
 /**
- * The author's own (for Echo's answer, the asker's), while in the channel; in a public channel, anyone's for an owner or admin of the
+ * The author's own (for Echo's answer, the asker's), while in the channel; in a public or community channel, anyone's for an owner or admin of the
  * workspace, joined or not. Deleting what is already deleted changes nothing.
  */
 export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
@@ -419,7 +439,7 @@ export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
     const channel = await lockChannel(tx, ctx, channelId)
     const { message } = await findMessage(tx, ctx, channelId, messageId)
     const role = await workspaceRole(tx, ctx)
-    const moderates = channel.kind === 'public' && (role === 'owner' || role === 'admin')
+    const moderates = openToMembers(channel) && (role === 'owner' || role === 'admin')
     if (!moderates) {
       const owner = message.echoQuestionId
         ? await askerOf(tx, ctx, channelId, message.echoQuestionId)
@@ -438,7 +458,7 @@ export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
 async function eraseMessage(
   tx: Db,
   ctx: RequestCtx,
-  channel: Pick<MessagingChannelRow, 'id' | 'kind'>,
+  channel: Pick<MessagingChannelRow, 'id' | 'kind' | 'isCommunity'>,
   message: MessagingMessageRow
 ) {
   if (message.deletedAt) return null
@@ -518,7 +538,11 @@ export async function eraseReportedMessage(
   messageId: string
 ): Promise<Erased | null> {
   const [channel] = await tx
-    .select({ id: messagingChannels.id, kind: messagingChannels.kind })
+    .select({
+      id: messagingChannels.id,
+      kind: messagingChannels.kind,
+      isCommunity: messagingChannels.isCommunity,
+    })
     .from(messagingChannels)
     .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channelId)))
     .for('no key update')

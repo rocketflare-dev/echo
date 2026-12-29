@@ -434,6 +434,8 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * unit decides, kit-core writes the membership and refuses whoever left or was removed.
    */
   addressJoining?: CoreUnit['addressJoining']
+  /** App edit (Echo). Who joins an organisation from a page of this unit's (`UnitLinkJoining`). */
+  linkJoining?: CoreUnit['linkJoining']
   /** Plugin tables with no `tenant_id`, unioned into `RLS_EXCLUDED_TABLES` with a reason each. */
   rlsExcludedTables?: readonly string[]
   /**
