@@ -14,6 +14,7 @@ import type { NavConfig } from '@rocketflare/kit-ui/components/shell/SideNav'
 import { orgWords } from '@rocketflare/kit-ui/display/words'
 import { KIT_NAV } from '@rocketflare/kit-ui/navigation/kit-nav'
 import { BRAND } from '@/brand'
+import { SETTINGS_PAGE_GUARD } from './pages/settings/tabs'
 
 export const NAV: NavConfig = [
   {
@@ -28,6 +29,7 @@ export const NAV: NavConfig = [
       // Agents is inside: its pages light this item, which counts the questions waiting on this person.
       {
         ...KIT_NAV.settings,
+        guard: SETTINGS_PAGE_GUARD,
         activeOn: ['/agents'],
         badgeKey: 'agentsAwaiting',
         badgeTone: 'warning',

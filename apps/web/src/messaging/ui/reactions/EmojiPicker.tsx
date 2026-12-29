@@ -2,6 +2,7 @@ import { Modal, SearchInput } from '@rocketflare/kit-sdk/ui-kit'
 import { emojiSchema } from '@rocketflare/shared/reactions/index'
 import { type EmojiList, findEmoji } from '@rocketflare/shared/reactions/names'
 import { useEffect, useState } from 'react'
+import { EmojiText } from '../custom-emoji/EmojiImage'
 import { matchingEmoji, PickerSection } from '../custom-emoji/PickerSection'
 import { useCustomEmoji } from '../custom-emoji/useCustomEmoji'
 import { WorkspaceEmojiModal } from '../custom-emoji/WorkspaceEmojiModal'
@@ -73,7 +74,7 @@ export function EmojiPicker({
                   title={words}
                   onClick={() => onPick(emoji)}
                 >
-                  {emoji}
+                  <EmojiText text={emoji} />
                 </button>
               </li>
             ))}

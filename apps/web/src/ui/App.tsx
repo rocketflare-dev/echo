@@ -77,7 +77,7 @@ import {
 } from '@/ui/pages/integrations-guards'
 import Login from '@/ui/pages/Login'
 import NotFound from '@/ui/pages/NotFound'
-import { AGENTS_PAGE_GUARD } from '@/ui/pages/settings/tabs'
+import { AGENTS_PAGE_GUARD, SETTINGS_PAGE_GUARD } from '@/ui/pages/settings/tabs'
 import { EchoPanel } from '@/ui/shell/EchoPanel'
 import { GuestGate } from '@/ui/shell/GuestGate'
 import { useIsGuest } from '@/ui/useIsGuest'
@@ -398,7 +398,7 @@ const SHELL_ROUTES = (
     <Route
       path="/settings"
       element={
-        <RequireGuard guard={SETTINGS_GUARD}>
+        <RequireGuard guard={SETTINGS_PAGE_GUARD}>
           <SettingsLayout />
         </RequireGuard>
       }

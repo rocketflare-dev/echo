@@ -430,6 +430,14 @@
   background: none;
 }
 
+/* Standard emoji among words, the size of the workspace's own (`custom-emoji/EmojiImage.tsx`), with no taller line. */
+.emoji {
+  margin-inline: 0.08em;
+  font-size: 1.35em;
+  line-height: 0;
+  vertical-align: -0.1em;
+}
+
 /* The open thread. It lies beside the messages only where both fit: 320px for it and 380px for them,
    measured on the conversation, not the window. Narrower than that it takes the whole area. */
 .thread-sheet {

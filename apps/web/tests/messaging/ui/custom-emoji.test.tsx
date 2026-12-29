@@ -1,7 +1,9 @@
 /** The workspace's own emoji: drawn in messages and reactions, offered, and added from files and from Slack. */
+import { renderWithProviders, stubFetch } from '@rocketflare/kit-testkit/integration'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { zipSync } from 'fflate'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EmojiText } from '@/messaging/ui/custom-emoji/EmojiImage'
 import { isAnimated, readPicture } from '@/messaging/ui/custom-emoji/pictures'
 import { batches } from '@/messaging/ui/custom-emoji/pile'
 import { openZip } from '@/messaging/ui/custom-emoji/zip'
@@ -265,5 +267,35 @@ describe('custom emoji', () => {
     expect(sentBody(view.sent('POST', `${EMOJI}/slack/import`)[0]?.[1])).toEqual({
       items: [{ name: 'blob', url: at('blob') }],
     })
+  })
+})
+
+describe('standard emoji beside them', () => {
+  it.each([
+    ['ship it 🎉 now', ['🎉']],
+    ['👍🏽👩‍💻🇬🇧 and 1️⃣ and ❤️', ['👍🏽👩‍💻🇬🇧', '1️⃣', '❤️']],
+    ['call 12 #3 at 10:30, Echo™ *', []],
+  ])('R4 %s has its emoji drawn larger, and the words as they are', (text, larger) => {
+    stubFetch({ [EMOJI]: list([]) })
+    const { container } = renderWithProviders(
+      <p data-testid="words">
+        <EmojiText text={text} />
+      </p>
+    )
+    const words = within(container).getByTestId('words')
+    expect(words.textContent).toBe(text)
+    expect([...words.querySelectorAll('.emoji')].map(one => one.textContent)).toEqual(larger)
+  })
+
+  it('R4 the message box draws them larger too, not in code, and sends the words as typed', async () => {
+    const view = show({ items: [message(1)] })
+    const field = await box()
+    await typeIn(field, 'done 🎉 `in 🚀 code` ok')
+    const larger = () => [...field.querySelectorAll('.emoji')].map(one => one.textContent)
+    await waitFor(() => expect(larger()).toEqual(['🎉']))
+    await view.user.keyboard('{Enter}')
+    const posts = () => view.sent('POST', `${BASE}/messages`)
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(sentBody(posts()[0]?.[1]).body).toBe('done 🎉 `in 🚀 code` ok')
   })
 })

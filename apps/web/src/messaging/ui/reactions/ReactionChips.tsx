@@ -16,7 +16,7 @@ export function ReactionChips({
 }) {
   if (reactions.length === 0) return null
   return (
-    <div className="flex flex-wrap items-center gap-1 pl-9">
+    <div className="flex flex-wrap items-center gap-1 py-1 pl-9">
       {reactions.map(reaction => {
         const who = reactedBy(reaction)
         return (

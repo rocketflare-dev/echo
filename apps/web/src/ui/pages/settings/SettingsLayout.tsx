@@ -3,7 +3,7 @@
  * deep-link. Core sections group under their `group` (`./tabs`); a unit's tab names its own or
  * falls under "Integrations" (a plugin) or "App" (a domain).
  * The route is
- * behind `RequireGuard guard="admin"`; tabs whose content needs more (owner-only slug/delete)
+ * open to every member (`SETTINGS_PAGE_GUARD`), who sees the few sections that are theirs; tabs whose content needs more (owner-only slug/delete)
  * gate inside. In single mode the heading reads "Workspace settings". AI tabs: `ai`
  * and `prompts` degrade to read-only inside; `agent-models` and `usage` are `manage AiConfig` only and hidden otherwise.
  * `groups` and `domains` are `manage Group` only and hidden otherwise — a picker that 403s on save is worse
@@ -31,6 +31,7 @@ import { useNavBadges } from '@rocketflare/kit-ui/hooks/useNavBadges'
 import { type NavGuard, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { type KitUiUnit, useKitUi, useOrgWords } from '@rocketflare/kit-ui/kit-ui'
+import { SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { ReactElement, ReactNode } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
@@ -238,9 +239,11 @@ export default function SettingsLayout({
     return <Navigate to={`/settings?${next.toString()}`} replace />
   }
   const title = single ? 'Workspace settings' : 'Settings'
-  const description = single
-    ? 'People, API keys and preferences.'
-    : `Manage ${tenant?.name ?? `this ${words.organisation}`}.`
+  const description = !canAccess(SETTINGS_GUARD)
+    ? `What everyone in ${tenant?.name ?? `this ${words.organisation}`} can change.`
+    : single
+      ? 'People, API keys and preferences.'
+      : `Manage ${tenant?.name ?? `this ${words.organisation}`}.`
   return (
     <div>
       {framed ? (

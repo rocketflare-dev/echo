@@ -4,7 +4,9 @@ Any member adds emoji for everyone in the workspace, and uses them in messages a
 may do what, is `packages/shared/src/custom-emoji/index.ts`; the server is `messaging/server/custom-emoji/`, the screens
 `messaging/ui/custom-emoji/`.
 
-- **Adding**: from the emoji picker, "Add emoji". Drop pictures or a zip, and each is named after its file; or bring them from Slack
+- **Where**: Settings → Emoji, and "Add emoji" in the emoji picker, for every member. It is the only section of Settings a member sees: the
+  page is open to them (`SETTINGS_PAGE_GUARD`, `ui/pages/settings/tabs.ts`), so every other section must carry a guard of its own
+- **Adding**: drop pictures or a zip, and each is named after its file; or bring them from Slack
 - **Removing**: a person removes their own, owners and admins remove any. Messages and reactions that used one show its name again
 - **Guests** use them, and cannot add or remove any, or see who added one. The names are the whole workspace's, so a guest sees them all: do
   not name one after something people outside should not know

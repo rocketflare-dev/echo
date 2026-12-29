@@ -1,6 +1,7 @@
 import {
   AtSymbolIcon,
   BellIcon,
+  FaceSmileIcon,
   FlagIcon,
   ShieldCheckIcon,
   TrashIcon,
@@ -70,6 +71,8 @@ const loadChannels = () => import('./channels/ChannelsPage')
 
 // A settings tab takes a node, not a `load`, so its chunk is lazy by hand.
 const EchoSettings = lazy(() => import('./echo/EchoSettings'))
+
+const EmojiSettings = lazy(() => import('./custom-emoji/EmojiSettings'))
 
 const BackgroundWork = lazy(() => import('./background/BackgroundWork'))
 
@@ -185,6 +188,15 @@ export const messagingUi = defineDomainUi({
     },
   },
   settingsTabs: ({ can }) => [
+    // Every member's: the one section that opens Settings to them (`ui/pages/settings/tabs.ts`).
+    {
+      id: 'emoji',
+      label: 'Emoji',
+      icon: createElement(FaceSmileIcon, { className: 'w-4 h-4' }),
+      group: 'Workspace',
+      guard: MESSAGING_GUARD,
+      content: createElement(Suspense, { fallback: null }, createElement(EmojiSettings)),
+    },
     // Owners and admins: those who manage the workspace's people.
     ...(can('manage', 'TenantMember')
       ? [

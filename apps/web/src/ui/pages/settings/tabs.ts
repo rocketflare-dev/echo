@@ -20,8 +20,13 @@ import {
   UserGroupIcon,
 } from '@heroicons/react/24/outline'
 import { orgWords } from '@rocketflare/kit-ui/display/words'
+import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
-import { AGENTS_GUARD, SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
+import {
+  AGENTS_GUARD,
+  KNOWLEDGE_GUARD,
+  SETTINGS_GUARD,
+} from '@rocketflare/kit-ui/navigation/kit-nav'
 import { BRAND } from '@/brand'
 
 export type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
@@ -44,8 +49,12 @@ export type CoreSettingsTabId =
   | 'knowledge'
   | PageSettingsTabId
 
-/** Who may open the page at all: the route's own guard (`App.tsx`), and the nav item's. */
-export const SETTINGS_PAGE_GUARD = SETTINGS_GUARD
+/**
+ * Who may open the page at all: the route's own guard (`App.tsx`), and the nav item's. Every member, for
+ * the workspace's emoji: reading Knowledge is what each member may do and a guest may not. So the page protects no section: each
+ * core one asks for `SETTINGS_GUARD` itself (`CORE_SETTINGS_TABS`), and a unit's asks for what it needs.
+ */
+export const SETTINGS_PAGE_GUARD: NavGuard = { any: [SETTINGS_GUARD, KNOWLEDGE_GUARD] }
 
 /** Agents' pages: the settings page's guard and the kit's own. The routes and the tab share it. */
 export const AGENTS_PAGE_GUARD = [SETTINGS_GUARD, AGENTS_GUARD] as const
@@ -64,7 +73,7 @@ export function placed<T extends { id: string }>(tabs: readonly T[]): T[] {
   return tabs.flatMap(t => (ids.has(PLACED_AFTER[t.id] ?? '') ? [] : [t, ...after(t.id)]))
 }
 
-export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] = [
+const TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] = [
   {
     id: 'general',
     group: 'Workspace',
@@ -161,3 +170,9 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     keywords: ['tokens', 'cli'],
   },
 ]
+
+/** The core sections, each for owners and admins on top of its own guard. */
+export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] = TABS.map(tab => ({
+  ...tab,
+  guard: tab.guard ? [SETTINGS_GUARD, tab.guard] : SETTINGS_GUARD,
+}))
