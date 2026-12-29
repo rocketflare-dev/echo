@@ -10,6 +10,8 @@ import {
   parseMessage,
 } from '@rocketflare/shared/messages/format'
 import { Fragment, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { channelPath } from '../channels/channel-link'
 import { PersonButton } from '../people/PersonButton'
 
 const TAG: Record<Mark, 'strong' | 'em' | 's' | 'code'> = {
@@ -19,8 +21,10 @@ const TAG: Record<Mark, 'strong' | 'em' | 's' | 'code'> = {
   code: 'code',
 }
 
+const CHANNEL = 'mention rounded px-1 font-medium'
+
 /**
- * A message as it was formatted, each mention a chip; mine and `@channel` stand out. `links` makes web
+ * A message as it was formatted, each mention and link to a channel a chip; mine and `@channel` stand out. `links` makes web
  * addresses open in a new tab and a mention open the person's profile: leave it out where the text is
  * already inside a link, and lists and quotes stay lines of text there. Goes in an element that keeps line breaks.
  */
@@ -55,7 +59,16 @@ export function MessageText({
   const inline = (content: readonly Inline[]): ReactNode =>
     content.map((part, i) => {
       let words: ReactNode = part.kind === 'text' ? part.text : chip(part)
-      if (links && part.kind === 'text' && part.href)
+      const channel = part.kind === 'text' && part.named && channelPath(part.text, part.href)
+      if (channel)
+        words = links ? (
+          <Link to={channel} className={CHANNEL}>
+            {words}
+          </Link>
+        ) : (
+          <span className={CHANNEL}>{words}</span>
+        )
+      else if (links && part.kind === 'text' && part.href)
         words = (
           <a
             href={part.href}

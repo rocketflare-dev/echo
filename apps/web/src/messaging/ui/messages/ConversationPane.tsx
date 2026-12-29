@@ -322,10 +322,10 @@ export function ConversationPane({
 
   // The same object until one of these moves: a new message changes the channel's numbers, and must not
   // draw every row again.
-  const { id, kind, isMember, canMentionChannel, withEcho, guestIds } = channel
+  const { id, kind, isMember, canMentionChannel, withEcho, guestIds, community } = channel
   const rowChannel = useMemo(
-    () => ({ id, kind, isMember, canMentionChannel, withEcho, guestIds }),
-    [id, kind, isMember, canMentionChannel, withEcho, guestIds]
+    () => ({ id, kind, isMember, canMentionChannel, withEcho, guestIds, community }),
+    [id, kind, isMember, canMentionChannel, withEcho, guestIds, community]
   )
 
   const myself = { id: me ?? '', name: user?.name ?? null, avatarUrl: user?.avatarUrl ?? null }

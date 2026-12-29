@@ -88,6 +88,84 @@ describe('writing a mention', () => {
     expect(said(field)).toContain(`hello${chosen} @Ana Ito`)
   })
 
+  describe('# links to a channel', () => {
+    const OPEN = uuid(900_101)
+    const CLUB = uuid(900_102)
+    const href = (id: string) => `${window.location.origin}/channels/${id}`
+    const browse = {
+      [`GET ${API}/channels/browse`]: {
+        items: [
+          { id: uuid(900_103), name: 'old-designs', memberCount: 1, isMember: false },
+          { id: OPEN, name: 'design', memberCount: 2, isMember: false },
+          { id: uuid(900_104), name: 'sales', memberCount: 2, isMember: false },
+        ],
+        pagination: { page: 1, pageSize: 20, total: 3, totalPages: 1 },
+      },
+    }
+
+    it('offers the channels anyone may open; Enter picks, and it is sent as a link', async () => {
+      const { sent } = show({ routes: { ...sendRoute(), ...browse } })
+      const field = await box()
+      type(field, 'see #des')
+      const list = await screen.findByRole('listbox', { name: 'Channels to link to' })
+      expect(
+        within(list)
+          .getAllByRole('option')
+          .map(o => o.textContent)
+      ).toEqual(['#design', '#old-designs'])
+      await waitFor(() => {
+        fireEvent.keyDown(field, { key: 'Enter' })
+        expect(said(field)).toBe('see #design ')
+      })
+      expect(sent('POST', `${BASE}/messages`)).toHaveLength(0)
+      fireEvent.keyDown(field, { key: 'Enter' })
+      await waitFor(() => expect(sent('POST', `${BASE}/messages`)).toHaveLength(1))
+      expect(body(sent('POST', `${BASE}/messages`)[0]?.[1]).body).toBe(
+        `see [#design](${href(OPEN)}) `
+      )
+    })
+
+    it('where people from outside read, offers only community channels the writer is in', async () => {
+      const { sent } = show({
+        props: { community: true, name: 'rocketflare' },
+        routes: {
+          ...browse,
+          [`GET ${API}/channels`]: {
+            items: [
+              channel({ community: true, name: 'rocketflare' }),
+              channel({ id: CLUB, community: true, name: 'plugins' }),
+              channel({ id: OPEN, name: 'design' }),
+              channel({ id: uuid(900_105), kind: 'private', name: 'deals' }),
+            ],
+          },
+        },
+      })
+      const field = await screen.findByRole('combobox', { name: 'Message #rocketflare' })
+      type(field, '#')
+      const list = await screen.findByRole('listbox', { name: 'Channels to link to' })
+      expect(
+        within(list)
+          .getAllByRole('option')
+          .map(o => o.textContent)
+      ).toEqual(['#rocketflare', '#plugins'])
+      expect(sent('GET', `${API}/channels/browse`)).toHaveLength(0)
+    })
+
+    it('is drawn as a link that opens here, and one to elsewhere is not taken for it', async () => {
+      show({
+        items: [
+          message(1, {
+            body: `[#design](${href(OPEN)}) and [#design](https://elsewhere.test/channels/${OPEN})`,
+          }),
+        ],
+      })
+      const [here, elsewhere] = await screen.findAllByRole('link', { name: '#design' })
+      expect(here).toHaveAttribute('href', `/channels/${OPEN}`)
+      expect(here).not.toHaveAttribute('target')
+      expect(elsewhere).toHaveAttribute('target', '_blank')
+    })
+  })
+
   it('R3 Enter never picks from the last answer while the next is on its way', async () => {
     let release = () => {}
     const { fetchMock, sent } = show({ routes: sendRoute() })

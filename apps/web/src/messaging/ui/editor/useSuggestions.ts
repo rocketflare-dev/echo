@@ -1,28 +1,36 @@
-/** What `@words` and `:words` at the caret could mean. */
+/** What `@words`, `#words` and `:words` at the caret could mean. */
 import { useAuth } from '@rocketflare/kit-sdk/ui-kit'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { type MentionOption, mentionOptions } from '@rocketflare/shared/mentions/options'
 import { type EmojiList, findEmoji } from '@rocketflare/shared/reactions/names'
 import type { EditorState } from '@tiptap/pm/state'
 import { useEffect, useState } from 'react'
-import { useChannelMembers, usePeople } from '../channels/hooks/useChannels'
+import { channelHref } from '../channels/channel-link'
+import {
+  useBrowseChannels,
+  useChannelList,
+  useChannelMembers,
+  usePeople,
+} from '../channels/hooks/useChannels'
+import { useIsGuest } from '../guests/useIsGuest'
 import { readyEmoji } from './schema'
 
 /** What of a channel decides who can be named in it. */
 export type MentionChannel = Pick<
   Channel,
-  'id' | 'kind' | 'canMentionChannel' | 'withEcho' | 'guestIds'
+  'id' | 'kind' | 'canMentionChannel' | 'withEcho' | 'guestIds' | 'community'
 >
 
-/** The words the caret is at the end of, and where their `@` or `:` is. */
+/** The words the caret is at the end of, and where their `@`, `#` or `:` is. */
 export interface Query {
-  sign: '@' | ':'
+  sign: '@' | '#' | ':'
   from: number
   q: string
 }
 
 export type Option =
   | ({ kind: 'mention'; id: string } & MentionOption)
+  | { kind: 'channel'; id: string; href: string; label: string; disabled: false }
   | { kind: 'emoji'; id: string; emoji: string; label: string; disabled: false }
 
 export function queryAt({ selection, schema }: EditorState): Query | null {
@@ -32,6 +40,7 @@ export function queryAt({ selection, schema }: EditorState): Query | null {
   const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc')
   const match =
     /(?:^|[\s(])(@)((?:[^@\s\ufffc][^@\n\ufffc]{0,30})?)$/.exec(before) ??
+    /(?:^|[\s(])(#)([\p{L}\p{N}_-]{0,80})$/u.exec(before) ??
     /(?:^|[\s(\ufffc])(:)([a-z0-9_+-]{2,30})$/i.exec(before)
   if (!match) return null
   const q = match[2] ?? ''
@@ -39,9 +48,44 @@ export function queryAt({ selection, schema }: EditorState): Query | null {
 }
 
 const EMOJI_SHOWN = 8
+const CHANNELS_SHOWN = 8
 
 const withGuest = (detail: string | null, guest?: boolean) =>
   guest ? [detail, 'Guest'].filter(Boolean).join(', ') : detail
+
+/**
+ * The channels `#words` could mean: public ones, never a private one. Where people from outside read, only the
+ * community channels the writer is in, so nobody outside is told the name of one they may not open.
+ */
+function useChannelOptions(channel: MentionChannel, q: string | null) {
+  const guest = useIsGuest()
+  const outsiders = guest || channel.community === true || !!channel.guestIds?.length
+  const words = (q ?? '').toLowerCase()
+  const found = useBrowseChannels(words, 1, q !== null && !outsiders)
+  const own = useChannelList(q !== null && outsiders)
+  const all = outsiders
+    ? (own.data?.items ?? []).filter(one => one.community)
+    : (found.data?.items ?? [])
+  const options = all
+    // The last answer stands until the next is here.
+    .flatMap(({ id, name }) => (name?.toLowerCase().includes(words) ? [{ id, name }] : []))
+    .sort(
+      (a, b) =>
+        Number(b.name.toLowerCase().startsWith(words)) -
+        Number(a.name.toLowerCase().startsWith(words))
+    )
+    .slice(0, CHANNELS_SHOWN)
+    .map(
+      ({ id, name }): Option => ({
+        kind: 'channel',
+        id,
+        href: channelHref(id),
+        label: `#${name}`,
+        disabled: false,
+      })
+    )
+  return { options, loading: outsiders ? own.isFetching : found.isFetching }
+}
 
 /** `loading`: the answer is for fewer letters than were typed. */
 export function useSuggestions(
@@ -53,6 +97,7 @@ export function useSuggestions(
   const people = query?.sign === '@'
   const members = useChannelMembers(channel.id, people)
   const found = usePeople(people ? query.q : '', people)
+  const channels = useChannelOptions(channel, query?.sign === '#' ? query.q : null)
   const [emoji, setEmoji] = useState<EmojiList>()
   const wantsEmoji = query?.sign === ':'
   useEffect(() => {
@@ -60,6 +105,7 @@ export function useSuggestions(
   }, [wantsEmoji, emoji])
 
   if (!query) return { options: [], loading: false }
+  if (query.sign === '#') return channels
   if (query.sign === ':')
     return {
       options: emoji
