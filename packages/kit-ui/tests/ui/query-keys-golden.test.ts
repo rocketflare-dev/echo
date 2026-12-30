@@ -123,7 +123,7 @@ const KIT_GOLDEN = {
   'agentRuns.stats(sample)': ['agent-run', 'stats', 7],
   'agentRuns.timeline()': ['agent-run', 'timeline', undefined],
   'agentRuns.timeline(sample)': ['agent-run', 'timeline', 'run-1'],
-  'agentRuns.awaiting': ['agent-run', 'awaiting'],
+  'agentRuns.awaiting': ['agent-interrupt', 'awaiting'],
   'agentRunAgui.all': ['agent-run-agui'],
   'agentRunAgui.detail()': ['agent-run-agui', undefined],
   'agentRunAgui.detail(sample)': ['agent-run-agui', 'run-1'],

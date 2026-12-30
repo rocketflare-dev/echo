@@ -130,6 +130,7 @@ import { askLinkOf, askTiming, notifyApprovers } from '../../interrupts/internal
 import {
   answersForRun,
   expireInterrupts,
+  nudgeInterrupts,
   type RunAnswers,
   requestInterrupt,
 } from '../../interrupts/internal/interrupts'
@@ -639,7 +640,10 @@ export async function executeRun(
       agent.meta,
       emit
     )
-    if (version.settled) return { runId, ...version.settled }
+    if (version.settled) {
+      nudgeInterrupts(realtime, tenantId, runId)
+      return { runId, ...version.settled }
+    }
     const input = agent.meta.inputSchema.parse(run.input)
     // An agent that calls no model needs no provider: with none, the run goes on and `ctx.chat`
     // answers the resolver's own 503 at its first use, so an agent that does call it fails as before.
@@ -1033,6 +1037,7 @@ export async function executeRun(
         const current = await getRun(db, tenantId, runId)
         return { runId, status: current?.status ?? 'cancelled' }
       }
+      nudgeInterrupts(realtime, tenantId, runId)
       const agentTitle = agent.meta.title
       const approverPolicy = agent.meta.approvers ?? 'requester'
       for (const row of rows) {

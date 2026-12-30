@@ -41,7 +41,11 @@ import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import { ValidationError } from '@rocketflare/kit-core/http/errors'
 import { markNotificationsReadByData } from '@rocketflare/kit-core/notifications/notifications'
 import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
-import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import {
+  nudge,
+  type Realtime,
+  realtimeEvent,
+} from '@rocketflare/kit-core/realtime/internal/realtime'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { recordApprovals } from '../../governance/audit'
 import type { AgentsDatabase } from '../../internal/database'
@@ -49,6 +53,22 @@ import { type AgentRunInterruptRow, agentRunInterrupts } from '../../schema'
 
 /** The notification type `notifyApprovers` writes for an ask. */
 export const ASK_NOTIFICATION_TYPE = 'agent_run_awaiting_input'
+
+/**
+ * App edit (Echo). The nudge for the ASKS of a run, sent when the number still pending changes: a run
+ * parks, or an ask is answered or expires. Apart from the run's own (`nudgeRun`), which goes out for
+ * every row a run writes, so that a screen that only counts asks is not asked to read again at each.
+ */
+export function nudgeInterrupts(
+  realtime: Realtime | undefined,
+  tenantId: string,
+  runId: string
+): void {
+  nudge(
+    realtime,
+    realtimeEvent('entity.changed', tenantId, { entity: 'agent-interrupt', id: runId })
+  )
+}
 
 /**
  * An ask that is no longer pending (answered, declined, expired) clears its notifications — the
@@ -260,7 +280,10 @@ export async function resolveInterrupt(
     if (settled) await recordApprovals(tx, [settled], input.resolvedBy)
     return settled
   })
-  if (row) await clearAskNotifications(db, input.tenantId, [row.id], input.realtime)
+  if (row) {
+    await clearAskNotifications(db, input.tenantId, [row.id], input.realtime)
+    nudgeInterrupts(input.realtime, input.tenantId, input.runId)
+  }
   return row ?? null
 }
 
@@ -295,6 +318,7 @@ export async function expireInterrupts(
     rows.map(row => row.id),
     realtime
   )
+  if (rows.length > 0) nudgeInterrupts(realtime, tenantId, runId)
   return rows
 }
 

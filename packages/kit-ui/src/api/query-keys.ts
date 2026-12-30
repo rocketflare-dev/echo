@@ -177,11 +177,11 @@ const CORE_QUERY_KEYS = {
     timeline: (id: string) => ['agent-run', 'timeline', id] as const,
     /**
      * `GET /interrupts?status=pending&mine=true&pageSize=1` — the "n waiting" SideNav badge.
-     * Under `['agent-run']` so BOTH server nudges already cover it: a park writes an `interrupt`
-     * event row (`entity: 'agent-run'`) and an answer additionally nudges `agent-interrupt`.
+     * App edit (Echo): a root of its own, which the server nudges only when an ask is raised, answered
+     * or expires. Under `['agent-run']` every row that any run writes asked for it again.
      * **Never polled** — a badge that polls is a request every few seconds on every page.
      */
-    awaiting: ['agent-run', 'awaiting'] as const,
+    awaiting: ['agent-interrupt', 'awaiting'] as const,
   },
   /**
    * The run's AG-UI timeline — **its own root on purpose, and it must stay out of

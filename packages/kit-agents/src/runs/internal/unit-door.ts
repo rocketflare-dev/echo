@@ -30,7 +30,6 @@ import {
   type AgentRunEngine,
   appendEventAtomic,
   getRun,
-  nudgeInterrupts,
   nudgeOrRestartInstance,
   nudgeRun,
   requestCancel,
@@ -113,7 +112,6 @@ export async function settleAnswer(
     )
   )
   nudgeRun(realtime, tenantId, runId)
-  nudgeInterrupts(realtime, tenantId, runId)
   return toAgentRunInterrupt(resolved)
 }
 
