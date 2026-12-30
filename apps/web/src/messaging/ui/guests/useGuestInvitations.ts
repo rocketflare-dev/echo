@@ -2,7 +2,7 @@
 import { ApiError, api } from '@rocketflare/kit-sdk/ui-kit'
 import {
   GUESTS_CANNOT,
-  GUESTS_IN_PRIVATE_CHANNELS,
+  GUESTS_IN_CHANNELS_ONLY,
   guestInvitationsSchema,
   guestInvitedSchema,
 } from '@rocketflare/shared/guests/index'
@@ -54,9 +54,10 @@ export function refusalWords(error: unknown): string {
   if (error.code === 'already_invited')
     return 'That address is already invited to join the workspace’s team, so it cannot be a guest too.'
   if (error.code === GUESTS_CANNOT) return 'Guests cannot invite people.'
-  if (error.code === GUESTS_IN_PRIVATE_CHANNELS)
-    return 'Guests can only be invited to private channels.'
+  if (error.code === GUESTS_IN_CHANNELS_ONLY)
+    return 'Guests are invited to a channel, not to a direct message.'
   if (error.status === 429) return 'Too many invitations just now. Wait a while, then try again.'
+  if (error.code === 'not_in_channel') return 'Join this channel first, then invite people to it.'
   if (error.status === 403) return 'You cannot invite people to this channel.'
   if (error.status === 404) return 'This is no longer there. Close this and look again.'
   return 'That did not work. Try again.'

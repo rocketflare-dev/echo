@@ -75,8 +75,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
     the asker may export an assistant answer. Of others' runs owners and admins get an outline
     (`runs/internal/outline.ts`): who, when, how it ended, tools, tokens and cost, written out field by field and never the words
     or the conversation. Pinned in `run-outlines.test.ts`
-- **Guests** (`docs/app/guests.md`): a person from outside, in private channels only, by the confined role `guest`. A guest opens a
-  public channel never, so a check of `kind === 'public'` also asks `messaging/server/guests/rules.ts`. Where a guest reads the answer Echo uses that
+- **Guests** (`docs/app/guests.md`): a person from outside, in the channels they were invited to, by the confined role `guest`. A guest reads a
+  public channel only while in it, so ask `mayRead` (`messaging/server/community/open.ts`), never `kind === 'public'` alone. Nothing is learned from their words (`by_guest`; `taught` in `facts/stretch.ts`). Where a guest reads the answer Echo uses that
   conversation alone. Kit edits, listed there: live updates, files and member-sent invitations for a confined role. Pinned in
   `apps/web/tests/messaging/api/{guests,guest-kit,echo-guests}.test.ts`
 - **Community channels** (`docs/app/community.md`): anyone on the internet joins one from its page, `/community/<slug>`, by emailed link, as a

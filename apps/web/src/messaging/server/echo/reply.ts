@@ -13,7 +13,7 @@ import { MESSAGE_BODY_MAX } from '@rocketflare/shared/messages/index'
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingChannels, messagingMessages } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
-import { hasGuest, readsPublicChannels } from '../guests/rules'
+import { hasGuest, isNoGuest } from '../guests/rules'
 import { type Nudger, nudgeMessages } from '../nudges'
 import { readableBy, type Searcher } from '../search/readable'
 import { type Db, inChannel } from '../store'
@@ -68,7 +68,7 @@ export async function readableQuestion(
         eq(tenantUsers.tenantId, tenantId),
         eq(tenantUsers.userId, askerId),
         belongsToWorkspace,
-        readsPublicChannels
+        isNoGuest
       )
     )
   if (!person) return null

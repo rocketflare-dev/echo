@@ -6,7 +6,7 @@
 import { SOURCE_TRUST, trustRank } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { allTables } from '@rocketflare/kit-sdk/db'
 import { ingestDocument } from '@rocketflare/kit-sdk/knowledge'
-import { documents } from '@rocketflare/kit-sdk/schema-symbols'
+import { documents, tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import { setTestFeature } from '@rocketflare/kit-testkit/fixtures/auth'
 import {
   createTestEnv,
@@ -20,6 +20,7 @@ import {
 } from '@rocketflare/kit-testkit/integration'
 import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
 import { DELETE_ACCOUNT_JOB } from '@rocketflare/shared/delete-account/index'
+import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import {
   type ChatFacts,
@@ -29,7 +30,7 @@ import {
   UNREAD_MAX,
 } from '@rocketflare/shared/pause-reading/index'
 import { REMEMBER_TOOL } from '@rocketflare/shared/remember/index'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
   messagingFactReading,
@@ -42,7 +43,7 @@ import { conversation, type Person } from './conversation'
 import { echoRuns, submit } from './echo-runs'
 
 const db = setupTestDatabase()
-const { workspace, person, channel, send, thread, call, url } = conversation(db)
+const { workspace, person, channel, join, send, thread, call, url } = conversation(db)
 const { startJobs, finishRuns } = echoRuns(db)
 const { knowledgeFacts, knowledgeEntities } = allTables(db)
 
@@ -147,6 +148,17 @@ async function world() {
   }
 }
 
+/** A guest in the public channel. */
+async function guestIn(w: { tenantId: string; open: string }) {
+  const gus = await person(w.tenantId, 'member')
+  await db
+    .update(tenantUsers)
+    .set({ role: GUEST_ROLE as 'member' })
+    .where(and(eq(tenantUsers.tenantId, w.tenantId), eq(tenantUsers.userId, gus.id)))
+  await join(w.tenantId, w.open, gus)
+  return gus
+}
+
 const owner = (value: string, quote: string): Said => ({ key: 'account_owner', value, quote })
 
 type W = Awaited<ReturnType<typeof world>>
@@ -188,6 +200,43 @@ describe('when a public channel is read', () => {
     expect(texts.filter(text => text.includes('Lunch'))).toHaveLength(1)
     expect(texts.find(text => text.includes('Lunch'))).not.toContain('Kestrel')
     expect(texts.find(text => text.includes('back in May'))).toContain('Kestrel is paused')
+  })
+
+  it.each([
+    ['a guest still', null],
+    ['gone from the workspace', 'gone'],
+    ['a member by then', 'member'],
+  ])('R2: nothing a guest said is read, their author %s', async (_, after) => {
+    const w = await world()
+    const gus = await guestIn(w)
+    const root = await w.say(gus, 'Kestrel is ours alone, GUESTWORDS')
+    await w.say(w.ben, 'Kestrel is paused')
+    await w.say(gus, 'GUESTWORDS again', root.id)
+    await w.say(w.ann, 'Paused until May', root.id)
+    const theirs = and(eq(tenantUsers.tenantId, w.tenantId), eq(tenantUsers.userId, gus.id))
+    if (after === 'gone') await db.delete(tenantUsers).where(theirs)
+    if (after === 'member') await db.update(tenantUsers).set({ role: 'member' }).where(theirs)
+    await w.quiet()
+    await w.read()
+    const texts = (await w.stretches()).map(one => one.text ?? '').join('\n')
+    expect(texts).toContain('Kestrel is paused')
+    expect(texts).toContain('Paused until May')
+    expect(texts).not.toContain('GUESTWORDS')
+    // All of it is read all the same: no job goes round again for what is passed over.
+    expect(w.queued(READ_CHAT_JOB)).toHaveLength(0)
+    const left = await db
+      .select({ unread: messagingFactReading.unread })
+      .from(messagingFactReading)
+      .where(eq(messagingFactReading.tenantId, w.tenantId))
+    expect(left.every(one => one.unread === 0)).toBe(true)
+  })
+
+  it('R2: a stretch of a guest’s words alone keeps nothing', async () => {
+    const w = await world()
+    await w.say(await guestIn(w), 'Kestrel is ours')
+    await w.quiet()
+    expect(await w.stretches()).toHaveLength(0)
+    expect(w.queued(READ_CHAT_JOB)).toHaveLength(0)
   })
 
   it('R1: at 50 unread without waiting for a pause', async () => {

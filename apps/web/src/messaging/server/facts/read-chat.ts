@@ -26,7 +26,7 @@ import { type JobOutcome, recordJob } from '../background/record'
 import { type Db, inChannel } from '../store'
 import { apart, QUIET_MS, untilGap } from './gap'
 import { FACTS_FEATURE } from './settings'
-import { forgetStretches, keepStretch, selectSpoken, spoken, stillOn } from './stretch'
+import { forgetStretches, keepStretch, selectSpoken, stillOn, taught } from './stretch'
 
 const m = messagingMessages
 const r = messagingFactReading
@@ -57,7 +57,7 @@ async function readNew(tx: Db, tenantId: string, place: Place): Promise<Outcome>
   if (!place.now && quietFor < QUIET_MS && reading.unread < UNREAD_MAX)
     return { extract: [], again: Math.ceil((QUIET_MS - quietFor) / 1000) }
 
-  const here = and(spoken(tenantId, channelId), rootId ? eq(m.rootId, rootId) : isNull(m.rootId))
+  const here = and(taught(tenantId, channelId), rootId ? eq(m.rootId, rootId) : isNull(m.rootId))
   const unread = await selectSpoken(tx, and(here, gt(m.seq, reading.readSeq)))
     .orderBy(asc(m.seq))
     .limit(UNREAD_MAX)
@@ -66,7 +66,7 @@ async function readNew(tx: Db, tenantId: string, place: Place): Promise<Outcome>
   const [{ top = 0, left = 0 } = {}] = await tx
     .select({
       top: sql<number>`coalesce(max(${m.seq}), 0)::int`,
-      left: sql<number>`count(*) filter (where ${m.seq} > ${last?.seq ?? 0} and ${m.deletedAt} is null and ${m.echoState} is null and ${m.appId} is null)::int`,
+      left: sql<number>`count(*) filter (where ${m.seq} > ${last?.seq ?? 0} and ${m.deletedAt} is null and ${m.echoState} is null and ${m.appId} is null and not ${m.byGuest})::int`,
     })
     .from(m)
     .where(and(inChannel(tenantId, channelId), rootId ? eq(m.rootId, rootId) : isNull(m.rootId)))
@@ -80,7 +80,7 @@ async function readNew(tx: Db, tenantId: string, place: Place): Promise<Outcome>
   if (!last || !next[0]) return { extract: [] }
 
   const root = rootId
-    ? await selectSpoken(tx, and(spoken(tenantId, channelId), eq(m.id, rootId)))
+    ? await selectSpoken(tx, and(taught(tenantId, channelId), eq(m.id, rootId)))
     : []
   const [before] = await tx
     .select()
@@ -143,7 +143,7 @@ async function readChanged(tx: Db, tenantId: string, place: Place): Promise<ToEx
   for (const one of due) {
     const ids = one.lines.map(line => line.messageId)
     const said = ids.length
-      ? await selectSpoken(tx, and(spoken(tenantId, channelId), inArray(m.id, ids))).orderBy(
+      ? await selectSpoken(tx, and(taught(tenantId, channelId), inArray(m.id, ids))).orderBy(
           // Its original first: a reply's `seq` counts inside the thread alone.
           sql`${m.rootId} is not null`,
           asc(m.seq)

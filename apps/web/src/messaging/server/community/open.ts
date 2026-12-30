@@ -15,12 +15,11 @@ export const openToMembers = (channel: Openness): boolean =>
   channel.kind === 'public' || channel.isCommunity
 
 /**
- * `../access.ts`'s rule, for a row in hand: a public channel is everyone's but a guest's, who has none; a
- * community channel its members' and every colleague's; the rest their members'.
+ * `../access.ts`'s rule, for a row in hand: a public or community channel is every colleague's, and a guest's who
+ * is in it; the rest their members'.
  */
 export function mayRead(channel: Openness, guest: boolean, inIt: boolean): boolean {
-  if (channel.kind === 'public') return !guest
-  return inIt || (channel.isCommunity && !guest)
+  return inIt || (openToMembers(channel) && !guest)
 }
 
 /** `openToMembers`, for a query with `messaging_channels` in its `from`. */

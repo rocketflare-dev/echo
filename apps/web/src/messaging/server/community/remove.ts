@@ -1,6 +1,7 @@
 /**
- * Any member in a community channel takes a guest out of it, for good. The bar is written in the transaction
- * that takes them out, under the channel's lock, so they cannot join again between the two.
+ * Any member in a public or community channel takes a guest out of it. From a community channel it is for good: the bar is
+ * written in the transaction that takes them out, under the channel's lock, so they cannot join again between the two.
+ * Into a public one a guest comes only by being invited or added, so there is nothing to bar.
  */
 import { transaction } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
@@ -17,7 +18,7 @@ import { removeFromChannel } from '../access-group'
 import { waitingFor } from '../channels/admit'
 import { forgetNoticedFor } from '../noticing/note'
 import { nudgeHome } from '../noticing/nudge'
-import { nudgeMembership, nudgeMentioned } from '../nudges'
+import { nudgeGuestsPresent, nudgeMembership, nudgeMentioned } from '../nudges'
 import { ownMembership } from '../store'
 
 /** The caller is in the channel and no guest: `removeMember` has asked. */
@@ -61,26 +62,28 @@ export async function removeGuest(
     if (!target) ctx.notFound('Not in this channel')
     if (target.role !== GUEST_ROLE)
       ctx.forbidden('You cannot remove people from this channel', 'cannot_remove_members')
-    await tx
-      .insert(messagingChannelBars)
-      .values({
-        tenantId: ctx.tenantId,
-        channelId: channel.id,
-        userId,
-        removedByUserId: ctx.userId,
-      })
-      .onConflictDoUpdate({
-        target: [
-          messagingChannelBars.tenantId,
-          messagingChannelBars.channelId,
-          messagingChannelBars.userId,
-        ],
-        set: { removedByUserId: ctx.userId, createdAt: new Date() },
-      })
+    if (channel.isCommunity)
+      await tx
+        .insert(messagingChannelBars)
+        .values({
+          tenantId: ctx.tenantId,
+          channelId: channel.id,
+          userId,
+          removedByUserId: ctx.userId,
+        })
+        .onConflictDoUpdate({
+          target: [
+            messagingChannelBars.tenantId,
+            messagingChannelBars.channelId,
+            messagingChannelBars.userId,
+          ],
+          set: { removedByUserId: ctx.userId, createdAt: new Date() },
+        })
     await removeFromChannel(tx, ctx.tenantId, channel.id, userId)
     return forgetNoticedFor(tx, ctx.tenantId, channel.id, userId)
   })
   if (forgot) nudgeHome(ctx, [userId])
   await nudgeMembership(ctx, channel, [userId])
+  nudgeGuestsPresent(ctx, channel)
   nudgeMentioned(ctx, waiting)
 }

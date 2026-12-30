@@ -4,7 +4,7 @@
  * the model was given and what ran. A test's name starts with the rule it proves.
  */
 import { allTables } from '@rocketflare/kit-sdk/db'
-import { agentRuns } from '@rocketflare/kit-sdk/schema-symbols'
+import { agentRuns, tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import { setTestFeature } from '@rocketflare/kit-testkit/fixtures/auth'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import {
@@ -18,9 +18,10 @@ import {
   setupTestDatabase,
 } from '@rocketflare/kit-testkit/integration'
 import { appKeySchema } from '@rocketflare/shared/apps/index'
+import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { REMEMBER_TOOL } from '@rocketflare/shared/remember/index'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { messagingDecisions, messagingMessages } from '@/messaging/db/schema'
@@ -30,7 +31,7 @@ import { conversation, type Person } from './conversation'
 import { echoRuns, search, submit } from './echo-runs'
 
 const db = setupTestDatabase()
-const { workspace, channel, send, thread, call, url } = conversation(db)
+const { workspace, person, channel, send, thread, call, url } = conversation(db)
 const { startJobs, finishRuns, runsOf } = echoRuns(db)
 
 let ran: string[] = []
@@ -602,5 +603,39 @@ describe('R5: a run that read an app’s message asks before anything that chang
       expect(JSON.stringify(calls[0]?.tools)).not.toContain('tracker_add_issue')
       expect(cards).toEqual([])
     })
+  })
+})
+
+describe('R2: a guest’s words from a public channel are marked as from outside too', () => {
+  async function guest() {
+    const gus = await person(w.tenantId, 'member')
+    await db
+      .update(tenantUsers)
+      .set({ role: GUEST_ROLE as 'member' })
+      .where(and(eq(tenantUsers.tenantId, w.tenantId), eq(tenantUsers.userId, gus.id)))
+    return gus
+  }
+
+  it('R2: found by a member’s Echo elsewhere: a changing tool asks, and says why', async () => {
+    const gus = await guest()
+    const other = await channel(w.tenantId, 'public', [w.ben, gus], w.ben)
+    await send(gus, other, 'The zebra moved, free tomorrow', undefined, w.env)
+    const { calls, cards } = await w.ask([search('zebra'), send_, done])
+    expect(textsOf(calls, 1)).toContain(`${gus.name} (a guest)`)
+    expect(cards.map(({ why, always }) => ({ why, always }))).toEqual([
+      {
+        why: `An admin set this to Always allow. Echo is asking this time because it read a message from ${gus.name} (a guest), from outside your workspace.`,
+        always: undefined,
+      },
+    ])
+  })
+
+  it('R2: a colleague’s words ask nothing, though the workspace has a guest', async () => {
+    const gus = await guest()
+    const other = await channel(w.tenantId, 'public', [w.ben, gus], w.ben)
+    await send(gus, other, 'nothing to do with it', undefined, w.env)
+    await send(w.ben, other, 'The zebra moved', undefined, w.env)
+    const { cards } = await w.ask([search('zebra'), send_, done])
+    expect(cards).toEqual([])
   })
 })

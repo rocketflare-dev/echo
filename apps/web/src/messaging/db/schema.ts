@@ -371,6 +371,8 @@ export const messagingMessages = pgTable(
     viaApp: text('via_app'),
     /** Drawn in place of `body`, which holds the same words. */
     card: jsonb('card').$type<MessageCard>(),
+    /** Its author was a guest as they sent it, whatever they are now: nothing is learned from it (`../server/facts/stretch.ts`). */
+    byGuest: boolean('by_guest').notNull().default(false),
     ...timestamps(),
   },
   table => [
@@ -453,6 +455,8 @@ export const messagingMessages = pgTable(
     index('messaging_messages_app_urgent_idx')
       .on(table.tenantId, table.appId, table.createdAt)
       .where(sql`${table.appUrgent}`),
+    // Whether a workspace has any: asked at each run of Echo's.
+    index('messaging_messages_by_guest_idx').on(table.tenantId).where(sql`${table.byGuest}`),
     // Only a workspace being deleted takes an app away: one is revoked, and its messages stay.
     foreignKey({
       name: 'messaging_messages_app_fk',

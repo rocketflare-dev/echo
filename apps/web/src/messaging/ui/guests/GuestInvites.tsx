@@ -1,4 +1,4 @@
-/** In a private channel's members: inviting someone from outside, and who has not answered yet. */
+/** In a channel's members: inviting someone from outside, and who has not answered yet. */
 import { FieldError, formatDate, SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
 import { type GuestInvitation, inviteGuestSchema } from '@rocketflare/shared/guests/index'
 import { type FormEvent, useId, useState } from 'react'
@@ -13,7 +13,15 @@ import {
 const BUTTON = 'btn btn-sm pointer-coarse:min-h-11'
 const SMALL = 'btn btn-ghost btn-xs pointer-coarse:min-h-11'
 
-function InviteForm({ channelId, onDone }: { channelId: string; onDone: () => void }) {
+function InviteForm({
+  channelId,
+  open,
+  onDone,
+}: {
+  channelId: string
+  open: boolean
+  onDone: () => void
+}) {
   const invite = useInviteGuest(channelId)
   const [email, setEmail] = useState('')
   const [problem, setProblem] = useState<string>()
@@ -59,10 +67,18 @@ function InviteForm({ channelId, onDone }: { channelId: string; onDone: () => vo
         />
       </label>
       <FieldError id={error} message={problem} />
-      <p id={warning} className="alert alert-warning text-sm">
-        They will be able to read everything already said in this channel, files included, and
-        everything said from now on.
-      </p>
+      <div id={warning} className="alert alert-warning block space-y-1 text-sm">
+        <p>
+          They will be able to read everything already said in this channel, files included, and
+          everything said from now on.
+        </p>
+        {open && (
+          <p>
+            That includes what Echo has answered here, which may draw on other channels. While a
+            guest is here, Echo answers from this channel alone.
+          </p>
+        )}
+      </div>
       <div className="flex gap-2">
         <button
           type="submit"
@@ -136,7 +152,8 @@ function Waiting({ channelId, one }: { channelId: string; one: GuestInvitation }
   )
 }
 
-export function GuestInvites({ channelId }: { channelId: string }) {
+/** `open`: a public channel, where people wrote expecting colleagues alone, and Echo answered from others. */
+export function GuestInvites({ channelId, open }: { channelId: string; open: boolean }) {
   const [inviting, setInviting] = useState(false)
   const waiting = useGuestInvitations(channelId)
   const items = waiting.data?.items ?? []
@@ -146,7 +163,7 @@ export function GuestInvites({ channelId }: { channelId: string }) {
       className="space-y-3 border-[color:var(--border-subtle)] border-t pt-3"
     >
       {inviting ? (
-        <InviteForm channelId={channelId} onDone={() => setInviting(false)} />
+        <InviteForm channelId={channelId} open={open} onDone={() => setInviting(false)} />
       ) : (
         <button type="button" className={BUTTON} onClick={() => setInviting(true)}>
           Invite someone from outside

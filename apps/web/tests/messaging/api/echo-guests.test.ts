@@ -253,6 +253,36 @@ describe('a member asking where a guest reads', () => {
   })
 })
 
+describe('in a public channel with a guest', () => {
+  it('R1: a member is answered from that channel alone, and the guest reads it', async () => {
+    const w = await world({ guest: false })
+    await join(w.tenantId, w.open, w.gus)
+    const second = await channel(w.tenantId, 'public', [w.ann], w.ann)
+    await send(w.ann, second, `${WORD} SECONDFACT`, undefined, w.env)
+    const { sent, offered } = await w.ask([...everything(w.document.id), submit()], {
+      channelId: w.open,
+    })
+    expect(sent).toContain('OPENFACT')
+    expect(sent).not.toMatch(/SECONDFACT|OTHERFACT|ROOMFACT|DOCFACT|KEPTFACT/)
+    expect(offered).not.toMatch(DOCUMENT_TOOL)
+    expect(offered).not.toContain('remember_facts')
+    const { reply } = await w.ask([search, submit()], { channelId: w.open })
+    expect((await reply(w.gus))?.body).toBe('It flies on Friday.')
+  })
+
+  it('R1: one who joins while Echo thinks does not read what it drew from elsewhere', async () => {
+    const w = await world({ guest: false })
+    const second = await channel(w.tenantId, 'public', [w.ann], w.ann)
+    const { id } = await send(w.ann, second, `${WORD} SECONDFACT`, undefined, w.env)
+    const { reply } = await w.ask([submit({ text: 'SECONDFACT it is.', sourceIds: [id] })], {
+      channelId: w.open,
+      whileThinking: () => join(w.tenantId, w.open, w.gus),
+    })
+    expect((await reply(w.ann))?.body).toBe('SECONDFACT it is.')
+    expect((await reply(w.gus))?.body).toBe(privateLine(w.ann.name))
+  })
+})
+
 describe('a guest does not ask Echo', () => {
   const replies = async (w: Awaited<ReturnType<typeof world>>, rootId: string) =>
     (await thread(w.ann, w.room, rootId)).items.filter(m => m.echo)

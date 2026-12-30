@@ -7,13 +7,13 @@ import type { AskEchoPayload } from '@rocketflare/shared/at-echo/index'
 import { and, asc, desc, eq, exists, isNull, ne, or, type SQL, sql } from 'drizzle-orm'
 import { messagingApps, messagingChannels, messagingMessages } from '../../db/schema'
 import { earlierQuotes } from '../earlier-answers/quotes'
-import { readsPublicChannels } from '../guests/rules'
+import { isNoGuest } from '../guests/rules'
 import { readableBy, type Searcher } from '../search/readable'
 import { plainText } from '../search/text'
 import { appOfMessage } from '../store'
 import { aboutIdOf } from './about'
 import { isEchoConversation } from './conversation'
-import { type AppWords, appWords, plainAppName } from './from-apps'
+import { type AppWords, appWords, asGuest, plainAppName } from './from-apps'
 
 /** The thread's latest replies given to the model, beside its original message. */
 const THREAD_MAX = 30
@@ -36,6 +36,8 @@ const columns = {
   privateToUserId: messagingMessages.privateToUserId,
   author: users.name,
   app: messagingApps.name,
+  byGuest: messagingMessages.byGuest,
+  kind: messagingChannels.kind,
   dmKey: messagingChannels.dmKey,
   echoContext: messagingChannels.echoContext,
 }
@@ -65,9 +67,7 @@ export async function readQuestion(
     db
       .select({ one: sql`1` })
       .from(tenantUsers)
-      .where(
-        and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId), readsPublicChannels)
-      )
+      .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId), isNoGuest))
   )
   const [question] = await read(
     and(
@@ -113,6 +113,10 @@ export async function readQuestion(
     if (row.app !== null) {
       const name = plainAppName(row.app)
       return { author: `${name} (an app)`, text: apps.wrap([name], text) }
+    }
+    if (row.byGuest && row.kind === 'public') {
+      const name = asGuest(row.author)
+      return { author: name, text: apps.wrap([name], text) }
     }
     if (!row.echoState) return { author: row.author ?? 'Someone', text }
     // Its answer may repeat what it read in an app's message.

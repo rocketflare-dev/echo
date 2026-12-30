@@ -20,7 +20,7 @@ import { type JobOutcome, recordJob } from '../background/record'
 import { suggestDecision, undecided } from '../decisions/noticed'
 import { echoIsOn } from '../echo/ask'
 import { searcherFor } from '../echo/search'
-import { readsPublicChannels } from '../guests/rules'
+import { hasGuest, isNoGuest } from '../guests/rules'
 import { workspaceNoticing } from '../noticing/settings'
 import { sendsNotifications } from '../notifications/key'
 import { plainText } from '../search/text'
@@ -68,7 +68,7 @@ async function openQuestion(
         eq(tenantUsers.tenantId, m.tenantId),
         eq(tenantUsers.userId, m.authorUserId),
         belongsToWorkspace,
-        readsPublicChannels
+        isNoGuest
       )
     )
     .leftJoin(e, and(eq(e.tenantId, m.tenantId), eq(e.messageId, m.id)))
@@ -86,6 +86,8 @@ async function openQuestion(
       )
     )
   if (!question || !(await earlierAnswersOn(db, tenantId, question.userId))) return null
+  // It would tell a guest what was said in channels they are not in.
+  if (await hasGuest({ db, tenantId }, channelId)) return null
   const [shown] = await db
     .select({ today: count() })
     .from(e)

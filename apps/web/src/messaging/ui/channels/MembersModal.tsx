@@ -25,7 +25,7 @@ export function MembersModal({ channel, onClose }: { channel: Channel; onClose: 
   const [view, setView] = useState<keyof typeof TITLES>('members')
   const [removing, setRemoving] = useState<Person>()
   const canAdd = channel.isMember && channel.kind !== 'dm'
-  const canInvite = canAdd && channel.kind === 'private'
+  const canInvite = canAdd && !channel.community
   // A community channel's guests are anyone's to remove, and to let send files.
   const runsGuests = channel.community === true && channel.canRemoveGuests === true
   const community = useCommunityPeople(channel.id, runsGuests)
@@ -166,7 +166,7 @@ export function MembersModal({ channel, onClose }: { channel: Channel; onClose: 
                           onRemove={() => setRemoving(person)}
                         />
                       ) : (
-                        channel.canRemoveMembers &&
+                        (channel.canRemoveMembers || (outsider && channel.canRemoveGuests)) &&
                         person.id !== user?.id && (
                           <button
                             type="button"
@@ -184,7 +184,7 @@ export function MembersModal({ channel, onClose }: { channel: Channel; onClose: 
               })}
             </ul>
           )}
-          {canInvite && <GuestInvites channelId={channel.id} />}
+          {canInvite && <GuestInvites channelId={channel.id} open={channel.kind === 'public'} />}
         </div>
       )}
       <ConfirmModal

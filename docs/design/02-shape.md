@@ -116,7 +116,7 @@ must be open to outside accounts.
 | Owner | owner | no access to private conversations they are not in |
 | Admin | admin | as Owner. Manages webhooks and import; can archive any public channel, change its settings and make it a starting channel |
 | Member | member | creates channels, invites people to channels they are in |
-| Guest | new, Stage 7 | sees only the private channels they were invited to, and direct messages with people in them. See "Guests" |
+| Guest | new, Stage 7 | sees only the channels they were invited to, and direct messages with people in them. See "Guests" |
 
 Default: any member may create public and private channels. Alternative: admins only, which slows people
 down in a small company.
@@ -127,13 +127,13 @@ channels, once (owner, 2026-12-26).
 
 ## Guests
 
-**Decision** (owner, 2026-12-28): an outside person is invited to a private channel by any member of it. They may send files and direct
+**Decision** (owner, 2026-12-28): an outside person is invited to a channel, public or private, by any member in it. They may send files and direct
 messages, and may not ask @echo. They sign in by email link or Google.
 
 | Option | Cost | Outcome |
 |---|---|---|
-| Private channels only | a channel made for the client | chosen by the owner. Facts and workspace-wide answers never touch a private channel |
-| Public channels too | every rule that reads "public" as "any member" needs a second case | rejected for now |
+| Private channels only | a channel made for the client | chosen first (2026-12-28) |
+| Public channels too | every rule that reads "public" as "any member" needs a second case | chosen by the owner on 2026-12-30: any member in one invites, its head says guests are there, and Echo learns from members' words alone |
 | Only owners and admins invite | somebody must be asked | rejected by the owner |
 
 **The role is a confined one** (designer): the kit refuses it every address it does not name, so a page or route added later is shut to

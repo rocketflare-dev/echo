@@ -7,9 +7,10 @@ import {
   renderWithProviders,
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MembersModal } from '@/messaging/ui/channels/MembersModal'
+import { channelKeys } from '@/messaging/ui/query-keys'
 import {
   API,
   BASE,
@@ -65,6 +66,38 @@ describe('inviting someone from outside', () => {
     await user.click(dialog.getByRole('button', { name: 'Send invitation' }))
     expect(await dialog.findByText(`An email is on its way to ${GINA}.`)).toBeVisible()
     expect(body(sent('POST', `${BASE}/guests`)[0]?.[1])).toEqual({ email: GINA })
+  })
+
+  it('R3: a public channel’s members invite too, told that what Echo answered there is read as well', async () => {
+    const { user } = show({ props: { kind: 'public', name: 'general' }, routes: waiting })
+    const dialog = await openMembers(user)
+    await user.click(dialog.getByRole('button', { name: 'Invite someone from outside' }))
+    expect(dialog.getByText(WARNING)).toBeVisible()
+    expect(dialog.getByText(/what Echo has answered here, which may draw on other/)).toBeVisible()
+  })
+
+  it('R3: one who has not joined a public channel is not offered it', async () => {
+    const { user } = show({ props: { kind: 'public', name: 'general', isMember: false } })
+    const dialog = await openMembers(user)
+    expect(dialog.queryByRole('button', { name: 'Invite someone from outside' })).toBeNull()
+  })
+
+  it('R1: in a public channel a guest can be removed, and a colleague not', async () => {
+    const ana = { id: uuid(900_020), name: 'Ana Team', email: '', avatarUrl: null }
+    const { user, sent } = show({
+      props: { kind: 'public', name: 'general', guestIds: [SAM.id], canRemoveGuests: true },
+      members: [SAM, ana],
+      routes: {
+        ...waiting,
+        [`DELETE ${BASE}/members/${SAM.id}`]: () => new Response(null, { status: 204 }),
+      },
+    })
+    const dialog = await openMembers(user)
+    await user.click(await dialog.findByRole('button', { name: 'Remove Sam Other' }))
+    expect(dialog.queryByRole('button', { name: 'Remove Ana Team' })).toBeNull()
+    expect(dialog.queryByRole('button', { name: /files for/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(sent('DELETE', `${BASE}/members/${SAM.id}`)).toHaveLength(1))
   })
 
   it('R1: an address that is a guest already is said to be in the channel now', async () => {
@@ -124,7 +157,7 @@ describe('inviting someone from outside', () => {
   })
 
   it.each([
-    ['public', channel({ kind: 'public' })],
+    ['community', channel({ kind: 'public', community: true })],
     ['direct message', channel({ kind: 'dm', name: null, people: [SAM] })],
   ])('R1: is not offered in a %s conversation', async (_kind, one) => {
     const fetch = stubFetch({ [`GET ${BASE}/members`]: { items: [] } })
@@ -142,7 +175,7 @@ describe('saying who is from outside', () => {
 
   it('R6: the head, the author and the member list say so to a member', async () => {
     const { user } = show(inChannel)
-    expect(await screen.findByText('Includes guests')).toBeVisible()
+    expect(await screen.findByRole('button', { name: /^1 guest/ })).toBeVisible()
     expect(within(await messages()).getByText('Guest')).toBeVisible()
     const dialog = await openMembers(user)
     const row = (await dialog.findByText('Sam Other')).closest('li') as HTMLElement
@@ -155,7 +188,9 @@ describe('saying who is from outside', () => {
       props: { ...PRIVATE, guestIds: [IDS.user] },
       items: [message(1), mine(2, { authorIs: 'guest' })],
     })
-    expect(await screen.findByText('Includes guests')).toBeVisible()
+    expect(await screen.findByText('1 guest')).toBeVisible()
+    // They have no list of members for it to open.
+    expect(screen.queryByRole('button', { name: /^1 guest/ })).toBeNull()
     const list = await messages()
     expect(within(list).getAllByText('Guest')).toHaveLength(1)
   })
@@ -163,8 +198,39 @@ describe('saying who is from outside', () => {
   it('R6: a channel with no guest says nothing', async () => {
     show({ props: PRIVATE, items: [message(1)] })
     await messages()
-    expect(screen.queryByText('Includes guests')).toBeNull()
+    expect(screen.queryByText(/\d guests?/)).toBeNull()
     expect(screen.queryByText('Guest')).toBeNull()
+  })
+
+  it.each([
+    ['private', true],
+    ['public', true],
+    ['public', false],
+  ] as const)(
+    'R4: the head of a %s channel says how many, joined: %s, and opens who',
+    async (kind, isMember) => {
+      const guestIds = [SAM.id, uuid(900_021)]
+      const { user } = show({ props: { kind, name: 'deals', isMember, guestIds }, members: [SAM] })
+      const label = await screen.findByRole('button', { name: /^2 guests/ })
+      expect(label).toHaveAttribute('title', 'People from outside the workspace read this channel')
+      await user.click(label)
+      const dialog = within(await screen.findByRole('dialog', { name: 'Members' }))
+      expect(await dialog.findByText('Guest')).toBeVisible()
+    }
+  )
+
+  it('R4: the label comes and goes with the guests', async () => {
+    let guestIds: string[] | undefined
+    const now = () => jsonResponse(channel({ kind: 'public', name: 'deals', guestIds }))
+    const { queryClient } = show({ routes: { [`GET ${BASE}`]: now } })
+    await messages()
+    expect(screen.queryByText(/\d guests?/)).toBeNull()
+    guestIds = [SAM.id]
+    await act(() => queryClient.invalidateQueries({ queryKey: channelKeys.all }))
+    expect(await screen.findByText('1 guest')).toBeVisible()
+    guestIds = undefined
+    await act(() => queryClient.invalidateQueries({ queryKey: channelKeys.all }))
+    await waitFor(() => expect(screen.queryByText('1 guest')).toBeNull())
   })
 
   it('R6: a direct message badges the guest by name, in the head and the list', async () => {

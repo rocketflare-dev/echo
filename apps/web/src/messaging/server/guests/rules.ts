@@ -37,8 +37,11 @@ type Reading = Pick<RequestCtx, 'db' | 'tenantId'>
 /** Whose eyes a condition is asked for: a request's, or a search's or a job's. */
 type Reader = Pick<RequestCtx, 'db' | 'tenantId' | 'userId'>
 
-/** For a query with the reader's `tenant_users` row in its `from`: a guest opens no public channel by its being public. */
-export const readsPublicChannels = ne(tenantUsers.role, GUEST_ROLE)
+/**
+ * For a query with the person's `tenant_users` row in its `from`: they are no guest. A guest opens no public channel by its
+ * being public, only by being in it, and asks Echo nothing.
+ */
+export const isNoGuest = ne(tenantUsers.role, GUEST_ROLE)
 
 /** The caller, by the membership this request was let in with. */
 export const isGuest = (ctx: Pick<RequestCtx, 'role'>): boolean => isGuestRole(ctx.role)
@@ -60,11 +63,7 @@ const readerIsGuest = ({ db, tenantId, userId }: Reader) =>
       )
   )
 
-/** For a query with `messaging_channels` in its `from`, beside the membership: no public channel is a guest's. */
-export const readsChannel = (ctx: Reader) =>
-  or(ne(messagingChannels.kind, 'public'), not(readerIsGuest(ctx)))
-
-/** Beside `readsChannel`: the channels the reader reads without having joined. */
+/** For a query with `messaging_channels` in its `from`: the channels the reader reads without having joined. */
 export const readsUnjoined = (ctx: Reader) => and(isOpenToMembers, not(readerIsGuest(ctx)))
 
 /**
@@ -155,7 +154,7 @@ export const emailSeenBy = (ctx: Reader) =>
   sql<string>`case when ${readerIsGuest(ctx)} then '' else ${users.email} end`
 
 /**
- * 403 where a guest among these people shares no private channel with one of the others, who is still in
+ * 403 where a guest among these people shares no channel with one of the others, who is still in
  * the workspace. One query, and only direct messages ask it.
  */
 export async function refuseUnsharedGuest(
@@ -181,16 +180,13 @@ export async function refuseUnsharedGuest(
           join messaging_channels c on c.tenant_id = a.tenant_id and c.id = a.channel_id
           where a.tenant_id = g.tenant_id and a.user_id = g.user_id and b.user_id = o.user_id
             -- Sharing a channel anyone may join is no reason to be written to.
-            and c.kind = 'private' and not c.is_community
+            and c.kind <> 'dm' and not c.is_community
         )
       limit 1`)
   )
   if (!found.length) return
   await unless?.()
-  ctx.forbidden(
-    'A guest can write only to people who share a private channel with them',
-    GUEST_NOT_SHARED
-  )
+  ctx.forbidden('A guest can write only to people who share a channel with them', GUEST_NOT_SHARED)
 }
 
 export function refuseGuest(ctx: PersonCtx, words: string): void {
@@ -205,19 +201,23 @@ export async function guestsIn(
   const guests = new Map<string, string[]>()
   if (!channelIds.length) return guests
   const m = messagingChannelMembers
-  const found = await db
-    .select({ channelId: m.channelId, userId: m.userId })
-    .from(m)
-    .innerJoin(
-      tenantUsers,
-      and(
-        eq(tenantUsers.tenantId, m.tenantId),
-        eq(tenantUsers.userId, m.userId),
-        eq(tenantUsers.role, GUEST_ROLE)
-      )
-    )
-    .where(and(eq(m.tenantId, tenantId), inArray(m.channelId, channelIds)))
-    .orderBy(asc(m.createdAt), asc(m.userId))
+  // `offset 0` has the workspace's guests read first, then where each of them is. Joined directly, Postgres may read
+  // every member of every one of these channels: its statistics count the guests of all workspaces together.
+  const found = rows<{ channelId: string; userId: string }>(
+    await db.execute(sql`
+      select placed.channel_id as "channelId", placed.user_id as "userId"
+      from (
+        select ${tenantUsers.userId} as user_id from ${tenantUsers}
+        where ${and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.role, GUEST_ROLE))}
+        offset 0
+      ) guest
+      cross join lateral (
+        select ${m.channelId} as channel_id, ${m.userId} as user_id, ${m.createdAt} as created_at from ${m}
+        where ${and(eq(m.tenantId, tenantId), eq(m.userId, sql`guest.user_id`), inArray(m.channelId, channelIds))}
+        offset 0
+      ) placed
+      order by placed.created_at, placed.user_id`)
+  )
   for (const { channelId, userId } of found)
     guests.set(channelId, [...(guests.get(channelId) ?? []), userId])
   return guests

@@ -6,11 +6,11 @@
 
 import { files, tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import type { PluginFileOwner } from '@rocketflare/kit-sdk/uploads'
-import { and, eq, isNotNull, ne, or } from 'drizzle-orm'
+import { and, eq, isNotNull, or } from 'drizzle-orm'
 import { messagingChannelMembers, messagingChannels, messagingFiles } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
 import { isOpenToMembers } from '../community/open'
-import { readsPublicChannels } from '../guests/rules'
+import { isNoGuest } from '../guests/rules'
 
 export const messageFileOwner: PluginFileOwner = {
   async canRead(db, { tenantId, userId }, fileId) {
@@ -49,10 +49,7 @@ export const messageFileOwner: PluginFileOwner = {
         and(
           eq(messagingFiles.tenantId, tenantId),
           eq(messagingFiles.fileId, fileId),
-          or(
-            and(isOpenToMembers, readsPublicChannels),
-            and(ne(messagingChannels.kind, 'public'), isNotNull(messagingChannelMembers.userId))
-          ),
+          or(and(isOpenToMembers, isNoGuest), isNotNull(messagingChannelMembers.userId)),
           // Not yet in a message: its uploader's alone.
           or(isNotNull(messagingFiles.messageId), eq(files.ownerUserId, userId))
         )

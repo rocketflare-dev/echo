@@ -8,9 +8,9 @@ What Echo notices by itself. The rules are in the headers of
 |---|---|---|---|
 | Home | every conversation the person is in | that person alone | owners and admins for the whole workspace, and each person for themselves |
 | Suggested decisions | public channels | the channel, not its guests | owners and admins |
-| Earlier answers | public channels, and kept facts the whole workspace may read | everyone in the channel, as a reply of Echo's | owners and admins, and each person |
+| Earlier answers | public channels, and kept facts the whole workspace may read | everyone in the channel, as a reply of Echo's; none is posted where a guest reads | owners and admins, and each person |
 
-All are on until turned off: a person's in their account, under Privacy, and a workspace's in Settings → Ask Echo. A guest has none of them, and the app offers them no list of decisions.
+All are on until turned off: a person's in their account, under Privacy, and a workspace's in Settings → Ask Echo. A guest has none of them, and the app offers them no list of decisions. What a guest writes in a public channel suggests no decision and answers no question (`docs/app/guests.md`).
 
 ## How it reads
 

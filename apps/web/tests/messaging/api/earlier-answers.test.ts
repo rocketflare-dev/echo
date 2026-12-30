@@ -50,7 +50,8 @@ import { readQuestion } from '@/messaging/server/echo/thread'
 import { conversation, type Person, told } from './conversation'
 
 const db = setupTestDatabase()
-const { workspace, channel, send, call, url, thread, page, changes, threads } = conversation(db)
+const { workspace, person, channel, join, send, call, url, thread, page, changes, threads } =
+  conversation(db)
 
 type Env = ReturnType<typeof createTestEnv>
 interface Asked {
@@ -206,6 +207,52 @@ async function answered(settings?: Parameters<typeof createTestEnv>[0]) {
   const answer = await w.said(w.ben, ANSWER, w.support, first.id)
   return { ...w, first, answer }
 }
+
+describe('where a guest is', () => {
+  const guestIn = async (w: W, channelId: string) => {
+    const gus = await person(w.tenantId, 'member')
+    await db
+      .update(tenantUsers)
+      .set({ role: GUEST_ROLE as 'member' })
+      .where(and(eq(tenantUsers.tenantId, w.tenantId), eq(tenantUsers.userId, gus.id)))
+    await join(w.tenantId, channelId, gus)
+    return gus
+  }
+
+  it('R1: a question asked beside one is answered from no other channel', async () => {
+    const w = await answered()
+    await guestIn(w, w.open)
+    const question = await w.ask()
+    expect(await w.seen(w.ann, question.id)).toEqual([])
+    expect(await w.kept()).toEqual([])
+  })
+
+  it('R1: one who joins while Echo looks is told nothing of it', async () => {
+    const w = await answered()
+    let joined = false
+    w.says.during = async step => {
+      if (step !== 'line' || joined) return
+      joined = true
+      await guestIn(w, w.open)
+    }
+    const question = await w.ask()
+    expect(joined).toBe(true)
+    expect(await w.seen(w.ann, question.id)).toEqual([])
+    expect(await w.kept()).toEqual([])
+  })
+
+  it('R2: nobody is answered with a guest’s words', async () => {
+    const w = await world()
+    const gus = await guestIn(w, w.support)
+    const first = await w.said(w.cat, 'how long is the refund period?')
+    await w.said(gus, ANSWER, w.support, first.id)
+    const question = await w.ask()
+    expect(await w.seen(w.ann, question.id)).toEqual([])
+    await w.said(w.ben, ANSWER, w.support, first.id)
+    const again = await w.ask()
+    expect(await w.seen(w.ann, again.id)).toHaveLength(1)
+  })
+})
 
 describe('which messages are looked into', () => {
   const sent: JustSent = {
