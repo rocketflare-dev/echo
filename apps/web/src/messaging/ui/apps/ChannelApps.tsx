@@ -1,20 +1,16 @@
 /** "Apps", in a channel's settings: everyone who reads the channel sees them, `canAdd` adds one. */
 import { SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
-import type { AppKey } from '@rocketflare/shared/apps/index'
-import { useState } from 'react'
+import { Link } from 'react-router'
 import { useIsGuest } from '../guests/useIsGuest'
-import { AppForm } from './AppForm'
-import { AppRow } from './AppRow'
-import { KeyPanel } from './KeyPanel'
+import { AppList } from './AppList'
 import { OUTSIDERS_NOTE } from './notes'
 import { useChannelApps } from './useApps'
 
 const BUTTON = 'btn btn-sm pointer-coarse:min-h-11'
 
-function Apps({ channelId, privately }: { channelId: string; privately: boolean }) {
+function Apps({ channelId }: { channelId: string }) {
   const apps = useChannelApps(channelId)
-  const [adding, setAdding] = useState(false)
-  const [made, setMade] = useState<AppKey>()
+  const pages = `/channels/${channelId}/apps`
 
   return (
     <section aria-labelledby="channel-apps-title" className="space-y-2">
@@ -38,30 +34,13 @@ function Apps({ channelId, privately }: { channelId: string; privately: boolean 
           ) : (
             <>
               {apps.data.outsidersRead && <p className="text-sm">{OUTSIDERS_NOTE}</p>}
-              <ul aria-label="Apps" className="divide-y divide-[color:var(--border-subtle)]">
-                {apps.data.items.map(app => (
-                  <AppRow key={app.id} app={app} channelId={channelId} onKey={setMade} />
-                ))}
-              </ul>
+              <AppList apps={apps.data.items} base={pages} channelId={channelId} />
             </>
           )}
-          {made ? (
-            <KeyPanel key={made.key.slice(-4)} made={made} onDone={() => setMade(undefined)} />
-          ) : adding ? (
-            <AppForm
-              channel={{ id: channelId, privately, outsiders: apps.data.outsidersRead }}
-              onCancel={() => setAdding(false)}
-              onDone={key => {
-                setAdding(false)
-                setMade(key)
-              }}
-            />
-          ) : (
-            apps.data.canAdd && (
-              <button type="button" className={BUTTON} onClick={() => setAdding(true)}>
-                Add app
-              </button>
-            )
+          {apps.data.canAdd && (
+            <Link to={`${pages}/new`} className={BUTTON}>
+              Add app
+            </Link>
           )}
         </>
       )}
@@ -70,6 +49,6 @@ function Apps({ channelId, privately }: { channelId: string; privately: boolean 
 }
 
 /** A guest is shown nothing, and nothing is asked for them. */
-export function ChannelApps(props: { channelId: string; privately: boolean }) {
+export function ChannelApps(props: { channelId: string }) {
   return useIsGuest() ? null : <Apps {...props} />
 }

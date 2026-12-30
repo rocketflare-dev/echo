@@ -4,8 +4,6 @@ import { APP_SERVICES, type AppService } from '@rocketflare/shared/apps/services
 import { useId } from 'react'
 import { SERVICE_CHOICES } from './services'
 
-const ROW = 'flex items-start gap-2 text-sm pointer-coarse:min-h-11'
-
 export function ServiceChoice({
   chosen,
   onChoose,
@@ -15,32 +13,35 @@ export function ServiceChoice({
 }) {
   const id = useId()
   return (
-    <fieldset className="space-y-2">
-      <legend className="pb-1 font-medium text-sm">What is it for?</legend>
-      {SERVICE_CHOICES.map(({ service, label, posts }) => {
-        const key = service ?? 'other'
-        return (
-          <div key={key} className={ROW}>
-            <input
-              type="radio"
-              className="radio radio-sm mt-0.5"
-              id={`${id}-${key}`}
-              name={id}
-              checked={chosen === service}
-              aria-describedby={`${id}-${key}-posts`}
-              onChange={() => onChoose(service)}
-            />
-            <div>
-              <label htmlFor={`${id}-${key}`} className="font-medium">
-                {label}
-              </label>
-              <p id={`${id}-${key}-posts`} className="text-muted text-xs">
-                {posts}
-              </p>
-            </div>
-          </div>
-        )
-      })}
+    <fieldset>
+      <legend className="pb-2 font-medium text-base-content text-sm">What is it for?</legend>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {SERVICE_CHOICES.map(({ service, label, posts }) => {
+          const key = service ?? 'other'
+          return (
+            <label
+              key={key}
+              className="flex cursor-pointer items-start gap-2 rounded-lg border border-[color:var(--border-subtle)] bg-[color:var(--surface-panel)] p-3 has-checked:border-primary"
+            >
+              <input
+                type="radio"
+                className="radio radio-sm mt-0.5"
+                name={id}
+                checked={chosen === service}
+                aria-label={label}
+                aria-describedby={`${id}-${key}-posts`}
+                onChange={() => onChoose(service)}
+              />
+              <span className="min-w-0">
+                <span className="block font-medium text-base-content">{label}</span>
+                <span id={`${id}-${key}-posts`} className="block text-muted text-xs">
+                  {posts}
+                </span>
+              </span>
+            </label>
+          )
+        })}
+      </div>
     </fieldset>
   )
 }
@@ -62,25 +63,27 @@ export function EventChoices({
   const { name, events } = APP_SERVICES[service]
   return (
     <fieldset className="space-y-1">
-      <legend className="pb-1 font-medium text-sm">What it posts</legend>
-      {events.map(event => (
-        <label key={event.id} className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-          <input
-            type="checkbox"
-            className="checkbox checkbox-sm"
-            checked={chosen.includes(event.id)}
-            onChange={e =>
-              onChoose(
-                events
-                  .map(one => one.id)
-                  .filter(id => (id === event.id ? e.target.checked : chosen.includes(id)))
-              )
-            }
-          />
-          {event.label}
-        </label>
-      ))}
-      {changing && <p className="text-sm">{name} must be sending these too.</p>}
+      <legend className="pb-1 font-medium text-base-content text-sm">What it posts</legend>
+      <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+        {events.map(event => (
+          <label key={event.id} className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={chosen.includes(event.id)}
+              onChange={e =>
+                onChoose(
+                  events
+                    .map(one => one.id)
+                    .filter(id => (id === event.id ? e.target.checked : chosen.includes(id)))
+                )
+              }
+            />
+            {event.label}
+          </label>
+        ))}
+      </div>
+      {changing && <p className="text-muted text-xs">{name} must be sending these too.</p>}
       <FieldError message={error} />
     </fieldset>
   )

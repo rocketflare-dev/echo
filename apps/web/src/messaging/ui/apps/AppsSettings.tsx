@@ -7,21 +7,18 @@ import {
   SectionPanel,
   SkeletonRows,
 } from '@rocketflare/kit-sdk/ui-kit'
-import type { AppKey } from '@rocketflare/shared/apps/index'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { pageOf } from '../custom-emoji/paged'
-import { AppForm } from './AppForm'
-import { AppRow } from './AppRow'
-import { KeyPanel } from './KeyPanel'
+import { AppList } from './AppList'
 import { useAppList } from './useApps'
 
 const PAGE = 20
+const PAGES = '/settings/apps'
 const BUTTON = 'btn btn-sm pointer-coarse:min-h-11'
 
 export default function AppsSettings() {
   const apps = useAppList()
-  const [adding, setAdding] = useState(false)
-  const [made, setMade] = useState<AppKey>()
   const [page, setPage] = useState(1)
   const shown = pageOf(apps.data?.items ?? [], page, PAGE)
 
@@ -31,21 +28,9 @@ export default function AppsSettings() {
       description="Other systems post into channels with a key of their own. They read nothing."
     >
       <div className="space-y-4">
-        {made ? (
-          <KeyPanel key={made.key.slice(-4)} made={made} onDone={() => setMade(undefined)} />
-        ) : adding ? (
-          <AppForm
-            onCancel={() => setAdding(false)}
-            onDone={key => {
-              setAdding(false)
-              setMade(key)
-            }}
-          />
-        ) : (
-          <button type="button" className={`${BUTTON} btn-primary`} onClick={() => setAdding(true)}>
-            Add app
-          </button>
-        )}
+        <Link to={`${PAGES}/new`} className={`${BUTTON} btn-primary`}>
+          Add app
+        </Link>
         {apps.isPending ? (
           <SkeletonRows rows={3} />
         ) : !apps.data ? (
@@ -63,11 +48,7 @@ export default function AppsSettings() {
           />
         ) : (
           <>
-            <ul aria-label="Apps" className="divide-y divide-[color:var(--border-subtle)]">
-              {shown.items.map(app => (
-                <AppRow key={app.id} app={app} onKey={setMade} />
-              ))}
-            </ul>
+            <AppList apps={shown.items} base={PAGES} />
             <PaginationControls pagination={shown.pagination} onPageChange={setPage} />
           </>
         )}

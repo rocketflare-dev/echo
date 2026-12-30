@@ -71,6 +71,7 @@ import { takeTyping } from './typing/typing'
 export const MESSAGING_GUARD: NavGuard = { action: 'read', subject: MESSAGING_CHANNEL_SUBJECT }
 
 const loadChannels = () => import('./channels/ChannelsPage')
+const loadApp = () => import('./apps/AppPage')
 
 // A settings tab takes a node, not a `load`, so its chunk is lazy by hand.
 const EchoSettings = lazy(() => import('./echo/EchoSettings'))
@@ -129,6 +130,17 @@ export const messagingUi = defineDomainUi({
       load: loadChannels,
       guard: MESSAGING_GUARD,
     },
+    // One app that posts, from Settings and from a channel's settings. The server says who may change what.
+    ...[
+      { path: '/settings/apps', guard: { action: 'manage', subject: 'TenantMember' } as const },
+      { path: '/channels/:channelId/apps', guard: MESSAGING_GUARD },
+    ].flatMap(({ path, guard }) =>
+      ['new', ':appId'].map(one => ({
+        path: `${path}/${one}`,
+        load: loadApp,
+        guard,
+      }))
+    ),
     // From Settings, Ask Echo: one person's, as its owners may read it.
     {
       path: '/ask-echo/of/:userId',

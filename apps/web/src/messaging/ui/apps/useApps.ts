@@ -64,12 +64,13 @@ export function useChange() {
     setError(undefined)
     try {
       const value = await call()
-      void client.invalidateQueries({ queryKey: appKeys.all })
       return { value }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'That did not work. Try again.')
       return null
     } finally {
+      // After a refusal too: of several steps, the first may have been made.
+      void client.invalidateQueries({ queryKey: appKeys.all })
       setBusy(false)
     }
   }

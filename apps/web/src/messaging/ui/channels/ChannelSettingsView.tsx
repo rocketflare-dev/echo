@@ -148,7 +148,7 @@ function Settings({
       {!community && <FactsLine kind={kind} />}
       <ChannelPictureField settings={settings} />
       {community && <CommunitySection channelId={settings.id} />}
-      <ChannelApps channelId={settings.id} privately={kind === 'private'} />
+      <ChannelApps channelId={settings.id} />
     </>
   )
 }

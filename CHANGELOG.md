@@ -5,6 +5,11 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.30.0 (2026-12-30)
+
+- Settings → Apps is a dense list: what each app posts, to which channels, and when it last did. Adding an app and changing one each have a page of
+  their own, where its name, picture, events and channels are changed together. A channel's apps work the same way
+
 ## 0.29.0 (2026-12-30)
 
 - The GitHub app can post deploys: one card for each, which goes from Deploying to Deployed or Failed, with the repository, environment, version,
