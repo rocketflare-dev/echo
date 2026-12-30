@@ -10,10 +10,11 @@ export const mayReport = (
 export const reportTitle = ({ echo }: Pick<Message, 'echo'>) =>
   echo ? 'Report this answer' : 'Report message'
 
-export function whoSees({ author, echo }: Pick<Message, 'author' | 'echo'>): string {
+export function whoSees({ author, echo, app }: Pick<Message, 'author' | 'echo' | 'app'>): string {
   const seen =
     'Your workspace’s owners and admins, and the people who run this Echo, will see this message and your note. They cannot see the rest of the conversation.'
-  return !echo && author?.name ? `${seen} ${author.name} is not told.` : seen
+  // An app is nobody who could be told.
+  return !echo && !app && author?.name ? `${seen} ${author.name} is not told.` : seen
 }
 
 export const REPORTED = 'Reported. We’ll email you when it has been looked at.'

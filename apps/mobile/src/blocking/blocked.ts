@@ -22,11 +22,11 @@ export function blockedIn(
   return kind === 'dm' && !withEcho && one && more.length === 0 && ids.has(one.id) ? one : undefined
 }
 
-/** Who wrote it, for someone who may block them: not Echo, nor oneself, nor someone who left. */
+/** Who wrote it, for someone who may block them: not Echo, an app, oneself nor someone who left. */
 export const authorToBlock = (
-  { author, echo }: Pick<Message, 'author' | 'echo'>,
+  { author, echo, app }: Pick<Message, 'author' | 'echo' | 'app'>,
   me: string
-): Someone | null => (author?.id && !echo && author.id !== me ? author : null)
+): Someone | null => (author?.id && !echo && !app && author.id !== me ? author : null)
 
 export const withBlocked = (people: readonly Person[], { id, name, avatarUrl }: Someone) =>
   people.some(one => one.id === id) ? [...people] : [...people, { id, name, avatarUrl, email: '' }]

@@ -2,8 +2,10 @@
 import { useColors } from '@rocketflare/plugin-mobile/native'
 import type { About } from '@rocketflare/shared/ask-about/index'
 import { BLOCKED_MESSAGE_WORDS } from '@rocketflare/shared/blocking/index'
+import { cardBody } from '@rocketflare/shared/cards/text'
 import { PRIVATE_NOTE } from '@rocketflare/shared/echo-tools/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
+import { plainText } from '@rocketflare/shared/messages/format'
 import type { Message } from '@rocketflare/shared/messages/index'
 import {
   authorName,
@@ -14,6 +16,7 @@ import {
 } from '@rocketflare/shared/messages/words'
 import { memo, useCallback } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { MessageCard } from '../apps/MessageCard'
 import { MessageFiles } from '../files/MessageFiles'
 import { isPartly, isUnknown } from '../server/read'
 import { LINK } from '../theme'
@@ -44,11 +47,17 @@ export interface RowActs {
   onShow: (message: Message) => void
 }
 
+/** Who, by what, and when. */
+function whoOf(message: Message): string {
+  const { app, via, createdAt } = message
+  return `${authorName(message)}${app ? ', app' : via ? ` via ${via}` : ''}, ${timeOf(createdAt)}: `
+}
+
 /** What a screen reader says of it, in one stop. */
 function saidOf(message: Message): string {
-  const { createdAt, editedAt, deletedAt, echo } = message
+  const { editedAt, deletedAt, echo } = message
   const text = deletedAt ? 'Message deleted' : echo ? echoSays(message) : saidIn(message)
-  return `${authorName(message)}, ${timeOf(createdAt)}: ${aloud(text)}${editedAt && !deletedAt ? ' (edited)' : ''}`
+  return `${whoOf(message)}${aloud(text)}${editedAt && !deletedAt ? ' (edited)' : ''}`
 }
 
 export const MessageRow = memo(function MessageRow({
@@ -109,6 +118,8 @@ export const MessageRow = memo(function MessageRow({
     <RowFrame
       author={author}
       echo={echo}
+      app={message.app}
+      via={message.via}
       at={message.createdAt}
       // Each answer has its own cost, so its own first line.
       grouped={grouped && !echo}
@@ -143,7 +154,7 @@ export const MessageRow = memo(function MessageRow({
 /** Selecting part of it is in the menu: here, holding it down opens that. */
 function Words({ message, onMenu }: { message: Message; onMenu?: () => void }) {
   const c = useColors()
-  const { body, mentions, echo, createdAt, editedAt, deletedAt } = message
+  const { body, card, mentions, echo, editedAt, deletedAt } = message
   const style = { fontSize: 16, lineHeight: 23, color: c.text }
   const said = saidOf(message)
   if (deletedAt)
@@ -167,6 +178,17 @@ function Words({ message, onMenu }: { message: Message; onMenu?: () => void }) {
         {echo.mayStop ? <StopButton message={message} /> : null}
       </View>
     )
+  // No "(edited)": keeping its card up to date is what an app is for.
+  if (card)
+    return (
+      <MessageCard
+        card={card}
+        mentions={mentions}
+        who={whoOf(message)}
+        said={aloud(plainText(cardBody({ ...card, above: undefined }), mentions).slice(0, 300))}
+        onMenu={onMenu}
+      />
+    )
   const edited = editedAt ? '(edited)' : ''
   // A message of files alone has no words, but is still from someone, at some time.
   if (!body)
@@ -186,7 +208,7 @@ function Words({ message, onMenu }: { message: Message; onMenu?: () => void }) {
       mentions={mentions}
       color={c.text}
       said={said}
-      before={`${authorName(message)}, ${timeOf(createdAt)}: `}
+      before={whoOf(message)}
       after={edited}
       onMenu={onMenu}
     />

@@ -5,6 +5,12 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.31.0 (2026-12-30)
+
+- Android: an app's message is drawn as its card, as on the web, and says “App” beside its name. What somebody posted through another app says
+  “via Claude”. Nobody is offered to block an app, or to edit a card
+- The GitHub app's page names the boxes to tick in GitHub's webhook: for deploys “Deployment statuses”, not “Deployments”
+
 ## 0.30.0 (2026-12-30)
 
 - Settings → Apps is a dense list: what each app posts, to which channels, and when it last did. Adding an app and changing one each have a page of

@@ -24,6 +24,15 @@ export const CODE = {
   block: { marginVertical: 4, borderWidth: 1, borderRadius: 8, backgroundColor: '#dce1ce' },
   text: { fontFamily: 'monospace', fontSize: 14, lineHeight: 20 },
 } as const
+/** What a card's status says, readable as words on white: the web's tones there. `neutral` is the theme's muted. */
+export const TONE = {
+  good: '#1f7a3a',
+  warning: '#8f5a00',
+  bad: '#b3261e',
+  info: '#02629c',
+  done: '#7e22ce',
+  neutral: undefined,
+} as const
 export const TARGET = '#e1eac1'
 
 /** Behind the initials of someone without a photo: `personColour` says which, `--person-N` there. */

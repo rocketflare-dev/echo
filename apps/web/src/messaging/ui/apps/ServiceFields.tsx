@@ -2,7 +2,7 @@
 import { FieldError } from '@rocketflare/kit-sdk/ui-kit'
 import { APP_SERVICES, type AppService } from '@rocketflare/shared/apps/services'
 import { useId } from 'react'
-import { SERVICE_CHOICES } from './services'
+import { boxesFor, SERVICE_CHOICES } from './services'
 
 export function ServiceChoice({
   chosen,
@@ -83,7 +83,12 @@ export function EventChoices({
           </label>
         ))}
       </div>
-      {changing && <p className="text-muted text-xs">{name} must be sending these too.</p>}
+      {changing && chosen.length > 0 && (
+        <p className="text-muted text-xs">
+          In {name}’s webhook, tick <strong>{boxesFor(service, chosen)}</strong>
+          {service === 'github' && chosen.includes('deployments') && ' (not “Deployments”)'}.
+        </p>
+      )}
       <FieldError message={error} />
     </fieldset>
   )

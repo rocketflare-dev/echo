@@ -11,6 +11,8 @@ import { codeSays, type Piece, pieceSays, piecesOf } from './pieces'
 import { aloud } from './spoken'
 
 const LINE = { fontSize: 16, lineHeight: 23 } as const
+/** In a card. */
+const SMALL = { fontSize: 14, lineHeight: 20 } as const
 /** One of the workspace's own, as tall as a standard one in such a line. */
 const EMOJI = 20
 
@@ -22,6 +24,7 @@ export function MessageText({
   said,
   before = '',
   after,
+  small = false,
   onMenu,
 }: {
   body: string
@@ -33,6 +36,7 @@ export function MessageText({
   before?: string
   /** Small, behind the last word. */
   after?: string
+  small?: boolean
   /** Held down. An address takes every touch on it, so it passes this one on. */
   onMenu?: () => void
 }) {
@@ -42,7 +46,7 @@ export function MessageText({
   const { find } = useOwnEmoji()
   const pieces = useMemo(() => piecesOf(body), [body])
   const label = labelOf(mentions)
-  const words = { ...LINE, color }
+  const words = { ...(small ? SMALL : LINE), color }
   const note = { fontSize: 13, color: c.muted }
 
   const inline = (content: readonly Inline[]) =>

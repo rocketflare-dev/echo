@@ -5,6 +5,7 @@
  */
 
 import { aboutSchema } from '@rocketflare/shared/ask-about/index'
+import { messageCardSchema } from '@rocketflare/shared/cards/index'
 import {
   type Channel,
   channelKindSchema,
@@ -97,6 +98,10 @@ function authorOf(author: unknown): Message['author'] {
   return { id, ...face }
 }
 
+/** An app of a kind that came after this phone is still no person. */
+const appOf = ({ app }: Raw): Message['app'] =>
+  isObject(app) ? { id: z.uuid().catch('').parse(app.id) } : undefined
+
 function threadOf(thread: unknown, createdAt: Date): Message['thread'] {
   const got = z
     .object({
@@ -151,6 +156,10 @@ export function readMessage(raw: unknown): ReadMessage | null {
     ...core.data,
     clientId: z.uuid().safeParse(got.clientId).data ?? core.data.id,
     author: authorOf(got.author),
+    app: appOf(got),
+    via: typeof got.via === 'string' ? got.via : undefined,
+    // Its words are in `body` too, so without it nothing is missing.
+    card: deletedAt ? undefined : messageCardSchema.safeParse(got.card).data,
     echo,
     body: deletedAt ? '' : newer === 'all' ? UPDATE : body,
     editedAt: got.editedAt == null ? null : (date.safeParse(got.editedAt).data ?? null),
