@@ -5,6 +5,18 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.28.0 (2026-12-30)
+
+- **Apps can post into Echo.** Add one in Settings → Apps, or in a channel's settings. It gets a name, a picture and a key, and posts messages and
+  cards: an icon, what it is about, a title, a status, fields and links. All of a card opens its link. It can change a card it has posted, so one alert is one message
+- An address that takes what Slack's incoming webhooks take: paste it where a Slack webhook address goes
+- GitHub and Linear are ready-made: choose the events, paste the address, and each pull request or issue is one card that is kept up to date
+- An app interrupts nobody unless you allow it, and then only a few times an hour
+- `@rocketflare/echo`, a small package for posting from code of your own
+- Echo treats what it reads from an app as possibly written by strangers. After reading some it asks before it changes anything, also where you chose
+  Always allow, and says why
+- What Claude or another connected app posts for you says "via Claude", and may be a card
+
 ## 0.27.0 (2026-12-30)
 
 - A platform admin can delete the account of somebody who asked by email: Admin → Users → the person → Delete this account. It is the

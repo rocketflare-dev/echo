@@ -88,6 +88,10 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - **Echo from other apps**, over the kit's MCP server (`docs/app/mcp.md`): messaging's tools call the services the pages call, which take a
   `PersonCtx` and ids as arguments for that. A post from an app is refused where a guest reads and never asks Echo (`fromApp`). Pinned in
   `apps/web/tests/messaging/api/mcp.test.ts`
+- **Apps that post** (`docs/app/apps.md`): an app has a key and channels, and is nobody. A message of one has `app_id` and no author, so whatever reads
+  authors must allow for that; one with a card keeps it whole as words in `body`. An app's words are only words (`withoutTokens`), and Echo asks before changing
+  anything once it has read some. GitHub and Linear are ready-made. The SDK `packages/echo-sdk` is published from here by the tag `sdk-v…`: never make a
+  GitHub Release of it. Kit edit: `ToolCallInfo.appName`, for "via Claude". Pinned in `apps/web/tests/messaging/api/{apps,app-services,echo-apps,mcp}.test.ts`
 - **Search** is the kit's (`/api/search`, ⌘K and `/search`). Messaging's lists are `messaging/server/search/lists.ts`; `src/kit.ts` puts its
   people in the place of the kit's and keeps agents for admins. Threads are found as messages, never as documents. Installed phones ask
   `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons in

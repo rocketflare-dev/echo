@@ -1,6 +1,8 @@
 /** A message's files: attached when it is sent, read with it, removed when it is deleted. */
+
 import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { files } from '@rocketflare/kit-sdk/schema-symbols'
+import type { PluginContext } from '@rocketflare/kit-sdk/types'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { DELETE_FILES_JOB } from '@rocketflare/shared/messaging/index'
 import { and, asc, eq, exists, inArray, isNotNull, isNull, type SQL, sql } from 'drizzle-orm'
@@ -93,7 +95,10 @@ export async function filesOf(
  * and what was added from them to the Knowledge base.
  * Answers the storage keys, for `deleteBytes` afterwards.
  */
-export async function removeFiles(tx: Db, ctx: RequestCtx, messageId: string): Promise<string[]> {
+/** What forgetting a file needs: no person, since an app's message is erased without one. */
+type Forgets = PluginContext & Pick<RequestCtx, 'tenantId'>
+
+export async function removeFiles(tx: Db, ctx: Forgets, messageId: string): Promise<string[]> {
   return removeWhere(tx, ctx, eq(messagingFiles.messageId, messageId))
 }
 
@@ -110,7 +115,7 @@ export async function removeSentFiles(
   )
 }
 
-async function removeWhere(tx: Db, ctx: RequestCtx, which: SQL | undefined): Promise<string[]> {
+async function removeWhere(tx: Db, ctx: Forgets, which: SQL | undefined): Promise<string[]> {
   const found = await tx
     .select({ id: messagingFiles.fileId })
     .from(messagingFiles)
@@ -129,7 +134,10 @@ async function removeWhere(tx: Db, ctx: RequestCtx, which: SQL | undefined): Pro
  * Queue the bytes for deletion, after the commit that removed their rows. The rows are gone, so
  * nothing would find these keys again: if the queue refuses, delete them after the answer instead.
  */
-export async function deleteBytes(ctx: RequestCtx, keys: string[]): Promise<void> {
+export async function deleteBytes(
+  ctx: Pick<RequestCtx, 'enqueue' | 'logger' | 'defer' | 'storage'>,
+  keys: string[]
+): Promise<void> {
   if (!keys.length) return
   try {
     await ctx.enqueue({ type: DELETE_FILES_JOB, payload: { keys } })

@@ -79,6 +79,7 @@ async function openQuestion(
         isNull(m.rootId),
         isNull(m.deletedAt),
         isNull(m.echoState),
+        isNull(m.appId),
         eq(m.replyCount, 0),
         // None yet, or one being looked for.
         or(isNull(e.messageId), isLooking)

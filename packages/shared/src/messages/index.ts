@@ -22,6 +22,7 @@
 import { z } from 'zod'
 import { aboutSchema } from '../ask-about/index'
 import { echoReplySchema } from '../at-echo/index'
+import { messageCardSchema } from '../cards/index'
 import { timeZoneSchema } from '../echo-tools/index'
 import { MESSAGE_FILES_MAX, messageFileSchema } from '../files/index'
 import { reactionSchema } from '../reactions/index'
@@ -50,8 +51,15 @@ export const messageSchema = z.object({
   /** Its place in the channel or, for a reply, in its thread. */
   seq: z.number().int(),
   rev: z.number().int(),
-  /** `null` once the person's account is gone, and when Echo wrote it. */
+  /**
+   * `null` once the person's account is gone, and when Echo wrote it. When an app wrote it (`app`), the app's own id,
+   * name and picture, so that a phone which knows no apps names it rightly.
+   */
   author: personSchema.nullable(),
+  /** Set when an app wrote it (`../apps`): it has no profile, and cannot be blocked. */
+  app: z.object({ id: z.uuid() }).optional(),
+  /** The connected AI app a person posted it through, such as Claude: as that app names itself. */
+  via: z.string().optional(),
   /**
    * What the author is now: a guest, wherever they wrote and though they have left since; or, in a community
    * channel, one of the workspace's own people. Left out of everybody else's.
@@ -61,8 +69,10 @@ export const messageSchema = z.object({
   echo: echoReplySchema.nullable(),
   /** On a question asked about one message (`../ask-about`): which. Left out of every other. */
   about: aboutSchema.optional(),
-  /** Plain text; empty once deleted. */
+  /** Plain text; empty once deleted. With a card, the same words as the card's. */
   body: z.string(),
+  /** To be drawn in place of `body` (`../cards`). */
+  card: messageCardSchema.optional(),
   createdAt: z.coerce.date(),
   editedAt: z.coerce.date().nullable(),
   deletedAt: z.coerce.date().nullable(),

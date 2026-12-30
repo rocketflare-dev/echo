@@ -114,7 +114,11 @@ export async function forgetMessage(
 }
 
 /** After the commit. A failure is logged, never the sender's problem: the hourly sweep finds it. */
-export function queueReading(ctx: PersonCtx, place: Place, when: 'pause' | 'now' | null): void {
+export function queueReading(
+  ctx: Pick<PersonCtx, 'defer' | 'enqueue'>,
+  place: Place,
+  when: 'pause' | 'now' | null
+): void {
   if (!when) return
   ctx.defer(() =>
     ctx.enqueue(
@@ -126,7 +130,7 @@ export function queueReading(ctx: PersonCtx, place: Place, when: 'pause' | 'now'
 
 /** An original is in its channel's stretch and in its thread's, each a place of its own. */
 export function queueRereading(
-  ctx: RequestCtx,
+  ctx: Pick<RequestCtx, 'defer' | 'enqueue'>,
   channelId: string,
   messageId: string,
   rootId: string | null

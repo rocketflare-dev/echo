@@ -7,7 +7,9 @@ import { rows } from '@rocketflare/kit-sdk/db'
 import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import { LOOKING_EMOJI, LOOKING_MINUTES } from '@rocketflare/shared/answered-before/index'
+import { appPictureUrl } from '@rocketflare/shared/apps/index'
 import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
+import type { MessageCard } from '@rocketflare/shared/cards/index'
 import { type PrivateTo, privateLine } from '@rocketflare/shared/echo-tools/index'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { REACTION_NAMES_MAX, type Reaction } from '@rocketflare/shared/reactions/index'
@@ -270,6 +272,12 @@ function echoOf(
   }
 }
 
+/** Without what is kept beside a ready-made app's card: when its service last changed it (`apps/post.ts`). */
+function shownCard(kept: MessageCard & { asOf?: string }): MessageCard {
+  const { asOf: _, ...card } = kept
+  return card
+}
+
 export async function toMessages(db: Db, ctx: PersonCtx, found: Found[]): Promise<Message[]> {
   if (!found.length) return []
   const guest = isGuest(ctx)
@@ -330,7 +338,7 @@ export async function toMessages(db: Db, ctx: PersonCtx, found: Found[]): Promis
   ])
   const opened = new Map(documents.open.map(one => [one.id, one]))
   const kept = new Map(saved.map(one => [one.id, one.entity]))
-  return found.map(({ message, author, authorIs }, i) => {
+  return found.map(({ message, author, authorIs, app }, i) => {
     const read = reads.get(message.id)
     const about = message.deletedAt ? undefined : abouts.get(message.echoAboutId ?? '')
     return {
@@ -340,7 +348,17 @@ export async function toMessages(db: Db, ctx: PersonCtx, found: Found[]): Promis
       rootId: message.rootId,
       seq: message.seq,
       rev: message.rev,
-      author,
+      // An app's own name and picture, so that whatever knows no apps names it rightly.
+      author: app
+        ? {
+            id: app.id,
+            name: app.name,
+            avatarUrl: app.pictureVersion ? appPictureUrl(app.id, app.pictureVersion) : null,
+          }
+        : author,
+      ...(app && { app: { id: app.id } }),
+      ...(message.viaApp && { via: message.viaApp }),
+      ...(message.card && { card: shownCard(message.card) }),
       ...(authorIs && !message.echoState && { authorIs }),
       ...echoOf(
         { message },

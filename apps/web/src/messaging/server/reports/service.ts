@@ -139,6 +139,7 @@ async function reportedMessage(
   const seen = await toMessage(ctx.db, ctx, found)
   const message: ReportedMessage = {
     body: seen.body,
+    ...(seen.app && { app: seen.author?.name ?? '' }),
     mentions: seen.mentions,
     files: seen.files.map(file => file.name),
     sentAt: seen.createdAt.toISOString(),

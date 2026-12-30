@@ -17,15 +17,16 @@ import {
   type PushMessagePayload,
 } from '@rocketflare/shared/messaging/index'
 import { isPushEndpoint, openMessagePath, testTag } from '@rocketflare/shared/notifications/index'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import {
+  messagingApps,
   messagingChannels,
   messagingFiles,
   messagingMessages,
   messagingPushDevices,
 } from '../../db/schema'
 import { plainText } from '../search/text'
-import type { Db } from '../store'
+import { appOfMessage, type Db } from '../store'
 import { pushPayload } from './content'
 import { type FcmAccess, fcmAccess, postToPhone } from './fcm'
 import { fcmAccount, type PushKey, pushKey } from './key'
@@ -54,7 +55,7 @@ async function findSaid(db: Db, tenantId: string, { channelId, messageId }: Push
       createdAt: messagingMessages.createdAt,
       deletedAt: messagingMessages.deletedAt,
       authorId: messagingMessages.authorUserId,
-      authorName: users.name,
+      authorName: sql<string | null>`coalesce(${users.name}, ${messagingApps.name})`,
       echoState: messagingMessages.echoState,
     })
     .from(messagingMessages)
@@ -70,6 +71,7 @@ async function findSaid(db: Db, tenantId: string, { channelId, messageId }: Push
       and(eq(tenants.id, messagingMessages.tenantId), eq(tenants.status, 'active'))
     )
     .leftJoin(users, eq(users.id, messagingMessages.authorUserId))
+    .leftJoin(messagingApps, appOfMessage)
     .where(
       and(
         eq(messagingMessages.tenantId, tenantId),

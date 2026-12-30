@@ -12,6 +12,7 @@ import type {
 } from '@rocketflare/shared/notifications/index'
 import { and, asc, desc, eq, gt, inArray, isNull, ne, not, or, sql } from 'drizzle-orm'
 import {
+  messagingApps,
   messagingChannelMembers,
   messagingChannels,
   messagingFiles,
@@ -24,6 +25,7 @@ import { requireWorkspaceMember } from '../access'
 import { hasBlocked } from '../blocking/rules'
 import { readsChannel } from '../guests/rules'
 import { plainText } from '../search/text'
+import { appOfMessage } from '../store'
 import { pushPayload } from './content'
 import { isQuietAt } from './quiet'
 
@@ -57,7 +59,7 @@ export async function recentNotifications(
       body: m.body,
       createdAt: m.createdAt,
       echoState: m.echoState,
-      authorName: users.name,
+      authorName: sql<string | null>`coalesce(${users.name}, ${messagingApps.name})`,
       quietStart: quiet.quietStart,
       quietEnd: quiet.quietEnd,
       quietTimeZone: quiet.quietTimeZone,
@@ -73,6 +75,7 @@ export async function recentNotifications(
       )
     )
     .leftJoin(users, eq(users.id, m.authorUserId))
+    .leftJoin(messagingApps, appOfMessage)
     .leftJoin(
       mention,
       and(eq(mention.tenantId, m.tenantId), eq(mention.messageId, m.id), eq(mention.userId, userId))

@@ -4,6 +4,7 @@ import type { Message } from '@rocketflare/shared/messages/index'
 import { authorName, echoSays } from '@rocketflare/shared/messages/words'
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
+import { AppLabel, ViaLine } from '../apps/AppLabel'
 import { BLOCKED_TOGGLE, BlockedLine } from '../blocking/BlockedLine'
 import { ChannelIcon } from '../channels/ChannelIcon'
 import { personName } from '../channels/names'
@@ -52,6 +53,8 @@ export function PlaceRow({
           <span>{authorName(message)}</span>
           <StandingBadge of={message.authorIs} />
           {message.echo && <AssistantLabel />}
+          {message.app && <AppLabel />}
+          <ViaLine via={message.via} />
           <time className="text-muted text-xs tabular-nums">
             {formatDateTime(message.createdAt)}
           </time>

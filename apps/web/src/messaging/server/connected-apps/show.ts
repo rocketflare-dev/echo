@@ -26,6 +26,10 @@ export interface ShownMessage {
   seq: number
   at: Date
   from: string
+  /** Another system wrote it, not a person: its words may be outsiders'. */
+  app?: true
+  /** A person posted it through this connected app. */
+  via?: string
   text: string
   files?: string[]
   replies?: number
@@ -58,6 +62,8 @@ export async function showMessages(ctx: PersonCtx, messages: Message[]): Promise
       seq: message.seq,
       at: message.createdAt,
       from: echo ? ECHO_NAME : author ? personName({ ...author, email: '' }) : 'Someone who left',
+      ...(message.app && { app: true as const }),
+      ...(message.via && { via: message.via }),
       text: hidden ?? asText(message.body),
       ...(!hidden && message.files.length && { files: message.files.map(file => file.name) }),
       ...(message.thread?.replyCount && { replies: message.thread.replyCount }),

@@ -219,7 +219,7 @@ export function nudgeSteps(
 }
 
 /** A mention newly reaches these people, stops reaching them, or they have just read it. */
-export function nudgeMentioned(ctx: PersonCtx, userIds: string[]): void {
+export function nudgeMentioned(ctx: Nudger, userIds: string[]): void {
   nudgePeople(ctx, userIds, MESSAGING_MENTIONS_ENTITY)
   nudgePeople(ctx, userIds, MESSAGING_CHANNELS_ENTITY)
 }

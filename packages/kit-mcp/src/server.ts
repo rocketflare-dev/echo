@@ -22,7 +22,7 @@ import {
   untrustedNotice as sourceNotice,
 } from '@rocketflare/kit-ai/tool-loop/internal/untrusted'
 import type { McpCallOutcome, McpPromptDef } from '@rocketflare/kit-contracts/mcp'
-import { pgErrorCode } from '@rocketflare/kit-core/db/client'
+import { ownerDatabase, pgErrorCode } from '@rocketflare/kit-core/db/client'
 import { READ_ONLY_VIOLATION } from '@rocketflare/kit-core/db/internal/read-only'
 import { isApiError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
@@ -33,13 +33,14 @@ import {
 } from '@rocketflare/kit-core/observability/internal/genai-attributes'
 import { SpanFailure, type Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { RateLimitDecision, RateLimiter } from '@rocketflare/kit-core/platform/types'
+import { eq } from 'drizzle-orm'
 import type { PinoLogger } from 'hono-pino'
 import { z } from 'zod'
 import type { McpConfig } from './config'
 import type { McpCaller } from './internal/caller'
 import type { McpDatabase } from './internal/database'
 import { MCP_RESULT_MAX_CHARS, MCP_TOOL_LIST_TTL_MS } from './limits'
-import { mcpToolCalls } from './schema'
+import { mcpToolCalls, oauthClients } from './schema'
 
 export { MCP_GET_DOCUMENT_MAX_CHARS, MCP_RESULT_MAX_CHARS, MCP_TOOL_LIST_TTL_MS } from './limits'
 
@@ -182,13 +183,28 @@ async function rateLimited(ctx: McpServerContext): Promise<CallResult | null> {
   return null
 }
 
+/** App edit (Echo). The registered clients are the deployment's, in a table the app role may not read. */
+async function clientName(db: McpDatabase, clientId: string): Promise<string | undefined> {
+  const [client] = await ownerDatabase(db)
+    .select({ name: oauthClients.clientName })
+    .from(oauthClients)
+    .where(eq(oauthClients.clientId, clientId))
+  return client?.name
+}
+
 /**
  * The handler, told the call is a connected app's. One offered without the approval it asks for
  * elsewhere is written to the audit record first, and does not run if that fails.
  */
 async function runTool(ctx: McpServerContext, tool: Tool, input: unknown): Promise<string> {
   const { auth, grant } = ctx.caller
-  const call = { surface: 'mcp', thread: `mcp:${grant.id}` } as const
+  // App edit (Echo): what writes may say which app made it.
+  const appName = tool.sideEffects ? await clientName(ctx.db, grant.clientId) : undefined
+  const call = {
+    surface: 'mcp',
+    thread: `mcp:${grant.id}`,
+    ...(appName && { appName }),
+  } as const
   const run = async () => (await tool.handler?.(input, call)) ?? ''
   const withoutApproval = mcpWithoutApproval(tool)
   if (!withoutApproval) return run()

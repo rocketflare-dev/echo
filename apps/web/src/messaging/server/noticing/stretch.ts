@@ -207,7 +207,7 @@ async function askedElsewhere(tx: Db, { tenantId, channelId }: Place, messageIds
   const replied = await tx
     .selectDistinct({ id: m.rootId })
     .from(m)
-    .where(and(there, inArray(m.rootId, messageIds), isNull(m.echoState)))
+    .where(and(there, inArray(m.rootId, messageIds), isNull(m.echoState), isNull(m.appId)))
   return {
     byEcho: new Set(answered.map(one => one.id)),
     inThread: new Set(replied.map(one => one.id)),

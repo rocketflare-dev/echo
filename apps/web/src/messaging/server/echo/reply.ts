@@ -34,7 +34,9 @@ export const ECHO_SAYS = {
     'Echo has reached today’s spending limit for this workspace, so it cannot answer. Ask again tomorrow (the limit starts again at midnight UTC).',
 } as const
 
-export type Outcome = { kind: 'answer'; answer: EchoOutput } | { kind: keyof typeof ECHO_SAYS }
+export type Outcome =
+  /** `apps`: those whose words the run had read. */
+  { kind: 'answer'; answer: EchoOutput; apps?: string[] } | { kind: keyof typeof ECHO_SAYS }
 
 export interface Ended {
   id: string
@@ -184,6 +186,7 @@ export async function endReply(
     let sourceIds: string[] = []
     let text = ''
     let services: string[] = []
+    let apps: string[] = []
     // It is the asker's while it asks them something, and stays so if it ends with no answer. An answer
     // says for itself. In their own conversation nobody else reads it.
     let privateToUserId = isEchoConversation(channel) ? null : reply.privateToUserId
@@ -218,6 +221,7 @@ export async function endReply(
           // Found again for each reader, as sources are: one that is gone or wrong is no longer named.
           sourceIds = [...sources.kept, ...(answer.keptIds ?? [])]
           services = answer.services
+          apps = outcome.apps ?? []
           privateToUserId =
             (answer.private || guestCame) && !isEchoConversation(channel) ? question.askerId : null
         }
@@ -239,6 +243,7 @@ export async function endReply(
         echoState: state,
         echoSourceIds: sourceIds,
         echoServices: services.length ? services : null,
+        echoApps: apps.length ? apps : null,
         echoAsk: null,
         privateToUserId,
         rev,

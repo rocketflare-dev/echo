@@ -66,7 +66,7 @@ async function readNew(tx: Db, tenantId: string, place: Place): Promise<Outcome>
   const [{ top = 0, left = 0 } = {}] = await tx
     .select({
       top: sql<number>`coalesce(max(${m.seq}), 0)::int`,
-      left: sql<number>`count(*) filter (where ${m.seq} > ${last?.seq ?? 0} and ${m.deletedAt} is null and ${m.echoState} is null)::int`,
+      left: sql<number>`count(*) filter (where ${m.seq} > ${last?.seq ?? 0} and ${m.deletedAt} is null and ${m.echoState} is null and ${m.appId} is null)::int`,
     })
     .from(m)
     .where(and(inChannel(tenantId, channelId), rootId ? eq(m.rootId, rootId) : isNull(m.rootId)))

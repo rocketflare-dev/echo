@@ -24,7 +24,9 @@ import {
   timestamps,
   users,
 } from '@rocketflare/kit-sdk/schema-symbols'
+import type { AppService } from '@rocketflare/shared/apps/services'
 import type { Spent } from '@rocketflare/shared/at-echo/index'
+import type { MessageCard } from '@rocketflare/shared/cards/index'
 import type { EchoAsk } from '@rocketflare/shared/echo-tools/index'
 import { HOME_KINDS } from '@rocketflare/shared/home/index'
 import type { Report, ReportReason } from '@rocketflare/shared/reports/index'
@@ -236,6 +238,83 @@ export const messagingGuestInvitations = pgTable(
   ]
 )
 
+/**
+ * An app that posts here (`@rocketflare/shared/apps`). Revoked and never deleted, so its messages keep its name. Its picture
+ * is in storage, under the id. Of a key only the SHA-256 is kept.
+ */
+export const messagingApps = pgTable(
+  'messaging_apps',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantRef(tenants),
+    name: text('name').notNull(),
+    /** Null: no picture. Another for each picture, for its address. */
+    pictureVersion: uuid('picture_version'),
+    pictureType: text('picture_type'),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** The service it is ready-made for, and what of it is posted (`@rocketflare/shared/apps/services`). */
+    service: text('service').$type<AppService>(),
+    events: jsonb('events').$type<string[]>().notNull().default([]),
+    /** An urgent message of its counts as a mention of the whole channel. */
+    mayNotify: boolean('may_notify').notNull().default(false),
+    keyHash: text('key_hash').notNull(),
+    keyHint: text('key_hint').notNull(),
+    /** The key before it, while it still works. */
+    oldKeyHash: text('old_key_hash'),
+    oldKeyUntil: timestamp('old_key_until', { withTimezone: true }),
+    /** To the minute, so that a busy app does not write this row with every message. */
+    lastPostedAt: timestamp('last_posted_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  table => [
+    unique('messaging_apps_tenant_id_key').on(table.tenantId, table.id),
+    // Across every workspace: the key is what says which one.
+    uniqueIndex('messaging_apps_key_hash_key').on(table.keyHash),
+    uniqueIndex('messaging_apps_old_key_hash_key').on(table.oldKeyHash),
+    index('messaging_apps_created_by_idx').on(table.createdByUserId),
+    check(
+      'messaging_apps_old_key',
+      sql`(${table.oldKeyHash} is null) = (${table.oldKeyUntil} is null)`
+    ),
+    check(
+      'messaging_apps_picture',
+      sql`(${table.pictureVersion} is null) = (${table.pictureType} is null)`
+    ),
+    tenantIsolation('messaging_apps'),
+  ]
+)
+
+/** Where an app may post. */
+export const messagingAppChannels = pgTable(
+  'messaging_app_channels',
+  {
+    tenantId: tenantRef(tenants),
+    appId: uuid('app_id').notNull(),
+    channelId: uuid('channel_id').notNull(),
+    addedByUserId: uuid('added_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  table => [
+    primaryKey({ columns: [table.tenantId, table.appId, table.channelId] }),
+    index('messaging_app_channels_channel_idx').on(table.tenantId, table.channelId),
+    index('messaging_app_channels_added_by_idx').on(table.addedByUserId),
+    foreignKey({
+      name: 'messaging_app_channels_app_fk',
+      columns: [table.tenantId, table.appId],
+      foreignColumns: [messagingApps.tenantId, messagingApps.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'messaging_app_channels_channel_fk',
+      columns: [table.tenantId, table.channelId],
+      foreignColumns: [messagingChannels.tenantId, messagingChannels.id],
+    }).onDelete('cascade'),
+    tenantIsolation('messaging_app_channels'),
+  ]
+)
+
 export const messagingMessages = pgTable(
   'messaging_messages',
   {
@@ -278,8 +357,20 @@ export const messagingMessages = pgTable(
     echoAsk: jsonb('echo_ask').$type<{ runId: string; asks: StoredAsk[] }>(),
     /** The connected services an answer used, by name. */
     echoServices: text('echo_services').array(),
+    /** The apps whose words it had read, by name: the answer may repeat them (`../server/echo/from-apps.ts`). Told to no reader. */
+    echoApps: text('echo_apps').array(),
     /** What its run spent, written once the run has ended (`../server/echo/spent.ts`). */
     echoSpent: jsonb('echo_spent').$type<Spent>(),
+    /** The app that wrote it, which then has no author. */
+    appId: uuid('app_id'),
+    /** The app's own name for it in this channel. Cleared when it is deleted, so the name may be used again. */
+    appKey: text('app_key'),
+    /** An app's, sent as urgent and let through: what `APP_URGENT_AN_HOUR` counts. */
+    appUrgent: boolean('app_urgent').notNull().default(false),
+    /** The connected AI app a person posted it through, as it names itself. */
+    viaApp: text('via_app'),
+    /** Drawn in place of `body`, which holds the same words. */
+    card: jsonb('card').$type<MessageCard>(),
     ...timestamps(),
   },
   table => [
@@ -353,7 +444,26 @@ export const messagingMessages = pgTable(
     }).onDelete('cascade'),
     check(
       'messaging_messages_deleted_empty',
-      sql`${table.deletedAt} is null or ${table.body} = ''`
+      sql`${table.deletedAt} is null or (${table.body} = '' and ${table.card} is null)`
+    ),
+    // Two posts at once with one key make one message.
+    uniqueIndex('messaging_messages_app_key')
+      .on(table.tenantId, table.appId, table.channelId, table.appKey)
+      .where(sql`${table.appKey} is not null`),
+    index('messaging_messages_app_urgent_idx')
+      .on(table.tenantId, table.appId, table.createdAt)
+      .where(sql`${table.appUrgent}`),
+    // Only a workspace being deleted takes an app away: one is revoked, and its messages stay.
+    foreignKey({
+      name: 'messaging_messages_app_fk',
+      columns: [table.tenantId, table.appId],
+      foreignColumns: [messagingApps.tenantId, messagingApps.id],
+    }).onDelete('cascade'),
+    // One writer: a person, Echo or an app.
+    check(
+      'messaging_messages_app_writes',
+      sql`(${table.appId} is null and ${table.appKey} is null and not ${table.appUrgent})
+        or (${table.appId} is not null and ${table.authorUserId} is null and ${table.echoState} is null and ${table.viaApp} is null)`
     ),
     tenantIsolation('messaging_messages'),
   ]

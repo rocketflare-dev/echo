@@ -3,7 +3,7 @@
  * `../channels`, `../messages`, `../threads`, `../reactions`, `../mentions`, `../files`, `../search`,
  * `../notifications`, `../profiles`, `../typing`, `../at-echo`, `../echo-oversight`, `../policies`, `../reports`,
  * `../blocking`, `../delete-account`, `../pause-reading`, `../remember`, `../presence`, `../signals-reading`, `../home`,
- * `../decisions`, `../answered-before`, `../guests`, `../community`, `../joining-page` and `../turnstile`.
+ * `../decisions`, `../answered-before`, `../guests`, `../community`, `../joining-page`, `../turnstile`, `../apps` and `../cards`.
  */
 
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'

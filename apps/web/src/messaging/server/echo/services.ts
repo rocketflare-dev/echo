@@ -17,6 +17,7 @@ import { z } from 'zod'
 import { messagingChannelMembers } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
 import type { Searcher } from '../search/readable'
+import { HELD_BACK } from './held-back'
 
 /** The kit's search of documents and facts, which knows nothing of who reads the answer: `documents.ts` builds it so that it does. */
 const LEFT_OUT = new Set<string>(Object.values(KNOWLEDGE_TOOLS))
@@ -113,14 +114,31 @@ export function servicesOf(tools: readonly Tool[], messages: readonly ChatMessag
       block.type === 'tool_result' && NOT_CONNECTED.test(block.content) ? [block.toolUseId] : []
     )
   )
+  const held = heldBack(messages)
   const used = new Set(
     blocks.flatMap(block =>
-      block.type === 'tool_use' && !unreached.has(block.id) ? [block.name] : []
+      block.type === 'tool_use' && !unreached.has(block.id) && !held.has(block.id)
+        ? [block.name]
+        : []
     )
   )
   return [
     ...new Set(tools.flatMap(tool => (tool.service && used.has(tool.name) ? [tool.service] : []))),
   ].slice(0, ECHO_SERVICES_MAX)
+}
+
+/** The calls refused before they ran (`holdBack` in `always.ts`): the kit's words for a refusal, and ours. */
+function heldBack(messages: readonly ChatMessage[]): Set<string> {
+  const refused = `This call was refused by policy: ${HELD_BACK}`
+  return new Set(
+    messages
+      .flatMap(({ content }) => (typeof content === 'string' ? [] : content))
+      .flatMap(block =>
+        block.type === 'tool_result' && block.isError && block.content === refused
+          ? [block.toolUseId]
+          : []
+      )
+  )
 }
 
 /** Whether it called anything but these. */
@@ -168,8 +186,11 @@ export async function sharedWithAll(
     })
     .from(rows)
     .where(and(eq(rows.tenantId, tenantId), eq(rows.runId, runId), eq(rows.type, 'tool.called')))
+  const held = heldBack(messages)
   return calls.every(({ id }) => {
     const its = recorded.filter(({ callId }) => callId === id)
+    // Nothing ran, so there is no record and nothing was read.
+    if (!its.length && held.has(id)) return true
     return its.length > 0 && its.every(({ owner }) => owner === 'org')
   })
 }

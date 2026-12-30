@@ -41,7 +41,7 @@ const PRIVATE_ELSEWHERE = 'A private reply'
 /** The questions about this message are to be read again: it changed, and they show its words. */
 export async function touchQuestionsAbout(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: Pick<RequestCtx, 'tenantId'>,
   channelId: string,
   id: string,
   rev: number

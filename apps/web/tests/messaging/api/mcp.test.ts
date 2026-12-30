@@ -2,22 +2,30 @@
  * Echo from other apps (docs/app/mcp.md): messaging's tools over the real `/mcp`, as a connected app calls
  * them. A test's name starts with the rule it proves.
  */
+
 import { allTables } from '@rocketflare/kit-sdk/db'
 import {
   callMcpTool,
+  connectMcp,
   createTestEnv,
+  enableMcp,
   json,
+  mcpClient,
+  mcpTestEnv,
   setupTestDatabase,
   stubs,
+  toolJson,
 } from '@rocketflare/kit-testkit/integration'
 import { channelSchema } from '@rocketflare/shared/channels/index'
 import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
+  messagingApps,
   messagingBlocks,
   messagingChannelMembers,
   messagingChannels,
+  messagingMentions,
   messagingMessages,
 } from '@/messaging/db/schema'
 import { conversation, type Person } from './conversation'
@@ -74,6 +82,8 @@ async function world() {
     dm: await channel(w.tenantId, 'dm', [w.ann, w.ben], w.ann),
   }
 }
+
+const offered = use
 
 const messagesIn = (channelId: string) =>
   db.select().from(messagingMessages).where(eq(messagingMessages.channelId, channelId))
@@ -382,6 +392,231 @@ describe('R4: where a guest reads', () => {
     const guest = await person(w.tenantId, GUEST_ROLE as 'member')
     await channel(w.tenantId, 'private', [w.ann, guest], w.ann)
     await expect(use(w.tenantId, guest, 'messaging_list_channels')).rejects.toThrow()
+  })
+})
+
+/** A connection of an app registered under `name`, and a way to call its tools. */
+async function connected(tenantId: string, who: Person, name: string | null) {
+  const env = mcpTestEnv()
+  const clientId = `https://${crypto.randomUUID()}.example.com/client.json`
+  if (name !== null)
+    await db
+      .insert(allTables(db).oauthClients)
+      .values({ clientId, clientName: name, redirectUris: [], fetchedAt: new Date() })
+  await enableMcp(db, tenantId, who.id, { exposure: 'all' })
+  const { accessToken, path } = await connectMcp(db, env, {
+    tenantId,
+    userId: who.id,
+    clientId,
+    scopes: ['mcp:read', 'mcp:write'],
+  })
+  return async <T = { id: string }>(tool: string, args: Record<string, unknown>) => {
+    const client = await mcpClient(env, accessToken, { path })
+    try {
+      const result = await client.callTool({ name: tool, arguments: args })
+      const isError = result.isError === true
+      return { isError, json: (isError ? null : toolJson(result)) as T, raw: result }
+    } finally {
+      await client.close()
+    }
+  }
+}
+
+const card = {
+  title: 'Deploy <@channel>',
+  url: 'https://example.com/deploys/42',
+  status: { label: 'Done', tone: 'good' },
+  fields: [{ name: 'Service', value: 'web' }],
+  actions: [{ label: 'Open', url: 'https://example.com/open' }],
+}
+
+const mentionsIn = (messageId: string) =>
+  db.select().from(messagingMentions).where(eq(messagingMentions.messageId, messageId))
+
+describe('R7: a post says which connected app made it', () => {
+  it('R7: keeps the name the connection was registered with, on posts, replies and questions', async () => {
+    const w = await world()
+    const use = await connected(w.tenantId, w.ann, 'Claude')
+    const first = await use('messaging_post', {
+      channelId: w.open,
+      text: 'hello',
+      via: 'Somebody else',
+      appName: 'Somebody else',
+    })
+    await use('messaging_post', { channelId: w.open, threadId: first.json.id, text: 'a reply' })
+    await use('messaging_ask_echo', { question: 'When?' })
+    expect((await page(w.ben, w.open)).items).toMatchObject([{ via: 'Claude' }])
+    expect((await thread(w.ben, w.open, first.json.id)).items).toMatchObject([{ via: 'Claude' }])
+    const asked = await db
+      .select({ via: messagingMessages.viaApp })
+      .from(messagingMessages)
+      .where(and(eq(messagingMessages.tenantId, w.tenantId), eq(messagingMessages.body, 'When?')))
+    expect(asked).toEqual([{ via: 'Claude' }])
+
+    const read = await use<Read>('messaging_read', { channelId: w.open })
+    expect(read.json.messages).toMatchObject([{ from: w.ann.name, via: 'Claude' }])
+  })
+
+  it('R7: a name that is not one short line of ordinary characters is not used', async () => {
+    const w = await world()
+    for (const name of [null, 'x'.repeat(200), 'Claude\u202e', 'Echo', '   ']) {
+      const use = await connected(w.tenantId, w.ann, name)
+      await use('messaging_post', { channelId: w.open, text: 'hello' })
+    }
+    const lines = await connected(w.tenantId, w.ann, 'Claude\nCode')
+    await lines('messaging_post', { channelId: w.open, text: 'hello' })
+    expect((await page(w.ann, w.open)).items.map(message => message.via)).toEqual([
+      ...Array(5).fill('a connected app'),
+      'Claude Code',
+    ])
+  })
+
+  it('R7: a message from the page has none, and the page cannot set one or a card', async () => {
+    const w = await world()
+    await call(w.ann, 'POST', `/api/messaging/channels/${w.open}/messages`, {
+      clientId: crypto.randomUUID(),
+      body: 'typed here',
+      via: 'Claude',
+      viaApp: 'Claude',
+      card: { title: 'Mine', fields: [], actions: [] },
+    })
+    const [message] = (await page(w.ben, w.open)).items
+    expect(message?.body).toBe('typed here')
+    expect(message).not.toHaveProperty('via')
+    expect(message).not.toHaveProperty('card')
+  })
+})
+
+describe('a card from a connected app', () => {
+  it('is drawn for readers, with the same words as its body', async () => {
+    const w = await world()
+    const use = await connected(w.tenantId, w.ann, 'Claude')
+    const { json: posted } = await use('messaging_post', {
+      channelId: w.open,
+      text: 'Look',
+      card,
+    })
+    const [message] = (await page(w.ben, w.open)).items
+    expect(message).toMatchObject({
+      id: posted.id,
+      author: { id: w.ann.id },
+      via: 'Claude',
+      card: { above: 'Look', title: 'Deploy @channel', url: card.url, fields: card.fields },
+    })
+    for (const words of ['Look', 'Deploy @channel', 'Done', 'Service: web', 'Open'])
+      expect(message?.body).toContain(words)
+    const read = await use<Read>('messaging_read', { channelId: w.open })
+    expect(read.json.messages[0]?.text).toContain('Service: web')
+
+    // Its words would no longer be the card's.
+    const edited = await call(
+      w.ann,
+      'PATCH',
+      `/api/messaging/channels/${w.open}/messages/${posted.id}`,
+      { body: 'changed' }
+    )
+    expect(edited.status).toBe(409)
+  })
+
+  it('needs no text, takes only https links, and needs one of the two', async () => {
+    const w = await world()
+    const use = await connected(w.tenantId, w.ann, 'Claude')
+    expect((await use('messaging_post', { channelId: w.open, card })).isError).toBe(false)
+    for (const args of [{}, { card: { ...card, url: 'http://example.com' } }, { card: {} }])
+      expect((await use('messaging_post', { channelId: w.open, ...args })).isError).toBe(true)
+    expect(await messagesIn(w.open)).toHaveLength(1)
+  })
+
+  it('mentions nobody except in its text, as the text of a message would', async () => {
+    const w = await world()
+    const use = await connected(w.tenantId, w.ann, 'Claude')
+    const ben = `<@${w.ben.id}>`
+    const quiet = await use('messaging_post', {
+      channelId: w.open,
+      card: {
+        title: `For ${ben} <<@channel>>`,
+        status: { label: ben },
+        fields: [{ name: ben, value: '<@channel>', url: 'https://example.com/<@channel>' }],
+        actions: [{ label: ben, url: 'https://example.com' }],
+      },
+    })
+    expect(await mentionsIn(quiet.json.id)).toEqual([])
+    const named = await use('messaging_post', { channelId: w.open, card: { text: `For ${ben}` } })
+    expect(await mentionsIn(named.json.id)).toMatchObject([{ userId: w.ben.id }])
+  })
+
+  it('changes none of the rules of a post', async () => {
+    const w = await world()
+    const guest = await person(w.tenantId, GUEST_ROLE as 'member')
+    const room = await channel(w.tenantId, 'private', [w.ann, guest], w.ann)
+    const use = await connected(w.tenantId, w.ann, 'Claude')
+    for (const args of [
+      { channelId: room, card },
+      { channelId: w.elsewhere, card },
+      { channelId: w.open, card: { text: '<@echo> when?' } },
+    ])
+      expect((await use('messaging_post', args)).isError).toBe(true)
+    expect(await messagesIn(room)).toEqual([])
+    expect(await messagesIn(w.open)).toEqual([])
+    expect(await runsOf(w.tenantId)).toEqual([])
+    // An admin who has not allowed the tool: it is not there.
+    const only = { exposure: 'read_only' } as const
+    const args = { channelId: w.open, card }
+    expect((await offered(w.tenantId, w.ann, 'messaging_post', args, only)).listed).toBe(false)
+  })
+})
+
+describe('a post with a key', () => {
+  it('is made once however often it is sent, and is not changed', async () => {
+    const w = await world()
+    const use = await connected(w.tenantId, w.ann, 'Claude')
+    const post = (args: Record<string, unknown>) =>
+      use('messaging_post', { channelId: w.open, key: 'deploy-42', ...args })
+    const first = await post({ text: 'one' })
+    const again = await post({ text: 'two', card })
+    expect(again.json).toEqual(first.json)
+    expect((await page(w.ann, w.open)).items).toMatchObject([{ body: 'one' }])
+
+    const reply = { threadId: first.json.id, key: 'reply', text: 'r' }
+    await post(reply)
+    await post(reply)
+    expect((await page(w.ann, w.open)).items[0]?.thread?.replyCount).toBe(1)
+  })
+
+  it('is its own for each channel, person and connection', async () => {
+    const w = await world()
+    const mine = await connected(w.tenantId, w.ann, 'Claude')
+    const other = await connected(w.tenantId, w.ann, 'Claude')
+    const theirs = await connected(w.tenantId, w.ben, 'Claude')
+    const args = { channelId: w.open, key: 'k', text: 'hi' }
+    const ids = [
+      await mine('messaging_post', args),
+      await mine('messaging_post', { ...args, channelId: w.secret }),
+      await other('messaging_post', args),
+      await theirs('messaging_post', args),
+    ].map(result => result.json.id)
+    expect(new Set(ids).size).toBe(4)
+  })
+})
+
+describe('a message an app wrote', () => {
+  it('is read as the app’s, and marked as one', async () => {
+    const w = await world()
+    const [app] = await db
+      .insert(messagingApps)
+      .values({ tenantId: w.tenantId, name: 'Deploys', keyHash: crypto.randomUUID(), keyHint: 'x' })
+      .returning()
+    await db.insert(messagingMessages).values({
+      tenantId: w.tenantId,
+      channelId: w.open,
+      clientId: crypto.randomUUID(),
+      appId: app?.id,
+      seq: 90,
+      rev: 90,
+      body: 'Deployed',
+    })
+    const read = await got<Read>(w.tenantId, w.ann, 'messaging_read', { channelId: w.open })
+    expect(read.messages).toMatchObject([{ from: 'Deploys', app: true, text: 'Deployed' }])
   })
 })
 

@@ -485,6 +485,9 @@ describe('what a guest reaches', () => {
         reason: 'harassment',
       },
       'POST /reports/:id/settle': { action: 'dismiss' },
+      'POST /apps': { name: 'mine', channelIds: [w.open] },
+      'PATCH /apps/:id': { name: 'mine' },
+      'POST /apps/:id/key': { keepOld: false },
     }
     const reached: string[] = []
     // Both a public channel and a private one they are not in.

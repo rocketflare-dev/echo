@@ -52,6 +52,12 @@ export const messaging = defineDomain({
       () => import('./server/public-routes').then(m => m.messagingPublicRouter),
       { rateLimit: { max: 60, windowSeconds: 60 } },
     ],
+    // Apps post here with a key (docs/app/apps.md). Each app has a limit of its own too.
+    [
+      '/api/hooks/messaging/apps',
+      () => import('./server/apps/public-routes').then(m => m.appsPublicRouter),
+      { rateLimit: { max: 600, windowSeconds: 60 } },
+    ],
   ],
   // A community channel's page: who its sign-in link brings into the workspace.
   linkJoining,
@@ -111,6 +117,7 @@ export const messaging = defineDomain({
   },
   // A job names a channel, and the channel says which workspace: the one read before that is known.
   unscopedAllowlist: {
+    'src/messaging/server/apps/keys.ts': 'finds the app, and so the workspace, of a key',
     'src/messaging/server/delete-account/places.ts':
       'finds every workspace an account being deleted left something in',
     'src/messaging/server/search/index-thread.ts': 'finds the workspace of a queued channel id',

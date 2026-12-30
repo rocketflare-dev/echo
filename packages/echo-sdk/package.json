@@ -1,0 +1,52 @@
+{
+  "name": "@rocketflare/echo",
+  "version": "0.1.0",
+  "description": "Post messages and cards into Echo from Cloudflare Workers and Node, with no dependencies",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "echo",
+    "chat",
+    "notifications",
+    "cloudflare-workers",
+    "nodejs"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.build.json --noEmit",
+    "test": "node --test test/pack.test.mjs",
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rocketflare-dev/echo.git",
+    "directory": "packages/echo-sdk"
+  },
+  "homepage": "https://github.com/rocketflare-dev/echo/blob/main/packages/echo-sdk/README.md",
+  "bugs": {
+    "url": "https://github.com/rocketflare-dev/echo/issues"
+  }
+}

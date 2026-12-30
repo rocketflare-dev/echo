@@ -1,4 +1,5 @@
 import { createRouter } from '@rocketflare/kit-sdk/http'
+import { appsRouter } from './apps/routes'
 import { backgroundRouter } from './background/routes'
 import { blockingRouter } from './blocking/routes'
 import { channelsRouter } from './channels/routes'
@@ -26,6 +27,7 @@ import { threadsRouter } from './threads/routes'
 
 export const messagingRouter = createRouter()
 messagingRouter.route('/', channelsRouter)
+messagingRouter.route('/', appsRouter)
 messagingRouter.route('/', communityRouter)
 messagingRouter.route('/', guestsRouter)
 messagingRouter.route('/', messagesRouter)
