@@ -141,12 +141,12 @@ appsPublicRouter.post('/slack', async c => {
  */
 function serviceRoute(
   service: AppService,
-  read: (request: Request, payload: unknown) => ServiceCard | null
+  read: (request: Request, payload: unknown, chosen: readonly string[]) => ServiceCard | null
 ) {
   appsPublicRouter.post(`/${service}`, async c => {
     const caller = await findCaller(c, c.req.query('key') ?? '')
     if (caller?.app.service !== service) return c.text('no_service', 404)
-    const found = read(c.req.raw, await slackPayload(c.req.raw))
+    const found = read(c.req.raw, await slackPayload(c.req.raw), caller.app.events)
     if (!found || !caller.app.events.includes(found.event)) return c.text('ok')
     const post = postSchema.safeParse({ key: found.key, card: found.card })
     if (!post.success) return c.text('ok')
@@ -156,6 +156,7 @@ function serviceRoute(
         onlyChange: !found.makes,
         asOf: found.asOf,
         final: found.final,
+        ends: found.ends,
       })
     } catch (err) {
       if (!(err instanceof RateLimitedError || err instanceof ForbiddenError)) throw err
@@ -164,7 +165,7 @@ function serviceRoute(
   })
 }
 
-serviceRoute('github', (request, payload) =>
-  readGitHub(request.headers.get('X-GitHub-Event') ?? '', payload)
+serviceRoute('github', (request, payload, chosen) =>
+  readGitHub(request.headers.get('X-GitHub-Event') ?? '', payload, chosen)
 )
 serviceRoute('linear', (_, payload) => readLinear(payload))

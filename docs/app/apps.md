@@ -59,6 +59,10 @@ for each thing, changed in place. The key in the address proves the sender, so t
 
 - They answer 200 for whatever is not posted, so that the service never switches the webhook off
 - A late delivery changes nothing: the stored card keeps when the service last changed the thing (`asOf`, sent to no reader), and Merged is never taken back
+- GitHub tells of a deploy only where one is recorded: a workflow job with an `environment`, or a tool that uses its Deployments API. Its times are
+  whole seconds, so a deploy's `asOf` ends with the status's id, which only grows
+- A failed workflow run's card is for its workflow and branch, since the run that fixes it is most often another. The newest run by number decides.
+  Fixed `ends` it: the message gives up its key, and the next failure is a new message. With `all_checks` each run is a card of its own instead
 - They, and the Slack-style address, post to every channel of the app, since neither names one
 - GitHub's samples in the tests are its own published ones. Linear publishes none, so its are written from its SDK's types
 

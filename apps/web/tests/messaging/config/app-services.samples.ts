@@ -2,7 +2,8 @@
  * Webhooks as the services send them, trimmed to what is read and a little more.
  *
  * GitHub: from github.com/octokit/webhooks, `payload-examples/api.github.com/` (`pull_request/opened`,
- * `issues/opened`, `release/published`, `workflow_run/completed`, `ping/payload`). The release's name and body,
+ * `issues/opened`, `release/published`, `workflow_run/completed`,
+ * `deployment_status/created.with-workflow-run`, `ping/payload`). The release's name and body,
  * and the run's name, are filled in here where the example's are empty.
  *
  * Linear: it publishes no example payloads. Written from the types of `IssueWebhookPayload`,
@@ -72,6 +73,8 @@ export const workflowRun = {
   workflow: { name: 'test' },
   workflow_run: {
     id: 289782451,
+    workflow_id: 2904910,
+    head_repository: { id: 186853002 },
     name: 'CI',
     run_number: 163,
     run_attempt: 1,
@@ -83,6 +86,32 @@ export const workflowRun = {
     actor: { login: 'Codertocat' },
     updated_at: '2020-10-05T16:33:49Z',
   },
+  repository,
+}
+
+export const deploymentStatus = {
+  action: 'created',
+  deployment_status: {
+    id: 209916254,
+    state: 'in_progress',
+    description: '',
+    environment: 'github-pages',
+    target_url: 'https://github.com/Codertocat/Hello-World/runs/145988746?check_suite_focus=true',
+    log_url: 'https://github.com/Codertocat/Hello-World/runs/145988746?check_suite_focus=true',
+    environment_url: '',
+    created_at: '2022-01-03T01:28:40Z',
+    updated_at: '2022-01-03T01:28:40Z',
+  },
+  deployment: {
+    id: 145988746,
+    sha: 'f95f852bd8fca8fcc58a9a2d6c842781e32a215e',
+    ref: 'master',
+    task: 'deploy',
+    environment: 'github-pages',
+    creator: { login: 'Codertocat' },
+    created_at: '2022-01-03T01:28:30Z',
+  },
+  workflow_run: { id: 289782451, event: 'dynamic', triggering_actor: { login: 'Codertocat' } },
   repository,
 }
 

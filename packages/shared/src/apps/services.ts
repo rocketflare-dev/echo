@@ -25,7 +25,10 @@ export const APP_SERVICES: Record<
       { id: 'pull_requests', label: 'Pull requests', first: true },
       { id: 'issues', label: 'Issues', first: true },
       { id: 'releases', label: 'Releases', first: true },
-      { id: 'failed_checks', label: 'Failed workflow runs', first: false },
+      { id: 'deployments', label: 'Deployments', first: false },
+      { id: 'failed_checks', label: 'Failed workflow runs and their fixes', first: false },
+      // Each run a card of its own, in place of the above.
+      { id: 'all_checks', label: 'All workflow runs', first: false },
     ],
   },
   linear: {

@@ -5,6 +5,12 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- The GitHub app can post deploys: one card for each, which goes from Deploying to Deployed or Failed, with the repository, environment, version,
+  commit, who started it and how long it took. Turn on Deployments in the app, and tick “Deployment statuses” in GitHub's webhook
+- A failed workflow run's card turns to Fixed when a later run passes on the same branch, and not only when that run is run again. While it is broken, one
+  card moves on with each new failure; when it breaks again after that, there is a new one
+- The GitHub app can post all workflow runs, each a card from Running to Passed or Failed
+
 ## 0.28.0 (2026-12-30)
 
 - **Apps can post into Echo.** Add one in Settings → Apps, or in a channel's settings. It gets a name, a picture and a key, and posts messages and

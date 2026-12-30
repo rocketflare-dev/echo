@@ -10,6 +10,7 @@ import { asc, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { messagingMessages } from '@/messaging/db/schema'
 import {
+  deploymentStatus,
   linearIssue,
   linearProjectUpdate,
   ping,
@@ -125,23 +126,77 @@ describe('R10: ready-made apps', () => {
     expect(await rows(app.first)).toHaveLength(0)
   })
 
-  it('R10: posts what was chosen alone, and a passed run only changes its failure', async () => {
+  const run = (conclusion: string | null, run_number: number, change: object = {}) => ({
+    ...workflowRun,
+    workflow_run: {
+      ...workflowRun.workflow_run,
+      id: run_number,
+      run_number,
+      conclusion,
+      ...change,
+    },
+  })
+  const titleOf = (row: { card: unknown }) => (row.card as { title: string }).title
+
+  it('R10: posts what was chosen alone, and a pass by itself is no message', async () => {
     const plain = await makeApp('github')
     expect(await github(plain.key, 'workflow_run', workflowRun)).toEqual([200, 'ok'])
     expect(await rows(plain.first)).toHaveLength(0)
 
     const app = await makeApp('github', ['failed_checks'])
-    const run = (conclusion: string, updated_at: string, id: number) => ({
-      ...workflowRun,
-      workflow_run: { ...workflowRun.workflow_run, conclusion, updated_at, id },
-    })
     await github(app.key, 'release', release)
-    await github(app.key, 'workflow_run', run('success', '2026-01-01T10:00:00Z', 1))
+    await github(app.key, 'workflow_run', run('success', 1))
     expect(await rows(app.first)).toHaveLength(0)
-    await github(app.key, 'workflow_run', run('failure', '2026-01-01T10:00:00Z', 2))
-    await github(app.key, 'workflow_run', run('success', '2026-01-01T11:00:00Z', 2))
-    const after = await rows(app.first)
-    expect(after.map(statusOf)).toEqual(['Passed'])
+  })
+
+  it('one message for each time a branch breaks: moved on by failures, ended by a pass, and new when it breaks again', async () => {
+    const app = await makeApp('github', ['failed_checks'])
+    const sent = async (...args: Parameters<typeof run>) => {
+      await github(app.key, 'workflow_run', run(...args))
+      return (await rows(app.first)).map(row => `${titleOf(row)} ${statusOf(row)}`)
+    }
+    expect(await sent('failure', 33)).toEqual(['CI #33 Failed'])
+    expect(await sent('failure', 34)).toEqual(['CI #34 Failed'])
+    // Neither another branch's pass nor an older run's ends it.
+    expect(await sent('success', 35, { head_branch: 'other' })).toEqual(['CI #34 Failed'])
+    expect(await sent('success', 32)).toEqual(['CI #34 Failed'])
+    expect(await sent('success', 36)).toEqual(['CI #36 Fixed'])
+    // Later passes leave it, and a late failure does not come back.
+    expect(await sent('success', 38)).toEqual(['CI #36 Fixed'])
+    expect(await sent('failure', 37)).toEqual(['CI #36 Fixed'])
+    expect(await sent('failure', 39)).toEqual(['CI #36 Fixed', 'CI #39 Failed'])
+    expect(await sent('success', 39, { run_attempt: 2 })).toEqual(['CI #36 Fixed', 'CI #39 Fixed'])
+    expect(await rows(app.second)).toHaveLength(2)
+  })
+
+  it('of all runs, each is one message, with the failures chosen too', async () => {
+    const app = await makeApp('github', ['failed_checks', 'all_checks'])
+    const start = { ...run(null, 7), action: 'in_progress' }
+    await github(app.key, 'workflow_run', start)
+    expect((await rows(app.first)).map(statusOf)).toEqual(['Running'])
+    await github(app.key, 'workflow_run', run('failure', 7))
+    await github(app.key, 'workflow_run', start)
+    await github(app.key, 'workflow_run', run('success', 8))
+    expect((await rows(app.first)).map(statusOf)).toEqual(['Failed', 'Passed'])
+  })
+
+  it('a deploy is one message that ends as GitHub ended it, whatever order the same second arrives in', async () => {
+    const app = await makeApp('github', ['deployments'])
+    const deploy = (state: string, step: number, id = 1) => ({
+      ...deploymentStatus,
+      deployment_status: { ...deploymentStatus.deployment_status, state, id: step },
+      deployment: { ...deploymentStatus.deployment, id },
+    })
+    await github(app.key, 'deployment_status', deploy('queued', 98))
+    await github(app.key, 'deployment_status', deploy('failure', 100))
+    await github(app.key, 'deployment_status', deploy('in_progress', 99))
+    expect((await rows(app.first)).map(statusOf)).toEqual(['Failed'])
+    await github(app.key, 'deployment_status', deploy('success', 101, 2))
+    expect((await rows(app.first)).map(statusOf)).toEqual(['Failed', 'Deployed'])
+
+    const plain = await makeApp('github')
+    await github(plain.key, 'deployment_status', deploy('success', 102))
+    expect(await rows(plain.first)).toHaveLength(0)
   })
 
   it('R10: takes GitHub’s form body, and answers 200 to a ping and to what it cannot read', async () => {
