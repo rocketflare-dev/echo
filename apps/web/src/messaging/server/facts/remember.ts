@@ -23,7 +23,7 @@ import { readableBy } from '../search/readable'
 import type { Db } from '../store'
 import { sinceGap } from './gap'
 import { chatFactsOn } from './settings'
-import { keepStretch, selectSpoken, spoken, stillOn, writeStretch } from './stretch'
+import { keepStretch, selectSpoken, stillOn, taught, writeStretch } from './stretch'
 
 const m = messagingMessages
 /** Loaded when used: it reaches the app's list of units, which holds this one. */
@@ -47,11 +47,11 @@ export async function readToRemember(
     .select({ rootId: m.rootId, seq: m.seq, kind: messagingChannels.kind })
     .from(m)
     .innerJoin(messagingChannels, eq(messagingChannels.id, m.channelId))
-    .where(and(spoken(tenantId, channelId), eq(m.id, messageId), readableBy(searcher)))
+    .where(and(taught(tenantId, channelId), eq(m.id, messageId), readableBy(searcher)))
   if (question?.kind !== 'public' || !(await chatFactsOn(db, tenantId))) return null
   const { rootId, seq } = question
   const here = and(
-    spoken(tenantId, channelId),
+    taught(tenantId, channelId),
     rootId ? eq(m.rootId, rootId) : isNull(m.rootId),
     lte(m.seq, seq)
   )
@@ -59,7 +59,7 @@ export async function readToRemember(
     await selectSpoken(db, here).orderBy(desc(m.seq)).limit(REMEMBER_MESSAGES_MAX)
   ).reverse()
   const said = rootId
-    ? [...(await selectSpoken(db, and(spoken(tenantId, channelId), eq(m.id, rootId)))), ...latest]
+    ? [...(await selectSpoken(db, and(taught(tenantId, channelId), eq(m.id, rootId)))), ...latest]
     : sinceGap(latest)
   const { text, lines } = await writeStretch(db, tenantId, said)
   const byId = new Map(said.map(one => [one.id, one]))
@@ -200,7 +200,7 @@ export function rememberTool(
         if (!channel) return null
         const said = await selectSpoken(
           tx,
-          and(spoken(tenantId, channelId), inArray(m.id, cited))
+          and(taught(tenantId, channelId), inArray(m.id, cited))
         ).orderBy(isNotNull(m.rootId), m.seq)
         const first = said[0]
         const last = said.at(-1)

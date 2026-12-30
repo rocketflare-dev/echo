@@ -9,7 +9,7 @@ pinned in `apps/web/tests/messaging/api/echo-documents.test.ts`.
 |---|---|
 | Ask Echo | what the asker may open: open to the workspace, their own, or shared with a group of theirs |
 | A private channel or direct message | documents open to the whole workspace, and the files added from that conversation |
-| A public channel | only documents open to the whole workspace, whoever asks |
+| A public channel | only documents open to the whole workspace, whoever asks; none while a guest is in it |
 
 - So an answer others read never holds a document they could not open, and a document alone never makes an answer private
 - An admin gets no more than anyone else, though the Documents page shows them every document
@@ -79,7 +79,7 @@ Each fact that may answer something has a vector (`knowledge_fact_vectors`, kit 
 
 ## Facts from chat
 
-Facts are kept from public channels too, where the flag is on: `apps/web/src/messaging/server/facts/`, pinned in
+Facts are kept from public channels too, from the words of the workspace's own people and never a guest's, where the flag is on: `apps/web/src/messaging/server/facts/`, pinned in
 `apps/web/tests/messaging/api/chat-facts.test.ts`. Why it works this way, and the trial: `docs/design/facts-from-chat.md`.
 
 - **By itself**: a thread, or what is said outside threads, is read once it has been quiet for 15 minutes, or at 50 unread messages. Each

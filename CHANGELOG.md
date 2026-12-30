@@ -5,6 +5,9 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Guests can be invited to public channels, by any member in one. They read that channel and no other. Echo answers there from that channel
+  alone, learns nothing from what a guest writes, and asks before changing anything once it has read a guest's words there
+- A channel with guests in it says so beside its name, with how many
 - Open windows ask the server for the number of waiting approvals only when that number changes, not at every step an agent takes
 
 ## 0.31.0 (2026-12-30)

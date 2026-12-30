@@ -255,6 +255,7 @@ export async function sendMessage(
         viaApp: via ?? null,
         card: card ?? null,
         echoAboutId: about ?? null,
+        byGuest: isGuest(ctx),
         // Echo's conversation is never indexed, so never due.
         indexDueRev: own ? null : root ? undefined : rev,
       })

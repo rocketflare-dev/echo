@@ -3,7 +3,7 @@
  * read or write of a channel, its people or its messages starts here.
  *
  * It asks the database who is in what. The caller's role opens nothing, so an owner, an admin or a
- * platform admin gets no exception; it only closes public channels to a guest. A platform admin visiting a workspace they do not belong to opens
+ * platform admin gets no exception; it only closes to a guest the public channels they are not in. A platform admin visiting a workspace they do not belong to opens
  * nothing, public channels included: the kit gives them no `tenant_users` row, or one whose role is
  * `support`, which it gives to nobody else.
  */
@@ -70,8 +70,6 @@ export async function readableChannel(ctx: PersonCtx, channelId: string): Promis
     )
     .where(and(eq(messagingChannels.tenantId, ctx.tenantId), eq(messagingChannels.id, channelId)))
     .limit(1)
-  // A public channel is everyone's but a guest's, who has none; a community channel is its members' and
-  // every colleague's; the rest are their members'.
   if (!row || !mayRead(row.channel, isGuestRole(row.role), row.membership !== null))
     ctx.notFound('Channel not found')
   return { channel: row.channel, membership: row.membership, role: row.role }

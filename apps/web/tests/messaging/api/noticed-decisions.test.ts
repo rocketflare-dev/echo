@@ -3,6 +3,7 @@
  * what is suggested, and what an edit, a deletion, the switch and the day's cap do. How well the model judges is measured by
  * apps/evals/scripts/chat-signals (`decided`).
  */
+import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import { scriptDecisions } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestEnv,
@@ -14,13 +15,14 @@ import {
 import { EARLIER_ANSWER_JOB } from '@rocketflare/shared/answered-before/index'
 import { backgroundWorkSchema, jobStepsSchema } from '@rocketflare/shared/background-work/index'
 import { messagingDecisionsEntity } from '@rocketflare/shared/decisions/index'
-import { eq } from 'drizzle-orm'
+import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
+import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { messagingChannels, messagingDecisions, messagingMessages } from '@/messaging/db/schema'
 import { conversation, type Person, told } from './conversation'
 
 const db = setupTestDatabase()
-const { workspace, channel, send, call, url } = conversation(db)
+const { workspace, person, channel, join, send, call, url } = conversation(db)
 const API = '/api/messaging'
 
 interface Asked {
@@ -99,6 +101,22 @@ describe('a decision noticed', () => {
     expect(told(w.env, messagingDecisionsEntity(w.open))).toEqual(['everyone'])
     await w.say(w.ben, 'hello there')
     expect(await w.decisions()).toHaveLength(1)
+  })
+
+  it('R2: never in a guest’s words, nor judged beside them', async () => {
+    const w = await world()
+    const gus = await person(w.tenantId, 'member')
+    await db
+      .update(tenantUsers)
+      .set({ role: GUEST_ROLE as 'member' })
+      .where(and(eq(tenantUsers.tenantId, w.tenantId), eq(tenantUsers.userId, gus.id)))
+    await join(w.tenantId, w.open, gus)
+    await w.say(gus, 'we go with green')
+    expect(await w.decisions()).toEqual([])
+    expect(w.asked).toEqual([])
+    const message = await w.say(w.ben, 'we go with blue')
+    expect(await w.decisions()).toMatchObject([{ messageId: message.id }])
+    expect(w.asked[0]?.state.said_just_before).toEqual([])
   })
 
   it('R3: a question and a decision are asked in one call', async () => {

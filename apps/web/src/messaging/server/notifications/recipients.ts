@@ -17,7 +17,6 @@ import {
   messagingThreadMembers,
 } from '../../db/schema'
 import { hasBlocked } from '../blocking/rules'
-import { readsPublicChannels } from '../guests/rules'
 import type { Db } from '../store'
 
 export interface Target {
@@ -138,8 +137,6 @@ export async function recipientDevices(
         gt(d.lastSeenAt, seenSince),
         // In the workspace, not a visiting platform admin, not blocked, and messaging open to them.
         inArray(tenantUsers.role, mayRead as (typeof tenantUsers.$inferSelect.role)[]),
-        // A guest hears of no public channel, though they joined it before they were one.
-        or(ne(messagingChannels.kind, 'public'), readsPublicChannels),
         isNull(users.blockedAt),
         domainOpen(tenantId),
         // Not read yet, on any device.

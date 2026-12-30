@@ -8,7 +8,7 @@
  * allow, a service's own question (Google: "Send invitations?") still comes, and neither is it offered
  * nor does it count while the workspace has every tool ask first or limits what Echo may do alone.
  *
- * Once a run has read an app's words (`from-apps.ts`), every tool that changes something asks, whatever
+ * Once a run has read an app's words, or a guest's in a public channel (`from-apps.ts`), every tool that changes something asks, whatever
  * anybody set it to, and the card says why. It does not offer Always allow, and reading never asks.
  */
 
@@ -20,9 +20,15 @@ import { ECHO_AGENT } from '@rocketflare/shared/at-echo/index'
 import type { EchoAlwaysList } from '@rocketflare/shared/echo-tools/index'
 import { MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import { and, desc, eq, or } from 'drizzle-orm'
-import { type AlwaysTool, messagingApps, messagingEchoAlways } from '../../db/schema'
+import {
+  type AlwaysTool,
+  messagingApps,
+  messagingEchoAlways,
+  messagingMessages,
+} from '../../db/schema'
 import { requireWorkspaceMember } from '../access'
 import type { Searcher } from '../search/readable'
+import { isGuestName } from './from-apps'
 import { HELD_BACK } from './held-back'
 import { DECISIONS_TOOL, SEARCH_TOOL } from './search'
 import { aboutTools } from './services'
@@ -89,21 +95,33 @@ const defaultMessage = (tool: Tool) => tool.approvalMessage ?? `Run ${tool.name}
 /** Who let a tool run without asking. */
 type SetBy = 'you' | 'admin' | undefined
 
-/** At most two apps are named. Their names are plain words already (`plainAppName`). */
-export function appWhyWords(apps: readonly string[], setBy: SetBy): string {
+/** At most two are named, apps or guests. Their names are plain words already (`plainAppName`, `asGuest`). */
+export function appWhyWords(from: readonly string[], setBy: SetBy): string {
+  const guests = from.filter(isGuestName)
+  const apps = from.filter(name => !isGuestName(name))
   const [first, second, ...more] = apps
   const read = !second
     ? `a message from ${first}, an app,`
     : more.length
       ? `messages from the apps ${first}, ${second} and others,`
       : `messages from the apps ${first} and ${second},`
+  const reads = [
+    ...(apps.length
+      ? [`it read ${read} and apps can pass on text written by people outside your workspace`]
+      : []),
+    ...(guests.length
+      ? [
+          `it read ${guests.length > 1 ? 'messages' : 'a message'} from ${guests.slice(0, 2).join(' and ')}${guests.length > 2 ? ' and others' : ''}, from outside your workspace`,
+        ]
+      : []),
+  ]
   const set =
     setBy === 'you'
       ? 'You set this to Always allow. '
       : setBy === 'admin'
         ? 'An admin set this to Always allow. '
         : ''
-  return `${set}Echo is asking${set ? ' this time' : ''} because it read ${read} and apps can pass on text written by people outside your workspace.`
+  return `${set}Echo is asking${set ? ' this time' : ''} because ${reads.join(', and ')}.`
 }
 
 async function workspaceAsksAlways(
@@ -198,7 +216,7 @@ export async function allowAlways(
   const asking = tools.filter(tool => asksFirst(tool) && !held.has(tool))
   const about = new Set(aboutTools(tools))
   const changing = [...tools, ...own].filter(tool => mayChange(tool) && !about.has(tool.name))
-  const [first, rows, theirs, anyApp] = await Promise.all([
+  const [first, rows, theirs, anyApp, anyGuest] = await Promise.all([
     workspaceAsksAlways(searcher, policyDefault),
     db
       .select({ tool: t.tool, serverId: t.serverId })
@@ -209,6 +227,11 @@ export async function allowAlways(
       .select({ id: messagingApps.id })
       .from(messagingApps)
       .where(eq(messagingApps.tenantId, tenantId))
+      .limit(1),
+    db
+      .select({ id: messagingMessages.id })
+      .from(messagingMessages)
+      .where(and(eq(messagingMessages.tenantId, tenantId), eq(messagingMessages.byGuest, true)))
       .limit(1),
   ])
   const allowed = new Set(rows.map(keyOf))
@@ -276,7 +299,12 @@ export async function allowAlways(
       guarded.has(name) && (!gated.has(name) || !apps().length || unsourced(name, message)),
     appWhy,
     holdBack: (name, input, beside) => {
-      if (!anyApp.length || apps().length || !beside.some(one => READS_MESSAGES.has(one))) return
+      if (
+        !(anyApp.length || anyGuest.length) ||
+        apps().length ||
+        !beside.some(one => READS_MESSAGES.has(one))
+      )
+        return
       const parsed = gated.get(name)?.tool.schema.safeParse(input)
       return parsed?.success && !anyway(name, parsed.data) ? HELD_BACK : undefined
     },

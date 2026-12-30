@@ -24,7 +24,7 @@ import {
   COMMUNITY_HAS_A_PAGE,
   COMMUNITY_OWNERS_AND_ADMINS,
 } from '@rocketflare/shared/community/index'
-import { GUESTS_IN_PRIVATE_CHANNELS, isGuestRole } from '@rocketflare/shared/guests/index'
+import { isGuestRole } from '@rocketflare/shared/guests/index'
 import {
   MESSAGING_CHANNEL_SUBJECT,
   MESSAGING_CHANNELS_ENTITY,
@@ -59,16 +59,15 @@ import {
   emailSeenBy,
   guestsIn,
   isGuest,
+  isNoGuest,
   knownTo,
-  readsChannel,
-  readsPublicChannels,
   refuseGuest,
   teamIn,
 } from '../guests/rules'
 import { mentionableChannels } from '../mentions/permission'
 import { forgetNoticedFor } from '../noticing/note'
 import { nudgeHome } from '../noticing/nudge'
-import { nudgeGuests, nudgeMembership, nudgeMentioned } from '../nudges'
+import { nudgeGuests, nudgeGuestsPresent, nudgeMembership, nudgeMentioned } from '../nudges'
 import { otherPeople } from '../places'
 import { admit, memberRows, waitingFor } from './admit'
 
@@ -111,9 +110,13 @@ function toChannel(
     kind: shownKind(channel),
     ...(channel.isCommunity && {
       community: true,
-      ...(isMember && !guest && { canRemoveGuests: true }),
       ...(guest && !membership?.mayUpload && { mayUpload: false }),
     }),
+    ...(isMember &&
+      !guest &&
+      (channel.isCommunity || (channel.kind === 'public' && guestIds?.length)) && {
+        canRemoveGuests: true,
+      }),
     withEcho: isEchoConversation(channel),
     name: channel.name,
     createdByUserId: channel.createdByUserId,
@@ -135,24 +138,23 @@ function toChannel(
   }
 }
 
-/** A guest is in no public channel, so only the others are asked about. */
 const guestsOf = (ctx: PersonCtx, channels: MessagingChannelRow[]) =>
   guestsIn(
     ctx,
-    channels.filter(c => c.kind !== 'public').map(c => c.id)
+    channels.map(c => c.id)
   )
 
 /** For a query with `messaging_channel_members` in its `from`. */
 const notGuest = and(
   eq(tenantUsers.tenantId, messagingChannelMembers.tenantId),
   eq(tenantUsers.userId, messagingChannelMembers.userId),
-  readsPublicChannels
+  isNoGuest
 )
 
 /**
  * Who may take people out of each of these private channels: its creator while in it, else whoever
  * has been in it longest, and never a guest. The members are read only for a channel its creator has left.
- * A community channel has none: any of its members removes a guest, and nobody a colleague.
+ * A public or community channel has none: any of its members removes a guest, and nobody a colleague.
  */
 export async function removersOf(
   ctx: PersonCtx,
@@ -275,11 +277,6 @@ async function requirePeople(ctx: PersonCtx, userIds: string[]): Promise<string[
   return rows.filter(row => isGuestRole(row.role)).map(row => row.userId)
 }
 
-function refuseGuestInPublic(ctx: PersonCtx, kind: string, guests: string[]): void {
-  if (kind === 'public' && guests.length)
-    ctx.forbidden('A guest can only be in private channels', GUESTS_IN_PRIVATE_CHANNELS)
-}
-
 /** Guests join one from its page alone, where a removal and the channel being closed are asked. */
 function refuseGuestInCommunity(ctx: PersonCtx, guests: string[]): void {
   if (guests.length)
@@ -295,11 +292,14 @@ function otherIds(ctx: PersonCtx, userIds: string[]): string[] {
 export async function bringIn(
   ctx: RequestCtx,
   channel: MessagingChannelRow,
-  userIds: string[]
+  userIds: string[],
+  /** A guest is among them. */
+  withGuest: boolean
 ): Promise<void> {
   const added = await ctx.db.transaction(tx => admit(tx, ctx, channel, userIds))
   if (!added.length) return
   await nudgeMembership(ctx, channel)
+  if (withGuest) nudgeGuestsPresent(ctx, channel)
   nudgeMentioned(ctx, await waitingFor(ctx, channel.id, added))
 }
 
@@ -342,8 +342,10 @@ async function placeNewcomer(ctx: PersonCtx): Promise<void> {
   })
   for (const channel of joined) {
     await nudgeMembership(ctx, channel)
+    if (!isGuest(ctx)) continue
     // Their invitation is no longer waiting.
-    if (isGuest(ctx)) await nudgeGuests(ctx, channel)
+    await nudgeGuests(ctx, channel)
+    nudgeGuestsPresent(ctx, channel)
   }
 }
 
@@ -376,7 +378,6 @@ const ownRows = async (ctx: PersonCtx) =>
       and(
         eq(messagingChannelMembers.tenantId, ctx.tenantId),
         eq(messagingChannelMembers.userId, ctx.userId),
-        readsChannel(ctx),
         // Opened by its own route: in no list, and in no unread total.
         notEchoConversation()
       )
@@ -501,7 +502,6 @@ export async function createChannel(ctx: PersonCtx, input: CreateChannel): Promi
   const userIds = otherIds(ctx, input.userIds)
   const guests = await requirePeople(ctx, userIds)
   if (community) refuseGuestInCommunity(ctx, guests)
-  refuseGuestInPublic(ctx, input.kind, guests)
   const create = ctx.db.transaction(async tx => {
     if (input.kind === 'public' && (await nameIsTaken(tx, ctx.tenantId, input.name))) return null
     const insert = tx.insert(messagingChannels).values({
@@ -672,8 +672,7 @@ export async function addMembers(ctx: RequestCtx, channelId: string, input: AddC
   const userIds = otherIds(ctx, input.userIds)
   const guests = await requirePeople(ctx, userIds)
   if (channel.isCommunity) refuseGuestInCommunity(ctx, guests)
-  refuseGuestInPublic(ctx, channel.kind, guests)
-  if (userIds.length) await bringIn(ctx, channel, userIds)
+  if (userIds.length) await bringIn(ctx, channel, userIds, guests.length > 0)
   return membersOf(ctx, channel)
 }
 
@@ -695,12 +694,13 @@ export async function removeMember(
   refuseGuest(ctx, 'Guests cannot remove people')
   const { channel, membership } = await readableChannel(ctx, channelId)
   refuseDirectMessage(ctx, channel)
+  const guestsAlone = openToMembers(channel)
   const removers = await removersOf(ctx, [channel])
-  if (!membership || (!channel.isCommunity && removers.get(channel.id) !== ctx.userId))
+  if (!membership || (!guestsAlone && removers.get(channel.id) !== ctx.userId))
     ctx.forbidden('You cannot remove people from this channel', 'cannot_remove_members')
   const target = userId.toLowerCase()
   if (target === ctx.userId) ctx.badRequest('Leave the channel instead', 'leave_instead')
-  if (channel.isCommunity) return removeGuest(ctx, channel, target)
+  if (guestsAlone) return removeGuest(ctx, channel, target)
   const waiting = await waitingFor(ctx, channel.id, [target])
   if (!(await takeOut(ctx, channel.id, target))) ctx.notFound('Not in this channel')
   await nudgeMembership(ctx, channel, [target])
@@ -726,6 +726,7 @@ export async function leaveChannel(ctx: RequestCtx, channelId: string): Promise<
   const waiting = await waitingFor(ctx, channel.id, [ctx.userId])
   await takeOut(ctx, channel.id, ctx.userId)
   await nudgeMembership(ctx, channel, [ctx.userId])
+  if (isGuest(ctx)) nudgeGuestsPresent(ctx, channel)
   nudgeMentioned(ctx, waiting)
 }
 

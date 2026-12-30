@@ -14,7 +14,6 @@ import {
 import { requireWorkspaceMember } from '../access'
 import { hasBlocked, mentionNotBlocked } from '../blocking/rules'
 import { toMessages } from '../extras'
-import { readsChannel } from '../guests/rules'
 import { placesOf } from '../places'
 import { appColumns, appOfMessage, authorIs } from '../store'
 
@@ -43,7 +42,6 @@ export async function countUnreadMentions(ctx: RequestCtx): Promise<number> {
       and(
         eq(n.tenantId, ctx.tenantId),
         eq(n.userId, ctx.userId),
-        readsChannel(ctx),
         isNull(n.readAt),
         mentionNotBlocked(ctx.db, ctx.tenantId, ctx.userId)
       )
@@ -81,13 +79,7 @@ export async function listMentions(
       .leftJoin(users, eq(users.id, m.authorUserId))
       .leftJoin(messagingApps, appOfMessage)
       // The message is in hand here: its author is asked about without reading it again.
-      .where(
-        and(
-          mine,
-          readsChannel(ctx),
-          not(hasBlocked(ctx.db, ctx.tenantId, n.userId, m.authorUserId))
-        )
-      )
+      .where(and(mine, not(hasBlocked(ctx.db, ctx.tenantId, n.userId, m.authorUserId))))
       .orderBy(desc(n.createdAt), desc(n.messageId))
       .limit(limit)
       .offset(offset),
@@ -99,7 +91,7 @@ export async function listMentions(
       .from(n)
       .innerJoin(messagingChannelMembers, present)
       .innerJoin(messagingChannels, ofMention)
-      .where(and(mine, readsChannel(ctx), mentionNotBlocked(ctx.db, ctx.tenantId, ctx.userId))),
+      .where(and(mine, mentionNotBlocked(ctx.db, ctx.tenantId, ctx.userId))),
   ])
   const [messages, places] = await Promise.all([
     toMessages(ctx.db, ctx, found),

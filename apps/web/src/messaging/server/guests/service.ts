@@ -1,5 +1,5 @@
 /**
- * Inviting guests to a private channel, and the invitations still waiting (`@rocketflare/shared/guests`).
+ * Inviting guests to a channel, and the invitations still waiting (`@rocketflare/shared/guests`).
  * The invitation itself is the kit's; `messaging_guest_invitations` says which channels it is for.
  */
 import { ApiError } from '@rocketflare/kit-sdk/errors'
@@ -9,14 +9,14 @@ import { teamInvitations, tenantUsers, users } from '@rocketflare/kit-sdk/schema
 import { COMMUNITY_HAS_A_PAGE } from '@rocketflare/shared/community/index'
 import {
   GUEST_ROLE,
-  GUESTS_IN_PRIVATE_CHANNELS,
+  GUESTS_IN_CHANNELS_ONLY,
   type GuestInvitation,
   type GuestInvited,
   type InviteGuest,
 } from '@rocketflare/shared/guests/index'
 import { and, count, desc, eq, gt, isNull, sql } from 'drizzle-orm'
 import { type MessagingChannelRow, messagingGuestInvitations } from '../../db/schema'
-import { readableChannel } from '../access'
+import { joinedChannel } from '../access'
 import { bringIn } from '../channels/service'
 import { nudgeGuests } from '../nudges'
 import { type Db, workspaceRole } from '../store'
@@ -38,14 +38,17 @@ const open = (tenantId: string) =>
 const ofChannel = (tenantId: string, channelId: string) =>
   and(eq(g.tenantId, tenantId), eq(g.channelId, channelId))
 
-/** The private channel the caller is in: nobody else invites to it, sees who is waiting or changes that. */
-async function ownPrivateChannel(ctx: RequestCtx, channelId: string): Promise<MessagingChannelRow> {
+/** The public or private channel the caller is in: nobody else invites to it, sees who is waiting or changes that. */
+async function ownChannel(ctx: RequestCtx, channelId: string): Promise<MessagingChannelRow> {
   refuseGuest(ctx, 'Guests cannot invite people')
-  const { channel } = await readableChannel(ctx, channelId)
+  const { channel } = await joinedChannel(ctx, channelId)
   if (channel.isCommunity)
     ctx.conflict('People from outside join this channel from its page', COMMUNITY_HAS_A_PAGE)
-  if (channel.kind !== 'private')
-    ctx.forbidden('Guests can only be invited to a private channel', GUESTS_IN_PRIVATE_CHANNELS)
+  if (channel.kind === 'dm')
+    ctx.forbidden(
+      'Guests are invited to a channel, not to a direct message',
+      GUESTS_IN_CHANNELS_ONLY
+    )
   return channel
 }
 
@@ -56,7 +59,7 @@ export async function listGuestInvitations(
   ctx: RequestCtx,
   channelId: string
 ): Promise<GuestInvitation[]> {
-  const channel = await ownPrivateChannel(ctx, channelId)
+  const channel = await ownChannel(ctx, channelId)
   const [runs, found] = await Promise.all([
     runsWorkspace(ctx),
     ctx.db
@@ -131,13 +134,13 @@ export async function inviteGuest(
   channelId: string,
   { email }: InviteGuest
 ): Promise<GuestInvited> {
-  const channel = await ownPrivateChannel(ctx, channelId)
+  const channel = await ownChannel(ctx, channelId)
   const keep = keepFor(ctx, channel)
   // A second go when what was found has changed by the time it is written: accepted, or sent by another.
   for (const last of [false, true]) {
     const guest = await guestAt(ctx, email)
     if (guest) {
-      await bringIn(ctx, channel, [guest])
+      await bringIn(ctx, channel, [guest], true)
       return { outcome: 'added' }
     }
     const waiting = await waitingFor(ctx, email)
@@ -168,7 +171,7 @@ export async function inviteGuest(
  * another workspace's and one no longer open are the same 404.
  */
 async function manageable(ctx: RequestCtx, channelId: string, invitationId: string) {
-  const channel = await ownPrivateChannel(ctx, channelId)
+  const channel = await ownChannel(ctx, channelId)
   const [found] = await ctx.db
     .select({ invitedByUserId: g.invitedByUserId })
     .from(g)

@@ -17,6 +17,7 @@ import { DecisionList } from '../decisions/DecisionList'
 import { AssistantLabel, EchoAvatar } from '../echo/EchoIdentity'
 import { useClearEcho } from '../echo/useEcho'
 import { GuestBadge } from '../guests/GuestBadge'
+import { GuestsPresent } from '../guests/GuestsPresent'
 import { useIsGuest } from '../guests/useIsGuest'
 import { ConversationPane } from '../messages/ConversationPane'
 import { dropUnlessOpensAt, loadAhead } from '../messages/hooks/useMessages'
@@ -112,6 +113,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
   const only = channel.kind === 'dm' && channel.people.length === 1 ? channel.people[0] : undefined
 
   const guests = new Set(channel.guestIds)
+  const labelled = guests.size > 0 && channel.kind !== 'dm' && !channel.community
   const guestPeople = channel.kind === 'dm' && channel.people.some(one => guests.has(one.id))
 
   const page = (
@@ -192,8 +194,11 @@ function OpenChannel({ channel }: { channel: Channel }) {
             />
           )}
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="min-w-0 text-base font-semibold" title={title}>
+            {/* In a narrow column the label of guests goes below a name it would squeeze, in the place of who made it. */}
+            <div
+              className={`flex items-center gap-x-2 ${labelled ? 'flex-wrap gap-y-0.5 @xl:flex-nowrap' : ''}`}
+            >
+              <h1 className="min-w-0 max-w-full text-base font-semibold" title={title}>
                 <PersonButton userId={only?.id} className="block max-w-full truncate">
                   {guestPeople && !only
                     ? channel.people.map((one, i) => (
@@ -206,6 +211,12 @@ function OpenChannel({ channel }: { channel: Channel }) {
                 </PersonButton>
               </h1>
               {only && guestPeople && <GuestBadge />}
+              {labelled && (
+                <GuestsPresent
+                  count={guests.size}
+                  onOpen={guest ? undefined : () => setShowMembers(true)}
+                />
+              )}
               {withEcho && <AssistantLabel />}
             </div>
             {channel.community ? (
@@ -221,11 +232,15 @@ function OpenChannel({ channel }: { channel: Channel }) {
                 </span>
               </p>
             ) : (
-              channel.kind !== 'dm' && <CreatedDetail channel={channel} />
+              channel.kind !== 'dm' && (
+                <div className={labelled ? 'hidden @xl:block' : undefined}>
+                  <CreatedDetail channel={channel} />
+                </div>
+              )
             )}
             {only && <PresenceLine userId={only.id} className="text-xs" />}
             {/* Said to everyone who reads it, a guest too. */}
-            {channel.kind !== 'public' && guests.size > 0 && (
+            {channel.kind === 'dm' && guests.size > 0 && (
               <p className="font-medium text-xs">Includes guests</p>
             )}
             {withEcho && (
@@ -286,7 +301,7 @@ function OpenChannel({ channel }: { channel: Channel }) {
           message={
             guest && channel.community
               ? "You lose access at once. You can join again from the channel's page."
-              : channel.kind === 'private'
+              : channel.kind === 'private' || guest
                 ? 'You lose access at once, and need someone in it to add you back.'
                 : 'You can still read it, and join again when you like.'
           }
@@ -349,7 +364,7 @@ export function ChannelView({ channelId }: { channelId: string }) {
   // messages are asked for meanwhile, and the server checks that request the same way.
   // To a guest a community channel is as closed as a private one: they can be taken out of it.
   const guest = useIsGuest()
-  const closable = held?.kind === 'private' || (guest && held?.community)
+  const closable = held?.kind === 'private' || (guest && held?.kind === 'public')
   const waiting = held && closable && !confirmed ? held : undefined
   const [params] = useSearchParams()
   const direct = params.get('message') === null

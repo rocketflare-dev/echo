@@ -35,7 +35,12 @@ import {
   MESSAGING_GUESTS_ENTITY,
 } from '@rocketflare/shared/guests/index'
 import { messagePageSchema } from '@rocketflare/shared/messages/index'
-import { INDEX_THREAD_JOB, PUSH_MESSAGE_JOB } from '@rocketflare/shared/messaging/index'
+import {
+  INDEX_THREAD_JOB,
+  MESSAGING_CHANNELS_ENTITY,
+  messagingChangesEntity,
+  PUSH_MESSAGE_JOB,
+} from '@rocketflare/shared/messaging/index'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -120,12 +125,6 @@ const roleOf = async (tenantId: string, userId: string) =>
       .from(tenantUsers)
       .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)))
   )[0]?.role
-
-const makeGuest = (tenantId: string, who: Person) =>
-  db
-    .update(tenantUsers)
-    .set({ role: GUEST_ROLE as 'member' })
-    .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, who.id)))
 
 const takeOut = (channelId: string, who: Person) =>
   db
@@ -215,10 +214,12 @@ describe('inviting a guest', () => {
     expect((await waiting(w.ben, room))[0]?.canManage).toBe(true)
   })
 
-  it('R1 only from inside a private channel, and never by a guest', async () => {
+  it('R1 only from inside a channel, and never by a guest', async () => {
     const w = await scene()
     const email = address()
-    await refused(invite(w.ann, w.open, email), 403, 'guests_in_private_channels')
+    // Read by every colleague, and theirs to invite to once they are in it.
+    await refused(invite(w.cat, w.open, email), 403, 'not_in_channel')
+    await refused(get(w.cat, `/channels/${w.open}/guests`), 403, 'not_in_channel')
     const dm = await channel(w.tenantId, 'dm', [w.ann, w.ben])
     await refused(invite(w.ann, dm, email), 403, 'guests_in_private_channels')
     await refused(invite(w.owner, w.room, email), 404)
@@ -328,6 +329,21 @@ describe('a guest arriving', () => {
     expect(landed.every(c => !c.unread)).toBe(true)
     expect(await waiting(w.ann, w.room)).toEqual([])
     expect(await rowsFor(w.tenantId)).toEqual([])
+  })
+
+  it('R1 any member of a public channel invites, and the guest lands in it and no other', async () => {
+    const w = await scene()
+    await channel(w.tenantId, 'public', [w.ann], w.ann)
+    const old = await send(w.ann, w.open, 'said before they came')
+    const email = address()
+    const guest = await accept(w.tenantId, email, await invitedToken(w.ben, w.open, email))
+    const landed = await channelsOf(guest)
+    expect(landed.map(c => [c.id, c.guestIds])).toEqual([[w.open, [guest.id]]])
+    const { items } = messagePageSchema.parse(
+      await answered(get(guest, `/channels/${w.open}/messages`))
+    )
+    expect(items.map(one => one.id)).toContain(old.id)
+    expect(await waiting(w.ben, w.open)).toEqual([])
   })
 
   it('R2 someone removed and invited again lands in what they are invited to now, not before', async () => {
@@ -588,27 +604,56 @@ describe('what a guest reaches', () => {
     expect(await answerFor(w.guest)).toEqual({ state: 'answered', sources: [] })
   })
 
-  it('R3 a member made a guest while in a public channel loses it', async () => {
+  it('R3 a guest reads the public channels they are in, and is told nothing of any other', async () => {
     const w = await scene()
-    await join(w.tenantId, w.open, w.cat)
-    const message = await send(w.ann, w.open, `<@${w.cat.id}> look`)
-    await makeGuest(w.tenantId, w.cat)
-    await refused(get(w.cat, `/channels/${w.open}`), 404)
-    await refused(get(w.cat, `/channels/${w.open}/messages`), 404)
-    await refused(post(w.cat, w.open, 'still here?'), 404)
+    const second = await channel(w.tenantId, 'public', [w.ann, w.ben], w.ann)
+    await join(w.tenantId, w.open, w.guest)
+    const message = await send(w.ann, second, `<@${w.guest.id}> look`)
+    expect((await channelsOf(w.guest)).map(c => c.id).sort()).toEqual([w.room, w.open].sort())
+    await answered(get(w.guest, `/channels/${w.open}/messages`))
+    await send(w.guest, w.open, 'hello all')
+    await refused(get(w.guest, `/channels/${second}`), 404)
+    await refused(get(w.guest, `/channels/${second}/messages`), 404)
+    await refused(post(w.guest, second, 'and here?'), 404)
     await refused(
-      call(w.cat, 'PUT', url(w.open, `messages/${message.id}/reactions`), {
+      call(w.guest, 'PUT', url(second, `messages/${message.id}/reactions`), {
         emoji: '👍',
         on: true,
       }),
       404
     )
-    expect(await channelsOf(w.cat)).toEqual([])
-    expect(await answered(get(w.cat, '/mentions'))).toMatchObject({ items: [], unreadCount: 0 })
-    expect(await answered(get(w.cat, '/mentions/unread'))).toEqual({ unreadCount: 0 })
+    await refused(call(w.guest, 'POST', url(second, 'join')), 403, 'guests_cannot')
+    expect(await answered(get(w.guest, '/mentions'))).toMatchObject({ items: [], unreadCount: 0 })
     const env = createTestEnv()
-    await send(w.ann, w.open, 'after', undefined, env)
-    expect(named(env)).not.toContain(w.cat.id)
+    await send(w.ann, second, 'after', undefined, env)
+    expect(named(env)).not.toContain(w.guest.id)
+  })
+
+  it('R3 any member in a public channel takes a guest out of it at once, and nobody a colleague', async () => {
+    const w = await scene()
+    await join(w.tenantId, w.open, w.guest)
+    const out = (who: Person, whom: Person, env?: Env) =>
+      call(who, 'DELETE', url(w.open, `members/${whom.id}`), undefined, env)
+    const seen = async (who: Person) =>
+      channelSchema.parse(await answered(get(who, `/channels/${w.open}`)))
+    expect(await seen(w.ben)).toMatchObject({ canRemoveGuests: true, canRemoveMembers: false })
+    // Read without joining: told who is there, and no say in it.
+    expect(await seen(w.cat)).toMatchObject({ guestIds: [w.guest.id], isMember: false })
+    expect((await seen(w.cat)).canRemoveGuests).toBeUndefined()
+    await refused(out(w.cat, w.guest), 403, 'cannot_remove_members')
+    await refused(out(w.guest, w.ben), 403, 'guests_cannot')
+    await refused(out(w.ben, w.ann), 403, 'cannot_remove_members')
+    const env = createTestEnv()
+    await answered(out(w.ben, w.guest, env), 204)
+    // Its head counts them for whoever only reads it too.
+    expect(told(env, MESSAGING_CHANNELS_ENTITY)).toEqual(
+      [...ids(w.ann, w.ben, w.guest), 'everyone'].sort()
+    )
+    await refused(get(w.guest, `/channels/${w.open}`), 404)
+    expect((await seen(w.ben)).guestIds).toBeUndefined()
+    // No bar: somebody may put them back.
+    await answered(call(w.ann, 'POST', url(w.open, 'members'), { userIds: [w.guest.id] }))
+    await answered(get(w.guest, `/channels/${w.open}`))
   })
 
   it('R3 another workspace sees nothing of this one’s guests or channels', async () => {
@@ -681,15 +726,50 @@ describe('what a guest can do', () => {
     expect(posted).toEqual([guest])
   })
 
-  it('R4 one made a guest is not notified of a public channel they joined', async () => {
+  it('R4 is notified of the public channels they are in, and of no other', async () => {
     const w = await scene()
     const env = createTestEnv({ WEB_PUSH_PRIVATE_KEY: secret })
-    await join(w.tenantId, w.open, w.cat)
-    await register(w.cat, env)
-    await makeGuest(w.tenantId, w.cat)
-    await send(w.ann, w.open, `<@${w.cat.id}> hello`, undefined, env)
+    const second = await channel(w.tenantId, 'public', [w.ann], w.ann)
+    await join(w.tenantId, w.open, w.guest)
+    const endpoint = await register(w.guest, env)
+    await send(w.ann, second, `<@${w.guest.id}> hello`, undefined, env)
     await runQueuedJobs(env, db, PUSH_MESSAGE_JOB)
     expect(posted).toEqual([])
+    await send(w.ann, w.open, `<@${w.guest.id}> hello`, undefined, env)
+    await runQueuedJobs(env, db, PUSH_MESSAGE_JOB)
+    expect(posted).toEqual([endpoint])
+  })
+
+  it('R4 hears by name what happens in a public channel, and is sent none of its words', async () => {
+    const w = await scene()
+    await join(w.tenantId, w.open, w.guest)
+    const changes = messagingChangesEntity(w.open)
+    const env = createTestEnv()
+    const message = await send(w.ann, w.open, 'the words themselves', undefined, env)
+    expect(told(env, changes)).toEqual([w.guest.id, 'everyone'].sort())
+    const toGuest = JSON.stringify(
+      stubs(env).hub.broadcasts.filter(
+        one => one.args.length > 2 && [one.args[1]].flat().includes(w.guest.id)
+      )
+    )
+    expect(toGuest).toContain('arrived')
+    expect(toGuest).not.toContain('the words themselves')
+    // Colleagues in it are, as before.
+    expect(JSON.stringify(stubs(env).hub.broadcasts)).toContain('the words themselves')
+    for (const [method, body] of [['PATCH', { body: 'other words' }], ['DELETE']] as const) {
+      const its = createTestEnv()
+      const res = await call(w.ann, method, url(w.open, `messages/${message.id}`), body, its)
+      expect(res.ok).toBe(true)
+      expect(told(its, changes)).toEqual([w.guest.id, 'everyone'].sort())
+    }
+  })
+
+  it('R4 a public channel shared is enough to write to someone directly', async () => {
+    const w = await scene()
+    const start = () => call(w.guest, 'POST', `${API}/direct-messages`, { userIds: [w.ben.id] })
+    await refused(start(), 400, 'unknown_person')
+    await join(w.tenantId, w.open, w.guest)
+    await answered(start(), 201)
   })
 
   it('R4 threads, reactions and a direct message with someone they share a channel with', async () => {
@@ -708,7 +788,7 @@ describe('what a guest can do', () => {
     await send(w.ann, dm.id, 'yes')
   })
 
-  it('R4 a direct message needs a private channel shared with everyone in it, to start and to write', async () => {
+  it('R4 a direct message needs a channel shared with everyone in it, to start and to write', async () => {
     const w = await scene()
     const start = (who: Person, ...others: Person[]) =>
       call(who, 'POST', `${API}/direct-messages`, { userIds: others.map(o => o.id) })
@@ -783,24 +863,23 @@ describe('what a guest cannot do', () => {
     expect((await view(w.guest, theirs)).canRemoveMembers).toBe(false)
   })
 
-  it('R5 a member puts a guest in private channels only', async () => {
+  it('R1 a member puts a guest in a public or a private channel', async () => {
     const w = await scene()
-    await refused(
-      call(w.ann, 'POST', url(w.open, 'members'), { userIds: [w.guest.id] }),
-      403,
-      'guests_in_private_channels'
+    await answered(call(w.ann, 'POST', url(w.open, 'members'), { userIds: [w.guest.id] }))
+    const made = channelSchema.parse(
+      await answered(
+        call(w.ann, 'POST', `${API}/channels`, {
+          kind: 'public',
+          name: `n-${crypto.randomUUID()}`,
+          userIds: [w.guest.id],
+        }),
+        201
+      )
     )
-    await refused(
-      call(w.ann, 'POST', `${API}/channels`, {
-        kind: 'public',
-        name: `n-${crypto.randomUUID()}`,
-        userIds: [w.guest.id],
-      }),
-      403,
-      'guests_in_private_channels'
-    )
+    expect(made).toMatchObject({ guestIds: [w.guest.id], canRemoveGuests: true })
     const second = await channel(w.tenantId, 'private', [w.ann], w.ann)
     await answered(call(w.ann, 'POST', url(second, 'members'), { userIds: [w.guest.id] }))
+    expect(await channelsOf(w.guest)).toHaveLength(4)
   })
 
   it('R6 every conversation with a guest in it says who they are, to everyone', async () => {

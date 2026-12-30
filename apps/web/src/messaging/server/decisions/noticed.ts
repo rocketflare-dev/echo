@@ -13,7 +13,7 @@ import { and, desc, eq, isNull, lt } from 'drizzle-orm'
 import { messagingChannels, messagingDecisions, messagingMessages } from '../../db/schema'
 import type { Decide } from '../earlier-answers/steps'
 import { sinceGap } from '../facts/gap'
-import { selectSpoken, spoken } from '../facts/stretch'
+import { selectSpoken, spoken, taught } from '../facts/stretch'
 import { shareSwitches } from '../noticing/locks'
 import { nudgeNoticed } from '../noticing/nudge'
 import { workspaceNoticing } from '../noticing/settings'
@@ -45,7 +45,7 @@ export interface Undecided {
 }
 
 const stillThere = (tenantId: string, { channelId, messageId }: EarlierAnswerPayload) =>
-  and(spoken(tenantId, channelId), eq(m.id, messageId))
+  and(taught(tenantId, channelId), eq(m.id, messageId))
 const isPublic = (tenantId: string, channelId: string) =>
   and(eq(c.tenantId, tenantId), eq(c.id, channelId), eq(c.kind, 'public'))
 
@@ -73,13 +73,13 @@ export async function undecided(
   if (!found || !(await workspaceNoticing(db, tenantId)).decisions) return null
   const { rootId, seq, body, at, author } = found
   const here = rootId ? eq(m.rootId, rootId) : isNull(m.rootId)
-  const newest = await selectSpoken(db, and(spoken(tenantId, channelId), here, lt(m.seq, seq)))
+  const newest = await selectSpoken(db, and(taught(tenantId, channelId), here, lt(m.seq, seq)))
     .orderBy(desc(m.seq))
     .limit(BEFORE_MAX)
   const said = newest.reverse()
   // Replies are numbered apart from the message they are under, which says what the thread is about.
   const root = rootId
-    ? await selectSpoken(db, and(spoken(tenantId, channelId), eq(m.id, rootId)))
+    ? await selectSpoken(db, and(taught(tenantId, channelId), eq(m.id, rootId)))
     : []
   const lines = rootId
     ? [...root, ...said.slice(-(BEFORE_MAX - root.length))]

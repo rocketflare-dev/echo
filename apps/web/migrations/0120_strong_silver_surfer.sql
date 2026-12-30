@@ -1,0 +1,2 @@
+ALTER TABLE "messaging_messages" ADD COLUMN "by_guest" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE INDEX "messaging_messages_by_guest_idx" ON "messaging_messages" USING btree ("tenant_id") WHERE "messaging_messages"."by_guest";

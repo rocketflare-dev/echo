@@ -2,7 +2,7 @@
 import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { teamInvitations } from '@rocketflare/kit-sdk/schema-symbols'
 import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
-import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
   messagingChannels,
@@ -10,7 +10,7 @@ import {
 } from '../../db/schema'
 
 /**
- * The private channels of the invitation the caller accepted last, which is the one that brought them in.
+ * The channels of the invitation the caller accepted last, which is the one that brought them in.
  * What was kept of it, and of any they accepted before, is forgotten: so being removed and invited again
  * never opens what they had the first time. An invitation not accepted is never trusted.
  */
@@ -45,7 +45,7 @@ export async function takeInvitedChannels(
       and(
         eq(g.tenantId, tenantId),
         eq(g.invitationId, latest.id),
-        eq(messagingChannels.kind, 'private'),
+        ne(messagingChannels.kind, 'dm'),
         // A community channel is joined from its page alone.
         eq(messagingChannels.isCommunity, false)
       )

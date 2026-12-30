@@ -45,7 +45,7 @@ import { readableBy, type Searcher } from '../search/readable'
 import { plainText } from '../search/text'
 import { appOfMessage } from '../store'
 import { askedReach } from './conversation'
-import { type AppWords, appWords, plainAppName } from './from-apps'
+import { type AppWords, appWords, asGuest, plainAppName } from './from-apps'
 
 export const SEARCH_TOOL = 'search_messages'
 const HITS = 8
@@ -98,6 +98,7 @@ const readerOf =
         channelName: messagingChannels.name,
         author: users.name,
         app: messagingApps.name,
+        byGuest: messagingMessages.byGuest,
       })
       .from(messagingMessages)
       .innerJoin(messagingChannels, eq(messagingChannels.id, messagingMessages.channelId))
@@ -202,12 +203,14 @@ async function asResults(
     const by = decision?.replacedBy
     // Everything of an app's message that carries its words, the decision's own included.
     const app = row.app === null ? null : plainAppName(row.app)
-    const words = (text: string) => (app ? apps.wrap([app], text) : text)
+    const guest = row.byGuest && row.kind === 'public' ? asGuest(row.author) : null
+    const outside = app ?? guest
+    const words = (text: string) => (outside ? apps.wrap([outside], text) : text)
     return {
       id: row.id,
       in: row.channelId === asked.channelId ? 'this conversation' : placeOf(row),
       thread: row.rootId ?? row.id,
-      author: app ? `${app} (an app)` : (row.author ?? 'Someone'),
+      author: app ? `${app} (an app)` : (guest ?? row.author ?? 'Someone'),
       date: row.createdAt.toISOString().slice(0, 16),
       text: words(asText(row.body).slice(0, TEXT_MAX)),
       ...(decision && {

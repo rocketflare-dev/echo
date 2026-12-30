@@ -118,7 +118,8 @@ card templates, forms and buttons that answer, and link previews. The Slack hist
 - Asked by a member where a guest reads the answer, @echo uses that conversation alone.
 - A guest taken out of a channel loses it at once.
 
-**Not in this stage**: public channels, search for guests, an end date on their access, the Android and desktop apps.
+**Not in this stage**: search for guests, an end date on their access, the Android and desktop apps. Public channels were left out
+too, and added on 2026-12-30.
 
 ## Stage 8: One navigation panel
 

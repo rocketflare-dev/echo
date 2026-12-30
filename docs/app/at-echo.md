@@ -38,7 +38,7 @@ There is one cap, `ECHO_DAILY_COST_USD` a day for a workspace.
 
 ## Guests
 
-A guest is somebody from outside the workspace, in the channels they were invited to (`docs/app/guests.md`). The rule: where
+A guest is somebody from outside the workspace, in the channels they were invited to, public ones too (`docs/app/guests.md`). The rule: where
 a guest reads the answer, it holds nothing they could not read. Code decides it, never the prompt. Pinned in
 `apps/web/tests/messaging/api/echo-guests.test.ts`.
 
@@ -52,7 +52,10 @@ a guest reads the answer, it holds nothing they could not read. Code decides it,
   As the answer is posted, under the channel's lock, one made without a guest where there is one now is the asker's alone.
   Searches made after they joined are already narrowed
 - **A community channel** always counts as read by a guest, and there every change asks first (`docs/app/community.md`)
-- An answer Echo gave before the guest came is history, like any message
+- An answer Echo gave before the guest came is history, like any message. In a public channel it may have drawn on others: whoever
+  invites is told so
+- **A guest's words in a public channel** reach every member's Echo. They are marked and counted as an app's are ("What apps post"):
+  once a run has read any, a tool that changes something asks first
 
 ## What a channel tells Echo
 

@@ -20,7 +20,7 @@ import type { Db } from '../store'
 
 /**
  * 403 in the direct message of two people, one of whom blocks the other: the same words for both. And in
- * one with a guest who no longer shares a private channel with somebody in it (`../guests/rules.ts`). Any
+ * one with a guest who no longer shares a channel with somebody in it (`../guests/rules.ts`). Any
  * other channel is answered from the row in hand, with no query.
  */
 export async function refuseClosedDirectMessage(

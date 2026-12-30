@@ -5,14 +5,12 @@ import { useChannelList } from '../channels/hooks/useChannels'
 import { channelKeys } from '../query-keys'
 
 /**
- * Whether a guest is in an ordinary private channel with this person. Only then may they write to
+ * Whether a guest is in an ordinary channel with this person. Only then may they write to
  * them, or be told they are away: of someone met in a community channel alone they know nothing.
  */
-export function useSharesPrivately(userId: string, enabled: boolean): boolean {
+export function useSharesChannel(userId: string, enabled: boolean): boolean {
   const list = useChannelList()
-  const mine = enabled
-    ? (list.data?.items.filter(c => c.kind === 'private' && !c.community) ?? [])
-    : []
+  const mine = enabled ? (list.data?.items.filter(c => c.kind !== 'dm' && !c.community) ?? []) : []
   return useQueries({
     queries: mine.map(({ id }) => ({
       queryKey: channelKeys.members(id),

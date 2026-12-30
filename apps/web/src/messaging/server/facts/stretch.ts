@@ -28,6 +28,13 @@ export const spoken = (tenantId: string, channelId: string) =>
     isNull(m.privateToUserId)
   )
 
+/**
+ * Beside `spoken`: what the workspace may learn from, which is its own people's words. Never a guest's, whatever they
+ * are now (`docs/app/guests.md`).
+ */
+export const taught = (tenantId: string, channelId: string) =>
+  and(spoken(tenantId, channelId), eq(m.byGuest, false))
+
 export const selectSpoken = (db: Db, where: SQL | undefined) =>
   db
     .select({

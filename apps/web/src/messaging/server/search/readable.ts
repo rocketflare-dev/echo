@@ -8,7 +8,7 @@ import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import { and, eq, exists, or, sql } from 'drizzle-orm'
 import { messagingChannelMembers, messagingChannels } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
-import { readsChannel, readsUnjoined } from '../guests/rules'
+import { readsUnjoined } from '../guests/rules'
 
 /** What a search reads of a request: a search list's, a tool's or an agent run's. */
 export type Searcher = Pick<
@@ -38,7 +38,6 @@ export const readableBy = (ctx: Reading) =>
   and(
     eq(messagingChannels.tenantId, ctx.tenantId),
     searcherBelongs(ctx),
-    readsChannel(ctx),
     or(readsUnjoined(ctx), searcherIsIn(ctx))
   )
 

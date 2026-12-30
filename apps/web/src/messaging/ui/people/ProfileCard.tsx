@@ -12,7 +12,7 @@ import { BlockButton } from '../blocking/BlockButton'
 import { avatarOf, personName } from '../channels/names'
 import { StandingBadge } from '../guests/StandingBadge'
 import { useIsGuest } from '../guests/useIsGuest'
-import { useSharesPrivately } from '../guests/useSharesPrivately'
+import { useSharesChannel } from '../guests/useSharesChannel'
 import { PresenceLine } from '../presence/Presence'
 import { StatusModal } from '../presence/StatusModal'
 import { useOwnPresence, usePersonPresence } from '../presence/usePresence'
@@ -33,7 +33,7 @@ export function ProfileCard({ userId }: { userId: string }) {
   const mine = useOwnPresence()
   const [saying, setSaying] = useState(false)
   const guest = useIsGuest()
-  const shares = useSharesPrivately(userId, guest && userId !== user?.id)
+  const shares = useSharesChannel(userId, guest && userId !== user?.id)
   const presence = usePersonPresence(userId)
 
   if (person === null)

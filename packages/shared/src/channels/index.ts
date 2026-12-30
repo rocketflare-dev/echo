@@ -100,7 +100,10 @@ export const channelSchema = z.object({
   teamIds: z.array(z.uuid()).optional(),
   /** Anyone on the internet may join it (`../community`): of kind `public`, and in a list of its own. */
   community: z.boolean().optional(),
-  /** The caller may remove its guests, let them back in, and say who sends files. */
+  /**
+   * On a public or community channel: the caller may remove its guests. In a community one, also let them back in
+   * and say who sends files.
+   */
   canRemoveGuests: z.boolean().optional(),
   /** `false`: the caller may not send files here until a member allows it. */
   mayUpload: z.boolean().optional(),

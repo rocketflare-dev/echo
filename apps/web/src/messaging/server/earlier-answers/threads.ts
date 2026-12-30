@@ -82,6 +82,8 @@ async function readLines(searcher: Searcher, threads: string[], before: Date) {
         or(inArray(m.id, threads), inArray(m.rootId, threads)),
         eq(messagingChannels.kind, 'public'),
         lt(m.createdAt, before),
+        // As with facts: the workspace is answered with its own people's words.
+        eq(m.byGuest, false),
         mayBeShown(searcher)
       )
     )
