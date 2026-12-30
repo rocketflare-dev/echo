@@ -1,3 +1,4 @@
+import { MESSAGING_APPS_ENTITY } from '@rocketflare/shared/apps/index'
 import { MESSAGING_COMMUNITY_ENTITY } from '@rocketflare/shared/community/index'
 import { CUSTOM_EMOJI_ENTITY } from '@rocketflare/shared/custom-emoji/index'
 import { messagingDecisionsEntity } from '@rocketflare/shared/decisions/index'
@@ -93,4 +94,11 @@ export const decisionKeys = {
   suggested: (channelId: string) => [messagingDecisionsEntity(channelId), 'suggested'] as const,
   marks: (channelId: string) => [messagingDecisionsEntity(channelId), 'marks'] as const,
   one: (channelId: string, id: string) => [messagingDecisionsEntity(channelId), 'one', id] as const,
+}
+
+/** The apps that post in. The root is the entity nudged when one is added or changed. */
+export const appKeys = {
+  all: [MESSAGING_APPS_ENTITY] as const,
+  list: () => [MESSAGING_APPS_ENTITY, 'list'] as const,
+  channel: (channelId: string) => [MESSAGING_APPS_ENTITY, 'channel', channelId] as const,
 }

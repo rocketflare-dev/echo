@@ -70,6 +70,29 @@ channel can read them. They widen nothing Echo may read.
 - A follow-up that does not mention Echo is about the same message; a new `@echo` is about none (`echo/about.ts`)
 - Editing or deleting the message gives the questions about it a new `rev`, so open tabs stop showing its old words
 
+## What apps post
+
+An app (`server/apps/`) may pass on text written by people outside the workspace, so what Echo reads of one is marked,
+by code, for the model and for the code. Pinned in `apps/web/tests/messaging/api/echo-apps.test.ts`; the marking is
+`echo/from-apps.ts`, the asking `echo/always.ts`.
+
+- **What the model is given**: in the thread, the message "ask about" names, both searches and the decisions, the author is
+  "Houston (an app)" and the words stand between two lines holding a code made for the run, so nothing written in them can
+  end the passage. An app's name is plain words there, never marks
+- **Echo's earlier answers**: an answer keeps the names of the apps its run had read (`echo_apps`, sent to no reader), since it may
+  repeat their words. A later question in the thread is given it as an app's, and so on down the thread
+- **What counts is the transcript**, so a run that waited for an approval or was tried again still knows
+- **From then on every tool that changes something asks first**, "@echo remember this" included, whatever the person or an
+  admin set. A tool that only reads never asks for this, and Off stays off. Approving covers that one call. The card says
+  why (`appWhy`), naming at most two apps, and does not offer Always allow; sent anyway, it is a 409. A tool that would
+  have asked anyway keeps its usual card
+- **In the same step as the first read**: the kit asks about a step's calls before any of them runs, when nothing has yet
+  been read. So, in a workspace with apps, a change that would ask nobody and was made beside a search of messages or
+  `list_decisions` does not run (`holdBack`): Echo is told to make it again once it has read the result, and it then asks
+  or runs by what was read. Such a call does not make the answer the asker's
+
+Facts, Home, noticed decisions and earlier answers read people's words only, so none of them holds an app's.
+
 ## Ask Echo, a person's own conversation
 
 A direct message with one member, made on first use (`POST /api/messaging/direct-messages/echo`,
@@ -145,6 +168,7 @@ The contract is `packages/shared/src/echo-tools/`; the server is `echo/services.
   alone. A change in Google starts on Needs approval, so Echo's Approve comes first, then Google's question where it has one.
   An admin choosing Always allow for the tool leaves only Google's, and a change Google does not question happens at once. A phone app that knows no choices
   gets a 409 `choose_one` where there are several, and nothing is done. Pinned in `apps/web/tests/messaging/api/echo-google.test.ts`
+- A run that has read what an app wrote asks before every change, Always allow or not (What apps post, above)
 - An admin chooses for each tool. Off is final. Needs approval and Always allow are where it starts: each person may choose any of the
   three for their own connection. One on Always allow runs without asking, changes included. `trusted_only` still makes every tool ask
 - Many connected tools are sent as a line each, and the model loads the ones it needs with the kit's `load_tools` (`toolCards` in

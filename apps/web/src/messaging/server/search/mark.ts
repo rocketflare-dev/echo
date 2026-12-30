@@ -8,7 +8,7 @@ import { type Db, inChannel } from '../store'
 /** In the transaction of the change; `rev` is the one the change took. */
 export async function markThreadDue(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: Pick<RequestCtx, 'tenantId'>,
   channelId: string,
   rootId: string,
   rev: number
@@ -27,7 +27,11 @@ export async function markThreadDue(
 export const INDEX_DELAY_SECONDS = 30
 
 /** After the commit. A failure is logged, never the sender's problem: the hourly sweep finds the mark. */
-export function queueThread(ctx: PersonCtx, channelId: string, rootId: string): void {
+export function queueThread(
+  ctx: Pick<PersonCtx, 'defer' | 'enqueue'>,
+  channelId: string,
+  rootId: string
+): void {
   ctx.defer(() =>
     ctx.enqueue(
       { type: INDEX_THREAD_JOB, payload: { channelId, rootId } },

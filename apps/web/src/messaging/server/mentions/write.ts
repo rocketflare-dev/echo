@@ -7,7 +7,7 @@ import { rows } from '@rocketflare/kit-sdk/db'
 import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { SentMessage } from '@rocketflare/shared/messages/index'
-import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, not, type SQL, sql } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
   messagingChannelMembers,
@@ -26,6 +26,9 @@ export interface MentionTarget {
   seq: number
 }
 
+/** An app's message: it has no sender, and asks no permission of the channel. */
+export type AppTarget = Omit<MentionTarget, 'channel'> & { channel: { id: string } }
+
 const list = (ids: string[]) =>
   sql.join(
     ids.map(id => sql`${id}`),
@@ -35,7 +38,7 @@ const list = (ids: string[]) =>
 /** Which of these are in the channel. */
 export async function inChannelAmong(
   db: Db,
-  ctx: PersonCtx,
+  ctx: Pick<PersonCtx, 'tenantId'>,
   channelId: string,
   userIds: string[]
 ): Promise<string[]> {
@@ -53,7 +56,7 @@ export async function inChannelAmong(
 /** One `insert … select`; the ids newly given a row. */
 async function insertRows(
   tx: Db,
-  target: MentionTarget,
+  target: AppTarget,
   viaChannel: boolean,
   from: SQL
 ): Promise<string[]> {
@@ -83,14 +86,85 @@ const insertNamed = (tx: Db, ctx: PersonCtx, target: MentionTarget, userIds: str
       )
     : Promise.resolve([])
 
-const insertChannel = (tx: Db, ctx: PersonCtx, target: MentionTarget) =>
+/** Everyone in the channel, but `sender`. */
+const insertChannel = (tx: Db, tenantId: string, target: AppTarget, sender?: string) =>
   insertRows(
     tx,
     target,
     true,
-    sql`from ${messagingChannelMembers} p where p.tenant_id = ${ctx.tenantId}
-      and p.channel_id = ${target.channel.id} and p.user_id <> ${ctx.userId}`
+    sql`from ${messagingChannelMembers} p where p.tenant_id = ${tenantId}
+      and p.channel_id = ${target.channel.id}
+      and p.user_id is distinct from ${sender ?? null}::uuid`
   )
+
+/** By name, of people already known to be in the channel. */
+const insertKnown = (
+  tx: Db,
+  tenantId: string,
+  target: AppTarget,
+  userIds: string[],
+  read = false
+) =>
+  userIds.length
+    ? tx
+        .insert(messagingMentions)
+        .values(
+          userIds.map(userId => ({
+            tenantId,
+            channelId: target.channel.id,
+            messageId: target.messageId,
+            userId,
+            rootId: target.rootId,
+            seq: target.seq,
+            viaChannel: false,
+            readAt: read ? new Date() : null,
+          }))
+        )
+        .onConflictDoNothing()
+    : Promise.resolve()
+
+/** A new message of an app's. `everyone`: it is urgent, and counts as a mention of the whole channel. */
+export async function addAppMentions(
+  tx: Db,
+  tenantId: string,
+  target: AppTarget,
+  { people, everyone }: { people: string[]; everyone: boolean }
+) {
+  await insertKnown(tx, tenantId, target, people)
+  const byChannel = everyone ? await insertChannel(tx, tenantId, target) : []
+  return { reached: [...people, ...byChannel], named: people }
+}
+
+/**
+ * A changed one. Quiet: whoever is newly named has it as read. Whoever was reached as urgent stays.
+ * Answers who it no longer reaches.
+ */
+export async function editAppMentions(
+  tx: Db,
+  tenantId: string,
+  target: AppTarget,
+  people: string[]
+): Promise<string[]> {
+  const n = messagingMentions
+  const gone = await tx
+    .delete(n)
+    .where(
+      and(
+        eq(n.tenantId, tenantId),
+        eq(n.messageId, target.messageId),
+        eq(n.viaChannel, false),
+        people.length ? not(inArray(n.userId, people)) : undefined
+      )
+    )
+    .returning({ userId: n.userId })
+  await insertKnown(tx, tenantId, target, people, true)
+  return inChannelAmong(
+    tx,
+    { tenantId },
+    target.channel.id,
+    gone.map(row => row.userId)
+  )
+}
 
 const others = (ctx: PersonCtx, userIds: string[]) => userIds.filter(id => id !== ctx.userId)
 
@@ -100,7 +174,7 @@ export async function addMentions(tx: Db, ctx: PersonCtx, target: MentionTarget,
   if (wanted.channel) await requireChannelMention(tx, ctx, target.channel)
   const people = others(ctx, wanted.people)
   const named = await insertNamed(tx, ctx, target, people)
-  const byChannel = wanted.channel ? await insertChannel(tx, ctx, target) : []
+  const byChannel = wanted.channel ? await insertChannel(tx, ctx.tenantId, target, ctx.userId) : []
   const namedIn = await inChannelAmong(tx, ctx, target.channel.id, named)
   return { reached: [...namedIn, ...byChannel], named: namedIn }
 }
@@ -148,7 +222,7 @@ export async function editMentions(
         .where(and(ofMessage, inArray(m.userId, flip)))
   }
   const added = await insertNamed(tx, ctx, target, people)
-  const byChannel = addsChannel ? await insertChannel(tx, ctx, target) : []
+  const byChannel = addsChannel ? await insertChannel(tx, ctx.tenantId, target, ctx.userId) : []
   const addedIn = await inChannelAmong(tx, ctx, target.channel.id, added)
   return {
     reached: [...addedIn, ...byChannel],
@@ -160,7 +234,7 @@ export async function editMentions(
 /** A deleted message's rows go; answers who in the channel it no longer reaches. */
 export async function removeMentions(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: Pick<RequestCtx, 'tenantId'>,
   channelId: string,
   messageId: string
 ) {

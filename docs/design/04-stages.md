@@ -88,6 +88,9 @@ Smaller improvements, and ideas for later: [slack-parity.md](slack-parity.md).
 
 **Goal**: other systems post into Echo, and old conversations come along.
 
+**The first half, other systems, is built 2026-12-30** as apps: `docs/app/apps.md`, designed in `apps-that-post.md`. After it, each its own release:
+card templates, forms and buttons that answer, and link previews. The Slack history is still to come.
+
 **Done when**:
 
 - An admin can create a webhook for a channel, and a Slack-style text post to it appears there under the webhook's name.

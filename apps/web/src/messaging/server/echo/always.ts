@@ -7,6 +7,9 @@
  * It takes the place of their Approve and of nothing else. A tool an admin turned Off is not here to
  * allow, a service's own question (Google: "Send invitations?") still comes, and neither is it offered
  * nor does it count while the workspace has every tool ask first or limits what Echo may do alone.
+ *
+ * Once a run has read an app's words (`from-apps.ts`), every tool that changes something asks, whatever
+ * anybody set it to, and the card says why. It does not offer Always allow, and reading never asks.
  */
 
 import type { Tool } from '@rocketflare/kit-sdk/ai'
@@ -17,9 +20,12 @@ import { ECHO_AGENT } from '@rocketflare/shared/at-echo/index'
 import type { EchoAlwaysList } from '@rocketflare/shared/echo-tools/index'
 import { MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import { and, desc, eq, or } from 'drizzle-orm'
-import { type AlwaysTool, messagingEchoAlways } from '../../db/schema'
+import { type AlwaysTool, messagingApps, messagingEchoAlways } from '../../db/schema'
 import { requireWorkspaceMember } from '../access'
 import type { Searcher } from '../search/readable'
+import { HELD_BACK } from './held-back'
+import { DECISIONS_TOOL, SEARCH_TOOL } from './search'
+import { aboutTools } from './services'
 
 const t = messagingEchoAlways
 
@@ -36,9 +42,24 @@ const keyOf = ({ tool, serverId }: Pick<AlwaysTool, 'tool' | 'serverId'>) => `${
 export interface AskFacts {
   /** What Always allow would remember; nothing where it may not be offered. */
   alwaysFor(toolName: string): AlwaysTool | undefined
-  /** It is asked for the address alone, and is every time. */
-  ownAddress(toolName: string): boolean
+  /** It is asked for the address alone, and is every time. `message`: what the kit asks. */
+  ownAddress(toolName: string, message?: string): boolean
+  /** It asks only because the run read an app's words. Nothing where it would have asked anyway. */
+  appWhy(toolName: string, input: unknown, message?: string): string | undefined
 }
+
+/** The run's calls as they stand, for an app's words read in the same step (`holdBack`). */
+export interface AppGate extends AskFacts {
+  /**
+   * Why a call may not run in this step: it changes something, would ask nobody, and was made beside a
+   * read of messages, whose answer may hold an app's words. Made again afterwards, it asks or runs as
+   * what was read says. The kit asks about a step's calls before any of them runs, so it cannot ask here.
+   */
+  holdBack(toolName: string, input: unknown, beside: readonly string[]): string | undefined
+}
+
+/** The tools whose answers can hold an app's message. */
+const READS_MESSAGES = new Set([SEARCH_TOOL, DECISIONS_TOOL])
 
 const asksFirst = (tool: Tool) => Boolean(tool.requiresApproval || tool.requiresApprovalWhen)
 
@@ -46,6 +67,44 @@ const asksFirst = (tool: Tool) => Boolean(tool.requiresApproval || tool.requires
 const WEB_READS = new Set(['web_search', 'web_fetch_page'])
 /** Whether a call may change something elsewhere. One that does not say is taken to. */
 const mayChange = ({ name, sideEffects }: Tool) => sideEffects ?? !WEB_READS.has(name)
+
+/** Whether this call asks a person by the tool's own settings. One that cannot say asks. */
+function asksFor(tool: Tool, when: Tool['requiresApprovalWhen'], input: unknown): boolean {
+  if (!when) return tool.requiresApproval === true
+  try {
+    return when.call(tool, input as never)
+  } catch {
+    return true
+  }
+}
+
+/** "google_calendar_create_event" as a person reads it. */
+const labelOf = (tool: string) => {
+  const words = tool.replace(/[_.-]+/g, ' ').trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+const defaultMessage = (tool: Tool) => tool.approvalMessage ?? `Run ${tool.name}?`
+
+/** Who let a tool run without asking. */
+type SetBy = 'you' | 'admin' | undefined
+
+/** At most two apps are named. Their names are plain words already (`plainAppName`). */
+export function appWhyWords(apps: readonly string[], setBy: SetBy): string {
+  const [first, second, ...more] = apps
+  const read = !second
+    ? `a message from ${first}, an app,`
+    : more.length
+      ? `messages from the apps ${first}, ${second} and others,`
+      : `messages from the apps ${first} and ${second},`
+  const set =
+    setBy === 'you'
+      ? 'You set this to Always allow. '
+      : setBy === 'admin'
+        ? 'An admin set this to Always allow. '
+        : ''
+  return `${set}Echo is asking${set ? ' this time' : ''} because it read ${read} and apps can pass on text written by people outside your workspace.`
+}
 
 async function workspaceAsksAlways(
   { db, tenantId }: Pick<Searcher, 'db' | 'tenantId'>,
@@ -76,35 +135,81 @@ async function workspaceAsksAlways(
   }
 }
 
+/** The tools of their own connections that they chose Always allow for, under My connections. */
+async function ownAllowed(
+  { db, tenantId, userId }: Pick<Searcher, 'db' | 'tenantId' | 'userId'>,
+  tools: readonly Tool[]
+): Promise<Set<Tool>> {
+  const theirs = tools.filter(tool => tool.ownChoice)
+  if (!theirs.length) return new Set()
+  const { integrationConnections: c, integrationMcpConnectionToolChoices: choice } = allTables(db)
+  const rows = await db
+    .select({
+      integrationId: c.integrationId,
+      mcpServerId: c.mcpServerId,
+      toolName: choice.toolName,
+    })
+    .from(choice)
+    .innerJoin(c, and(eq(c.tenantId, choice.tenantId), eq(c.id, choice.connectionId)))
+    .where(
+      and(eq(choice.tenantId, tenantId), eq(c.ownerUserId, userId), eq(choice.approval, 'allow'))
+    )
+  return new Set(
+    theirs.filter(({ ownChoice }) =>
+      rows.some(
+        row =>
+          row.integrationId === ownChoice?.integrationId &&
+          row.mcpServerId === ownChoice.mcpServerId &&
+          row.toolName === ownChoice.toolName
+      )
+    )
+  )
+}
+
 /**
  * Lets what this person always allows run unasked. The run's own objects are changed, not copied: the
  * kit knows an audited tool by its identity. Answers which of the others they may be offered it for.
  *
  * `strangers`: people from outside wrote what Echo reads (a community channel). Every tool that may change
  * something then asks each time, whatever anybody set to Always allow, and offers none.
+ *
+ * `apps`: the apps whose words the run has read, asked at each call. While there are any, every tool that
+ * may change something asks, `own` (Echo's) included.
  */
 export async function allowAlways(
   searcher: Pick<Searcher, 'db' | 'tenantId' | 'userId'>,
   tools: readonly Tool[],
-  { policyDefault, strangers = false }: { policyDefault?: string; strangers?: boolean } = {}
-): Promise<AskFacts> {
+  {
+    policyDefault,
+    strangers = false,
+    apps = () => [],
+    own = [],
+  }: {
+    policyDefault?: string
+    strangers?: boolean
+    apps?: () => readonly string[]
+    own?: readonly Tool[]
+  } = {}
+): Promise<AppGate> {
   const { db, tenantId, userId } = searcher
   const held = new Set(strangers ? tools.filter(mayChange) : [])
   for (const tool of held)
     Object.assign(tool, { requiresApproval: true, requiresApprovalWhen: undefined })
-  // However it is set, a tool that opens addresses asks about one of the model's own choosing.
-  const ownAddress = (name: string) => {
-    const tool = tools.find(one => one.name === name)
-    return Boolean(tool?.egressGuard && !asksFirst(tool))
-  }
   const asking = tools.filter(tool => asksFirst(tool) && !held.has(tool))
-  if (!asking.length) return { alwaysFor: () => undefined, ownAddress }
-  const [first, rows] = await Promise.all([
+  const about = new Set(aboutTools(tools))
+  const changing = [...tools, ...own].filter(tool => mayChange(tool) && !about.has(tool.name))
+  const [first, rows, theirs, anyApp] = await Promise.all([
     workspaceAsksAlways(searcher, policyDefault),
     db
       .select({ tool: t.tool, serverId: t.serverId })
       .from(t)
       .where(and(eq(t.tenantId, tenantId), eq(t.userId, userId))),
+    ownAllowed(searcher, tools),
+    db
+      .select({ id: messagingApps.id })
+      .from(messagingApps)
+      .where(eq(messagingApps.tenantId, tenantId))
+      .limit(1),
   ])
   const allowed = new Set(rows.map(keyOf))
   const offered = new Map<string, AlwaysTool>()
@@ -122,7 +227,60 @@ export async function allowAlways(
       })
     else offered.set(tool.name, its)
   }
-  return { alwaysFor: name => offered.get(name), ownAddress }
+
+  // However it is set, a tool that opens addresses asks about one of the model's own choosing.
+  const guarded = new Set(
+    tools.filter(tool => tool.egressGuard && !asksFirst(tool)).map(tool => tool.name)
+  )
+  // Each changing tool, with what decided before whether a call of it asks. One that asks every time
+  // is left as it is: the kit judges a tool set by that.
+  const gated = new Map<string, { tool: Tool; when: Tool['requiresApprovalWhen']; setBy: SetBy }>()
+  for (const tool of changing) {
+    const when = tool.requiresApprovalWhen
+    if (tool.requiresApproval && !when) continue
+    const setBy: SetBy =
+      allowed.has(keyOf(identityOf(tool))) || theirs.has(tool)
+        ? 'you'
+        : tool.service
+          ? 'admin'
+          : undefined
+    gated.set(tool.name, { tool, when, setBy })
+    Object.assign(tool, {
+      // Declining is an answer Echo reads, as for any service's tool.
+      onReject: tool.onReject ?? 'tell_model',
+      ...(!asksFirst(tool) &&
+        !tool.egressGuard &&
+        !tool.approvalMessage && {
+          approvalMessage: `May Echo use “${labelOf(tool.name)}”${tool.service ? ` on ${tool.service}` : ''}?`,
+        }),
+      requiresApprovalWhen: (input: unknown) => asksFor(tool, when, input) || apps().length > 0,
+    })
+  }
+  /** It would ask this call whatever had been read. */
+  const anyway = (name: string, input: unknown) => {
+    const one = gated.get(name)
+    return !one || first.all || asksFor(one.tool, one.when, input)
+  }
+  const unsourced = (name: string, message: string | undefined) => {
+    const tool = gated.get(name)?.tool
+    return guarded.has(name) && (!tool || message !== defaultMessage(tool))
+  }
+  const appWhy = (name: string, input: unknown, message?: string) => {
+    const read = apps()
+    if (!read.length || anyway(name, input) || unsourced(name, message)) return undefined
+    return appWhyWords(read, gated.get(name)?.setBy)
+  }
+  return {
+    alwaysFor: name => offered.get(name),
+    ownAddress: (name, message) =>
+      guarded.has(name) && (!gated.has(name) || !apps().length || unsourced(name, message)),
+    appWhy,
+    holdBack: (name, input, beside) => {
+      if (!anyApp.length || apps().length || !beside.some(one => READS_MESSAGES.has(one))) return
+      const parsed = gated.get(name)?.tool.schema.safeParse(input)
+      return parsed?.success && !anyway(name, parsed.data) ? HELD_BACK : undefined
+    },
+  }
 }
 
 export async function rememberAlways(ctx: RequestCtx, { own, ...its }: AlwaysTool): Promise<void> {
@@ -132,12 +290,6 @@ export async function rememberAlways(ctx: RequestCtx, { own, ...its }: AlwaysToo
     .insert(t)
     .values({ tenantId, userId, ...its })
     .onConflictDoNothing()
-}
-
-/** "google_calendar_create_event" as a person reads it. */
-const labelOf = (tool: string) => {
-  const words = tool.replace(/[_.-]+/g, ' ').trim()
-  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 export async function listAlways(ctx: RequestCtx): Promise<EchoAlwaysList> {

@@ -19,7 +19,7 @@ In `apps/web/src/messaging/server/connected-apps/`. They are for MCP alone: Echo
 | `messaging_list_channels` | their channels and direct messages, and public channels they have not joined | no |
 | `messaging_read` | a page of a channel, direct message or thread. Marks nothing as read | no |
 | `messaging_create_channel` | a public or private channel, with only them in it | yes |
-| `messaging_post` | a message or a reply, in their name | yes |
+| `messaging_post` | a message or a reply, in their name, with an optional card and `key` | yes |
 | `messaging_ask_echo` | asks in their own Ask Echo conversation | yes |
 | `messaging_echo_answer` | the answer, or that Echo is still working or waits for them | no |
 
@@ -31,7 +31,17 @@ The kit's own tools, such as the search of the Knowledge base, are offered besid
   answers and other workspaces are closed to it as on the page. What someone they blocked wrote is left out
 - **What an app reads, it has.** A person who connects one lets it read their private channels and direct messages. An admin
   decides whether anyone may, and who
-- **A post looks like any other of theirs.** Nothing marks it as written by an app
+- **A post is theirs, and says which app made it** ("via Claude"; `viaApp`, sent to readers as `via`). Every message
+  posted over MCP has it, replies and questions to Echo included; one from the pages never does, and a page cannot set
+  it. The name is the one the connection's app registered, never an argument of a call. A stranger wrote it, so a name
+  that is not one short line of ordinary characters (`appNameSchema`) is shown as "a connected app"
+- **A card** (`packages/shared/src/cards`) may go with the text, or instead of it. `body` holds the same words
+  (`cardBody`), for phones, search and notifications. Only the text and `card.text` mention anybody; in a title, a field
+  or a label a mention is only words. A message with a card cannot be edited
+- **A `key` makes a retry post once.** The same key from the same person, connection and channel answers with the first
+  message, unchanged. A new connection of the same app is a new one
+- **What another system posted is marked** in `messaging_read` (`app: true`, under the app's name), so the reader
+  knows its words may be outsiders'
 - **No post where a guest reads.** It would leave the workspace with nobody in Echo asked. `sendMessage` refuses it under the
   channel's lock (`fromApp`), so a guest who joins at that moment is not missed
 - **A post never asks Echo**: not by `<@echo>`, nor as a follow-up in a thread. Only `messaging_ask_echo` does
@@ -45,5 +55,8 @@ The kit's own tools, such as the search of the Knowledge base, are offered besid
 - An answer can take minutes. `messaging_echo_answer` waits at most 20 seconds and is then called again
 - It cannot join a channel, add people, send files or start a direct message
 - The kit limits calls per minute, by connection, person and workspace, and keeps a log of them without their contents
+
+The name reaches the tool by a kit edit, marked `App edit (Echo)`: `ToolCallInfo.appName` (kit-ai's
+`tool-loop/agent-loop.ts`), filled by kit-mcp's `server.ts` for a tool with `sideEffects`.
 
 Tests: `apps/web/tests/messaging/api/mcp.test.ts`.

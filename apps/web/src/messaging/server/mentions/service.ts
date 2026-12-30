@@ -5,6 +5,7 @@ import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { Mention, MentionListQuery } from '@rocketflare/shared/mentions/index'
 import { and, count, desc, eq, isNull, not, sql } from 'drizzle-orm'
 import {
+  messagingApps,
   messagingChannelMembers,
   messagingChannels,
   messagingMentions,
@@ -15,7 +16,7 @@ import { hasBlocked, mentionNotBlocked } from '../blocking/rules'
 import { toMessages } from '../extras'
 import { readsChannel } from '../guests/rules'
 import { placesOf } from '../places'
-import { authorIs } from '../store'
+import { appColumns, appOfMessage, authorIs } from '../store'
 
 /** Someone outside the channel has rows that stay hidden until they are in it. */
 const present = and(
@@ -65,6 +66,7 @@ export async function listMentions(
         message: m,
         author: { id: users.id, name: users.name, avatarUrl: users.avatarUrl },
         authorIs,
+        app: appColumns,
         channel: messagingChannels,
         viaChannel: n.viaChannel,
         readAt: n.readAt,
@@ -77,6 +79,7 @@ export async function listMentions(
       )
       .innerJoin(messagingChannels, ofMention)
       .leftJoin(users, eq(users.id, m.authorUserId))
+      .leftJoin(messagingApps, appOfMessage)
       // The message is in hand here: its author is asked about without reading it again.
       .where(
         and(

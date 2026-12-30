@@ -40,6 +40,7 @@ export const mayBeShown = (ctx: Pick<PersonCtx, 'db' | 'tenantId' | 'userId'>) =
     eq(m.tenantId, ctx.tenantId),
     isNull(m.deletedAt),
     isNull(m.echoState),
+    isNull(m.appId),
     readableBy(ctx),
     notEchoConversation(),
     not(hasBlocked(ctx.db, ctx.tenantId, ctx.userId, m.authorUserId))

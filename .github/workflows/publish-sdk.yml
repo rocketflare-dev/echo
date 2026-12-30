@@ -1,0 +1,53 @@
+# Publishes @rocketflare/echo (packages/echo-sdk) to npm with trusted publishing (OIDC): no token is
+# stored, and npm adds provenance itself. Trigger: push a tag sdk-v<version> matching the package.json,
+# and never make a GitHub Release of it, which would deploy Echo. Steps: docs/app/releasing.md.
+name: Publish SDK
+
+on:
+  push:
+    tags: ['sdk-v*']
+  # Run again by hand, choosing the tag as the ref.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # An environment of its own, with none of the live site's credentials.
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # the OIDC token npm trusts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc # ships npm 11 (trusted publishing needs npm >= 11.5.1)
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+
+      - name: The tag matches packages/echo-sdk/package.json
+        run: |
+          want="sdk-v$(node -p "require('./packages/echo-sdk/package.json').version")"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "ref $GITHUB_REF_NAME != $want"; exit 1; }
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: |
+          pnpm --filter @rocketflare/echo test
+          pnpm test config tests/messaging/config/echo-sdk.test.ts
+
+      - name: Build
+        run: pnpm --filter @rocketflare/echo build
+
+      - name: Publish
+        working-directory: packages/echo-sdk
+        run: npm publish --access public

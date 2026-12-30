@@ -4,6 +4,8 @@
  * MCP alone: Echo has its own search, and the kit's chat is off.
  */
 import { defineTool, type Tool, type ToolCtx } from '@rocketflare/kit-sdk/ai'
+import { messageKeySchema } from '@rocketflare/shared/apps/index'
+import { newCardSchema } from '@rocketflare/shared/cards/index'
 import { CHANNEL_NAME_MAX, createChannelSchema } from '@rocketflare/shared/channels/index'
 import { channelTitle } from '@rocketflare/shared/channels/names'
 import { timeZoneSchema } from '@rocketflare/shared/echo-tools/index'
@@ -15,6 +17,7 @@ import { mentionsEcho } from '../echo/ask'
 import { readMessages, sendMessage } from '../messages/service'
 import { readThread } from '../threads/service'
 import { askEcho, echoAnswer } from './ask'
+import { connectedAppName, keyedClientId, postedCard } from './post'
 import { linkTo, messageLink, newestThatFit, showMessages } from './show'
 
 const SURFACES = ['mcp'] as const
@@ -137,19 +140,30 @@ const createChannelTool = (ctx: ToolCtx): Tool<z.infer<typeof createSchema>> =>
     },
   })
 
-const postSchema = z.object({
-  channelId,
-  text: z
-    .string()
-    .max(MESSAGE_BODY_MAX)
-    .refine(text => text.trim().length > 0, 'Write a message first')
-    .describe(
-      'Plain text. *bold*, _italic_, `code` and lines starting with "- " are shown as such'
-    ),
-  threadId: z.uuid().optional().describe('Reply in the thread of this message'),
-})
+const postSchema = z
+  .object({
+    channelId,
+    text: z
+      .string()
+      .max(MESSAGE_BODY_MAX)
+      .refine(text => text.trim().length > 0, 'Write a message first')
+      .optional()
+      .describe(
+        'Plain text. *bold*, _italic_, `code` and lines starting with "- " are shown as such'
+      ),
+    card: newCardSchema
+      .optional()
+      .describe(
+        'A card under the text, for something with a title, a status or fields. https links'
+      ),
+    key: messageKeySchema
+      .optional()
+      .describe('Your own id for this message: a retry with it posts once and changes nothing'),
+    threadId: z.uuid().optional().describe('Reply in the thread of this message'),
+  })
+  .refine(post => post.text || post.card, { path: ['text'], message: 'Write a message first' })
 
-const postTool = (ctx: ToolCtx): Tool<z.infer<typeof postSchema>> =>
+const postTool = (ctx: ToolCtx): Tool<z.input<typeof postSchema>> =>
   defineTool({
     name: 'messaging_post',
     description:
@@ -162,15 +176,20 @@ const postTool = (ctx: ToolCtx): Tool<z.infer<typeof postSchema>> =>
     sideEffects: true,
     label: 'Posting a message',
     mcp: { title: 'Post a message', annotations: { destructiveHint: false } },
-    async handler({ channelId, text, threadId }) {
+    async handler(input, call) {
+      const { channelId, text, card, key, threadId } = postSchema.parse(input)
       const me = ctx.asPerson()
-      if (mentionsEcho(text))
+      if ([text, card?.text].some(words => words && mentionsEcho(words)))
         return me.badRequest('A post cannot ask Echo. Use messaging_ask_echo.', 'ask_echo_instead')
+      const written = card ? postedCard(text, card) : { body: text ?? '' }
+      const clientId = key
+        ? await keyedClientId(me, { connection: call?.thread, channelId, key })
+        : crypto.randomUUID()
       const { message } = await sendMessage(
         me,
         channelId,
-        { clientId: crypto.randomUUID(), body: text, ...(threadId && { rootId: threadId }) },
-        { fromApp: true }
+        { clientId, body: written.body, ...(threadId && { rootId: threadId }) },
+        { fromApp: true, via: connectedAppName(call), ...('card' in written && written) }
       )
       return JSON.stringify({ id: message.id, url: messageLink(me, message) })
     },
@@ -204,7 +223,8 @@ const askEchoTool = (ctx: ToolCtx): Tool<z.infer<typeof askSchema>> =>
         'Echo asks its person in the app before it uses a tool that needs approval, whoever put the question. Only ' +
         'the services the workspace or that person connected can be sent anything, by tools they set to Always allow.',
     },
-    handler: async input => JSON.stringify(await askEcho(ctx.asPerson(), input)),
+    handler: async (input, call) =>
+      JSON.stringify(await askEcho(ctx.asPerson(), input, connectedAppName(call))),
   })
 
 const answerSchema = z.object({

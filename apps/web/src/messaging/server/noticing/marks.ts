@@ -62,7 +62,8 @@ export async function moveMark(
     .select({
       top: sql<number>`coalesce(max(${m.seq}), 0)::int`,
       left: sql<number>`count(*) filter (where ${m.seq} > ${last ?? 0} and ${m.deletedAt} is null
-        and ${m.echoState} is null and ${m.privateToUserId} is null)::int`,
+        and ${m.echoState} is null and ${m.appId} is null
+        and ${m.privateToUserId} is null)::int`,
     })
     .from(m)
     .where(saidIn(place))

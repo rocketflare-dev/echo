@@ -36,8 +36,10 @@ export function askOf({ key, spec }: InterruptRequest, facts: AskFacts): StoredA
   const entries = input && typeof input === 'object' ? Object.entries(input) : []
   const service = spec.kind === 'choice' ? spec : null
   const approves = spec.kind === 'approval' ? spec.tool?.name : undefined
-  const always = approves ? facts.alwaysFor(approves) : undefined
-  const ownAddress = Boolean(approves && facts.ownAddress(approves))
+  const ownAddress = Boolean(approves && facts.ownAddress(approves, spec.message))
+  // It would have run unasked but for what an app wrote: no offer to stop asking.
+  const appWhy = approves && !ownAddress ? facts.appWhy(approves, input, spec.message) : undefined
+  const always = approves && !appWhy ? facts.alwaysFor(approves) : undefined
   return {
     id: key,
     question: ownAddress
@@ -49,6 +51,7 @@ export function askOf({ key, spec }: InterruptRequest, facts: AskFacts): StoredA
         ? factsToShow(input)
         : entries.slice(0, DETAILS_MAX).map(([name, value]) => ({ name, value: shown(value) })),
     ...(ownAddress && { why: OWN_ADDRESS_WHY }),
+    ...(appWhy && { why: appWhy }),
     ...(always && {
       always: always.own ? ('connection' as const) : ('account' as const),
       tool: always,

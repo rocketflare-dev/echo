@@ -9,6 +9,7 @@ import { ApiError } from '@rocketflare/kit-sdk/errors'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { deleteIngestedDocument, ingestDocumentFile } from '@rocketflare/kit-sdk/knowledge'
 import { documents, files } from '@rocketflare/kit-sdk/schema-symbols'
+import type { PluginContext } from '@rocketflare/kit-sdk/types'
 import {
   type FileKnowledge,
   isKnowledgeFile,
@@ -167,7 +168,11 @@ export async function removeFileKnowledge(ctx: RequestCtx): Promise<FileKnowledg
 }
 
 /** The files' message is going, and what was added from it goes too. In the transaction that deletes it. */
-export async function forgetFiles(tx: Db, ctx: RequestCtx, fileIds: string[]): Promise<void> {
+export async function forgetFiles(
+  tx: Db,
+  ctx: PluginContext & Pick<RequestCtx, 'tenantId'>,
+  fileIds: string[]
+): Promise<void> {
   if (!fileIds.length) return
   const { tenantId } = ctx
   const channels = await tx

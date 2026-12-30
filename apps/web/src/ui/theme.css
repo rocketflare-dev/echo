@@ -135,6 +135,7 @@
   --tone-warning-border: #fde047; /* yellow-300 */
   --tone-error-surface: #ffe4e6; /* rose-100 */
   --tone-error-border: #fda4af; /* rose-300 */
+  --tone-done-text: #7e22ce; /* purple-700: a card's thing that is finished for good, as merged */
 
   /* Echo's own (the messaging screens read these; the rules are in docs/design/DESIGN.md).
      Sidebar: the channel list, one step up from the rail in the same olive. Its `-current` pair is
@@ -240,6 +241,7 @@
   --tone-warning-border: #b45309; /* amber-700 */
   --tone-error-surface: #4c0519; /* rose-950 */
   --tone-error-border: #be123c; /* rose-700 */
+  --tone-done-text: #d8b4fe; /* purple-300 */
 
   /* Echo's own: see the light block. */
   --sidebar-surface: oklch(0.225 0.035 118);

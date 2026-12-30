@@ -14,13 +14,14 @@ import type { Decision } from '@rocketflare/shared/decisions/index'
 import { OWNERS_READ } from '@rocketflare/shared/echo-oversight/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { splitMentions } from '@rocketflare/shared/mentions/index'
-import { follows, sameDay } from '@rocketflare/shared/messages/grouping'
+import { follows, groupOf, sameDay } from '@rocketflare/shared/messages/grouping'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { stillUnsent } from '@rocketflare/shared/messages/outbox'
 import { deleteWarning, rightsOver } from '@rocketflare/shared/messages/rights'
 import { aboutOf, saysArrived } from '@rocketflare/shared/messages/words'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useChannelApps } from '../apps/useApps'
 import { ClosedBox } from '../blocking/ClosedBox'
 import { useBlockedIds } from '../blocking/useBlocks'
 import { RecordDialog } from '../decisions/DecisionDialog'
@@ -272,6 +273,11 @@ export function ConversationPane({
   )
   const mayAsk = echoOn && channel.isMember && !channel.withEcho && Boolean(rootId || onReply)
 
+  // Who may delete an app's message in a private channel is whoever may add apps there: asked of the server only
+  // once such a message's buttons come up.
+  const [askedOf, setAskedOf] = useState<string>()
+  const appRights = useChannelApps(channel.id, askedOf === channel.id)
+  const askAppRights = useCallback(() => setAskedOf(channel.id), [channel.id])
   const [editing, setEditing] = useState<Message | null>(null)
   const [deleting, setDeleting] = useState<Message | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
@@ -306,7 +312,8 @@ export function ConversationPane({
     [saveEdit, stopEditing]
   )
   const editLast = () => {
-    const last = messages.filter(m => m.author?.id === me && !m.deletedAt).at(-1)
+    // A card is not words to change.
+    const last = messages.filter(m => m.author?.id === me && !m.deletedAt && !m.card).at(-1)
     if (last) setEditing(last)
   }
 
@@ -338,6 +345,7 @@ export function ConversationPane({
 
   const row = (message: Message, grouped: boolean, isRoot = false) => {
     const may = rightsOver(message, channel, { id: me, role: tenant?.role })
+    const askApps = Boolean(message.app) && channel.kind === 'private' && !guest
     return (
       <MessageRow
         channel={rowChannel}
@@ -346,8 +354,9 @@ export function ConversationPane({
         blocked={blocked.ids.has(message.author?.id ?? '')}
         isRoot={isRoot}
         target={!isRoot && message.seq === linked.mark}
-        canEdit={may.edit}
-        canDelete={may.delete}
+        canEdit={may.edit && !message.card}
+        canDelete={may.delete || (askApps && appRights.data?.canAdd === true)}
+        onTools={askApps ? askAppRights : undefined}
         editing={editing?.id === message.id}
         onEdit={setEditing}
         onDelete={setDeleting}
@@ -366,7 +375,7 @@ export function ConversationPane({
         }
         onWho={setWho}
         onDecide={
-          mayDecide && !message.deletedAt && !message.echo && !marks.has(message.id)
+          mayDecide && !message.deletedAt && !message.echo && !message.app && !marks.has(message.id)
             ? setDeciding
             : undefined
         }
@@ -462,8 +471,8 @@ export function ConversationPane({
                   const isNewFrom = message.id === newFrom
                   const newDay = !rootId && !(previous && sameDay(previous.at, message.createdAt))
                   const grouped =
-                    !isNewFrom && follows(previous, message.author?.id, message.createdAt)
-                  previous = { authorId: message.author?.id, at: message.createdAt }
+                    !isNewFrom && follows(previous, groupOf(message), message.createdAt)
+                  previous = { authorId: groupOf(message), at: message.createdAt }
                   return (
                     <Fragment key={message.id}>
                       {newDay && <DayLine at={message.createdAt} />}
@@ -602,7 +611,8 @@ export function ConversationPane({
             channelId: channel.id,
             messageId: reporting.id,
             echo: reporting.echo !== null,
-            name: reporting.author?.name ?? null,
+            // An app is nobody who could be told of the report.
+            name: reporting.app ? null : (reporting.author?.name ?? null),
           }}
           onClose={() => setReporting(null)}
         />

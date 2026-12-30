@@ -93,6 +93,8 @@ export const reportSchema = z.object({
     .object({
       /** As it was when it was reported, marks and all. */
       body: z.string(),
+      /** The name of the app that wrote it (`../apps`), which is then about nobody. */
+      app: z.string().optional(),
       mentions: messageSchema.shape.mentions,
       /** The names of what was attached. */
       files: z.array(z.string()),

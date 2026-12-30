@@ -5,13 +5,15 @@
 import { tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { AskEchoPayload } from '@rocketflare/shared/at-echo/index'
 import { and, asc, desc, eq, exists, isNull, ne, or, type SQL, sql } from 'drizzle-orm'
-import { messagingChannels, messagingMessages } from '../../db/schema'
+import { messagingApps, messagingChannels, messagingMessages } from '../../db/schema'
 import { earlierQuotes } from '../earlier-answers/quotes'
 import { readsPublicChannels } from '../guests/rules'
 import { readableBy, type Searcher } from '../search/readable'
 import { plainText } from '../search/text'
+import { appOfMessage } from '../store'
 import { aboutIdOf } from './about'
 import { isEchoConversation } from './conversation'
+import { type AppWords, appWords, plainAppName } from './from-apps'
 
 /** The thread's latest replies given to the model, beside its original message. */
 const THREAD_MAX = 30
@@ -28,10 +30,12 @@ const columns = {
   body: messagingMessages.body,
   echoAboutId: messagingMessages.echoAboutId,
   echoState: messagingMessages.echoState,
+  echoApps: messagingMessages.echoApps,
   echoQuestionId: messagingMessages.echoQuestionId,
   deletedAt: messagingMessages.deletedAt,
   privateToUserId: messagingMessages.privateToUserId,
   author: users.name,
+  app: messagingApps.name,
   dmKey: messagingChannels.dmKey,
   echoContext: messagingChannels.echoContext,
 }
@@ -39,7 +43,9 @@ const columns = {
 /** Null when the asker did not write it, it is deleted, they may no longer read it, or they are a guest. */
 export async function readQuestion(
   reader: Pick<Searcher, 'db' | 'tenantId' | 'userId'>,
-  { channelId, messageId }: AskEchoPayload
+  { channelId, messageId }: AskEchoPayload,
+  /** How an app's words are given, and counted. */
+  apps: AppWords = appWords()
 ) {
   const { db, tenantId, userId } = reader
   const read = (where: SQL | undefined) =>
@@ -48,6 +54,7 @@ export async function readQuestion(
       .from(messagingMessages)
       .innerJoin(messagingChannels, eq(messagingChannels.id, messagingMessages.channelId))
       .leftJoin(users, eq(users.id, messagingMessages.authorUserId))
+      .leftJoin(messagingApps, appOfMessage)
       .where(and(eq(messagingMessages.tenantId, tenantId), where))
   const inChannel = and(
     eq(messagingMessages.channelId, channelId),
@@ -101,10 +108,16 @@ export async function readQuestion(
     ...(about ? [about.body] : []),
     ...rows.map(row => row.body),
   ])
-  const asRead = (row: (typeof rows)[number]): ThreadMessage => ({
-    author: row.echoState ? 'Echo' : (row.author ?? 'Someone'),
-    text: asText(row.body),
-  })
+  const asRead = (row: (typeof rows)[number]): ThreadMessage => {
+    const text = asText(row.body)
+    if (row.app !== null) {
+      const name = plainAppName(row.app)
+      return { author: `${name} (an app)`, text: apps.wrap([name], text) }
+    }
+    if (!row.echoState) return { author: row.author ?? 'Someone', text }
+    // Its answer may repeat what it read in an app's message.
+    return { author: 'Echo', text: row.echoApps ? apps.wrap(row.echoApps, text) : text }
+  }
   return {
     /** Asked in the person's own conversation with Echo. */
     own: isEchoConversation(question),
@@ -117,6 +130,8 @@ export async function readQuestion(
     private: [...rows, ...(about ? [about] : [])].some(row => row.privateToUserId !== null),
     /** The one message it was asked about, while that is still there. */
     about: about ? asRead(about) : null,
+    /** Its words alone, to search with. */
+    aboutText: about ? asText(about.body) : null,
     thread: rows.map(asRead),
   }
 }

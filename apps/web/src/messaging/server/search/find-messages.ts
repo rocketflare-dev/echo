@@ -14,6 +14,7 @@ import { THREAD_SOURCE_PREFIXES, threadSource } from '@rocketflare/shared/search
 import { and, eq, type SQL, sql } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
+  messagingApps,
   messagingChannels,
   messagingMentions,
   messagingMessages,
@@ -134,20 +135,20 @@ async function readMessages(
       ),
       said as (
         select t.id as thread_id, t.kind, t.is_community, t.channel_name, m.id, m.channel_id, m.root_id, m.seq,
-          m.body, m.author_user_id, m.created_at
+          m.body, m.author_user_id, m.app_id, m.created_at
         from threads t join ${messagingMessages} m
           on m.tenant_id = ${ctx.tenantId} and m.channel_id = t.channel_id and m.id = t.id
         where m.deleted_at is null
         union all
         select t.id, t.kind, t.is_community, t.channel_name, m.id, m.channel_id, m.root_id, m.seq,
-          m.body, m.author_user_id, m.created_at
+          m.body, m.author_user_id, m.app_id, m.created_at
         from threads t join ${messagingMessages} m
           on m.tenant_id = ${ctx.tenantId} and m.channel_id = t.channel_id and m.root_id = t.id
         -- Echo's own messages are never found.
         where m.deleted_at is null and m.echo_state is null
       )
       select s.id, s.channel_id, s.root_id, s.seq, s.body, s.thread_id, s.kind, s.is_community, s.channel_name,
-        ${users.name} as author, w.words @@ query.words as by_words
+        coalesce(${users.name}, ap.name) as author, w.words @@ query.words as by_words
       from said s
       cross join (select ${wordsQuery(q)} as words) query
       cross join lateral (
@@ -160,6 +161,7 @@ async function readMessages(
         offset 0
       ) w
       left join ${users} on ${eq(users.id, sql`s.author_user_id`)}
+      left join ${messagingApps} ap on ap.tenant_id = ${ctx.tenantId} and ap.id = s.app_id
       where w.words @@ query.words or ${held}
       order by by_words desc, ts_rank_cd(w.words, query.words) desc,
         case when w.words @@ query.words then 0 else length(s.body) end desc,

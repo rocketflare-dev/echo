@@ -435,6 +435,11 @@ export interface ToolCallInfo {
    * and {@link approvedState} is absent. Absent only when a handler is run outside the kit.
    */
   surface?: ToolSurface
+  /**
+   * App edit (Echo). On `mcp`, to a tool with `sideEffects`: the name the connected app registered itself under.
+   * A stranger wrote it, so clean it before it is kept or shown. Absent elsewhere, and where none is known.
+   */
+  appName?: string
   /** The model's id for this call; absent only when a handler is run outside a loop. */
   toolCallId?: string
   /**

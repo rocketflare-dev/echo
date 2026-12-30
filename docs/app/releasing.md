@@ -19,6 +19,23 @@ new ones: installed apps look for updates in the newest release (`desktop.md`).
 To go back, run the workflow by hand on an older tag: `gh workflow run deploy.yml --ref 0.1.0 -f
 environment=production`. Migrations are not undone, so a migration must keep working with the release before it.
 
+## The SDK
+
+`@rocketflare/echo` (`packages/echo-sdk`) has its own version and is released apart from Echo.
+
+1. Set `version` in `packages/echo-sdk/package.json` and merge that to `main` by pull request.
+2. Tag that commit and push the tag only: `git tag -a sdk-v0.2.0 -m "sdk 0.2.0" && git push origin sdk-v0.2.0`.
+   **Never make a GitHub Release of it:** any published Release deploys Echo.
+
+`.github/workflows/publish-sdk.yml` checks that the tag matches the version, tests, builds and publishes. It uses npm
+trusted publishing, so no token is stored, and the GitHub environment `npm`, which holds no credential of the live site.
+
+npm can trust a workflow only for a package that exists, so **the owner publishes the first version by hand**:
+`pnpm --filter @rocketflare/echo build`, then `npm publish --access public` in `packages/echo-sdk`. Then, on npmjs.com,
+in the package's settings, add the trusted publisher: GitHub Actions, `rocketflare-dev/echo`, workflow
+`publish-sdk.yml`, environment `npm`. Do not push `sdk-v0.1.0` after publishing 0.1.0 by hand: npm refuses a version
+twice, so the run would fail.
+
 ## What GitHub enforces
 
 - `main` takes pull requests only, once their `Gate` check has passed on top of the latest `main`. Nobody can push to it

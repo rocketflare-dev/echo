@@ -10,6 +10,7 @@ import type { MessagePageQuery } from '@rocketflare/shared/messages/index'
 import { and, asc, desc, eq, gt, gte, lt, lte, type SQL, sql } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
+  messagingApps,
   messagingChannelMembers,
   messagingChannels,
   messagingFactReading,
@@ -43,6 +44,17 @@ export const authorIs = sql<'guest' | 'team' | null>`(
   where a.tenant_id = ${messagingMessages.tenantId} and a.user_id = ${messagingMessages.authorUserId}
     and c.id = ${messagingMessages.channelId})`
 
+/** The app that wrote a message, for a query that left-joins `messaging_apps` on `appOfMessage`. */
+export const appColumns = {
+  id: messagingApps.id,
+  name: messagingApps.name,
+  pictureVersion: messagingApps.pictureVersion,
+}
+export const appOfMessage = and(
+  eq(messagingApps.tenantId, messagingMessages.tenantId),
+  eq(messagingApps.id, messagingMessages.appId)
+)
+
 /** Messages with their authors, in one query. */
 export function selectMessages(db: Db, tenantId: string, where: SQL | undefined) {
   return db
@@ -50,9 +62,11 @@ export function selectMessages(db: Db, tenantId: string, where: SQL | undefined)
       message: messagingMessages,
       author: { id: users.id, name: users.name, avatarUrl: users.avatarUrl },
       authorIs,
+      app: appColumns,
     })
     .from(messagingMessages)
     .leftJoin(users, eq(users.id, messagingMessages.authorUserId))
+    .leftJoin(messagingApps, appOfMessage)
     .where(and(eq(messagingMessages.tenantId, tenantId), where))
 }
 
@@ -231,7 +245,11 @@ const countForNotices = (tenantId: string, channelId: string, rootId: string | n
   })
 
 /** The channel's next `rev`. */
-export async function takeNext(tx: Db, ctx: PersonCtx, channelId: string) {
+export async function takeNext(
+  tx: Db,
+  ctx: Pick<PersonCtx, 'tenantId' | 'notFound'>,
+  channelId: string
+) {
   const [next] = await tx
     .update(messagingChannels)
     .set({ lastRev: sql`${messagingChannels.lastRev} + 1` })

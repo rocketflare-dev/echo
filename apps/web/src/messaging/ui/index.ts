@@ -3,10 +3,12 @@ import {
   BellIcon,
   FaceSmileIcon,
   FlagIcon,
+  PuzzlePieceIcon,
   ShieldCheckIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline'
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
+import { MESSAGING_APPS_ENTITY } from '@rocketflare/shared/apps/index'
 import { ASK_ECHO_ID } from '@rocketflare/shared/ask-echo/index'
 import { MESSAGING_COMMUNITY_ENTITY } from '@rocketflare/shared/community/index'
 import { CUSTOM_EMOJI_ENTITY } from '@rocketflare/shared/custom-emoji/index'
@@ -50,6 +52,7 @@ import { PoliciesSection, SignInPolicyLinks } from './policies/PolicyLinks'
 import { PresenceKeeper } from './presence/PresenceKeeper'
 import { takePresence } from './presence/usePresence'
 import {
+  appKeys,
   chatFactsKeys,
   communityKeys,
   customEmojiKeys,
@@ -73,6 +76,8 @@ const loadChannels = () => import('./channels/ChannelsPage')
 const EchoSettings = lazy(() => import('./echo/EchoSettings'))
 
 const EmojiSettings = lazy(() => import('./custom-emoji/EmojiSettings'))
+
+const AppsSettings = lazy(() => import('./apps/AppsSettings'))
 
 const BackgroundWork = lazy(() => import('./background/BackgroundWork'))
 
@@ -201,6 +206,13 @@ export const messagingUi = defineDomainUi({
     ...(can('manage', 'TenantMember')
       ? [
           {
+            id: 'apps',
+            label: 'Apps',
+            icon: createElement(PuzzlePieceIcon, { className: 'w-4 h-4' }),
+            group: 'Integrations',
+            content: createElement(Suspense, { fallback: null }, createElement(AppsSettings)),
+          },
+          {
             id: 'reports',
             label: 'Reports',
             icon: createElement(FlagIcon, { className: 'w-4 h-4' }),
@@ -224,6 +236,7 @@ export const messagingUi = defineDomainUi({
     [MESSAGING_HOME_ENTITY]: homeKeys,
     [MESSAGING_NOTICING_ENTITY]: noticingKeys,
     [CUSTOM_EMOJI_ENTITY]: customEmojiKeys,
+    [MESSAGING_APPS_ENTITY]: appKeys,
   },
   extensions: {
     // Mounted by `App.tsx` on every page, signed in or not.

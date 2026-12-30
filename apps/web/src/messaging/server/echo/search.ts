@@ -32,13 +32,20 @@ import {
   sql,
 } from 'drizzle-orm'
 import { z } from 'zod'
-import { messagingChannels, messagingDecisions, messagingMessages } from '../../db/schema'
+import {
+  messagingApps,
+  messagingChannels,
+  messagingDecisions,
+  messagingMessages,
+} from '../../db/schema'
 import { hasBlocked } from '../blocking/rules'
 import { holdsNow, type Recorded, recordedIn } from '../decisions/standing'
 import { findMessages } from '../search/find-messages'
 import { readableBy, type Searcher } from '../search/readable'
 import { plainText } from '../search/text'
+import { appOfMessage } from '../store'
 import { askedReach } from './conversation'
+import { type AppWords, appWords, plainAppName } from './from-apps'
 
 export const SEARCH_TOOL = 'search_messages'
 const HITS = 8
@@ -90,10 +97,12 @@ const readerOf =
         kind: messagingChannels.kind,
         channelName: messagingChannels.name,
         author: users.name,
+        app: messagingApps.name,
       })
       .from(messagingMessages)
       .innerJoin(messagingChannels, eq(messagingChannels.id, messagingMessages.channelId))
       .leftJoin(users, eq(users.id, messagingMessages.authorUserId))
+      .leftJoin(messagingApps, appOfMessage)
       .where(
         and(eq(messagingMessages.tenantId, searcher.tenantId), reach(searcher, asked, alone), where)
       )
@@ -114,7 +123,9 @@ export async function searchReach(
   query: string,
   signal: AbortSignal,
   /** A guest reads the answer (`askedReach`). */
-  alone = false
+  alone = false,
+  /** How an app's words are given, and counted. */
+  apps: AppWords = appWords()
 ) {
   if (!/[\p{L}\p{N}]/u.test(query)) return []
   // One more than wanted: the question itself may be among them, and `reach` leaves it out.
@@ -167,7 +178,7 @@ export async function searchReach(
   const later = missing.length
     ? await read(and(inArray(messagingMessages.id, missing), notBlocked(searcher)), [], RESULTS_MAX)
     : []
-  return asResults(searcher, asked, [...near, ...later], recorded)
+  return asResults(searcher, asked, [...near, ...later], recorded, apps)
 }
 
 const notBlocked = ({ db, tenantId, userId }: Searcher) =>
@@ -177,7 +188,8 @@ async function asResults(
   searcher: Searcher,
   asked: AskEchoPayload,
   found: Row[],
-  recorded: ReadonlyMap<string, Recorded>
+  recorded: ReadonlyMap<string, Recorded>,
+  apps: AppWords
 ) {
   const asText = await plainText(
     searcher.db,
@@ -188,13 +200,16 @@ async function asResults(
   return found.map(row => {
     const decision = recorded.get(row.id)
     const by = decision?.replacedBy
+    // Everything of an app's message that carries its words, the decision's own included.
+    const app = row.app === null ? null : plainAppName(row.app)
+    const words = (text: string) => (app ? apps.wrap([app], text) : text)
     return {
       id: row.id,
       in: row.channelId === asked.channelId ? 'this conversation' : placeOf(row),
       thread: row.rootId ?? row.id,
-      author: row.author ?? 'Someone',
+      author: app ? `${app} (an app)` : (row.author ?? 'Someone'),
       date: row.createdAt.toISOString().slice(0, 16),
-      text: asText(row.body).slice(0, TEXT_MAX),
+      text: words(asText(row.body).slice(0, TEXT_MAX)),
       ...(decision && {
         decision: by
           ? ('no longer holds' as const)
@@ -202,7 +217,7 @@ async function asResults(
             ? ('is over' as const)
             : ('holds' as const),
         ...(decision.lastDay && { lastDay: decision.lastDay }),
-        ...(decision.words && { decided: decision.words }),
+        ...(decision.words && { decided: words(decision.words) }),
         ...(by && given.has(by) && { replacedBy: by }),
       }),
     }
@@ -229,6 +244,7 @@ async function standingDecisions(
   searcher: Searcher,
   asked: AskEchoPayload,
   alone: boolean,
+  apps: AppWords,
   channel?: string
 ) {
   const { db, tenantId } = searcher
@@ -274,7 +290,7 @@ async function standingDecisions(
         beforeIds.length
       )
     : []
-  const results = await asResults(searcher, asked, [...rows, ...before], recorded)
+  const results = await asResults(searcher, asked, [...rows, ...before], recorded, apps)
   const byId = new Map(results.map(one => [one.id, one]))
   return results.slice(0, rows.length).map(({ decision: _, ...one }) => {
     const earlier = byId.get(recorded.get(one.id)?.replaces ?? '')
@@ -282,14 +298,21 @@ async function standingDecisions(
   })
 }
 
-export function decisionsTool(searcher: Searcher, asked: AskEchoPayload, alone = false): Tool {
+export function decisionsTool(
+  searcher: Searcher,
+  asked: AskEchoPayload,
+  alone = false,
+  apps: AppWords = appWords()
+): Tool {
   const tool: Tool<z.infer<typeof decisionsInput>> = {
     name: DECISIONS_TOOL,
     description: `List what people recorded as decisions and still holds, the newest ${DECISIONS_LISTED}. Use it when somebody asks what was decided or agreed, or for a plan, a time or a choice the messages you have do not settle. \`inPlaceOf\` is the earlier decision it replaced, which no longer holds; \`lastDay\` is the day after which one for a single occasion is over. Those that are over are not listed.`,
     schema: decisionsInput,
     egress: false,
     handler: async ({ channel }) =>
-      JSON.stringify({ messages: await standingDecisions(searcher, asked, alone, channel) }),
+      JSON.stringify({
+        messages: await standingDecisions(searcher, asked, alone, apps, channel),
+      }),
   }
   return tool as Tool
 }
@@ -304,7 +327,8 @@ export function searchTool(
   asked: AskEchoPayload,
   signal: AbortSignal,
   own = false,
-  alone = false
+  alone = false,
+  apps: AppWords = appWords()
 ): Tool {
   const tool: Tool<z.infer<typeof searchInput>> = {
     name: SEARCH_TOOL,
@@ -312,7 +336,9 @@ export function searchTool(
     schema: searchInput,
     egress: false,
     handler: async ({ query }) =>
-      JSON.stringify({ messages: await searchReach(searcher, asked, query, signal, alone) }),
+      JSON.stringify({
+        messages: await searchReach(searcher, asked, query, signal, alone, apps),
+      }),
   }
   return tool as Tool
 }

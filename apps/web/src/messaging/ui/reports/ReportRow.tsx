@@ -45,7 +45,10 @@ export function ReportRow({
         </time>
       </div>
       <p className="break-words text-secondary">
-        {workspace && `${workspace}. `}About {about}, reported by {reporter}.
+        {workspace && `${workspace}. `}
+        {message?.app
+          ? `From ${message.app}, an app. Reported by ${reporter}.`
+          : `About ${about}, reported by ${reporter}.`}
       </p>
       {message && (
         <figure className="surface-inset rounded-lg p-3">

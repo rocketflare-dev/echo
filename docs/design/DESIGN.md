@@ -74,6 +74,8 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 - The message box stays at the bottom and keeps its draft per channel.
 - Opening a channel lands on the first unread message, under a "New" line. New messages never move what
   someone is reading; a "New messages" button appears instead.
+- An app's card is dense and as wide as the messages: a coloured icon, what it is about (the repository, the project), the title in ink, its details on the same row, its status as a coloured word at the end, as in a list of issues; words and buttons take a second. Each detail is led by
+  an icon or its name. All of it opens its link, or its first button's; what has a link of its own keeps it. The status colours the icon and its word, with no background and no coloured edge. Purple is for what is finished for good, as merged.
 - A decision Echo noticed is a quiet box under its message, never a message of its own. It says who can see it. An earlier answer is an ordinary
   reply of Echo's; its eyes are on the question while it looks.
 - Home lists other people's messages in lines, not cards, each with Open and Done. An empty heading is not drawn.
@@ -93,5 +95,5 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 
 ## Ruled out
 
-- Pop-ups for a new message while Echo is open; animated reactions; gradients.
+- Pop-ups for a new message while Echo is open; animated reactions; gradients; a coloured bar down the left of a box.
 - Emoji as interface icons. Emoji are for people's messages and reactions.

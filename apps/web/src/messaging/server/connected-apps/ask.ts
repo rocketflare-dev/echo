@@ -14,15 +14,22 @@ const LOOK_EVERY_MS = 2000
 
 export async function askEcho(
   ctx: PersonCtx,
-  { question, threadId, timeZone }: { question: string; threadId?: string; timeZone?: string }
+  { question, threadId, timeZone }: { question: string; threadId?: string; timeZone?: string },
+  via: string
 ) {
   const { channel } = await openEchoConversation(ctx)
-  const { message } = await sendMessage(ctx, channel.id, {
-    clientId: crypto.randomUUID(),
-    body: question,
-    ...(threadId && { rootId: threadId }),
-    ...(timeZone && { timeZone }),
-  })
+  // Not `fromApp`: this one is meant to ask Echo.
+  const { message } = await sendMessage(
+    ctx,
+    channel.id,
+    {
+      clientId: crypto.randomUUID(),
+      body: question,
+      ...(threadId && { rootId: threadId }),
+      ...(timeZone && { timeZone }),
+    },
+    { via }
+  )
   return {
     questionId: message.id,
     threadId: message.rootId ?? message.id,

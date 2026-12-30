@@ -8,6 +8,7 @@ import { type ChannelSettings, ECHO_CONTEXT_MAX } from '@rocketflare/shared/chan
 import { CHANNEL_NAME_MAX, type Channel } from '@rocketflare/shared/channels/index'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { ChannelApps } from '../apps/ChannelApps'
 import { CommunitySection } from '../community/CommunitySection'
 import { FactsLine } from '../facts/FactsNotice'
 import { ChannelPictureField } from './ChannelPictureField'
@@ -147,6 +148,7 @@ function Settings({
       {!community && <FactsLine kind={kind} />}
       <ChannelPictureField settings={settings} />
       {community && <CommunitySection channelId={settings.id} />}
+      <ChannelApps channelId={settings.id} privately={kind === 'private'} />
     </>
   )
 }

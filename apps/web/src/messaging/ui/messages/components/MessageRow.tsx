@@ -15,6 +15,8 @@ import type { Message } from '@rocketflare/shared/messages/index'
 import { aboutWords, authorName } from '@rocketflare/shared/messages/words'
 import { memo, useState } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
+import { AppLabel, ViaLine } from '../../apps/AppLabel'
+import { MessageCard } from '../../apps/MessageCard'
 import { BLOCKED_TOGGLE, BlockedLine } from '../../blocking/BlockedLine'
 import { DecisionChip } from '../../decisions/DecisionChip'
 import { SuggestionBox } from '../../decisions/SuggestionBox'
@@ -42,6 +44,8 @@ export interface Author {
 function Frame({
   author,
   echo = null,
+  app = false,
+  via,
   at,
   grouped,
   standing,
@@ -49,6 +53,10 @@ function Frame({
 }: {
   author: Author | null
   echo?: object | null
+  /** An app wrote it: it has no profile, status or standing. */
+  app?: boolean
+  /** The app a person posted it through. */
+  via?: string
   at: Date
   grouped: boolean
   /** Said of the author under their picture. */
@@ -60,8 +68,8 @@ function Frame({
   const name = authorName({ author, echo })
   return (
     <div className="relative flex flex-wrap items-baseline gap-x-2 pt-2 pl-9">
-      {/* Picture and name are one button, so one stop for the keyboard. Echo has no profile. */}
-      <PersonButton userId={echo ? null : author?.id} className="text-sm font-semibold">
+      {/* Picture and name are one button, so one stop for the keyboard. Echo and apps have no profile. */}
+      <PersonButton userId={echo || app ? null : author?.id} className="text-sm font-semibold">
         {/* Hung beside the text, its top level with the top of the name's capitals. */}
         <span className="absolute top-3 left-0 flex">
           {echo ? (
@@ -76,11 +84,13 @@ function Frame({
         <span className={PERSON_NAME}>{name}</span>
       </PersonButton>
       {echo && <AssistantLabel />}
+      {app && <AppLabel />}
       <StandingUnderPicture of={standing} />
-      {!echo && <StatusEmoji userId={author?.id} />}
+      {!echo && !app && <StatusEmoji userId={author?.id} />}
       <time className="text-muted text-xs tabular-nums" dateTime={at.toISOString()}>
         {formatDateTime(at)}
       </time>
+      <ViaLine via={via} />
       {spentOn && <EchoSpent message={spentOn} />}
     </div>
   )
@@ -91,6 +101,8 @@ const rowHeight = (standing: Standing | undefined, grouped: boolean) =>
   standing && !grouped ? 'min-h-15' : ''
 
 const BODY = 'message-text whitespace-pre-wrap break-words pl-9 text-sm'
+/** A card lays itself out: the line breaks of its own parts are kept inside it. */
+const CARD = 'min-w-0 pl-9 text-sm'
 
 /** What a row uses of its channel. None of it moves when a message arrives, so the other rows stay as they are. */
 export type RowChannel = Pick<Channel, 'isMember'> & MentionChannel
@@ -111,6 +123,8 @@ interface MessageRowProps {
   editing: boolean
   onEdit: (message: Message) => void
   onDelete: (message: Message) => void
+  /** Told when its buttons come up, where what may be done with it has to be asked first. */
+  onTools?: () => void
   /** Absent inside a thread, where there is nothing further to open. */
   onReply?: (id: string) => void
   onReact: (id: string, emoji: string, on: boolean) => void
@@ -194,6 +208,7 @@ export const MessageRow = memo(function MessageRow({
   editing,
   onEdit,
   onDelete,
+  onTools,
   onReply,
   onReact,
   onAddReaction,
@@ -236,6 +251,7 @@ export const MessageRow = memo(function MessageRow({
   // Each answer of Echo's has its own cost, so its own first line. A covered run has no name above it, so one
   // shown says whose it is.
   const follows = grouped && !blocked && !message.echo
+  const standing = message.app ? undefined : message.authorIs
   return (
     <li
       data-row={message.id}
@@ -245,16 +261,20 @@ export const MessageRow = memo(function MessageRow({
       aria-current={target ? 'location' : undefined}
       // A finger has no hover: a tap focuses the message, which shows its buttons over it.
       tabIndex={-1}
-      className={`message-row relative px-3 py-0.5 outline-none ${rowHeight(message.authorIs, follows)}`}
+      onPointerEnter={onTools}
+      onFocus={onTools}
+      className={`message-row relative px-3 py-0.5 outline-none ${rowHeight(standing, follows)}`}
       title={grouped ? formatDateTime(message.createdAt) : undefined}
     >
       <Frame
         author={message.author}
         echo={message.echo}
+        app={message.app !== undefined}
+        via={message.via}
         at={message.createdAt}
         grouped={follows}
         spentOn={message.echo && !deleted ? message : undefined}
-        standing={message.authorIs}
+        standing={standing}
       />
       {!deleted && message.about && (
         <AboutLink about={message.about} channelId={message.channelId} threadId={message.rootId} />
@@ -263,6 +283,12 @@ export const MessageRow = memo(function MessageRow({
         <p className="text-muted pl-9 text-sm italic">Message deleted</p>
       ) : message.echo ? (
         <EchoBody message={message} channel={channel} />
+      ) : message.card ? (
+        <div className={CARD}>
+          {/* No "(edited)": keeping its card up to date is what an app is for. */}
+          <MessageCard card={message.card} mentions={message.mentions} />
+          {chip && <> {chip}</>}
+        </div>
       ) : (
         // A message of files alone has no line of text.
         (message.body || message.editedAt) && (

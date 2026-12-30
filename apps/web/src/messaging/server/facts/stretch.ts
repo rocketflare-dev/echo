@@ -18,12 +18,13 @@ import { type Db, inChannel } from '../store'
 
 const m = messagingMessages
 
-/** What may be read: people's own words, still there. Never Echo's, nor what one person alone may read. */
+/** What may be read: people's own words, still there. Never Echo's or an app's, nor what one person alone may read. */
 export const spoken = (tenantId: string, channelId: string) =>
   and(
     inChannel(tenantId, channelId),
     isNull(m.deletedAt),
     isNull(m.echoState),
+    isNull(m.appId),
     isNull(m.privateToUserId)
   )
 

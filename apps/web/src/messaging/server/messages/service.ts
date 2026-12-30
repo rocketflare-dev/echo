@@ -9,6 +9,8 @@
 
 import { transaction } from '@rocketflare/kit-sdk/db'
 import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { PluginContext } from '@rocketflare/kit-sdk/types'
+import type { MessageCard } from '@rocketflare/shared/cards/index'
 import { GUEST_READS } from '@rocketflare/shared/guests/index'
 import {
   type EditMessage,
@@ -34,6 +36,7 @@ import {
   messagingReactions,
 } from '../../db/schema'
 import { joinedChannel, readableChannel } from '../access'
+import { requireAddingTo } from '../apps/service'
 import { refuseClosedDirectMessage } from '../blocking/rules'
 import { limitGuest, requireMayUpload } from '../community/limits'
 import { openToMembers } from '../community/open'
@@ -162,7 +165,11 @@ async function savedMessage(db: Db, ctx: PersonCtx, channelId: string, clientId:
 }
 
 /** A few seconds on, so what is read at once notifies nobody. A failure is logged, not the sender's. */
-function queuePush(ctx: PersonCtx, channelId: string, messageId: string): void {
+export function queuePush(
+  ctx: Pick<PersonCtx, 'config' | 'defer' | 'enqueue'>,
+  channelId: string,
+  messageId: string
+): void {
   if (!sendsNotifications(ctx.config)) return
   ctx.defer(() =>
     ctx.enqueue({ type: PUSH_MESSAGE_JOB, payload: { channelId, messageId } }, { delaySeconds: 4 })
@@ -175,6 +182,10 @@ interface SendOptions {
    * where a guest reads.
    */
   fromApp?: boolean
+  /** The connected app's name, as it is kept and shown. Never from a request: only `../connected-apps/` says it. */
+  via?: string
+  /** Drawn in place of the words. `body` is then `cardBody` of it. */
+  card?: MessageCard
 }
 
 /** `created: false`: a retry, answered with the message the first try saved. */
@@ -182,7 +193,7 @@ export async function sendMessage(
   ctx: PersonCtx,
   channelId: string,
   { clientId, body, rootId, aboutId, fileIds, timeZone }: SendMessage,
-  { fromApp = false }: SendOptions = {}
+  { fromApp = false, via, card }: SendOptions = {}
 ): Promise<{ message: SentMessage; created: boolean }> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const { channel: there } = await joinedChannel(ctx, channelId)
@@ -241,6 +252,8 @@ export async function sendMessage(
         seq,
         rev,
         body,
+        viaApp: via ?? null,
+        card: card ?? null,
         echoAboutId: about ?? null,
         // Echo's conversation is never indexed, so never due.
         indexDueRev: own ? null : root ? undefined : rev,
@@ -365,6 +378,8 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
     if (!channel.isMember) ctx.forbidden('Join this channel first', 'not_in_channel')
     await refuseClosedDirectMessage(tx, ctx, channel)
     if (message.deletedAt) ctx.conflict('This message was deleted', 'message_deleted')
+    // Its `body` would say one thing and the card another.
+    if (message.card) ctx.conflict('A message with a card cannot be edited', 'card_fixed')
 
     const { rev } = await takeNext(tx, ctx, channelId)
     await tx
@@ -440,7 +455,9 @@ export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
     const { message } = await findMessage(tx, ctx, channelId, messageId)
     const role = await workspaceRole(tx, ctx)
     const moderates = openToMembers(channel) && (role === 'owner' || role === 'admin')
-    if (!moderates) {
+    // What an app posted: whoever may take the app out of the channel too.
+    if (!moderates && message.appId) await requireAddingTo({ ...ctx, db: tx }, channelId)
+    else if (!moderates) {
       const owner = message.echoQuestionId
         ? await askerOf(tx, ctx, channelId, message.echoQuestionId)
         : message.authorUserId
@@ -454,10 +471,14 @@ export async function deleteMessage(ctx: RequestCtx): Promise<Message> {
   return toMessage(ctx.db, ctx, await findMessage(ctx.db, ctx, channelId, messageId))
 }
 
+/** What deleting needs, with no person: a request has it, and so does an app's (`../apps/`). */
+export type Eraser = PluginContext &
+  Pick<RequestCtx, 'tenantId' | 'realtime' | 'nudge' | 'defer' | 'enqueue' | 'storage' | 'notFound'>
+
 /** The deleting itself, under the channel's lock: whoever calls has decided they may. */
 async function eraseMessage(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: Eraser,
   channel: Pick<MessagingChannelRow, 'id' | 'kind' | 'isCommunity'>,
   message: MessagingMessageRow
 ) {
@@ -474,7 +495,11 @@ async function eraseMessage(
       echoAboutId: null,
       echoAsk: null,
       echoServices: null,
+      echoApps: null,
       echoSpent: null,
+      card: null,
+      // The app may use its name for it again.
+      appKey: null,
     })
     .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, message.id)))
   // What a model wrote from it goes too.
@@ -514,7 +539,7 @@ async function eraseMessage(
 export type Erased = NonNullable<Awaited<ReturnType<typeof eraseMessage>>>
 
 /** After the commit: the index, the stored files and the open tabs. */
-export async function afterErase(ctx: RequestCtx, erased: Erased): Promise<void> {
+export async function afterErase(ctx: Eraser, erased: Erased): Promise<void> {
   queueThread(ctx, erased.channel.id, erased.rootId ?? erased.messageId)
   if (erased.reread) {
     queueRereading(ctx, erased.channel.id, erased.messageId, erased.rootId)
@@ -529,11 +554,11 @@ export async function afterErase(ctx: RequestCtx, erased: Erased): Promise<void>
 /**
  * With no membership check, in a private conversation too, for the callers something else allows:
  * `../reports/`, by the report, in the transaction that settles it and then `afterErase`;
- * `../earlier-answers/`, for the asker's own; and `../delete-account/`, for what is the person's own. `null`: it is gone already.
+ * `../earlier-answers/`, for the asker's own; `../apps/`, for an app's own; and `../delete-account/`, for what is the person's own. `null`: it is gone already.
  */
 export async function eraseReportedMessage(
   tx: Db,
-  ctx: RequestCtx,
+  ctx: Eraser,
   channelId: string,
   messageId: string
 ): Promise<Erased | null> {
