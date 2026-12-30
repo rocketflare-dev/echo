@@ -115,7 +115,9 @@ is declined.
 
 - `migration-prompt`: run `pnpm db:generate` in a terminal and answer it with them.
 - `migration-destructive`: a drop, a rename or a type change. **A rename written as a drop and an add loses
-  data**: regenerate it as a rename.
+  data**: put the folder back, then `pnpm db:generate` in a terminal and answer that it is a rename. Never
+  delete the migration's files by hand: the older snapshots went with it, and the next one would write every
+  table again. `git restore --staged --worktree apps/web/migrations && git clean -f apps/web/migrations`
 - `migration-review`: it changes who sees or writes what (`USING (true)` above all), or writes rows.
 
 ```bash
@@ -136,7 +138,11 @@ conflict marker, and `pnpm gate` passes.
 - `⚠ [kit-check] roles-table`: `pnpm web roles:table`, read the diff with the person, commit it.
 - After a fix to an app-owned plugin package, `pnpm plugin export packages/plugin-<id>`.
 
-Commit once per release, `Upgrade Rocketflare to <version>`, with `.rocketflare.json`.
+**Older snapshots first.** When the report's "Database" section gives a command that commits the older Drizzle
+snapshots, run it before any `git add`. For a small pull request, put that commit in one of its own and merge it
+first. Tell the person the report's "Size of the diff": the total is mostly files nobody reviews.
+
+Then commit once per release, `Upgrade Rocketflare to <version>`, with `.rocketflare.json`.
 
 ## 6. Then each plugin, separately
 

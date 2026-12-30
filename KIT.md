@@ -56,7 +56,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |domain:{defineDomain,defineDomainUi}
 |email:{emailButton,EmailRef,emailShell,enqueueEmail,escapeHtml,queueEmail,writeEmail}
 |emit:{eventCtx,EventHandler,EventName}
-|errors:{ApiError,BadRequestError,ConflictError,ForbiddenError,NotFoundError}
+|errors:{ApiError,BadRequestError,ConflictError,ForbiddenError,NotFoundError,RateLimitedError,UnauthorizedError}
 |events:{nudge,nudgeEntity,nudgeUsers,realtimeEvent,recordActivityAs}
 |http:{cookieJar,createRouter,pageWindow,PersonCtx,RATE_LIMITS_PER_MINUTE,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{accountDeletion,AccountDeletion,identityFor,memberInvitations,provisionFor,resolveOwnerTenant,updateMyProfile}

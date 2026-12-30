@@ -13,6 +13,10 @@
  *                                                     # index it references in every migration
  *                                                     # (one another tool wrote), then --check
  *
+ * Only the newest snapshot is kept (`../src/database/rolling-snapshot.mjs`). To take back a
+ * migration no database has run, use `RESTORE_MIGRATIONS` there, never a delete by hand: with no
+ * snapshot left drizzle-kit would write every table again, so that is refused.
+ *
  * Before drizzle-kit runs, it refuses a schema in which two tables share one SQL name: drizzle-kit
  * would silently keep one and drop the other (`duplicateTableNames`).
  *
@@ -51,6 +55,12 @@ import {
   unansweredGenerate,
   withDatabase,
 } from '../src/database/migration-check'
+import {
+  COMMIT_OLDER_SNAPSHOTS,
+  pruneSnapshots,
+  RESTORE_MIGRATIONS,
+  snapshotsLost,
+} from '../src/database/rolling-snapshot.mjs'
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../../../apps/web')
 const MIGRATIONS = path.join(WEB_DIR, 'migrations')
@@ -220,12 +230,38 @@ async function duplicateTableCheck(): Promise<number> {
   return duplicates.length > 0 ? 1 : 0
 }
 
+/** Only the newest snapshot stays (`../src/database/rolling-snapshot.mjs`). */
+function pruneOldSnapshots(): void {
+  const { removed, missing } = pruneSnapshots(MIGRATIONS)
+  if (missing) {
+    console.log(`· migrations/meta/${missing} is missing: older snapshots kept.`)
+  } else if (removed.length > 0) {
+    console.log(
+      `· migrations/meta: removed ${removed.length} older snapshot${removed.length === 1 ? '' : 's'} ` +
+        '(drizzle-kit reads only the newest).'
+    )
+    if (removed.length > 1) {
+      console.log(`  Commit them by themselves, before any git add:\n  ${COMMIT_OLDER_SNAPSHOTS}`)
+    }
+  }
+}
+
 async function main(argv: string[]): Promise<number> {
   if (argv.includes('--check')) return orderCheck(listMigrations()) || scratchCheck([])
   // A file Postgres refuses (42830) was applied nowhere, so it may still be reordered in place.
   if (argv.includes('--reorder')) {
     orderForeignKeysIn(listMigrations())
     return orderCheck(listMigrations()) || scratchCheck([])
+  }
+  if (snapshotsLost(MIGRATIONS)) {
+    console.error(
+      '✖ migrations/meta holds no snapshot, so drizzle-kit would write every table again. Put the ' +
+        'folder back as last committed (this drops every uncommitted migration), then generate:\n' +
+        `    ${RESTORE_MIGRATIONS}\n` +
+        '  Where the last commit has none either, restore the newest `migrations/meta/*_snapshot.json` ' +
+        'from an earlier one.'
+    )
+    return 1
   }
   if ((await duplicateTableCheck()) !== 0) return 1
   const before = listMigrations()
@@ -254,6 +290,7 @@ async function main(argv: string[]): Promise<number> {
     }
   }
   if (added.length === 0) return 0
+  pruneOldSnapshots()
   orderForeignKeysIn(added)
   appendDataStepsIn(added)
   return orderCheck(added) || scratchCheck(added)
