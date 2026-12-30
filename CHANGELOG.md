@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.28.0 (2026-12-30)
+
 - **Apps can post into Echo.** Add one in Settings → Apps, or in a channel's settings. It gets a name, a picture and a key, and posts messages and
   cards: an icon, what it is about, a title, a status, fields and links. All of a card opens its link. It can change a card it has posted, so one alert is one message
 - An address that takes what Slack's incoming webhooks take: paste it where a Slack webhook address goes
