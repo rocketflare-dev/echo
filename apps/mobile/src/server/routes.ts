@@ -53,6 +53,7 @@ import {
   sentMessageSchema,
 } from '@rocketflare/shared/messages/index'
 import { agreementSchema, agreeSchema, policiesSchema } from '@rocketflare/shared/policies/index'
+import { presenceSchema } from '@rocketflare/shared/presence/index'
 import {
   reactionPeopleResponseSchema,
   setReactionSchema,
@@ -210,6 +211,19 @@ export const routes = {
     method: 'POST',
     path: `${CHANNEL}/typing`,
     body: typingSchema,
+    response: null,
+    status: [204],
+  }),
+  presence: defineRoute({
+    id: 'presence',
+    method: 'GET',
+    path: `${MESSAGING}/presence`,
+    response: presenceSchema,
+  }),
+  sayActive: defineRoute({
+    id: 'presence.active',
+    method: 'POST',
+    path: `${MESSAGING}/presence/active`,
     response: null,
     status: [204],
   }),

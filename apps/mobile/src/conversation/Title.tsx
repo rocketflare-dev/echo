@@ -5,12 +5,15 @@ import { channelTitle } from '@rocketflare/shared/channels/names'
 import { Stack } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
 import { ChannelIcon } from '../conversations/ChannelIcon'
+import { Dot } from '../presence/Presence'
+import { usePresence } from '../presence/usePresence'
 import { SymbolView } from '../symbol'
 import { BAR, HEAD } from '../theme'
 import { pageOf } from './params'
 
 const KINDS = {
   public: { label: 'Public channel', icon: { android: 'tag', ios: 'number' } },
+  community: { label: 'Community channel', icon: { android: 'tag', ios: 'number' } },
   private: { label: 'Private channel', icon: { android: 'lock', ios: 'lock' } },
   dm: { label: 'Direct message', icon: { android: 'chat_bubble', ios: 'bubble.left' } },
   echo: { label: 'Assistant', icon: { android: 'smart_toy', ios: 'sparkles' } },
@@ -31,10 +34,23 @@ export function Title({
   thread: boolean
   name?: string
 }) {
-  const { label, icon } = KINDS[channel?.withEcho ? 'echo' : (channel?.kind ?? 'dm')]
+  const { label, icon } =
+    KINDS[channel?.withEcho ? 'echo' : channel?.community ? 'community' : (channel?.kind ?? 'dm')]
+  const [person, ...others] = channel?.people ?? []
+  const alone = channel?.kind === 'dm' && !channel.withEcho && !thread && others.length === 0
+  const presence = usePresence(alone ? person?.id : null)
+  const { status } = presence ?? {}
+  // In place of "Direct message", which the picture of one person says already.
+  const here =
+    presence &&
+    [presence.active ? 'Active' : 'Away', status && `${status.emoji} ${status.text}`.trim()]
+      .filter(Boolean)
+      .join(' · ')
   const title = thread ? 'Thread' : channel ? channelTitle(channel) : name
-  const below = thread && channel ? placeOf(channel) : label
-  const said = thread ? `Thread in ${below}, ${label}` : `${title}, ${label}`
+  const below = thread && channel ? placeOf(channel) : (here ?? label)
+  const said = thread
+    ? `Thread in ${below}, ${label}`
+    : [title, label, here].filter(Boolean).join(', ')
   return (
     <Stack.Screen
       options={{
@@ -61,7 +77,11 @@ export function Title({
               </Text>
               {channel ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <SymbolView name={icon} size={13} tintColor={HEAD.mark} />
+                  {presence ? (
+                    <Dot active={presence.active} on={HEAD.surface} />
+                  ) : (
+                    <SymbolView name={icon} size={13} tintColor={HEAD.mark} />
+                  )}
                   <Text numberOfLines={1} style={{ fontSize: 13, color: HEAD.muted }}>
                     {below}
                   </Text>

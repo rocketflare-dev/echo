@@ -4,6 +4,7 @@ import type { Message } from '@rocketflare/shared/messages/index'
 import { authorName } from '@rocketflare/shared/messages/words'
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { StatusEmoji } from '../presence/Presence'
 import { TARGET } from '../theme'
 import { EchoSpent } from './EchoSpent'
 import { Picture } from './Picture'
@@ -82,6 +83,7 @@ function Name({ author, echo, at }: By) {
       >
         {authorName({ author, echo })}
       </Text>
+      {echo ? null : <StatusEmoji userId={author?.id} />}
       {echo ? (
         <Text
           style={{

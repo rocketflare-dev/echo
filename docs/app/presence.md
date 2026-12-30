@@ -10,8 +10,8 @@ As in Slack. The contracts and the rules are in `packages/shared/src/presence/in
 - A page in use says so every four minutes at most (`POST /presence/active`). The server writes it, and tells the others, only when what it
   knows is about to run out, so several tabs and devices cost no more than one
 - The answer and the nudge say for how much longer, never when they were last here
-- **Installed Android apps say nothing**, so someone only on their phone is away until an app that does is built. The desktop
-  app shows the site, so it does. It counts what is done in Echo's own window, not elsewhere on the computer
+- **The Android app says so while it is in front**, from 0.8.1. Older ones say nothing, so someone only on such a phone is away. The desktop
+  app shows the site, so it does as a page does. It counts what is done in Echo's own window, not elsewhere on the computer
 
 ## Who sees it
 
@@ -29,7 +29,10 @@ not given statuses.
 
 ## Drawing it
 
+What the web and the Android app share, held by their own clock, is `packages/shared/src/presence/held.ts`. In the Android app
+(`apps/mobile/src/presence/`) a status is seen, and set only on the web page. Without a connection nobody is shown as active or away.
+
 `PresenceKeeper` is mounted on every page and is the only one that asks. What draws a person (`PersonDot`, `StatusEmoji`, `PresenceLine`)
 reads what is held and never fetches, or one failed request would be made again by every message on the page.
 
-Pinned in `apps/web/tests/messaging/{api,ui}/presence.test.ts*`.
+Pinned in `apps/web/tests/messaging/{api,ui}/presence.test.ts*` and `config/phone-presence.test.ts`.

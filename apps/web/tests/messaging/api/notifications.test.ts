@@ -690,6 +690,7 @@ describe('what it says', () => {
       body: '@Ben see @channel',
       tag: root.id,
       url: openMessagePath(r.tenantId, `/channels/${r.id}?message=${root.seq}`),
+      at: new Date(root.createdAt).getTime(),
     })
 
     const reply = await say(r.ann, r.id, at(r.ben), root.id)
@@ -733,6 +734,7 @@ describe('what it says', () => {
       authorName: null,
       text: `${'a'.repeat(138)}🎉🎉🎉`,
       fileNames: [],
+      createdAt: new Date(),
     }
     const long = pushPayload(said)
     expect(long.title).toBe('Someone')

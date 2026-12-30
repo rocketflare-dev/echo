@@ -12,6 +12,7 @@ import { withFreshTop } from '../fresh-on-top'
 import { ForgetPush, PushKeeper } from '../notifications/PushKeeper'
 import { AgreementGate } from '../policies/AgreementGate'
 import { SignInPolicies } from '../policies/SignInPolicies'
+import { PresenceKeeper } from '../presence/PresenceKeeper'
 
 const { background, text } = mobile.colors
 
@@ -75,6 +76,7 @@ export default function RootLayout() {
                     <Stack.Screen name="web" options={{ title: '' }} />
                   </Stack>
                   <PushKeeper />
+                  <PresenceKeeper />
                 </ReactionsProvider>
               </OutboxProvider>
             </OwnEmojiProvider>

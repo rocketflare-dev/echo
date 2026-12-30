@@ -5,18 +5,13 @@
 import { api, useAuth } from '@rocketflare/kit-sdk/ui-kit'
 import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { MESSAGING_CHANNEL_SUBJECT, MESSAGING_ID } from '@rocketflare/shared/messaging/index'
+import { type HeldPresence, nextEnd, withoutEnded } from '@rocketflare/shared/presence/held'
 import { ACTIVE_AGAIN_MS } from '@rocketflare/shared/presence/index'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useBlocks } from '../blocking/useBlocks'
 import { presenceKeys } from '../query-keys'
-import {
-  type HeldPresence,
-  nextEnd,
-  PRESENCE_URL,
-  presenceQuery,
-  withoutEnded,
-} from './usePresence'
+import { PRESENCE_URL, presenceQuery } from './usePresence'
 
 const USES = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'focus'] as const
 /** After one that failed. */

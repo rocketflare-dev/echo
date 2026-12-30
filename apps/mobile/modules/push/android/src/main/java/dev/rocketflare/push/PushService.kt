@@ -25,6 +25,8 @@ class PushService : FirebaseMessagingService() {
       body = said.optString("body"),
       tag = said.optString("tag"),
       url = said.optString("url"),
+      // An older server does not say.
+      at = said.optLong("at", System.currentTimeMillis()),
       hidesWords = kept.hidesWords
     )
   }

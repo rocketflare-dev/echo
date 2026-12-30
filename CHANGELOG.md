@@ -5,6 +5,11 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.26.0 (2026-12-29)
+
+- Android app 0.8.1: the notifications of one conversation are one, which grows as messages arrive, and all of Echo's are in one group.
+  Direct messages show who is active, with their status, and using the app shows you as active too. Community channels have a section of their own
+
 ## 0.25.0 (2026-12-29)
 
 - Android app 0.8.0: notifications of direct messages, mentions and the channels you follow, with Echo closed too. They are encrypted

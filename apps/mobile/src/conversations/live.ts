@@ -16,11 +16,18 @@ import {
   threadReadHintSchema,
 } from '@rocketflare/shared/messaging/index'
 import { takeMessage } from '@rocketflare/shared/messaging/live'
-import { channelKeys, echoStepKeys, typingKeys } from '@rocketflare/shared/messaging/query-keys'
+import {
+  channelKeys,
+  echoStepKeys,
+  presenceKeys,
+  typingKeys,
+} from '@rocketflare/shared/messaging/query-keys'
+import { type HeldPresence, withPerson } from '@rocketflare/shared/presence/held'
+import { MESSAGING_PRESENCE_ENTITY } from '@rocketflare/shared/presence/index'
 import { typingHintSchema } from '@rocketflare/shared/typing/index'
 import { heardTyping, type Typist } from '@rocketflare/shared/typing/typists'
 import { z } from 'zod'
-import { readMessage } from '../server/read'
+import { personPresenceReader, readMessage } from '../server/read'
 import { changeChannel } from './list'
 
 /** The kit's `RealtimeEvent`, by shape. */
@@ -80,6 +87,14 @@ function takeSteps(payload: unknown, queries: QueryCache): boolean {
   return true
 }
 
+/** `false`: this person's own, changed on another device, or one this app cannot take in. */
+function takePresence(payload: unknown, queries: QueryCache): boolean {
+  const person = z.object({ person: personPresenceReader }).safeParse(payload).data?.person
+  if (!person || queries.isFetching({ queryKey: presenceKeys.all })) return false
+  queries.setQueryData<HeldPresence>(presenceKeys.list(), held => held && withPerson(held, person))
+  return true
+}
+
 /** `true`: there is nothing left to ask for. */
 export function takeEvent(event: LiveEvent, queries: QueryCache, me: string): boolean {
   if (event.type !== 'entity.changed') return false
@@ -92,6 +107,7 @@ export function takeEvent(event: LiveEvent, queries: QueryCache, me: string): bo
     if (whole && !whole.newer) takeMessage(event, { queryClient: queries })
     return takeChannel(payload, queries, me)
   }
+  if (entity === MESSAGING_PRESENCE_ENTITY) return takePresence(payload, queries)
   if (entity === MESSAGING_THREADS_ENTITY) return takeThreadRead(payload, queries)
   if (entity === MESSAGING_TYPING_ENTITY) return takeTyping(payload, queries, me)
   if (entity === MESSAGING_ECHO_STEPS_ENTITY) return takeSteps(payload, queries)

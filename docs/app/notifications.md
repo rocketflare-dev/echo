@@ -33,8 +33,10 @@ A phone is one more device of `recipients.ts`, with `kind` `android`. Contracts:
   alone, as for a browser. `fcm.ts` sends the bytes in a data-only message: never add a `notification` to it, whose words Google reads
 - `apps/mobile/modules/push` (Kotlin) keeps the keys, opens the message and shows it, with the app closed too. Its own test is
   `./gradlew :push:testDebugUnitTest` in `apps/mobile/android` after a `prebuild`; the gate does not run it
+- Each conversation is one notification, which grows as its messages arrive (`Shown.kt`), and all of Echo's are one group. Who wrote and where are
+  read from the title (`Place.kt`), so keep `pushPayload`'s "Sam in #general"
 - A locked screen may get "New message" in place of the words, by the phone's own setting. With the app's own lock on, a notification
-  always says only that
+  always says only that, or how many there are
 - Signing out, or finding the session ended, drops the keys and the token. A token Google no longer knows is forgotten by the server
 - `apps/mobile/src/notifications/` has the switch in More, the offer on the first tab, and what a tap opens
 - When Google changes a phone's token, that phone gets nothing until Echo is next opened there. Google does so rarely
