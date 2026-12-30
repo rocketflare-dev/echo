@@ -282,6 +282,83 @@ describe('who may', () => {
   })
 })
 
+describe('a platform admin, for somebody who asked by email', () => {
+  const path = (who: Pick<Person, 'id'>) => `/api/admin/users/${who.id}`
+  const removeAs = (by: Person, who: Pick<Person, 'id'>, body: object, env = makeEnv()) =>
+    request(path(who), { method: 'DELETE', headers: by.headers }, { env, json: body })
+  const addressOf = async (who: Person) => (await account(who))?.email as string
+
+  it('says what would happen, and deletes the account by the same job', async () => {
+    const w = await workspace()
+    const operator = await person(w.tenantId, null, true)
+    const open = await channel(w.tenantId, 'public', [w.ann, w.ben])
+    const said = await send(w.ann, open, 'hello')
+    const email = await addressOf(w.ann)
+    const res = await call(operator, 'GET', `${path(w.ann)}/deletion`)
+    expect(accountDeletionSchema.parse(await json(res))).toMatchObject({
+      refused: null,
+      leaves: [{ id: w.tenantId }],
+    })
+    const env = makeEnv()
+    expect(
+      (await removeAs(operator, w.ann, { email: ` ${email.toUpperCase()}` }, env)).status
+    ).toBe(202)
+    expect((await request('/api/me', { headers: w.ann.headers }, { env })).status).toBe(401)
+    // The admin's own session is left alone.
+    expect((await request('/api/me', { headers: operator.headers }, { env })).status).toBe(200)
+    expect(await refusal(await removeAs(operator, w.ann, { email }, env))).toMatchObject({
+      status: 409,
+      code: 'account_deleting',
+    })
+    expect(await runJob(env)).toEqual(['ack'])
+    expect(await account(w.ann)).toBeUndefined()
+    expect(await tablesHolding(email)).toEqual([])
+    expect(await messageRow(said.id)).toMatchObject({ body: 'hello', authorUserId: null })
+  })
+
+  it('takes their messages too when asked, and works for a blocked person', async () => {
+    const w = await workspace()
+    const operator = await person(w.tenantId, null, true)
+    const open = await channel(w.tenantId, 'public', [w.ann, w.ben])
+    const said = await send(w.ann, open, 'hello')
+    const blocked = await call(operator, 'POST', `${path(w.ann)}/block`, { blocked: true })
+    expect(blocked.status).toBe(200)
+    const env = makeEnv()
+    const body = { email: await addressOf(w.ann), deleteMessages: true }
+    expect((await removeAs(operator, w.ann, body, env)).status).toBe(202)
+    expect(await runJob(env)).toEqual(['ack'])
+    expect(await account(w.ann)).toBeUndefined()
+    expect((await messageRow(said.id))?.body ?? '').toBe('')
+  })
+
+  it('refuses anybody else, a wrong address, a platform admin and an only owner', async () => {
+    const w = await workspace()
+    const operator = await person(w.tenantId, null, true)
+    const second = await person(w.tenantId, null, true)
+    const email = await addressOf(w.ann)
+    for (const by of [w.owner, w.ben]) {
+      expect((await removeAs(by, w.ann, { email })).status).toBe(403)
+      expect((await call(by, 'GET', `${path(w.ann)}/deletion`)).status).toBe(403)
+    }
+    const { key } = await createTestApiKey(db, w.tenantId, w.owner.id)
+    const program = { ...operator, headers: bearerHeader(key) }
+    expect((await removeAs(program, w.ann, { email })).status).toBeGreaterThanOrEqual(401)
+    const wrong = await removeAs(operator, w.ann, { email: await addressOf(w.ben) })
+    expect(await refusal(wrong)).toMatchObject({ status: 400, code: 'email_mismatch' })
+    for (const who of [operator, second])
+      expect(
+        await refusal(await removeAs(operator, who, { email: await addressOf(who) }))
+      ).toMatchObject({ status: 403, code: 'platform_admin' })
+    expect(
+      await refusal(await removeAs(operator, w.owner, { email: await addressOf(w.owner) }))
+    ).toMatchObject({ status: 409, code: 'hand_over_first' })
+    const nobody = await removeAs(operator, { id: crypto.randomUUID() }, { email })
+    expect(nobody.status).toBe(404)
+    for (const who of [w.ann, w.owner, second])
+      expect(await account(who)).toMatchObject({ blockedAt: null })
+  })
+})
+
 describe('at once', () => {
   it('R1 signs them out everywhere, and nobody signs in as them', async () => {
     const w = await workspace()
@@ -786,3 +863,35 @@ const sessionIn = (res: Response | null) =>
     .find(c => c.startsWith(`${SESSION_COOKIE_NAME}=`))
     ?.split(';')[0]
     ?.slice(SESSION_COOKIE_NAME.length + 1) || undefined
+
+describe('removing a profile picture', () => {
+  it('deletes every picture they uploaded, in each workspace, and no other file or person', async () => {
+    const w = await workspace()
+    const other = await workspace()
+    await linkUserToTenant(db, w.ann.id, other.tenantId, 'member')
+    const env = makeEnv()
+    const mine = [
+      await ownFile(env, w.tenantId, w.ann, 'avatars'),
+      await ownFile(env, other.tenantId, w.ann, 'avatars'),
+    ]
+    const kept = [
+      await ownFile(env, w.tenantId, w.ann, 'uploads'),
+      await ownFile(env, w.tenantId, w.ben, 'avatars'),
+    ]
+    const avatarUrl = `/api/files/${mine[0]?.id}`
+    await db.update(users).set({ avatarUrl }).where(eq(users.id, w.ann.id))
+    const patch = (body: object) => call(w.ann, 'PATCH', '/api/me', body, env)
+    expect((await patch({ name: 'Ann B' })).status).toBe(200)
+    expect(isStored(env, mine[0]?.key)).toBe(true)
+    expect((await patch({ avatarUrl: null })).status).toBe(200)
+    expect(await account(w.ann)).toMatchObject({ avatarUrl: null })
+    for (const file of mine) {
+      expect(await fileRow(file.id)).toBeUndefined()
+      expect(isStored(env, file.key)).toBe(false)
+    }
+    for (const file of kept) {
+      expect(await fileRow(file.id)).toBeDefined()
+      expect(isStored(env, file.key)).toBe(true)
+    }
+  })
+})

@@ -38,6 +38,7 @@ import type {
   TenantFeatureOverride,
   UpdateFeatureFlagRequest,
 } from '@rocketflare/kit-contracts/registry/features'
+import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import type { CoreConfig } from '../config'
 import type { KitDatabase } from '../db/client'
@@ -53,6 +54,11 @@ import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } fro
 import { rolesOf } from '../http/middleware/internal/permissions'
 import type { AuthContext } from '../http/types'
 import { buildSessionResponse } from '../identity/admission'
+import {
+  type OwnDeletion,
+  previewDeletionOf,
+  requestDeletionOf,
+} from '../identity/delete-own-account'
 import type { ValidatedJobs } from '../jobs/internal/producer'
 import type { Logger } from '../observability/logger'
 import { requireMultiTenant } from '../org/tenancy'
@@ -438,6 +444,39 @@ export async function setUserBlockedAs(
   if (id === auth.user.id) throw new ForbiddenError('You cannot block yourself')
   const updated = await setUserBlocked(db, { userId: id, blocked, units, after, realtime })
   return { id: updated.id, blockedAt: updated.blockedAt }
+}
+
+/** App edit (Echo). What deleting a person's account would do (`GET /users/:id/deletion`). */
+export async function previewUserDeletionAs(
+  scope: AdminConsoleConfigScope,
+  userId: string | undefined
+): Promise<OwnDeletion> {
+  assertGlobalAdmin(scope.auth)
+  return previewDeletionOf({ db: scope.db, config: scope.cfg }, requireUuid(userId, 'id'))
+}
+
+/**
+ * App edit (Echo). Delete the account of somebody who asked for it by email (`DELETE /users/:id`), by the
+ * rules and the job of deleting one's own. Never a platform admin's, so never the caller's.
+ */
+export async function deleteUserAs(
+  deps: AdminConsoleConfigScope & {
+    units: readonly CoreUnit[]
+    platform: Pick<Platform, 'jobs'>
+    realtime: Realtime
+    logger: AdminLogger
+  },
+  userId: string | undefined,
+  input: { email: string; deleteMessages: boolean; job: (userId: string) => JobInput }
+): Promise<void> {
+  const { auth, cfg, ...rest } = deps
+  assertGlobalAdmin(auth)
+  const id = requireUuid(userId, 'id')
+  await requestDeletionOf({ ...rest, config: cfg }, id, {
+    ...input,
+    job: input.job(id),
+    byUserId: auth.user.id,
+  })
 }
 
 // ---- Feature flags --------------------------------------------------------------------------

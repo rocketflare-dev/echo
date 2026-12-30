@@ -15,6 +15,7 @@ import { withAuth, withAuthAndDb } from '@rocketflare/kit-core/http/route-helper
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
 import {
+  deleteOwnAvatars,
   previewOwnDeletion,
   requestOwnDeletion,
 } from '@rocketflare/kit-core/identity/delete-own-account'
@@ -40,7 +41,11 @@ meRouter.get('/', async c => {
 
 meRouter.patch('/', validate('json', updateProfileRequestSchema), async c => {
   const { db, auth } = withAuth(c)
-  return c.json(await updateMyProfile({ db, auth }, c.req.valid('json')))
+  const patch = c.req.valid('json')
+  // The files first: should one fail, the picture is still there to remove again.
+  if (patch.avatarUrl === null)
+    await deleteOwnAvatars({ db, platform: platformOf(c) }, auth.user.id)
+  return c.json(await updateMyProfile({ db, auth }, patch))
 })
 
 /** What deleting the account would do. With no workspace chosen too, as the request below. */

@@ -1,6 +1,7 @@
 /**
- * App edit (Echo). A person deleting their own account: what would happen, the request, and the steps of
- * the job that finishes it (`apps/web/src/messaging/server/delete-account/`).
+ * App edit (Echo). A person deleting their own account, or a platform admin deleting it for them
+ * (`deleteUserAs` in `../admin/admin-console.ts`, for somebody who asked by email): what would happen, the
+ * request, and the steps of the job that finishes it (`apps/web/src/messaging/server/delete-account/`).
  *
  * The request blocks the account, ends its sessions and queues the job, in one transaction: the block's
  * source (`internal/being-deleted.ts`) is the record that a deletion is under way, and what a sweep finds
@@ -22,9 +23,9 @@ import { blankAddress } from '../activity/internal/activity-writer'
 import type { CoreConfig } from '../config'
 import { type KitDatabase, ownerDatabase } from '../db/client'
 import { emailOutbox } from '../email/tables/email-outbox'
-import { purgeTenantObjects } from '../files/internal/storage'
+import { deleteStoredFile, purgeTenantObjects } from '../files/internal/storage'
 import { files } from '../files/internal/tables/files'
-import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors'
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '../http/errors'
 import type { AuthContext } from '../http/types'
 import { enqueueJob } from '../jobs/internal/producer'
 import { notifications } from '../notifications/tables/notifications'
@@ -148,26 +149,67 @@ export async function previewOwnDeletion(
   return weigh(ownerDatabase(db), config, auth.user)
 }
 
+interface StartDeletionDeps {
+  db: KitDatabase
+  config: CoreConfig
+  units: readonly CoreUnit[]
+  platform: Pick<Platform, 'jobs'>
+  realtime: Realtime
+  logger: Pick<Logger, 'info'>
+}
+
 /** Start it: from the commit on nobody signs in as them, and `job` does the rest. */
 export async function requestOwnDeletion(
-  deps: {
-    db: KitDatabase
-    config: CoreConfig
-    auth: AuthContext
-    units: readonly CoreUnit[]
-    platform: Pick<Platform, 'jobs'>
-    realtime: Realtime
-    logger: Pick<Logger, 'info'>
-  },
+  deps: StartDeletionDeps & { auth: AuthContext },
   jar: CookieJar,
   input: { deleteMessages: boolean; job: JobInput }
 ): Promise<void> {
-  const { auth, config, units, realtime } = deps
-  assertOwnSession(auth)
-  const userId = auth.user.id
+  assertOwnSession(deps.auth)
+  await startDeletion(deps, deps.auth.user.id, input, user => {
+    if (user.blockedAt) throw new ForbiddenError('This account is closed')
+  })
+  clearSessionCookie(jar)
+}
+
+/** What deleting somebody's account would do. Asserts nothing: `admin-console.ts` does. */
+export async function previewDeletionOf(
+  { db, config }: { db: KitDatabase; config: CoreConfig },
+  userId: string
+): Promise<OwnDeletion> {
+  const owner = ownerDatabase(db)
+  const [user] = await owner.select().from(users).where(eq(users.id, userId))
+  if (!user) throw new NotFoundError('User not found')
+  return weigh(owner, config, user)
+}
+
+/**
+ * Start it for somebody else, blocked or not. `email` is what the admin typed, and must be the account's
+ * own. Asserts nothing: `admin-console.ts` does.
+ */
+export async function requestDeletionOf(
+  deps: StartDeletionDeps,
+  userId: string,
+  input: { email: string; deleteMessages: boolean; job: JobInput; byUserId: string }
+): Promise<void> {
+  await startDeletion(deps, userId, input, user => {
+    if (isBeingDeleted(user))
+      throw new ConflictError('This account is being deleted already', 'account_deleting')
+    if (user.email.toLowerCase() !== input.email.trim().toLowerCase())
+      throw new BadRequestError("That is not this person's email address", 'email_mismatch')
+  })
+}
+
+async function startDeletion(
+  deps: StartDeletionDeps,
+  userId: string,
+  input: { deleteMessages: boolean; job: JobInput; byUserId?: string },
+  check: (user: typeof users.$inferSelect) => void
+): Promise<void> {
+  const { config, units, realtime } = deps
   const tenantIds = await ownerDatabase(deps.db).transaction(async tx => {
     const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('update')
-    if (!user || user.blockedAt) throw new ForbiddenError('This account is closed')
+    if (!user) throw new NotFoundError('User not found')
+    check(user)
     // Two owners leaving at once take turns here, and the second sees the first gone.
     const mine = await tx
       .select({ id: tenants.id })
@@ -217,8 +259,7 @@ export async function requestOwnDeletion(
     return mine.map(tenant => tenant.id)
   })
   closeUserSockets(realtime, tenantIds, userId)
-  clearSessionCookie(jar)
-  deps.logger.info({ userId }, 'account deletion: started')
+  deps.logger.info({ userId, byUserId: input.byUserId }, 'account deletion: started')
 }
 
 const sameAddress = (column: Parameters<typeof eq>[0], email: string) =>
@@ -499,4 +540,30 @@ export async function eraseAccount(
   })
   if (outcome === 'erased') logger.info({ userId }, 'account deletion: finished')
   return outcome
+}
+
+/**
+ * Every profile picture the person uploaded, the replaced ones too and in every workspace: what removing
+ * the picture deletes (`PATCH /api/me` with `avatarUrl: null`).
+ */
+export async function deleteOwnAvatars(
+  { db, platform }: { db: KitDatabase; platform: Pick<Platform, 'storage'> },
+  userId: string
+): Promise<void> {
+  const owner = ownerDatabase(db)
+  const places = await workspacesEverOf(db, userId)
+  if (!places.length) return
+  const mine = await owner
+    .select({ id: files.id, key: files.key })
+    .from(files)
+    .where(
+      and(
+        inArray(files.tenantId, places),
+        eq(files.ownerUserId, userId),
+        eq(files.scope, 'avatars')
+      )
+    )
+  if (mine.length && !platform.storage)
+    throw new ServiceUnavailableError('File storage is not configured', 'storage_not_configured')
+  for (const row of mine) await deleteStoredFile(owner, platform.storage, row)
 }
