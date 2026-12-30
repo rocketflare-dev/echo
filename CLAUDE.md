@@ -51,6 +51,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
   take an event itself (extension `realtime.handlers`): `messaging` moves its unread marks from the numbers a nudge
   carries (`channelHintSchema`), with no request, and takes in a public channel's new message sent with it
   (`packages/shared/src/messaging/live.ts`). Text goes to the channel's members only, and never for a private channel or direct message. Pinned in `apps/web/tests/ui/arrivals.test.tsx`
+- **The count of waiting approvals** has a root of its own, `agent-interrupt`, nudged when an ask is raised, answered or expires (kit edits:
+  `nudgeInterrupts` in kit-agents' `interrupts/internal/interrupts.ts`, `agentRuns.awaiting` in kit-ui). Never put it back under `agent-run`, which is nudged
+  at every row a run writes. Pinned in `apps/web/tests/ui/approvals-count.test.tsx` and `apps/web/tests/messaging/api/echo-tools.test.ts`
 - **Performance**: `docs/app/performance/index.html` is the review and every saved run. `pnpm load` compares a working copy
   with the last one. Run it after changing how a message is sent, nudged or read; `--save "<name>"` keeps the run. Never
   edit the page: its words are in `review.mjs` beside it

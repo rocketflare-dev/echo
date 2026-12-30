@@ -35,6 +35,7 @@ import {
 } from '@rocketflare/kit-contracts/routes/agents'
 import {
   keepPreviousData,
+  type QueryClient,
   queryOptions,
   useMutation,
   useQuery,
@@ -210,6 +211,13 @@ export function useCreateAgentRun() {
   })
 }
 
+/** What a cancel or an answer changes: the runs, and the count of asks, whose root is its own. */
+const refreshAsked = (queryClient: QueryClient) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns.awaiting }),
+  ])
+
 /** `POST /api/agents/runs/:id/cancel` — answers the (possibly already settled) row. */
 export function useCancelAgentRun() {
   const queryClient = useQueryClient()
@@ -217,7 +225,7 @@ export function useCancelAgentRun() {
   return useMutation({
     mutationFn: (id: string): Promise<AgentRun> =>
       callRoute(cancelAgentRunRoute, { params: { id }, contracts }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns.all }),
+    onSuccess: () => refreshAsked(queryClient),
   })
 }
 
@@ -244,7 +252,7 @@ export function useResolveInterrupt(runId: string) {
         { params: { id: runId, interruptId }, body },
         { showErrorToast: false }
       ),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns.all }),
+    onSettled: () => refreshAsked(queryClient),
     onError: error => {
       if (!isInterruptNotPending(error) && error instanceof ApiError && error.status !== 400) {
         showToast(error.message, 'error')
@@ -270,9 +278,8 @@ export function useSendSteering(runId: string) {
 /**
  * How many asks are waiting on this person — the SideNav badge.
  *
- * `pageSize: 1`, because only `pagination.total` is read. **Never polled**: it lives under
- * `['agent-run']`, which both the park (an `interrupt` event row) and the answer nudge, so the
- * number is live without a request every few seconds on every page in the app.
+ * `pageSize: 1`, because only `pagination.total` is read. **Never polled**: the server nudges its
+ * root when an ask is raised, answered or expires, and at nothing else a run does.
  */
 export function useAwaitingInterruptCount(enabled = true) {
   return useQuery({

@@ -310,6 +310,25 @@ describe('R3: a tool that needs approval', () => {
     expect((await w.replyTo(w.ben, rootId)).body).toBe(privateLine(w.ann.name))
   })
 
+  it('nudges the count of what waits when it asks and when it is answered, not at each step', async () => {
+    const nudged = (entity: string) =>
+      stubs(w.env).hub.broadcasts.filter(({ args }) => JSON.stringify(args).includes(`"${entity}"`))
+        .length
+    await w.ask([search('friday'), submit()])
+    expect(nudged('agent-run')).toBeGreaterThan(2)
+    expect(nudged('agent-interrupt')).toBe(0)
+    let asked = 0
+    await w.ask([book, submit()], {
+      whileAsking: async question => {
+        asked = nudged('agent-interrupt')
+        const mine = await w.replyTo(w.ann, question.id)
+        await w.answer(w.ann, mine.id, mine.echo?.ask?.id ?? '')
+      },
+    })
+    expect(asked).toBe(1)
+    expect(nudged('agent-interrupt')).toBe(2)
+  })
+
   it('is told of with a link to its thread, also for a question asked within one', async () => {
     const { notifications } = allTables(db)
     const { rootId } = await w.ask([submit()])

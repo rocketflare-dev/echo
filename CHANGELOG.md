@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Open windows ask the server for the number of waiting approvals only when that number changes, not at every step an agent takes
+
 ## 0.31.0 (2026-12-30)
 
 - Android: an app's message is drawn as its card, as on the web, and says “App” beside its name. What somebody posted through another app says
