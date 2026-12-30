@@ -505,7 +505,11 @@ describe('ready-made apps', () => {
       'href',
       '/settings?tab=apps'
     )
-    expect(screen.getByText('GitHub must be sending these too.')).toBeInTheDocument()
+    const boxes = () => screen.getByText(/^In GitHub’s webhook, tick/)
+    expect(boxes()).toHaveTextContent('tick Pull requests, Workflow runs.')
+    await user.click(screen.getByRole('checkbox', { name: 'Deployments' }))
+    expect(boxes()).toHaveTextContent('Deployment statuses, Workflow runs (not “Deployments”).')
+    await user.click(screen.getByRole('checkbox', { name: 'Deployments' }))
     await user.click(screen.getByRole('checkbox', { name: 'Issues' }))
     expect(screen.getByRole('checkbox', { name: /general/ })).toBeChecked()
     await user.click(screen.getByRole('checkbox', { name: /general/ }))

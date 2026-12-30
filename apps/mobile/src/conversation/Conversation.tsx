@@ -255,8 +255,8 @@ export function Conversation({
 
   const rights = (message: Message) => {
     const may = rightsOver(message, channel, { id: user.id, role: tenant?.role })
-    // There is no box to change it in.
-    return { react: channel.isMember, ...may, edit: may.edit && !blocked }
+    // There is no box to change it in, and a card is not words to change.
+    return { react: channel.isMember, ...may, edit: may.edit && !blocked && !message.card }
   }
   const blockFor = (message: Message) => {
     const person = authorToBlock(message, user.id)

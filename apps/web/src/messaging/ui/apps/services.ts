@@ -24,6 +24,23 @@ export const SERVICE_CHOICES: { service: AppService | null; label: string; posts
 export const eventLabels = (service: AppService, events: readonly string[]) =>
   APP_SERVICES[service].events.filter(event => events.includes(event.id)).map(event => event.short)
 
+/** What GitHub calls each event under "Let me select individual events". */
+const GITHUB_BOXES: Record<string, string> = {
+  pull_requests: 'Pull requests',
+  issues: 'Issues',
+  releases: 'Releases',
+  // Not "Deployments", which is there too and never says how one ended.
+  deployments: 'Deployment statuses',
+  failed_checks: 'Workflow runs',
+  all_checks: 'Workflow runs',
+}
+
+/** What to tick in the service's own webhook for these events, by the names it has there. */
+export const boxesFor = (service: AppService, events: readonly string[]) =>
+  service === 'github'
+    ? [...new Set(events.flatMap(id => GITHUB_BOXES[id] ?? []))].join(', ')
+    : eventLabels(service, events).join(', ')
+
 /** Our own letter mark for a service, served as a file of the app's. */
 export const servicePictureUrl = (service: AppService) => `/app-pictures/${service}.png`
 

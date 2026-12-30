@@ -34,8 +34,8 @@ curl https://echo.example.com/api/hooks/messaging/apps/v1/messages \
 Icons are ours, by name (`CARD_ICONS`): a field's stands in place of its name, which is still read out. Only `text` reads Echo's marks. Links
 are `https` alone, and there are no pictures from other sites: every reader's browser would load them.
 
-`body` always holds the whole card as words (`cards/text.ts`), so phones, search and notifications need to know nothing of cards. So a message
-with a card cannot be edited in Echo: its words would say one thing and its card another.
+`body` always holds the whole card as words (`cards/text.ts`), so search, notifications and a phone with an app older than
+`api` 2.8 need to know nothing of cards. So a message with a card cannot be edited in Echo: its words would say one thing and its card another.
 
 ## What an app cannot do
 

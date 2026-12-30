@@ -1,34 +1,19 @@
 /** A card, drawn in place of a message's `body` (`@rocketflare/shared/cards`). Only `above` and `text` read marks. */
 import { ArrowUpRightIcon } from '@heroicons/react/16/solid'
-import type {
-  MessageCard as Card,
-  CardIcon as CardIconName,
-  CardTone,
-} from '@rocketflare/shared/cards/index'
+import type { MessageCard as Card, CardTone } from '@rocketflare/shared/cards/index'
+import { iconOf, leadsTo, opens } from '@rocketflare/shared/cards/shown'
 import type { Named } from '@rocketflare/shared/mentions/draft'
 import type { ReactNode } from 'react'
 import { MessageText } from '../mentions/MessageText'
 import { CardIcon } from './CardIcon'
 
-/** `icon`: what stands beside the title of a card that names none. */
-const TONE: Record<CardTone, { ink: string; icon?: CardIconName }> = {
-  good: {
-    ink: 'text-success',
-    icon: 'check',
-  },
-  warning: {
-    ink: 'text-warning',
-    icon: 'alert',
-  },
-  bad: { ink: 'text-error', icon: 'alert' },
-  info: { ink: 'text-info', icon: 'clock' },
-  done: {
-    ink: 'text-[color:var(--tone-done-text)]',
-    icon: 'check',
-  },
-  neutral: {
-    ink: 'text-[color:var(--text-secondary)]',
-  },
+const INK: Record<CardTone, string> = {
+  good: 'text-success',
+  warning: 'text-warning',
+  bad: 'text-error',
+  info: 'text-info',
+  done: 'text-[color:var(--tone-done-text)]',
+  neutral: 'text-[color:var(--text-secondary)]',
 }
 
 const WORDS = 'message-text whitespace-pre-wrap break-words'
@@ -47,9 +32,10 @@ function Out({
   className: string
   children: ReactNode
 }) {
-  if (!url?.startsWith('https://')) return children
+  const to = opens(url)
+  if (!to) return children
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className={className}>
+    <a href={to} target="_blank" rel="noopener noreferrer" className={className}>
       {children}
     </a>
   )
@@ -85,9 +71,9 @@ function Field({ field }: { field: Card['fields'][number] }) {
 
 export function MessageCard({ card, mentions }: { card: Card; mentions: readonly Named[] }) {
   const { above, source, title, status, text, fields, actions } = card
-  const url = card.url ?? actions[0]?.url
-  const tone = TONE[status?.tone ?? 'neutral']
-  const icon = card.icon ?? (title ? tone.icon : undefined)
+  const url = leadsTo(card)
+  const ink = INK[status?.tone ?? 'neutral']
+  const icon = iconOf(card)
   const buttons = actions.map((action, i) => (
     <Out
       // biome-ignore lint/suspicious/noArrayIndexKey: as above
@@ -116,7 +102,7 @@ export function MessageCard({ card, mentions }: { card: Card; mentions: readonly
           </Out>
         )}
         {icon && (
-          <span aria-hidden="true" className={`flex h-6 shrink-0 items-center ${tone.ink}`}>
+          <span aria-hidden="true" className={`flex h-6 shrink-0 items-center ${ink}`}>
             <CardIcon name={icon} />
           </span>
         )}
@@ -162,7 +148,7 @@ export function MessageCard({ card, mentions }: { card: Card; mentions: readonly
         </div>
         {status && (
           <span
-            className={`mt-0.5 max-w-[40%] shrink-0 self-start font-semibold text-xs leading-5 ${tone.ink}`}
+            className={`mt-0.5 max-w-[40%] shrink-0 self-start font-semibold text-xs leading-5 ${ink}`}
           >
             {status.label}
           </span>

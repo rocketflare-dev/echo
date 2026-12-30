@@ -13,11 +13,13 @@ import { timeOf } from './when'
 const GUTTER = 36
 const GAP = 10
 
-type By = Partial<Pick<Message, 'echo'>> & Pick<Message, 'author'> & { at: Date }
+type By = Partial<Pick<Message, 'echo' | 'app' | 'via'>> & Pick<Message, 'author'> & { at: Date }
 
 export function RowFrame({
   author,
   echo,
+  app,
+  via,
   at,
   grouped,
   target,
@@ -58,7 +60,7 @@ export function RowFrame({
           <View
             style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 }}
           >
-            <Name author={author} echo={echo} at={at} />
+            <Name author={author} echo={echo} app={app} via={via} at={at} />
             {spentOn ? <EchoSpent message={spentOn} /> : null}
           </View>
         )}
@@ -69,7 +71,7 @@ export function RowFrame({
 }
 
 /** Said with the text, so a screen reader does not stop here as well. */
-function Name({ author, echo, at }: By) {
+function Name({ author, echo, app, via, at }: By) {
   const c = useColors()
   return (
     <View
@@ -83,8 +85,8 @@ function Name({ author, echo, at }: By) {
       >
         {authorName({ author, echo })}
       </Text>
-      {echo ? null : <StatusEmoji userId={author?.id} />}
-      {echo ? (
+      {echo || app ? null : <StatusEmoji userId={author?.id} />}
+      {echo || app ? (
         <Text
           style={{
             paddingHorizontal: 5,
@@ -96,10 +98,15 @@ function Name({ author, echo, at }: By) {
             color: c.muted,
           }}
         >
-          Assistant
+          {echo ? 'Assistant' : 'App'}
         </Text>
       ) : null}
       <Text style={{ fontSize: 13, color: c.muted }}>{timeOf(at)}</Text>
+      {via ? (
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, color: c.muted }}>
+          via {via}
+        </Text>
+      ) : null}
     </View>
   )
 }

@@ -1,6 +1,6 @@
 /** The lines of the list: its messages, and between them the days and where the unread ones begin. Pure. */
 
-import { follows, sameDay } from '@rocketflare/shared/messages/grouping'
+import { follows, groupOf, sameDay } from '@rocketflare/shared/messages/grouping'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { isUnknown } from '../server/read'
 import type { Unsent } from './outbox'
@@ -62,13 +62,14 @@ export function rowsOf(
     previous = { authorId: undefined, at }
   }
   for (const message of messages) {
-    const { id, author, createdAt: at } = message
+    const { id, createdAt: at } = message
+    const by = groupOf(message)
     if (!previous || !sameDay(previous.at, at)) rows.push({ kind: 'day', key: `day-${id}`, at })
     if (id === newFrom) rows.push({ kind: 'new', key: 'new' })
     // One this app cannot show says at least who wrote it, and when.
-    const grouped = id !== newFrom && !isUnknown(message) && follows(previous, author?.id, at)
+    const grouped = id !== newFrom && !isUnknown(message) && follows(previous, by, at)
     rows.push({ kind: 'message', key: id, message, grouped })
-    previous = { authorId: author?.id, at }
+    previous = { authorId: by, at }
   }
   for (const unsent of waiting) {
     const { clientId: key, createdAt: at } = unsent

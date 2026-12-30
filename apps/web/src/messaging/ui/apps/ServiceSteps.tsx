@@ -1,17 +1,7 @@
 /** Where to paste a ready-made app's address, in its service's own words. */
 import { APP_SERVICES, type AppService } from '@rocketflare/shared/apps/services'
 import type { ReactNode } from 'react'
-import { eventLabels } from './services'
-
-/** What GitHub calls each event under "Let me select individual events". */
-const GITHUB_BOXES: Record<string, string> = {
-  pull_requests: 'Pull requests',
-  issues: 'Issues',
-  releases: 'Releases',
-  deployments: 'Deployment statuses',
-  failed_checks: 'Workflow runs',
-  all_checks: 'Workflow runs',
-}
+import { boxesFor } from './services'
 
 const Said = ({ children }: { children: ReactNode }) => (
   <strong className="font-semibold">{children}</strong>
@@ -33,7 +23,7 @@ function steps(service: AppService, events: readonly string[]): ReactNode[] {
       </>,
       <>
         Choose <Said>Let me select individual events</Said> and tick{' '}
-        <Said>{[...new Set(events.flatMap(id => GITHUB_BOXES[id] ?? []))].join(', ')}</Said>.
+        <Said>{boxesFor(service, events)}</Said>.
       </>,
       <>
         Choose <Said>Add webhook</Said>.
@@ -47,7 +37,7 @@ function steps(service: AppService, events: readonly string[]): ReactNode[] {
       Choose <Said>New webhook</Said> and paste the address as its URL.
     </>,
     <>
-      Tick <Said>{eventLabels(service, events).join(', ')}</Said>.
+      Tick <Said>{boxesFor(service, events)}</Said>.
     </>,
     <>Save it.</>,
   ]
