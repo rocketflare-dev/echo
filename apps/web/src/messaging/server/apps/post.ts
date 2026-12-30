@@ -213,6 +213,8 @@ export interface FromService {
   asOf?: string
   /** A status that nothing takes back. */
   final?: string
+  /** A status that ends a message: it stays as it is, and what comes later under its `key` is a new one. */
+  ends?: string
 }
 
 type Kept = MessageCard & { asOf?: string }
@@ -242,7 +244,21 @@ async function send(
     const here = new Set(people.values())
     const named = mentionsIn(body).people.filter(id => here.has(id))
 
-    const before = key ? await ownMessage(tx, app, channelId, key) : undefined
+    let before = key ? await ownMessage(tx, app, channelId, key) : undefined
+    const last = (before?.card ?? null) as Kept | null
+    if (before && from.ends && last?.status?.label === from.ends && !isLate(last, card, from)) {
+      const again = card?.status?.label === from.ends
+      const later: Kept = { ...last, asOf: from.asOf }
+      await tx
+        .update(m)
+        .set(again ? { card: later } : { appKey: null })
+        .where(and(inChannel(ctx.tenantId, channelId), eq(m.id, before.id)))
+      if (again) {
+        const { id, rootId, seq } = before
+        return { id, rootId, seq, channel, created: false as const, changed: false, lost: [] }
+      }
+      before = undefined
+    }
     if (!before && from.onlyChange) return null
     const stored: Kept | null = card && from.asOf ? { ...card, asOf: from.asOf } : card
     if (before) {

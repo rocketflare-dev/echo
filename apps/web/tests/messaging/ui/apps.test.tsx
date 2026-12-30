@@ -379,8 +379,10 @@ describe('ready-made apps', () => {
     await user.click(screen.getByRole('radio', { name: 'GitHub' }))
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('GitHub')
     expect(screen.getByRole('checkbox', { name: 'Releases' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: 'Failed workflow runs' })).not.toBeChecked()
-    await user.click(screen.getByRole('checkbox', { name: 'Failed workflow runs' }))
+    expect(
+      screen.getByRole('checkbox', { name: 'Failed workflow runs and their fixes' })
+    ).not.toBeChecked()
+    await user.click(screen.getByRole('checkbox', { name: 'Failed workflow runs and their fixes' }))
     await user.click(screen.getByRole('checkbox', { name: 'Issues' }))
     await user.click(screen.getByRole('checkbox', { name: 'Releases' }))
     await user.click(await screen.findByRole('checkbox', { name: /secret/ }))
@@ -425,7 +427,7 @@ describe('ready-made apps', () => {
       [`PATCH ${APPS}/${APP}`]: app(github),
     })
     expect(
-      await screen.findByText('For GitHub: Pull requests, Failed workflow runs.')
+      await screen.findByText('For GitHub: Pull requests, Failed workflow runs and their fixes.')
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     expect(screen.getByText('GitHub must be sending these too.')).toBeInTheDocument()

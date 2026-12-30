@@ -8,7 +8,9 @@ const GITHUB_BOXES: Record<string, string> = {
   pull_requests: 'Pull requests',
   issues: 'Issues',
   releases: 'Releases',
+  deployments: 'Deployment statuses',
   failed_checks: 'Workflow runs',
+  all_checks: 'Workflow runs',
 }
 
 const Said = ({ children }: { children: ReactNode }) => (
@@ -31,7 +33,7 @@ function steps(service: AppService, events: readonly string[]): ReactNode[] {
       </>,
       <>
         Choose <Said>Let me select individual events</Said> and tick{' '}
-        <Said>{events.flatMap(id => GITHUB_BOXES[id] ?? []).join(', ')}</Said>.
+        <Said>{[...new Set(events.flatMap(id => GITHUB_BOXES[id] ?? []))].join(', ')}</Said>.
       </>,
       <>
         Choose <Said>Add webhook</Said>.

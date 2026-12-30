@@ -22,6 +22,8 @@ export interface ServiceCard {
   asOf: string
   /** A status nothing takes back. */
   final?: string
+  /** A status that is the end of this card: what comes after it is another. */
+  ends?: string
 }
 
 type Json = Record<string, unknown>
