@@ -10,7 +10,7 @@
 
 import { performance } from 'node:perf_hooks'
 import { rows, tenantDatabase } from '@rocketflare/kit-sdk/db'
-import { tenants, users } from '@rocketflare/kit-sdk/schema-symbols'
+import { tenants, tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import {
   createTestEnv,
   createTestSession,
@@ -47,6 +47,7 @@ const PUBLIC_CHANNELS = 600
 const MEMBERS_EACH = 200
 const PEOPLE = 300
 const MY_CHANNELS = 200
+const GUESTS_ELSEWHERE = 3000
 const MY_DMS = 20
 const DESIGN_LIMIT_MS = 1000
 
@@ -99,6 +100,8 @@ const scansWholeTable = ({ nodes }: Measured, table: string) =>
 const sent: Statement[] = []
 const report: string[] = []
 let tenantId = ''
+/** Another workspace, with many guests. */
+let elsewhere = ''
 let busyId = ''
 let userIds: string[] = []
 let headers: Record<string, string> = {}
@@ -253,6 +256,15 @@ async function seed() {
     set rev = ${BUSY_MESSAGES}::int + seq / ${BUSY_MESSAGES / BUSY_EDITS}::int, edited_at = now()
     where tenant_id = ${tenantId} and channel_id = ${busyId}
       and seq % ${BUSY_MESSAGES / BUSY_EDITS}::int = 0`)
+  // Another workspace has many guests. Statistics are of all workspaces together, so Postgres expects many here too.
+  elsewhere = (await createTestTenant(db)).id
+  await db.execute(sql`
+    with g as (
+      insert into users (email, name)
+      select 'perf-guest-' || n || '-' || ${stamp}, 'Guest' from generate_series(1, ${GUESTS_ELSEWHERE}::int) n
+      returning id
+    )
+    insert into tenant_users (tenant_id, user_id, role) select ${elsewhere}, id, 'guest' from g`)
   // Before the next statement too: without statistics it took a minute.
   await db.execute(
     sql`analyze messaging_channels, messaging_channel_members, messaging_messages, users, tenant_users`
@@ -381,7 +393,12 @@ afterAll(async () => {
   const started = performance.now()
   // The messages first: each deleted person would otherwise search them for what they wrote.
   await db.execute(sql`delete from messaging_messages where tenant_id = ${tenantId}`)
-  await db.delete(tenants).where(eq(tenants.id, tenantId))
+  const guests = db
+    .select({ id: tenantUsers.userId })
+    .from(tenantUsers)
+    .where(eq(tenantUsers.tenantId, elsewhere))
+  await db.delete(users).where(inArray(users.id, guests))
+  await db.delete(tenants).where(inArray(tenants.id, [tenantId, elsewhere]))
   await db.delete(users).where(inArray(users.id, userIds))
   report.push(`clean up: ${((performance.now() - started) / 1000).toFixed(1)} s`)
   process.stdout.write(`${report.join('\n')}\n`)

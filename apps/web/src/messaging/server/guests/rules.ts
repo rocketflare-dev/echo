@@ -201,19 +201,23 @@ export async function guestsIn(
   const guests = new Map<string, string[]>()
   if (!channelIds.length) return guests
   const m = messagingChannelMembers
-  const found = await db
-    .select({ channelId: m.channelId, userId: m.userId })
-    .from(m)
-    .innerJoin(
-      tenantUsers,
-      and(
-        eq(tenantUsers.tenantId, m.tenantId),
-        eq(tenantUsers.userId, m.userId),
-        eq(tenantUsers.role, GUEST_ROLE)
-      )
-    )
-    .where(and(eq(m.tenantId, tenantId), inArray(m.channelId, channelIds)))
-    .orderBy(asc(m.createdAt), asc(m.userId))
+  // `offset 0` has the workspace's guests read first, then where each of them is. Joined directly, Postgres may read
+  // every member of every one of these channels: its statistics count the guests of all workspaces together.
+  const found = rows<{ channelId: string; userId: string }>(
+    await db.execute(sql`
+      select placed.channel_id as "channelId", placed.user_id as "userId"
+      from (
+        select ${tenantUsers.userId} as user_id from ${tenantUsers}
+        where ${and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.role, GUEST_ROLE))}
+        offset 0
+      ) guest
+      cross join lateral (
+        select ${m.channelId} as channel_id, ${m.userId} as user_id, ${m.createdAt} as created_at from ${m}
+        where ${and(eq(m.tenantId, tenantId), eq(m.userId, sql`guest.user_id`), inArray(m.channelId, channelIds))}
+        offset 0
+      ) placed
+      order by placed.created_at, placed.user_id`)
+  )
   for (const { channelId, userId } of found)
     guests.set(channelId, [...(guests.get(channelId) ?? []), userId])
   return guests
