@@ -335,8 +335,8 @@ function Avatar({
 
 /**
  * Upload a photo, cut to a small square first (`square-photo.ts`). The file is checked against the shared
- * allowlist/limit before any request; the server's 415/413 remain the backstop. "Remove" clears `avatarUrl` via PATCH — the
- * stored object stays until its file is deleted (see CONCEPTS: storage).
+ * allowlist/limit before any request; the server's 415/413 remain the backstop. "Remove" clears `avatarUrl` via PATCH,
+ * which deletes every picture they uploaded.
  */
 function AvatarUpload({ hasAvatar }: { hasAvatar: boolean }) {
   const upload = useUploadAvatar()

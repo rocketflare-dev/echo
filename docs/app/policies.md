@@ -63,6 +63,11 @@ record that one is under way: an hourly task takes up any older than an hour, an
   bare id in mentions, direct message keys and logs; a keyed hash of the address in each workspace left, so signing up again
   does not walk back in
 
+**Asked for by email** (`/echo/delete-account/` promises it within 30 days): check the request came from the address they sign in with, then
+Admin → Users → the person → Delete this account. The same rules and job, and it works for a blocked person and one whose only
+workspace is suspended. Tick the box if they asked for their messages to go too. Then answer their email: Echo sends none. Blocking is
+not deleting, and Google says so. Pinned in `apps/web/tests/messaging/api/delete-account.test.ts`.
+
 Links: `/profile?delete=1` opens it, and `/delete-account` does so for someone in no workspace. Someone whose only workspace is
 suspended is refused before either, and has to write to us.
 

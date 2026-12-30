@@ -31,6 +31,7 @@ import {
   clearTenantOverrideAs,
   decideAccessRequestAs,
   deleteTenantAsAdmin,
+  deleteUserAs,
   enterSupportAs,
   getAdminTenantAs,
   getAdminUserAs,
@@ -40,6 +41,7 @@ import {
   listAdminUsersAs,
   listFeatureFlagsAs,
   listFlagOverridesAs,
+  previewUserDeletionAs,
   setGlobalAdminAs,
   setTenantExternalOrgAs,
   setTenantOverrideAs,
@@ -58,6 +60,11 @@ import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate, validateFor } from '@rocketflare/kit-core/http/validate'
 import { adminIntegrationCountsAs } from '@rocketflare/kit-integrations/admin'
 import type { IntegrationUnit } from '@rocketflare/kit-integrations/registry'
+import {
+  type AccountDeletion,
+  adminDeleteAccountSchema,
+  DELETE_ACCOUNT_JOB,
+} from '@rocketflare/shared/delete-account/index'
 import {
   setTenantOverrideRequestSchema,
   updateFeatureFlagRequestSchema,
@@ -199,6 +206,29 @@ adminRouter.post('/users/:id/block', validate('json', blockUserRequestSchema), a
   const after = { platform: platformOf(c), config: cfg, logger }
   const deps = { db, auth, realtime, units: unitsOf(c), after }
   return c.json(await setUserBlockedAs(deps, c.req.param('id'), blocked))
+})
+
+/** What deleting this person's account would do. */
+adminRouter.get('/users/:id/deletion', async c => {
+  const { db, cfg, auth } = withAuth(c)
+  const found = await previewUserDeletionAs({ db, cfg, auth }, c.req.param('id'))
+  return c.json(found satisfies AccountDeletion)
+})
+
+/** For somebody who asked by email: signed out at once, and the job of `DELETE /api/me` does the rest. */
+adminRouter.delete('/users/:id', validate('json', adminDeleteAccountSchema), async c => {
+  const { db, cfg, auth, logger, realtime } = withAuth(c)
+  const { email, deleteMessages } = c.req.valid('json')
+  await deleteUserAs(
+    { db, cfg, auth, logger, realtime, units: unitsOf(c), platform: platformOf(c) },
+    c.req.param('id'),
+    {
+      email,
+      deleteMessages,
+      job: userId => ({ type: DELETE_ACCOUNT_JOB, payload: { userId, deleteMessages } }),
+    }
+  )
+  return c.body(null, 202)
 })
 
 // ---- Integrations -----------------------------------------------------------------------

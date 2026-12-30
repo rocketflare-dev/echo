@@ -1,5 +1,5 @@
 /**
- * Admin → one user: the global-admin flag and blocking (never on yourself), their
+ * Admin → one user: the global-admin flag, blocking and deleting the account (never on yourself), their
  * memberships, and linked sign-in providers.
  */
 import { ArrowLeftIcon, UserIcon } from '@heroicons/react/24/outline'
@@ -19,8 +19,10 @@ import {
 } from '@rocketflare/kit-ui/hooks/useAdminUsers'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
+import { ACCOUNT_DELETION_SOURCE } from '@rocketflare/shared/delete-account/index'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { DeleteUserDialog } from './DeleteUserDialog'
 
 export default function UserDetail() {
   const { id = '' } = useParams()
@@ -29,13 +31,14 @@ export default function UserDetail() {
   const setGlobalAdmin = useSetGlobalAdmin(id)
   const words = useOrgWords()
   const block = useBlockUser(id)
-  const [confirm, setConfirm] = useState<'block' | 'grant' | null>(null)
+  const [confirm, setConfirm] = useState<'block' | 'grant' | 'delete' | null>(null)
 
   if (isLoading) return <SectionPanelSkeleton rows={4} />
   if (!user) return <EmptyState icon={UserIcon} message="User not found" />
 
   const isSelf = me?.id === user.id
   const blocked = user.blockedAt !== null
+  const deleting = user.blockedSource?.startsWith(ACCOUNT_DELETION_SOURCE) ?? false
 
   return (
     <div className="space-y-4">
@@ -56,9 +59,11 @@ export default function UserDetail() {
                     : undefined
                 }
               >
-                {user.blockedSource?.startsWith('plugin:')
-                  ? 'blocked by identity provider'
-                  : 'blocked'}
+                {deleting
+                  ? 'account being deleted'
+                  : user.blockedSource?.startsWith('plugin:')
+                    ? 'blocked by identity provider'
+                    : 'blocked'}
               </span>
             )}
           </>
@@ -71,28 +76,39 @@ export default function UserDetail() {
           </>
         }
         actions={
-          <>
-            <button
-              type="button"
-              className={`btn btn-sm ${user.isGlobalAdmin ? 'btn-outline' : 'btn-outline btn-info'}`}
-              disabled={isSelf || setGlobalAdmin.isPending}
-              title={isSelf ? "You can't change your own access" : undefined}
-              onClick={() =>
-                user.isGlobalAdmin ? setGlobalAdmin.mutate(false) : setConfirm('grant')
-              }
-            >
-              {user.isGlobalAdmin ? 'Revoke global admin' : 'Make global admin'}
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${blocked ? 'btn-success' : 'btn-outline btn-error'}`}
-              disabled={isSelf || block.isPending}
-              title={isSelf ? "You can't block yourself" : undefined}
-              onClick={() => (blocked ? block.mutate(false) : setConfirm('block'))}
-            >
-              {blocked ? 'Unblock' : 'Block'}
-            </button>
-          </>
+          deleting ? undefined : (
+            <>
+              <button
+                type="button"
+                className={`btn btn-sm ${user.isGlobalAdmin ? 'btn-outline' : 'btn-outline btn-info'}`}
+                disabled={isSelf || setGlobalAdmin.isPending}
+                title={isSelf ? "You can't change your own access" : undefined}
+                onClick={() =>
+                  user.isGlobalAdmin ? setGlobalAdmin.mutate(false) : setConfirm('grant')
+                }
+              >
+                {user.isGlobalAdmin ? 'Revoke global admin' : 'Make global admin'}
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${blocked ? 'btn-success' : 'btn-outline btn-error'}`}
+                disabled={isSelf || block.isPending}
+                title={isSelf ? "You can't block yourself" : undefined}
+                onClick={() => (blocked ? block.mutate(false) : setConfirm('block'))}
+              >
+                {blocked ? 'Unblock' : 'Block'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline btn-error"
+                disabled={isSelf}
+                title={isSelf ? 'Delete your own account from your account page' : undefined}
+                onClick={() => setConfirm('delete')}
+              >
+                Delete this account
+              </button>
+            </>
+          )
         }
       />
 
@@ -151,6 +167,7 @@ export default function UserDetail() {
         )}
       </SectionPanel>
 
+      {confirm === 'delete' && <DeleteUserDialog person={user} onClose={() => setConfirm(null)} />}
       <ConfirmModal
         isOpen={confirm === 'block'}
         title="Block user"

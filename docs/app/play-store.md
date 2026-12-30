@@ -123,6 +123,7 @@ To report or block, hold a message from Maya or Tom. To delete the account, go t
 ## Data safety
 
 - Collects data: **yes**. Encrypted in transit: **yes**. People can ask for deletion: **yes**, `https://rocketflare.dev/echo/delete-account/`
+- Some data deleted without the account (optional): **yes**, `https://rocketflare.dev/echo/delete-account/#some`
 - Accounts are made with an email address and a link, or with Google
 - **Shared: no**, for every type. Cloudflare, Neon and Expo (which sends the app its updates, and learns the phone's address and an ID of its own for each installed copy) handle data for us, which Google calls a service provider
 

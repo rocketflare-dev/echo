@@ -170,7 +170,16 @@ const ATTRIBUTES = new Map<string, Rule>([
   ...listed(number, 'refused', 'used', 'max', 'depth', 'round', 'seq', 'chunkCount', 'deliveries'),
   ...listed(number, 'events', 'failures', 'failed', 'pending', 'written', 'deleted', 'sessions'),
   ...listed(either(uuid, text(/^[0-9a-f]{32}$/)), 'messageId', 'jobId'),
-  ...listed(uuid, 'tenantId', 'userId', 'runId', 'conversationId', 'channelId', 'rootId'),
+  ...listed(
+    uuid,
+    'tenantId',
+    'userId',
+    'byUserId',
+    'runId',
+    'conversationId',
+    'channelId',
+    'rootId'
+  ),
   ...listed(uuid, 'eventId', 'fileId', 'uploadId', 'documentId', 'approvalId', 'interruptId'),
   ...listed(boolean, 'otel.metric.overflow'),
   // The resource.
