@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.27.0 (2026-12-30)
+
 - A platform admin can delete the account of somebody who asked by email: Admin → Users → the person → Delete this account. It is the
   deletion a person does themselves, with the same choice about their messages
 - Removing your profile picture deletes the stored picture, and any you had before it
