@@ -1,6 +1,6 @@
 /**
- * An app's name, picture, channels and whether it may notify: to add one, or to change one. A new one starts with
- * what it is for: a ready-made service (GitHub, Linear) fills in a name and a picture, and has events to tick.
+ * All of an app in one form: its name, picture, events, channels and whether it may notify, to add one or to change
+ * one. A new one starts with what it is for: a ready-made service (GitHub, Linear) fills in a name and a picture.
  */
 import { FieldError, SettingToggle } from '@rocketflare/kit-sdk/ui-kit'
 import {
@@ -9,6 +9,7 @@ import {
   type App,
   type AppKey,
   createAppSchema,
+  type UpdateApp,
   updateAppSchema,
 } from '@rocketflare/shared/apps/index'
 import { APP_SERVICES, type AppService, firstEvents } from '@rocketflare/shared/apps/services'
@@ -22,10 +23,35 @@ import { servicePicture, servicePictureUrl } from './services'
 import { appCalls, useChange } from './useApps'
 
 const BUTTON = 'btn btn-sm pointer-coarse:min-h-11'
+const SMALL = 'btn btn-ghost btn-xs pointer-coarse:min-h-11'
 
 type Errors = Partial<Record<'name' | 'channelIds' | 'events', string>>
 
+/**
+ * Its fields, then only the channels changed here: somebody else's change meanwhile stays. Tried again after a refusal,
+ * it does what is left.
+ */
+async function save(
+  app: App,
+  fields: UpdateApp,
+  { added, removed }: { added: readonly Choice[]; removed: readonly Choice[] }
+) {
+  await appCalls.update(app.id, fields)
+  const isIn = (one: Choice) => app.channels.some(has => has.id === one.id)
+  const toAdd = added.filter(one => !isIn(one))
+  const add = async () => {
+    for (const one of toAdd) await appCalls.addChannel(app.id, one.id)
+  }
+  // Added first, so that it is never in no channel, unless there is room for no more.
+  const full = app.channels.length + app.elsewhere.length + toAdd.length > APP_CHANNELS_MAX
+  if (!full) await add()
+  for (const one of removed.filter(isIn)) await appCalls.removeChannel(app.id, one.id)
+  if (full) await add()
+}
+
 interface AppFormProps {
+  /** Whether its channels are changed here too. */
+  pickChannels?: boolean
   /** Being changed. Absent: a new one, and its key comes back in `onDone`. */
   app?: App
   /** A new one for this channel alone. Absent: the channels are chosen here. */
@@ -34,7 +60,7 @@ interface AppFormProps {
   onCancel: () => void
 }
 
-export function AppForm({ app, channel, onDone, onCancel }: AppFormProps) {
+export function AppForm({ app, channel, onDone, onCancel, pickChannels = true }: AppFormProps) {
   const id = useId()
   const change = useChange()
   const input = useRef<HTMLInputElement>(null)
@@ -44,7 +70,14 @@ export function AppForm({ app, channel, onDone, onCancel }: AppFormProps) {
   /** `undefined`: as it was, or for a new one of a service that service's mark. `null`: taken away. */
   const [picture, setPicture] = useState<string | null>()
   const [pictureProblem, setPictureProblem] = useState<string>()
-  const [chosen, setChosen] = useState<Choice[]>([])
+  const [held] = useState<Choice[]>(() =>
+    (app?.channels ?? []).flatMap(one =>
+      one.kind === 'dm' ? [] : [{ id: one.id, name: one.name, kind: one.kind, outsiders: false }]
+    )
+  )
+  const [chosen, setChosen] = useState<Choice[]>(held)
+  const added = chosen.filter(one => !held.some(had => had.id === one.id))
+  const removed = held.filter(had => !chosen.some(one => one.id === had.id))
   const [mayNotify, setMayNotify] = useState(app?.mayNotify ?? false)
   const [errors, setErrors] = useState<Errors>({})
 
@@ -94,7 +127,8 @@ export function AppForm({ app, channel, onDone, onCancel }: AppFormProps) {
     }
     setErrors({})
     if (app) {
-      if (await change.run(() => appCalls.update(app.id, updateAppSchema.parse(fields)))) onDone()
+      if (await change.run(() => save(app, updateAppSchema.parse(fields), { added, removed })))
+        onDone()
       return
     }
     const made = await change.run(async () => {
@@ -108,60 +142,56 @@ export function AppForm({ app, channel, onDone, onCancel }: AppFormProps) {
 
   return (
     <form
-      className="space-y-4"
-      aria-label={app ? `Change ${app.name}` : 'Add an app'}
+      aria-label={app ? `Edit ${app.name}` : 'Add an app'}
+      className="max-w-2xl space-y-6"
       onSubmit={submit}
       noValidate
     >
       {!app && <ServiceChoice chosen={service} onChoose={chooseService} />}
-      <div>
-        <label className="block font-medium text-sm">
-          Name
+      <div className="flex items-start gap-3">
+        <PersonAvatar
+          person={{ id: app?.id ?? 'new', name: name || '?', avatarUrl: src ?? null }}
+        />
+        <div className="min-w-0 flex-1 space-y-1">
+          <label htmlFor={`${id}-name`} className="block font-medium text-base-content text-sm">
+            Name
+          </label>
           <input
-            className="input input-sm mt-1 block w-full max-w-sm pointer-coarse:min-h-11"
+            id={`${id}-name`}
+            className="input input-sm block w-full pointer-coarse:min-h-11"
             value={name}
             maxLength={APP_NAME_MAX}
             autoComplete="off"
             aria-invalid={errors.name ? true : undefined}
-            aria-describedby={errors.name ? `${id}-name` : undefined}
+            aria-describedby={errors.name ? `${id}-name-problem` : undefined}
             onChange={e => setName(e.target.value)}
           />
-        </label>
-        <FieldError id={`${id}-name`} message={errors.name} />
-      </div>
-      <div className="space-y-1">
-        <p className="font-medium text-sm">Picture (optional)</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {src && (
-            <PersonAvatar person={{ id: app?.id ?? 'new', name: name || '?', avatarUrl: src }} />
-          )}
-          <input
-            ref={input}
-            type="file"
-            className="hidden"
-            data-testid="app-picture"
-            accept={PICTURE_ACCEPT}
-            onChange={e => {
-              void choose(e.target.files?.[0])
-              e.target.value = ''
-            }}
-          />
-          <button type="button" className={BUTTON} onClick={() => input.current?.click()}>
-            {src ? 'Replace picture' : 'Choose picture'}
-          </button>
-          {src && (
-            <button
-              type="button"
-              className={`${BUTTON} btn-ghost`}
-              onClick={() => setPicture(null)}
-            >
-              Remove picture
+          <FieldError id={`${id}-name-problem`} message={errors.name} />
+          <div className="-ml-2 flex flex-wrap">
+            <input
+              ref={input}
+              type="file"
+              className="hidden"
+              data-testid="app-picture"
+              accept={PICTURE_ACCEPT}
+              onChange={e => {
+                void choose(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+            <button type="button" className={SMALL} onClick={() => input.current?.click()}>
+              {src ? 'Replace picture' : 'Choose picture'}
             </button>
-          )}
+            {src && (
+              <button type="button" className={SMALL} onClick={() => setPicture(null)}>
+                Remove picture
+              </button>
+            )}
+          </div>
+          <FieldError message={pictureProblem} />
         </div>
-        <FieldError message={pictureProblem} />
       </div>
-      {service && (
+      {service ? (
         <EventChoices
           service={service}
           chosen={events}
@@ -169,29 +199,41 @@ export function AppForm({ app, channel, onDone, onCancel }: AppFormProps) {
           error={errors.events}
           changing={app !== undefined}
         />
+      ) : (
+        app && (
+          <div className="space-y-1">
+            <p className="font-medium text-base-content text-sm">What it posts</p>
+            <p className="text-sm">Whatever it sends. Choose that where the messages come from.</p>
+          </div>
+        )
       )}
-      {!app && !channel && (
-        <fieldset className="max-w-sm space-y-1">
-          <legend className="font-medium text-sm">Channels it posts to</legend>
+      {!channel && pickChannels && (
+        <fieldset className="space-y-2">
+          <legend className="pb-1 font-medium text-base-content text-sm">
+            Channels it posts to
+          </legend>
           <ChannelChoices
             chosen={chosen}
+            keep={held}
             onChoose={(one, on) =>
               setChosen(now =>
-                on
-                  ? [...now, one].slice(0, APP_CHANNELS_MAX)
-                  : now.filter(held => held.id !== one.id)
+                on ? [...now, one].slice(0, APP_CHANNELS_MAX) : now.filter(had => had.id !== one.id)
               )
             }
           />
           <FieldError message={errors.channelIds} />
+          {removed.length > 0 && (
+            <p className="text-sm">
+              It can no longer post in {removed.map(one => one.name).join(', ')}. What it has posted
+              there stays.
+            </p>
+          )}
         </fieldset>
       )}
-      {!app && (
-        <ChannelNotes
-          privately={channel ? channel.privately : chosen.some(one => one.kind === 'private')}
-          outsiders={channel ? channel.outsiders : chosen.some(one => one.outsiders)}
-        />
-      )}
+      <ChannelNotes
+        privately={channel ? channel.privately : added.some(one => one.kind === 'private')}
+        outsiders={channel ? channel.outsiders : added.some(one => one.outsiders)}
+      />
       <SettingToggle
         id={`${id}-notify`}
         label="May notify everyone in the channel"
@@ -199,7 +241,7 @@ export function AppForm({ app, channel, onDone, onCancel }: AppFormProps) {
         checked={mayNotify}
         onChange={setMayNotify}
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap gap-2">
         <button type="submit" className={`${BUTTON} btn-primary`} disabled={change.busy}>
           {app ? 'Save' : 'Add app'}
         </button>

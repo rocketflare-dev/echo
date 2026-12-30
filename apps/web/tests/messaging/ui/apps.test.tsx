@@ -12,7 +12,9 @@ import { reportSchema } from '@rocketflare/shared/reports/index'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
+import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import AppPage from '@/messaging/ui/apps/AppPage'
 import AppsSettings from '@/messaging/ui/apps/AppsSettings'
 import { ChannelApps } from '@/messaging/ui/apps/ChannelApps'
 import { ReportRow } from '@/messaging/ui/reports/ReportRow'
@@ -73,7 +75,26 @@ const made = appKeySchema.parse({
 
 const own = [channel(), channel({ id: uuid(900_002), name: 'secret', kind: 'private' })]
 
-function mount(node: ReactElement, routes: Record<string, unknown>) {
+const Where = () => {
+  const { pathname, search } = useLocation()
+  return <p data-testid="at">{pathname + search}</p>
+}
+
+/** The app's pages at their addresses, and anywhere else only its address. */
+const Pages = () => (
+  <Routes>
+    {['/settings/apps', '/channels/:channelId/apps'].flatMap(path =>
+      ['new', ':appId'].map(one => (
+        <Route key={path + one} path={`${path}/${one}`} element={<AppPage />} />
+      ))
+    )}
+    <Route path="*" element={<Where />} />
+  </Routes>
+)
+const NEW = '/settings/apps/new'
+const ONE = `/settings/apps/${APP}`
+
+function mount(node: ReactElement, routes: Record<string, unknown>, route = '/') {
   const fetchMock = stubFetch({
     [`GET ${API}/channels`]: { items: own },
     [`GET ${API}/channels/browse`]: {
@@ -82,7 +103,7 @@ function mount(node: ReactElement, routes: Record<string, unknown>) {
     },
     ...routes,
   })
-  const view = renderWithProviders(node)
+  const view = renderWithProviders(node, { route })
   const sent = (method: string, path: string) =>
     fetchMock.mock.calls
       .filter(
@@ -172,17 +193,21 @@ describe('Settings, Apps', () => {
     expect(
       await screen.findByText('Posts in a private channel you’re not in. Ask Ben about it.')
     ).toBeInTheDocument()
-    expect(screen.getByText(/Added by Sam Other/)).toHaveTextContent('Never posted.')
-    expect(screen.getByText(/Added by Sam Other/)).toHaveTextContent('Key ends in wxyz.')
+  })
+
+  it('an app’s page says who added it, when it last posted, and how its key ends', async () => {
+    mount(<Pages />, list([app()]), ONE)
+    expect(await screen.findByText(/Added by Sam Other/)).toHaveTextContent('Never posted.')
+    expect(screen.getByText('Ends in wxyz.')).toBeInTheDocument()
   })
 
   it('R3 adds an app, shows the key once with a curl line, and keeps it out of the cache', async () => {
-    const { user, sent, queryClient } = mount(<AppsSettings />, {
-      ...list([]),
-      [`POST ${APPS}`]: made,
-    })
-    await user.click(await screen.findByRole('button', { name: 'Add app' }))
-    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Deploys')
+    const { user, sent, queryClient } = mount(
+      <Pages />,
+      { ...list([]), [`POST ${APPS}`]: made },
+      NEW
+    )
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Deploys')
     await user.click(screen.getByRole('button', { name: 'Add app' }))
     expect(await screen.findByText('Choose a channel')).toBeInTheDocument()
     await user.click(await screen.findByRole('checkbox', { name: /secret/ }))
@@ -217,13 +242,18 @@ describe('Settings, Apps', () => {
 
     await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.queryByText(KEY)).not.toBeInTheDocument()
+    expect(screen.getByTestId('at')).toHaveTextContent('/settings?tab=apps')
   })
 
   it('R2 shows the Slack-style address, key and all, ready to paste', async () => {
-    const { user } = mount(<AppsSettings />, {
-      ...list([app()]),
-      [`POST ${APPS}/${APP}/key`]: made,
-    })
+    const { user } = mount(
+      <Pages />,
+      {
+        ...list([app()]),
+        [`POST ${APPS}/${APP}/key`]: made,
+      },
+      ONE
+    )
     await user.click(await screen.findByRole('button', { name: 'New key' }))
     await user.click(screen.getByRole('button', { name: 'It leaked: stop the old one now' }))
     await user.click(await screen.findByRole('button', { name: 'Copy Slack-style address' }))
@@ -231,12 +261,15 @@ describe('Settings, Apps', () => {
   })
 
   it('R4 may notify everyone is off at first, and is turned on by hand', async () => {
-    const { user, sent } = mount(<AppsSettings />, {
-      ...list([app()]),
-      [`PATCH ${APPS}/${APP}`]: app({ mayNotify: true }),
-    })
-    await user.click(await screen.findByRole('button', { name: 'Edit' }))
-    const notify = screen.getByRole('checkbox', { name: /May notify everyone/ })
+    const { user, sent } = mount(
+      <Pages />,
+      {
+        ...list([app()]),
+        [`PATCH ${APPS}/${APP}`]: app({ mayNotify: true }),
+      },
+      ONE
+    )
+    const notify = await screen.findByRole('checkbox', { name: /May notify everyone/ })
     expect(notify).not.toBeChecked()
     await user.click(notify)
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -246,10 +279,14 @@ describe('Settings, Apps', () => {
   })
 
   it('R3 a new key asks what happens to the old one', async () => {
-    const { user, sent } = mount(<AppsSettings />, {
-      ...list([app()]),
-      [`POST ${APPS}/${APP}/key`]: made,
-    })
+    const { user, sent } = mount(
+      <Pages />,
+      {
+        ...list([app()]),
+        [`POST ${APPS}/${APP}/key`]: made,
+      },
+      ONE
+    )
     await user.click(await screen.findByRole('button', { name: 'New key' }))
     expect(
       screen.getByRole('button', { name: 'It leaked: stop the old one now' })
@@ -260,10 +297,14 @@ describe('Settings, Apps', () => {
   })
 
   it('R3 revokes only after asking', async () => {
-    const { user, sent } = mount(<AppsSettings />, {
-      ...list([app()]),
-      [`DELETE ${APPS}/${APP}`]: () => new Response(null, { status: 204 }),
-    })
+    const { user, sent } = mount(
+      <Pages />,
+      {
+        ...list([app()]),
+        [`DELETE ${APPS}/${APP}`]: () => new Response(null, { status: 204 }),
+      },
+      ONE
+    )
     await user.click(await screen.findByRole('button', { name: 'Revoke' }))
     expect(sent('DELETE', `${APPS}/${APP}`)).toHaveLength(0)
     const dialog = screen.getByRole('dialog', { hidden: true, name: 'Revoke Deploys?' })
@@ -276,11 +317,15 @@ describe('Settings, Apps', () => {
     vi.stubGlobal('createImageBitmap', async () => ({ width: 600, height: 400, close: () => {} }))
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage } as never)
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AAAA')
-    const { user, sent } = mount(<AppsSettings />, {
-      ...list([app()]),
-      [`PATCH ${APPS}/${APP}`]: app(),
-    })
-    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    const { user, sent } = mount(
+      <Pages />,
+      {
+        ...list([app()]),
+        [`PATCH ${APPS}/${APP}`]: app(),
+      },
+      ONE
+    )
+    await screen.findByRole('button', { name: 'Choose picture' })
     const png = new Uint8Array([0x89, 80, 78, 71, 13, 10, 26, 10])
     fireEvent.change(screen.getByTestId('app-picture'), {
       target: { files: [new File([png], 'a.png', { type: 'image/png' })] },
@@ -305,21 +350,26 @@ describe('a channel’s Apps', () => {
 
   it('R3 shows every reader the apps, and Add only where they may', async () => {
     mount(
-      <ChannelApps channelId={CHANNEL} privately={false} />,
+      <ChannelApps channelId={CHANNEL} />,
       answer([app({ canEdit: false, canRevoke: false, channels: [] })], false)
     )
     expect(await screen.findByText('Deploys')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('R3 adding says who reads the posts and who sees the name', async () => {
-    const { user, sent } = mount(<ChannelApps channelId={CHANNEL} privately />, {
-      ...answer([], true, true),
-      [`POST ${APPS}`]: made,
-    })
-    await user.click(await screen.findByRole('button', { name: 'Add app' }))
+    const { user, sent } = mount(
+      <Pages />,
+      {
+        [`GET ${API}/channels/${CHANNEL}`]: channel({ kind: 'private' }),
+        ...answer([], true, true),
+        [`POST ${APPS}`]: made,
+      },
+      `/channels/${CHANNEL}/apps/new`
+    )
     expect(
-      screen.getByText(/People from outside the workspace read this channel/)
+      await screen.findByText(/People from outside the workspace read this channel/)
     ).toBeInTheDocument()
     expect(screen.getByText(/but not the channel’s/)).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Deploys')
@@ -370,13 +420,12 @@ describe('ready-made apps', () => {
   const mark = { 'GET /app-pictures/github.png': () => new Response(new Uint8Array([1, 2, 3])) }
 
   it('R10 GitHub fills in the name, picture and events, and says where to paste the address', async () => {
-    const { user, sent } = mount(<AppsSettings />, {
-      ...list([]),
-      ...mark,
-      [`POST ${APPS}`]: madeFor,
-    })
-    await user.click(await screen.findByRole('button', { name: 'Add app' }))
-    await user.click(screen.getByRole('radio', { name: 'GitHub' }))
+    const { user, sent } = mount(
+      <Pages />,
+      { ...list([]), ...mark, [`POST ${APPS}`]: madeFor },
+      NEW
+    )
+    await user.click(await screen.findByRole('radio', { name: 'GitHub' }))
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('GitHub')
     expect(screen.getByRole('checkbox', { name: 'Releases' })).toBeChecked()
     expect(
@@ -407,9 +456,8 @@ describe('ready-made apps', () => {
   })
 
   it('R10 keeps a name the person typed, and Something else sends no service', async () => {
-    const { user } = mount(<AppsSettings />, list([]))
-    await user.click(await screen.findByRole('button', { name: 'Add app' }))
-    const name = screen.getByRole('textbox', { name: 'Name' })
+    const { user } = mount(<Pages />, list([]), NEW)
+    const name = await screen.findByRole('textbox', { name: 'Name' })
     await user.click(screen.getByRole('radio', { name: 'Linear' }))
     expect(name).toHaveValue('Linear')
     expect(screen.getByRole('checkbox', { name: 'Project updates' })).toBeChecked()
@@ -421,23 +469,90 @@ describe('ready-made apps', () => {
     expect(name).toHaveValue('Tickets')
   })
 
-  it('R10 says on the row what an app is for, and its events can be changed', async () => {
-    const { user, sent } = mount(<AppsSettings />, {
-      ...list([app(github)]),
-      [`PATCH ${APPS}/${APP}`]: app(github),
+  it('R10 tells one GitHub app from another by what it posts, where and when, and a row opens its page', async () => {
+    const other = app({
+      id: uuid(800_002),
+      name: 'GitHub deploys',
+      service: 'github',
+      events: ['deployments'],
+      lastPostedAt: new Date(),
     })
-    expect(
-      await screen.findByText('For GitHub: Pull requests, Failed workflow runs and their fixes.')
-    ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    mount(<AppsSettings />, list([app({ name: 'GitHub', ...github }), other, app({ id: uuid(3) })]))
+    const row = await screen.findByRole('listitem', { name: 'GitHub deploys' })
+    expect(row).toHaveTextContent('Posts: Deploys')
+    expect(row).toHaveTextContent('To: general')
+    expect(within(row).getByRole('link')).toHaveAttribute('href', `/settings/apps/${uuid(800_002)}`)
+    const first = screen.getByRole('listitem', { name: 'GitHub' })
+    expect(first).toHaveTextContent('Posts: Pull requests, Failed runs')
+    expect(first).toHaveTextContent('Last posted: Never')
+    expect(screen.getByRole('listitem', { name: 'Deploys' })).toHaveTextContent('Whatever it sends')
+    expect(screen.getByRole('link', { name: 'Add app' })).toHaveAttribute('href', NEW)
+  })
+
+  it('R10 its events and its channels are changed together, on a page that says where it is', async () => {
+    const { user, sent } = mount(
+      <Pages />,
+      {
+        ...list([app(github)]),
+        [`PATCH ${APPS}/${APP}`]: app(github),
+        [`PUT ${APPS}/${APP}/channels/${uuid(900_002)}`]: app(github),
+        [`DELETE ${APPS}/${APP}/channels/${CHANNEL}`]: () => new Response(null, { status: 204 }),
+      },
+      ONE
+    )
+    const trail = await screen.findByRole('navigation', { name: 'Breadcrumb' })
+    expect(within(trail).getByRole('link', { name: 'Apps' })).toHaveAttribute(
+      'href',
+      '/settings?tab=apps'
+    )
     expect(screen.getByText('GitHub must be sending these too.')).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'Issues' }))
+    expect(screen.getByRole('checkbox', { name: /general/ })).toBeChecked()
+    await user.click(screen.getByRole('checkbox', { name: /general/ }))
+    expect(screen.getByText(/It can no longer post in general/)).toBeInTheDocument()
+    await user.click(await screen.findByRole('checkbox', { name: /secret/ }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(sent('PATCH', `${APPS}/${APP}`)).toEqual([
-        { name: 'Deploys', mayNotify: false, events: ['pull_requests', 'issues', 'failed_checks'] },
-      ])
+    await waitFor(() => expect(screen.getByTestId('at')).toHaveTextContent('/settings?tab=apps'))
+    expect(sent('PATCH', `${APPS}/${APP}`)).toEqual([
+      { name: 'Deploys', mayNotify: false, events: ['pull_requests', 'issues', 'failed_checks'] },
+    ])
+    expect(sent('PUT', `${APPS}/${APP}/channels/${uuid(900_002)}`)).toHaveLength(1)
+    expect(sent('DELETE', `${APPS}/${APP}/channels/${CHANNEL}`)).toHaveLength(1)
+  })
+
+  it('stays on the page when a channel is refused, and tries only what is left', async () => {
+    let refuse = true
+    let held = app()
+    const { user, sent } = mount(
+      <Pages />,
+      {
+        [`GET ${APPS}`]: () => Response.json({ items: [held] }),
+        [`PATCH ${APPS}/${APP}`]: app(),
+        [`PUT ${APPS}/${APP}/channels/${uuid(900_002)}`]: () => {
+          held = app({
+            channels: [
+              ...held.channels,
+              { id: uuid(900_002), name: 'secret', kind: 'private', canRemove: true },
+            ],
+          })
+          return Response.json(held)
+        },
+        [`DELETE ${APPS}/${APP}/channels/${CHANNEL}`]: () => {
+          if (!refuse) return new Response(null, { status: 204 })
+          refuse = false
+          return Response.json({ error: 'Not now', statusCode: 403 }, { status: 403 })
+        },
+      },
+      ONE
     )
+    await user.click(await screen.findByRole('checkbox', { name: /general/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /secret/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not now')
+    await waitFor(() => expect(sent('GET', APPS).length).toBeGreaterThan(1))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByTestId('at')).toHaveTextContent('/settings?tab=apps'))
+    expect(sent('PUT', `${APPS}/${APP}/channels/${uuid(900_002)}`)).toHaveLength(1)
   })
 
   const inPrivate = (canAdd: boolean) => ({

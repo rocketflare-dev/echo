@@ -20,9 +20,9 @@ export const SERVICE_CHOICES: { service: AppService | null; label: string; posts
   },
 ]
 
-/** The chosen events' names, in the order they are offered. */
+/** The chosen events' short names, in the order they are offered. */
 export const eventLabels = (service: AppService, events: readonly string[]) =>
-  APP_SERVICES[service].events.filter(event => events.includes(event.id)).map(event => event.label)
+  APP_SERVICES[service].events.filter(event => events.includes(event.id)).map(event => event.short)
 
 /** Our own letter mark for a service, served as a file of the app's. */
 export const servicePictureUrl = (service: AppService) => `/app-pictures/${service}.png`

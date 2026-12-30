@@ -4,6 +4,8 @@ An app has a name, a picture, one key and the channels it may post to. It is not
 nothing. Routes and who may do what: the header of `packages/shared/src/apps/index.ts`. The design: `docs/design/apps-that-post.md`.
 
 Add one in Settings → Apps, or in a channel's settings → Apps. The key is shown once.
+An app's page (`/settings/apps/<id>`, or `/channels/<channel>/apps/<id>`) changes its name, picture, events and channels, makes a new key and
+revokes it. Opened from a channel, it offers other channels to owners and admins only.
 
 ## Four ways to post
 

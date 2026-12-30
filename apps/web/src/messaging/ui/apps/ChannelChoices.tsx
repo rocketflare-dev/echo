@@ -31,7 +31,8 @@ function useChoices(words: string): Choice[] {
         ]
   )
   const others: Choice[] = found
-    .filter(one => !own.some(held => held.id === one.id))
+    // The last answer is shown until the next one comes, so it is narrowed here too: a row must not move under a click.
+    .filter(one => one.name.toLowerCase().includes(q) && !own.some(held => held.id === one.id))
     .map(one => ({
       id: one.id,
       name: one.name,
@@ -45,25 +46,29 @@ function useChoices(words: string): Choice[] {
 export function ChannelChoices({
   chosen,
   onChoose,
-  leaveOut = [],
+  keep = [],
   disabled = false,
 }: {
   chosen: readonly Choice[]
   onChoose: (channel: Choice, on: boolean) => void
-  leaveOut?: readonly string[]
+  /** In sight whether chosen or not: those it had when the dialog opened. */
+  keep?: readonly Choice[]
   disabled?: boolean
 }) {
   const [words, setWords] = useState('')
-  const choices = useChoices(words).filter(one => !leaveOut.includes(one.id))
   // What is chosen stays in sight, whatever is searched for.
-  const shown = [...chosen, ...choices.filter(one => !chosen.some(held => held.id === one.id))]
+  const all = [...keep, ...chosen, ...useChoices(words)]
+  const shown = all.filter((one, i) => all.findIndex(same => same.id === one.id) === i)
   return (
     <div className="space-y-2">
       <SearchInput value={words} onChange={setWords} placeholder="Find a channel" />
       {shown.length === 0 ? (
-        <p className="text-muted text-sm">No channel found.</p>
+        <p className="h-48 text-muted text-sm">No channel found.</p>
       ) : (
-        <ul aria-label="Channels" className="max-h-48 overflow-y-auto">
+        <ul
+          aria-label="Channels"
+          className="h-48 overflow-y-auto rounded-lg border border-[color:var(--border-subtle)] bg-[color:var(--surface-panel)] px-3 py-1"
+        >
           {shown.map(one => (
             <li key={one.id}>
               <label className="flex items-center gap-2 py-1 text-sm pointer-coarse:min-h-11">

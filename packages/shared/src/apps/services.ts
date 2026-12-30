@@ -11,6 +11,8 @@ export interface AppServiceEvent {
   id: string
   /** As a person reads it beside its tick box. */
   label: string
+  /** In a list of apps, beside others. */
+  short: string
   /** Ticked at first. */
   first: boolean
 }
@@ -22,20 +24,25 @@ export const APP_SERVICES: Record<
   github: {
     name: 'GitHub',
     events: [
-      { id: 'pull_requests', label: 'Pull requests', first: true },
-      { id: 'issues', label: 'Issues', first: true },
-      { id: 'releases', label: 'Releases', first: true },
-      { id: 'deployments', label: 'Deployments', first: false },
-      { id: 'failed_checks', label: 'Failed workflow runs and their fixes', first: false },
+      { id: 'pull_requests', label: 'Pull requests', short: 'Pull requests', first: true },
+      { id: 'issues', label: 'Issues', short: 'Issues', first: true },
+      { id: 'releases', label: 'Releases', short: 'Releases', first: true },
+      { id: 'deployments', label: 'Deployments', short: 'Deploys', first: false },
+      {
+        id: 'failed_checks',
+        label: 'Failed workflow runs and their fixes',
+        short: 'Failed runs',
+        first: false,
+      },
       // Each run a card of its own, in place of the above.
-      { id: 'all_checks', label: 'All workflow runs', first: false },
+      { id: 'all_checks', label: 'All workflow runs', short: 'All runs', first: false },
     ],
   },
   linear: {
     name: 'Linear',
     events: [
-      { id: 'issues', label: 'Issues', first: true },
-      { id: 'project_updates', label: 'Project updates', first: true },
+      { id: 'issues', label: 'Issues', short: 'Issues', first: true },
+      { id: 'project_updates', label: 'Project updates', short: 'Project updates', first: true },
     ],
   },
 }
