@@ -44,7 +44,7 @@ import { DocumentMatches } from './DocumentMatches'
 import { rankDestinations } from './destinations'
 import { RecordFacts } from './RecordFacts'
 import { FILTER_PARAMS, SearchFilters } from './SearchFilters'
-import { askInChatPath, findNote, kindIcon, listWords, Marked } from './search-parts'
+import { askInChatPath, findNote, listWords, Marked, useKindIcon } from './search-parts'
 import { entityOfHref, isRecordKind, SEARCH_TABS, type SearchTab, searchTabs } from './search-view'
 import { isSearchShortcut } from './shortcut'
 import { useDestinations } from './useDestinations'
@@ -550,7 +550,7 @@ function DocumentsPanel({
 
 /** One kind of thing found by name. */
 function Finds({ group, query, onAll }: { group: SearchGroup; query: string; onAll?: () => void }) {
-  const Icon = kindIcon(group.kind)
+  const Icon = useKindIcon()(group.kind)
   return (
     <SectionPanel
       flush

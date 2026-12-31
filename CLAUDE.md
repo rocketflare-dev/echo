@@ -102,8 +102,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
   `integrationStanding`, `ctx.framePage`, `holdFrame`. Pinned in `apps/web/tests/fling/{api,ui}` and `tests/ui/shell/panel-flings.test.tsx`
 - **Search** is the kit's (`/api/search`, ⌘K and `/search`). Messaging's lists are `messaging/server/search/lists.ts`; `src/kit.ts` puts its
   people in the place of the kit's and keeps agents for admins. Threads are found as messages, never as documents. Installed phones ask
-  `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons in
-  `search-parts.tsx`. Pinned in `apps/web/tests/messaging/{api,ui}/search.test.ts*`
+  `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons and
+  the extension `search.icons` in `search-parts.tsx`. Pinned in `apps/web/tests/messaging/{api,ui}/search.test.ts*`
 - **Home, decisions and earlier answers** (`docs/app/noticing.md`): Clef answers typed questions about what is said and writes nothing. Answers go by `decisions/standing.ts`: one replaced or past its `last_day` is no answer. Home reads
   private conversations too, for each of their members alone, until they, or an owner or admin for the workspace, turn it off: no admin, tool, search or log may read `messaging_home_items`. Words
   reach a person only through `messaging/server/noticing/shown.ts`. How sure Echo must be before it answers from an earlier answer or a fact,

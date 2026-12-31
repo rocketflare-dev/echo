@@ -2,7 +2,7 @@
  * The flings a message links to, as this reader may see them (`@rocketflare/shared/fling`). One they cannot open, or that
  * is not there, stays the plain link it is.
  */
-import { GlobeAltIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import { timeAgo } from '@rocketflare/kit-sdk/ui-kit'
 import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import {
@@ -15,6 +15,7 @@ import {
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { FlingMark } from '../FlingMark'
 import { FLING_GUARD, FLINGS_PATH } from '../guard'
 import { flingKeys } from '../query-keys'
 import { useFling } from '../useFling'
@@ -105,7 +106,7 @@ function Picture({ card: { name, thumbnailAt } }: { card: FlingCard }) {
           onError={() => setGone(true)}
         />
       ) : (
-        <GlobeAltIcon aria-hidden="true" className="size-6" />
+        <FlingMark className="size-8 opacity-60" />
       )}
     </div>
   )

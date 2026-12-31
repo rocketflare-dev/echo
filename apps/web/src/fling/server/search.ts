@@ -1,6 +1,6 @@
 /** Flings in the search box: their own and those shared with them (`searchLists`, the kit's). */
 import type { AnyServerDomain } from '@rocketflare/kit-sdk/plugin-types'
-import { FLING_ID, FLING_SUBJECT, flingHref } from '@rocketflare/shared/fling/index'
+import { FLING_SEARCH_KIND, FLING_SUBJECT, flingHref } from '@rocketflare/shared/fling/index'
 import { askList } from './service'
 
 type SearchList = NonNullable<AnyServerDomain['searchLists']>[number]
@@ -9,7 +9,7 @@ type SearchList = NonNullable<AnyServerDomain['searchLists']>[number]
 const WAIT_MS = 1_000
 
 export const flingSearchList: SearchList = {
-  kind: `${FLING_ID}.sites`,
+  kind: FLING_SEARCH_KIND,
   label: 'Flings',
   order: 6,
   guard: { action: 'read', subject: FLING_SUBJECT },

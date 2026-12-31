@@ -15,12 +15,15 @@ import { SEARCH_KIND, type SearchFind } from '@rocketflare/kit-contracts/search'
 import { type ComponentType, useMemo } from 'react'
 import { formatDate } from '../../display/format'
 import { highlightMatches } from '../documents/highlight'
+import { useUiExtensions } from '../plugins/plugin-extensions'
 
 /** Chat with the words in its message box; the person sends them. */
 export const askInChatPath = (q: string) => `/chat?${new URLSearchParams({ q })}`
 export const searchPagePath = (q: string) => `/search?${new URLSearchParams({ q })}`
 
-const ICONS: Record<string, ComponentType<{ className?: string }>> = {
+type KindIcon = ComponentType<{ className?: string }>
+
+const ICONS: Record<string, KindIcon> = {
   [SEARCH_KIND.record]: CubeIcon,
   [SEARCH_KIND.fact]: LightBulbIcon,
   [SEARCH_KIND.document]: DocumentTextIcon,
@@ -34,8 +37,14 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   'messaging.file': PaperClipIcon,
 }
 
-/** A unit's own kind is a record of its own. */
-export const kindIcon = (kind: string) => ICONS[kind] ?? CubeIcon
+/**
+ * App edit (Echo): the icon of a kind, a unit's own from its UI extension `search.icons`
+ * (`{ kind, icon }`). A unit's kind without one is drawn as a record.
+ */
+export function useKindIcon(): (kind: string) => KindIcon {
+  const given = useUiExtensions('search.icons') as readonly { kind: string; icon: KindIcon }[]
+  return kind => given.find(g => g.kind === kind)?.icon ?? ICONS[kind] ?? CubeIcon
+}
 
 /** The query's words as `<mark>` nodes: never `dangerouslySetInnerHTML` over uploaded text. */
 export function Marked({ text, query }: { text: string; query: string }) {
