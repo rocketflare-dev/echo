@@ -60,6 +60,7 @@ runs, everything that changes something asks first. Fling's admin tools are not 
 |---|---|
 | `requestIntegrations`, `integrationStanding`: a page may use the reader's own connection | kit-sdk `integrations.ts`, kit-integrations `client/acting.ts` |
 | `ctx.framePage(origins)`: one answer may frame the origins it names | kit-core `http/middleware/security-headers.ts`, `http/types.ts`, kit-sdk `http.ts`, kit-testkit `unit.ts` |
+| A unit's own icon in search, by the UI extension `search.icons` | kit-ui `components/search/search-parts.tsx` |
 | A fling's name kept out of the logs | kit-core `http/middleware/request-log.ts` |
 | `holdFrame` and the bridge call `frame` | plugin-desktop |
 

@@ -1,10 +1,11 @@
-import { GlobeAltIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
+import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { EmptyState, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
 import { type FlingSite, flingHref, flingThumbnailUrl } from '@rocketflare/shared/fling/index'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { ConnectFling } from './ConnectFling'
 import { CopyLink } from './CopyLink'
+import { FlingMark } from './FlingMark'
 import { NoAnswer } from './states'
 import { useFlingSites, useSignInLost } from './useFling'
 
@@ -16,7 +17,7 @@ function Thumbnail({ site }: { site: FlingSite }) {
   if (!site.thumbnailAt || broken) {
     return (
       <div className="surface-inset grid aspect-video place-items-center">
-        <GlobeAltIcon aria-hidden="true" className="h-8 w-8 text-muted" />
+        <FlingMark className="h-10 w-10 opacity-60" />
       </div>
     )
   }
@@ -107,7 +108,7 @@ export function SiteList({ list, q }: { list: 'mine' | 'shared'; q: string }) {
     }
     return (
       <EmptyState
-        icon={GlobeAltIcon}
+        icon={FlingMark}
         message={list === 'mine' ? 'No flings yet' : 'Nothing has been shared with you yet'}
         description="To publish one, ask an assistant to do it, or publish it on Fling."
       />

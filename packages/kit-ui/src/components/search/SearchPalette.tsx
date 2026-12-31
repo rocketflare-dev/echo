@@ -30,7 +30,7 @@ import { readRecentSearches, rememberSearch } from './recent-searches'
 import {
   askInChatPath,
   findNote,
-  kindIcon,
+  useKindIcon,
   listWords,
   Marked,
   searchPagePath,
@@ -65,6 +65,7 @@ export default function SearchPalette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   const { user, tenant } = useAuth()
   const { pages, commands, mayAsk } = useDestinations()
+  const kindIcon = useKindIcon()
 
   const [text, setText] = useState('')
   // The row the person moved to; until they do, it is the first.

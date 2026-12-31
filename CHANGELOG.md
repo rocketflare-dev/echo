@@ -5,6 +5,10 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.35.1 (2026-12-31)
+
+- Flings carry Fling's own logo in the panel, in search and where one has no picture
+
 ## 0.35.0 (2026-12-31)
 
 - Fling is part of Echo. An admin adds the workspace's Fling in Settings → Integrations, and each person connects their own account once

@@ -8,8 +8,8 @@ import {
   type McpIntegrationTool,
   oauth2Auth,
 } from '@rocketflare/kit-sdk/integrations'
+import { FLING_ICON } from '@rocketflare/shared/fling/icon'
 import { FLING_ID } from '@rocketflare/shared/fling/index'
-import { FLING_ICON } from './icon'
 
 const reading = [
   'fling_whoami',

@@ -32,6 +32,9 @@ export const FLING_ENTITY = 'fling:sites'
 export const FLING_NOT_CONNECTED = 'fling_not_connected'
 export const FLING_UNAVAILABLE = 'fling_unavailable'
 
+/** What search calls the flings it finds. */
+export const FLING_SEARCH_KIND = `${FLING_ID}.sites`
+
 export const flingShared = {
   id: FLING_ID,
   label: 'Fling',

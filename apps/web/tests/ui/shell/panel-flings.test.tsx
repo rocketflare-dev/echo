@@ -7,6 +7,7 @@ import {
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
 import Layout from '@rocketflare/kit-ui/components/shell/Layout'
+import { FLING_ICON } from '@rocketflare/shared/fling/icon'
 import type { FlingStatus } from '@rocketflare/shared/fling/index'
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -54,7 +55,8 @@ describe('the panel', () => {
 
   it('R4. has a Flings row after Knowledge, asking once', async () => {
     const fetchMock = panel(status())
-    await screen.findByRole('link', { name: 'Flings' })
+    const row = await screen.findByRole('link', { name: 'Flings' })
+    expect(row.querySelector('img')).toHaveAttribute('src', FLING_ICON)
     expect(names().indexOf('Flings')).toBe(names().indexOf('Knowledge') + 1)
     expect(asked(fetchMock, '/api/fling/me')).toHaveLength(1)
   })

@@ -6,6 +6,8 @@ import {
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
 import { SearchTrigger } from '@rocketflare/kit-ui/components/search/SearchTrigger'
+import { FLING_ICON } from '@rocketflare/shared/fling/icon'
+import { FLING_SEARCH_KIND } from '@rocketflare/shared/fling/index'
 import { messageHref, personHref, SEARCH_KINDS } from '@rocketflare/shared/search/index'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -67,4 +69,24 @@ it('the search page shows a member people and messages, with no tab called Recor
   expect(screen.getByRole('link', { name: /Lana Launch/ })).toHaveAttribute('href', person.href)
   expect(screen.getByRole('tab', { name: 'Messages and more' })).toBeVisible()
   expect(screen.queryByRole('tab', { name: 'Records' })).toBeNull()
+})
+
+it('a fling is found under Fling’s own logo, in ⌘K and on the search page', async () => {
+  const fling = { id: 'pitch', title: 'launch-pitch', detail: null, href: '/flings/launch-pitch' }
+  const groups = [{ kind: FLING_SEARCH_KIND, label: 'Flings', items: [fling] }]
+  stubFetch({
+    '/api/search': { query: 'launch', groups, unanswered: [] },
+    '/api/ai/documents': { items: [], hits: [], documents: [] },
+  })
+  const palette = renderWithProviders(<SearchTrigger />, { route: '/channels', session: session() })
+  const user = userEvent.setup()
+  await user.keyboard('{Meta>}k{/Meta}')
+  await user.type(await screen.findByRole('combobox', { name: 'Search or ask' }), 'launch')
+  const option = await screen.findByRole('option', { name: /launch-pitch/ })
+  expect(option.querySelector('img')).toHaveAttribute('src', FLING_ICON)
+  palette.unmount()
+
+  renderWithProviders(<SearchPage />, { route: '/search?q=launch', session: session() })
+  const link = await screen.findByRole('link', { name: /launch-pitch/ })
+  expect(link.querySelector('img')).toHaveAttribute('src', FLING_ICON)
 })
