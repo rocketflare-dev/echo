@@ -7,8 +7,9 @@
  * All of them wait in one line, so the answer and the nudges are left until after the commit.
  */
 
-import { transaction } from '@rocketflare/kit-sdk/db'
+import { rows, transaction } from '@rocketflare/kit-sdk/db'
 import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
+import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import type { PluginContext } from '@rocketflare/kit-sdk/types'
 import type { MessageCard } from '@rocketflare/shared/cards/index'
 import { GUEST_READS } from '@rocketflare/shared/guests/index'
@@ -24,7 +25,7 @@ import {
   type SentMessage,
 } from '@rocketflare/shared/messages/index'
 import { MESSAGING_CHANNEL_SUBJECT, PUSH_MESSAGE_JOB } from '@rocketflare/shared/messaging/index'
-import { and, asc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { assertEchoOn } from '../../../ask-echo/public'
 import {
   type MessagingChannelRow,
@@ -32,10 +33,11 @@ import {
   messagingChannelMembers,
   messagingChannels,
   messagingEarlierAnswers,
+  messagingMentions,
   messagingMessages,
   messagingReactions,
 } from '../../db/schema'
-import { joinedChannel, readableChannel } from '../access'
+import { belongsToWorkspace, joinedChannel, readableChannel } from '../access'
 import { requireAddingTo } from '../apps/service'
 import { refuseClosedDirectMessage } from '../blocking/rules'
 import { limitGuest, requireMayUpload } from '../community/limits'
@@ -59,13 +61,7 @@ import {
 } from '../facts/note'
 import { attachFiles, deleteBytes, removeFiles } from '../files/service'
 import { hasGuest, isGuest, refuseGuest } from '../guests/rules'
-import {
-  addMentions,
-  editMentions,
-  notInChannel,
-  readMentions,
-  removeMentions,
-} from '../mentions/write'
+import { addMentions, editMentions, notInChannel, removeMentions } from '../mentions/write'
 import { forgetNoticed, noteNoticedEdit, queueNotice } from '../noticing/note'
 import { nudgeNoticed } from '../noticing/nudge'
 import { sendsNotifications } from '../notifications/key'
@@ -625,22 +621,39 @@ export async function readChanges(
 
 /** Forward only, and never past the newest message. Mentions up to there are read either way. */
 export async function markRead(ctx: RequestCtx, upTo: number): Promise<void> {
+  ctx.guard('read', MESSAGING_CHANNEL_SUBJECT)
   const channelId = ctx.uuid('id')
-  const { channel } = await joinedChannel(ctx, channelId)
-  const seq = Math.min(upTo, channel.lastSeq)
-  const [moved, mentioned] = await Promise.all([
-    ctx.db
-      .update(messagingChannelMembers)
-      .set({ lastReadSeq: seq })
-      .where(
-        and(
-          ownMembership(ctx.tenantId, ctx, channelId),
-          lt(messagingChannelMembers.lastReadSeq, seq)
-        )
+  const c = messagingChannels
+  const mine = messagingChannelMembers
+  const named = messagingMentions
+  // One statement, the check included: every reader of a busy channel sends this every few seconds.
+  const [read] = rows<{ seq: string; moved: boolean; mentioned: boolean }>(
+    await ctx.db.execute(sql`
+      with place as (
+        select least(${upTo}::bigint, ${c.lastSeq}) as seq
+        from ${c}
+        inner join ${tenantUsers} on ${and(eq(tenantUsers.tenantId, c.tenantId), eq(tenantUsers.userId, ctx.userId), belongsToWorkspace)}
+        inner join ${mine} on ${and(eq(mine.tenantId, c.tenantId), eq(mine.channelId, c.id), eq(mine.userId, ctx.userId))}
+        where ${and(eq(c.tenantId, ctx.tenantId), eq(c.id, channelId))}
+      ), moved as (
+        update ${mine} set last_read_seq = place.seq from place
+        where ${ownMembership(ctx.tenantId, ctx, channelId)} and ${mine.lastReadSeq} < place.seq
+        returning 1
+      ), mentioned as (
+        update ${named} set read_at = now() from place
+        where ${and(eq(named.tenantId, ctx.tenantId), eq(named.userId, ctx.userId), eq(named.channelId, channelId), isNull(named.readAt), isNull(named.rootId))}
+          and ${named.seq} <= place.seq
+        returning 1
       )
-      .returning({ userId: messagingChannelMembers.userId }),
-    readMentions(ctx, channelId, null, seq),
-  ])
-  if (mentioned) nudgeMentioned(ctx, [ctx.userId])
-  else if (moved.length) nudgeOwnChannels(ctx, { channelId, seq })
+      select place.seq, exists (select 1 from moved) as moved,
+        exists (select 1 from mentioned) as mentioned
+      from place`)
+  )
+  if (!read) {
+    // Not in it: this says why, as everywhere else.
+    await joinedChannel(ctx, channelId)
+    return
+  }
+  if (read.mentioned) nudgeMentioned(ctx, [ctx.userId])
+  else if (read.moved) nudgeOwnChannels(ctx, { channelId, seq: Number(read.seq) })
 }

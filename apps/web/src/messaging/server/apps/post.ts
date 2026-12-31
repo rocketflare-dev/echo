@@ -27,6 +27,7 @@ import {
 } from '../../db/schema'
 import { belongsToWorkspace } from '../access'
 import { touchQuestionsAbout } from '../echo/about'
+import { newAppMessage } from '../extras'
 import { mentionsIn } from '../mentions/parse'
 import { addAppMentions, editAppMentions } from '../mentions/write'
 import {
@@ -38,7 +39,7 @@ import {
 } from '../messages/service'
 import { nudgeArrived, nudgeMentioned, nudgeMessages } from '../nudges'
 import { markThreadDue, queueThread } from '../search/mark'
-import { type Db, inChannel, takeNext } from '../store'
+import { type Db, inChannel, selectMessages, takeNext } from '../store'
 import { addThreadMembers } from '../threads/members'
 import type { FoundApp } from './keys'
 import { addressesIn, type Written, written } from './words'
@@ -226,6 +227,15 @@ const isLate = (kept: Kept | null, next: MessageCard | null, { asOf, final }: Fr
   ((!!kept.asOf && asOf < kept.asOf) ||
     (!!final && kept.status?.label === final && next?.status?.label !== final))
 
+async function asPosted(ctx: AppCtx, channelId: string, id: string) {
+  const [found] = await selectMessages(
+    ctx.db,
+    ctx.tenantId,
+    and(inChannel(ctx.tenantId, channelId), eq(m.id, id))
+  )
+  return found && newAppMessage(ctx.db, ctx.tenantId, found)
+}
+
 /** `created: false`: it had one of this `key` there. Null: `onlyChange`, and there was none. */
 async function send(
   ctx: AppCtx,
@@ -386,7 +396,13 @@ async function send(
     ctx.defer(() =>
       sent.rootId
         ? nudgeMessages(ctx, sent.channel)
-        : nudgeArrived(ctx, sent.channel, { seq: sent.seq, rev: sent.rev, authorId: app.id })
+        : nudgeArrived(
+            ctx,
+            sent.channel,
+            { seq: sent.seq, rev: sent.rev, authorId: app.id },
+            // Sent to members only where a message is sent with its nudge.
+            sent.channel.kind === 'public' ? asPosted(ctx, channelId, sent.id) : undefined
+          )
     )
   } else {
     nudgeMentioned(ctx, sent.lost)

@@ -34,6 +34,7 @@ import { and, asc, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   messagingApps,
+  messagingChannelMembers,
   messagingFactReading,
   messagingMentions,
   messagingMessages,
@@ -189,6 +190,34 @@ describe('R1: posting with a key', () => {
       card: { above: 'Shipped', title: 'Deploy 42' },
     })
     expect((await appIn(w.owner, made.app.id)).lastPostedAt).not.toBeNull()
+  })
+
+  it('R1: sends a public channel’s members the post itself, as they would read it, and a guest or a private channel none', async () => {
+    const w = await world()
+    const guest = await guestOf(w.tenantId)
+    await db
+      .insert(messagingChannelMembers)
+      .values({ tenantId: w.tenantId, channelId: w.open, userId: guest.id })
+    const { key } = await makeApp(w.owner, [w.open])
+    const inSecret = await makeApp(w.ann, [w.secret])
+    const env = createTestEnv()
+    const text = `Shipped by <${await emailOf(w.ben)}>`
+    await posted(key, { text, card: { title: 'Deploy 42' } }, 201, env)
+
+    const withText = stubs(env)
+      .hub.broadcasts.map(({ args }) => args)
+      .filter(args => JSON.stringify(args.at(-1)).includes('Deploy 42'))
+    expect(withText).toHaveLength(1)
+    expect([withText[0]?.[1]].flat().map(String).sort()).toEqual(
+      [w.ann.id, w.ben.id, w.cat.id].sort()
+    )
+    const [message] = (await page(w.cat, w.open)).items
+    const event = JSON.parse(JSON.stringify(withText[0]?.at(-1)))
+    expect(event.payload.arrived.message).toEqual(JSON.parse(JSON.stringify(message)))
+
+    const quiet = createTestEnv()
+    await posted(inSecret.key, { text: 'secret words' }, 201, quiet)
+    expect(JSON.stringify(stubs(quiet).hub.broadcasts)).not.toContain('secret words')
   })
 
   it('R1: refuses a wrong, malformed, revoked or replaced key with one identical answer', async () => {

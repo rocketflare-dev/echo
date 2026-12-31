@@ -6,6 +6,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 ## Unreleased
 
 - Making a thread searchable no longer holds a database connection while the AI model reads it
+- An app's post in a public channel arrives in its members' open windows at once, without each one asking the server for it
+- Saying how far you have read a channel asks the database once, not three times
 
 ## 0.32.0 (2026-12-30)
 

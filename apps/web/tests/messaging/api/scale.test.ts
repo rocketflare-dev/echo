@@ -22,7 +22,7 @@ import {
   messagingChangesEntity,
   PUSHED_BODY_MAX,
 } from '@rocketflare/shared/messaging/index'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { PostgresJsPreparedQuery } from 'drizzle-orm/postgres-js/session'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -81,6 +81,18 @@ const send = (who: Person, id: string, body: object = {}, env = createTestEnv())
     { clientId: crypto.randomUUID(), body: 'secret words', ...body },
     env
   )
+
+/** The text of every statement from here on. */
+function watchStatements(): string[] {
+  const texts: string[] = []
+  const prepared = PostgresJsPreparedQuery.prototype
+  const { execute } = prepared
+  vi.spyOn(prepared, 'execute').mockImplementation(function (this: typeof prepared, values) {
+    texts.push((this as unknown as { queryString: string }).queryString)
+    return execute.call(this, values)
+  })
+  return texts
+}
 
 /** Every nudge of the channel lists: who it went to, and all it said. */
 const listNudges = (env: ReturnType<typeof createTestEnv>) =>
@@ -158,6 +170,45 @@ describe('what a new message says', () => {
     })
   })
 
+  it('moves how far a person has read in one statement: forward, never past the newest, and only for those in it', async () => {
+    const id = await channel('public', [ann, ben])
+    for (let i = 0; i < 3; i++) await send(ann, id, { body: `<@${ben.id}> ${i}` })
+    const place = async () => {
+      const [row] = await db
+        .select({ seq: messagingChannelMembers.lastReadSeq })
+        .from(messagingChannelMembers)
+        .where(
+          and(eq(messagingChannelMembers.channelId, id), eq(messagingChannelMembers.userId, ben.id))
+        )
+      const unread = await db.$count(
+        messagingMentions,
+        and(
+          eq(messagingMentions.channelId, id),
+          eq(messagingMentions.userId, ben.id),
+          isNull(messagingMentions.readAt)
+        )
+      )
+      return { seq: row?.seq, unread }
+    }
+    const read = async (who: Person, seq: number) =>
+      (await call(who, 'POST', `/channels/${id}/read`, { seq })).status
+
+    const texts = watchStatements()
+    expect(await read(ben, 2)).toBe(204)
+    expect(texts.filter(text => text.includes('messaging_'))).toHaveLength(1)
+    expect(await place()).toEqual({ seq: 2, unread: 1 })
+    expect(await read(ben, 1)).toBe(204)
+    expect(await place()).toEqual({ seq: 2, unread: 1 })
+    expect(await read(ben, 99)).toBe(204)
+    expect(await place()).toEqual({ seq: 3, unread: 0 })
+
+    expect(await read(admin, 3)).toBe(403)
+    const hidden = await channel('private', [ann])
+    expect((await call(ben, 'POST', `/channels/${hidden}/read`, { seq: 1 })).status).toBe(404)
+    const stranger = await person((await createTestTenant(db)).id, 'member')
+    expect(await read(stranger, 3)).toBe(404)
+  })
+
   it('says how far a person has read to their own tabs alone', async () => {
     const id = await channel('public', [ann, ben])
     await send(ann, id)
@@ -216,13 +267,7 @@ describe('a send', () => {
 
   it('holds the channel for two statements', async () => {
     const id = await channel('public', [ann, ben])
-    const texts: string[] = []
-    const prepared = PostgresJsPreparedQuery.prototype
-    const { execute } = prepared
-    vi.spyOn(prepared, 'execute').mockImplementation(function (this: typeof prepared, values) {
-      texts.push((this as unknown as { queryString: string }).queryString)
-      return execute.call(this, values)
-    })
+    const texts = watchStatements()
     expect((await send(ann, id)).status).toBe(201)
     const locked = texts.findIndex(text => text.includes('update messaging_channels'))
     const inserted = texts.findIndex(text => /insert into "messaging_messages"/.test(text))

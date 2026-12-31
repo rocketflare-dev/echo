@@ -134,7 +134,7 @@ export async function nudgeArrived(
   channel: Told,
   { seq, rev, authorId }: { seq: number; rev: number; authorId: string },
   /** As the API answers it. If that fails, the tabs are still told to ask. */
-  answer?: Promise<Message>
+  answer?: Promise<Message | undefined>
 ): Promise<void> {
   const [members, message] = await Promise.all([
     membersNow(ctx, channel),
