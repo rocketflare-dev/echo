@@ -34,7 +34,7 @@ export function useChannelList(enabled = true) {
 }
 
 /** Forget everything held about a channel the caller may no longer open. */
-function dropChannelContents(queryClient: QueryClient, id: string) {
+export function dropChannelContents(queryClient: QueryClient, id: string) {
   queryClient.removeQueries({ queryKey: messageKeys.pages(id) })
   queryClient.removeQueries({ queryKey: messageKeys.changes(id) })
   queryClient.removeQueries({ queryKey: channelKeys.members(id) })

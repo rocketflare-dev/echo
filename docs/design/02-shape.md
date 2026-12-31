@@ -181,7 +181,7 @@ All defaults:
 Cloudflare Email Sending from rocketflare.dev, as rocketcrm's does. Production only: no staging copy.
 
 **How live updates work:** the kit's hub sends a nudge to named people and the app then reads from the
-database. The alternative, one live object per channel holding its messages, scales further but is a second
+database. A new message is sent with its nudge, private ones too, to those who were in the conversation when it was written. The alternative, one live object per channel holding its messages, scales further but is a second
 source of truth to build. There is one hub per
 workspace, so workspaces do not slow each other down.
 

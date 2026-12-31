@@ -8,12 +8,14 @@ import {
   useQueryClient,
   useSession,
 } from '@rocketflare/plugin-mobile/native'
+import { removedFrom } from '@rocketflare/shared/messaging/live'
 import { channelKeys } from '@rocketflare/shared/messaging/query-keys'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
+import { savedName } from '../conversation/feed'
 import { channelListReader } from '../server/read'
 import { routes } from '../server/routes'
-import type { HeldList } from './list'
+import { dropConversation, type HeldList } from './list'
 import { takeEvent } from './live'
 
 export function useChannels() {
@@ -51,10 +53,19 @@ export function useListRefresh(refetch: () => Promise<unknown>) {
 
 /**
  * Takes in what comes with a nudge: the unread marks as messages arrive and are read elsewhere, a thread read
- * elsewhere, a new message in the conversation that is open, and who is writing. Once, for the app.
+ * elsewhere, a new message in the conversation that is open, and who is writing. Being taken out of a conversation
+ * drops it, the copy saved on the phone too. Once, for the app.
  */
 export function useLiveChannels() {
   const queries = useQueryClient()
   const { user } = useSession()
-  useLiveEvents(event => takeEvent(event, queries, user.id))
+  const { saved } = useMobile()
+  useLiveEvents(event => {
+    const removed = removedFrom(event)
+    if (!removed) return takeEvent(event, queries, user.id)
+    dropConversation(queries, removed)
+    void saved?.remove(savedName(removed))
+    // The lists are asked for again.
+    return false
+  })
 }

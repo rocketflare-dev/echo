@@ -34,7 +34,7 @@ import { createElement, lazy, Suspense } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { DeleteAccountSection } from './account/DeleteAccountSection'
 import { BlockedPeople } from './blocking/BlockedPeople'
-import { takeChannelHint } from './channels/live'
+import { takeChannelHint, takeRemoval } from './channels/live'
 import { takeCommunity } from './community/live'
 import { AlwaysAllowed } from './echo/AlwaysAllowed'
 import type { EchoSettingsProps } from './echo/EchoSettings'
@@ -257,6 +257,7 @@ export const messagingUi = defineDomainUi({
     'realtime.handlers': [
       noteForDesktop,
       noteForHome,
+      takeRemoval,
       takeMessage,
       takeChannelHint,
       takeCommunity,

@@ -7,9 +7,31 @@
 import type { Channel, ChannelListResponse } from '@rocketflare/shared/channels/index'
 import { withArrived } from '@rocketflare/shared/channels/unread'
 import { channelHintSchema, MESSAGING_CHANNELS_ENTITY } from '@rocketflare/shared/messaging/index'
+import { removedFrom } from '@rocketflare/shared/messaging/live'
 import type { QueryClient } from '@tanstack/react-query'
-import { channelKeys } from '../query-keys'
+import { channelKeys, mentionKeys } from '../query-keys'
+import { dropChannelContents } from './hooks/useChannels'
 import { noteRead } from './read'
+
+/**
+ * The reader was taken out of a channel they may not read from outside: its page closes and its messages go, without
+ * waiting for an answer. Never `true`: the lists are read again too.
+ */
+export function takeRemoval(
+  event: { type: string; payload?: unknown },
+  { queryClient }: { queryClient: QueryClient }
+): boolean {
+  const id = removedFrom(event)
+  if (!id) return false
+  queryClient.setQueryData<Channel | null>(channelKeys.detail(id), held =>
+    held === undefined ? undefined : null
+  )
+  dropChannelContents(queryClient, id)
+  // Mentions quote messages of every channel.
+  queryClient.removeQueries({ queryKey: mentionKeys.all, type: 'inactive' })
+  void queryClient.invalidateQueries({ queryKey: mentionKeys.all })
+  return false
+}
 
 /** `false`: it could not be taken in, so the lists must be read again. */
 export function takeChannelHint(

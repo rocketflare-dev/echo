@@ -3,13 +3,14 @@ import type { Channel } from '@rocketflare/shared/channels/index'
 import { withRead } from '@rocketflare/shared/channels/unread'
 import type { Message } from '@rocketflare/shared/messages/index'
 import { messagesOf } from '@rocketflare/shared/messages/window'
-import { openLists } from '@rocketflare/shared/messaging/live'
+import { openLists, removedFrom } from '@rocketflare/shared/messaging/live'
 import { channelKeys, messageKeys, typingKeys } from '@rocketflare/shared/messaging/query-keys'
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { FeedWindow, HeldChannel } from '../../../../mobile/src/conversation/feed'
 import {
   changeChannel,
+  dropConversation,
   dropFromList,
   type HeldList,
 } from '../../../../mobile/src/conversations/list'
@@ -169,6 +170,23 @@ describe('what this phone does itself', () => {
     // Nothing is unread to somebody who has left.
     expect(first()).toMatchObject({ isMember: false, lastSeq: 6, unread: false })
     expect(changeChannel(queries, idOf(9), held => held)).toBe(false)
+  })
+
+  it('R1: being taken out of a conversation drops all that is held of it, and of no other', () => {
+    open(first())
+    showMessages(message(5))
+    const event = (payload: object) => ({
+      type: 'entity.changed',
+      payload: { entity: 'messaging:channels', ...payload },
+    })
+    expect(removedFrom(event({}))).toBeNull()
+    expect(removedFrom(event({ removed: { channelId: 'nonsense' } }))).toBeNull()
+    const id = removedFrom(event({ removed: { channelId: CHANNEL } }))
+    expect(id).toBe(CHANNEL)
+    dropConversation(queries, CHANNEL)
+    expect(queries.getQueryData(messageKeys.pages(CHANNEL))).toBeUndefined()
+    expect(opened()).toBeNull()
+    expect(listed().map(c => c.id)).toEqual([OTHER])
   })
 
   it('R1: a conversation that is not there for them leaves the list at once', () => {

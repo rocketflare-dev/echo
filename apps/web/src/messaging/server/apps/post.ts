@@ -37,7 +37,7 @@ import {
   queuePush,
   takeReply,
 } from '../messages/service'
-import { nudgeArrived, nudgeMentioned, nudgeMessages } from '../nudges'
+import { nudgeArrived, nudgeMentioned, nudgeMessages, sendsMessages } from '../nudges'
 import { markThreadDue, queueThread } from '../search/mark'
 import { type Db, inChannel, selectMessages, takeNext } from '../store'
 import { addThreadMembers } from '../threads/members'
@@ -400,8 +400,7 @@ async function send(
             ctx,
             sent.channel,
             { seq: sent.seq, rev: sent.rev, authorId: app.id },
-            // Sent to members only where a message is sent with its nudge.
-            sent.channel.kind === 'public' ? asPosted(ctx, channelId, sent.id) : undefined
+            sendsMessages(sent.channel) ? asPosted(ctx, channelId, sent.id) : undefined
           )
     )
   } else {

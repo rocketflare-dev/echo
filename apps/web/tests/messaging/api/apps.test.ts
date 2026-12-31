@@ -192,7 +192,7 @@ describe('R1: posting with a key', () => {
     expect((await appIn(w.owner, made.app.id)).lastPostedAt).not.toBeNull()
   })
 
-  it('R1: sends a public channel’s members the post itself, as they would read it, and a guest or a private channel none', async () => {
+  it('R1: sends the channel’s members the post itself, as they would read it, and a guest none of it', async () => {
     const w = await world()
     const guest = await guestOf(w.tenantId)
     await db
@@ -217,7 +217,12 @@ describe('R1: posting with a key', () => {
 
     const quiet = createTestEnv()
     await posted(inSecret.key, { text: 'secret words' }, 201, quiet)
-    expect(JSON.stringify(stubs(quiet).hub.broadcasts)).not.toContain('secret words')
+    const secret = stubs(quiet)
+      .hub.broadcasts.map(({ args }) => args)
+      .filter(args => JSON.stringify(args).includes('secret words'))
+    expect(secret.map(args => [args[1]].flat().map(String).sort())).toEqual([
+      [w.ann.id, w.ben.id].sort(),
+    ])
   })
 
   it('R1: refuses a wrong, malformed, revoked or replaced key with one identical answer', async () => {

@@ -64,6 +64,16 @@ function takeIn(client: QueryCache, message: Message) {
   noteArrived(client, channelId, null, held, [message])
 }
 
+/** The channel this event says its reader may not open any more. */
+export function removedFrom(event: { type: string; payload?: unknown }): string | null {
+  if (event.type !== 'entity.changed') return null
+  const { payload } = event
+  if ((payload as { entity?: unknown } | undefined)?.entity !== MESSAGING_CHANNELS_ENTITY)
+    return null
+  const { removed } = channelHintSchema.shape
+  return removed.safeParse((payload as { removed?: unknown }).removed).data?.channelId ?? null
+}
+
 const CHANGES = messagingChangesEntity('')
 
 /** `true`: a change this app has already, so it need not ask. */

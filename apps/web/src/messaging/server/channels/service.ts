@@ -725,7 +725,7 @@ export async function leaveChannel(ctx: RequestCtx, channelId: string): Promise<
   refuseDirectMessage(ctx, channel)
   const waiting = await waitingFor(ctx, channel.id, [ctx.userId])
   await takeOut(ctx, channel.id, ctx.userId)
-  await nudgeMembership(ctx, channel, [ctx.userId])
+  await nudgeMembership(ctx, channel, [ctx.userId], { areGuests: isGuest(ctx) })
   if (isGuest(ctx)) nudgeGuestsPresent(ctx, channel)
   nudgeMentioned(ctx, waiting)
 }

@@ -104,23 +104,69 @@ const listNudges = (env: ReturnType<typeof createTestEnv>) =>
     .filter(n => n.payload.entity === MESSAGING_CHANNELS_ENTITY)
 
 describe('what a new message says', () => {
-  it('gives its people the number alone, and nobody else a word', async () => {
-    const id = await channel('private', [ann, ben])
-    const env = createTestEnv()
-    expect((await send(ann, id, {}, env)).status).toBe(201)
-    expect(listNudges(env)).toEqual([
-      {
-        to: [ann.id, ben.id].sort(),
-        payload: {
-          entity: MESSAGING_CHANNELS_ENTITY,
-          arrived: { channelId: id, seq: 1, authorId: ann.id },
+  it.each(['private', 'dm'] as const)(
+    'sends a message in a %s conversation to the people in it, and nobody else a word',
+    async kind => {
+      const id =
+        kind === 'dm'
+          ? (
+              await json<{ id: string }>(
+                await call(ann, 'POST', '/direct-messages', { userIds: [ben.id] })
+              )
+            ).id
+          : await channel(kind, [ann, ben])
+      const env = createTestEnv()
+      const { notInChannel: _, ...message } = await json<SentMessage>(await send(ann, id, {}, env))
+      const people = [ann.id, ben.id].sort()
+      expect(JSON.parse(JSON.stringify(listNudges(env)))).toEqual([
+        {
+          to: people,
+          payload: {
+            entity: MESSAGING_CHANNELS_ENTITY,
+            arrived: { channelId: id, seq: 1, authorId: ann.id, message },
+          },
         },
+      ])
+      // By name, every one: a workspace-wide nudge would tell others that it exists.
+      for (const { args } of stubs(env).hub.broadcasts) {
+        expect(args).toHaveLength(3)
+        expect([args[1]].flat().map(String).sort()).toEqual(people)
+      }
+      // As the other person reads it.
+      const read = await json<{ items: object[] }>(
+        await call(ben, 'GET', `/channels/${id}/messages`)
+      )
+      expect(read.items).toEqual([message])
+    }
+  )
+
+  it('sends a private message to nobody who was taken out before it, and tells them to drop the channel', async () => {
+    const id = await channel('private', [ann, ben])
+    await db
+      .update(messagingChannels)
+      .set({ createdByUserId: ann.id })
+      .where(eq(messagingChannels.id, id))
+    const out = createTestEnv()
+    expect(
+      (await call(ann, 'DELETE', `/channels/${id}/members/${ben.id}`, undefined, out)).status
+    ).toBe(204)
+    expect(listNudges(out).filter(n => n.to.includes(ben.id))).toEqual([
+      {
+        to: [ben.id],
+        payload: { entity: MESSAGING_CHANNELS_ENTITY, removed: { channelId: id } },
       },
     ])
-    // Not even an admin of the workspace, and nothing typed goes to anyone.
-    const all = JSON.stringify(stubs(env).hub.broadcasts)
-    expect(all).not.toContain(admin.id)
-    expect(all).not.toContain('secret words')
+    const after = createTestEnv()
+    expect((await send(ann, id, {}, after)).status).toBe(201)
+    expect(JSON.stringify(stubs(after).hub.broadcasts)).toContain('secret words')
+    expect(JSON.stringify(stubs(after).hub.broadcasts)).not.toContain(ben.id)
+  })
+
+  it('tells nobody to drop a public channel they left: they may still read it', async () => {
+    const id = await channel('public', [ann, ben])
+    const env = createTestEnv()
+    expect((await call(ben, 'POST', `/channels/${id}/leave`, undefined, env)).status).toBe(204)
+    expect(JSON.stringify(stubs(env).hub.broadcasts)).not.toContain('removed')
   })
 
   it('sends a public channel’s message to its members, and to the rest only its number', async () => {

@@ -250,3 +250,21 @@ it('leaves a message to be asked for while an answer is on its way, or the chann
   unmount()
   expect(arrives(queryClient, message(2, { rev: rev + 1 }))).toBe(false)
 })
+
+it('closes a channel the reader was taken out of, and forgets its messages, before any answer', async () => {
+  const { queryClient, unmount } = show({ items: [message(1), message(2)] })
+  await messages()
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  queryClient.setQueryData(channelKeys.list(), { items: [channel()] })
+  const removed = { channelId: CHANNEL }
+  // Not taken: the lists are read again as well.
+  expect(offer(queryClient, { entity: MESSAGING_CHANNELS_ENTITY, removed })).toBe(false)
+  await waitFor(() => expect(screen.queryByText('message 2')).toBeNull())
+  expect(queryClient.getQueryData(messageKeys.pages(CHANNEL))).toBeUndefined()
+  expect(queryClient.getQueryData(channelKeys.detail(CHANNEL))).toBeNull()
+  expect(queryClient.getQueryData(channelKeys.list())).toEqual({ items: [] })
+  // One still on its way to them is not taken in.
+  expect(arrives(queryClient, message(3, { rev: 3 }))).toBe(false)
+  expect(screen.queryByText('message 3')).toBeNull()
+  unmount()
+})

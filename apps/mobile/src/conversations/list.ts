@@ -1,7 +1,7 @@
 /** The person's list of channels, as the phone holds it. Pure. */
 import type { Channel, ChannelListResponse } from '@rocketflare/shared/channels/index'
 import type { QueryCache } from '@rocketflare/shared/messaging/cache'
-import { channelKeys } from '@rocketflare/shared/messaging/query-keys'
+import { channelKeys, messageKeys } from '@rocketflare/shared/messaging/query-keys'
 import type { HeldChannel } from '../conversation/feed'
 
 const LIST = channelKeys.list()
@@ -39,4 +39,18 @@ export function dropFromList(queries: QueryCache, id: string) {
     LIST,
     list => list && { ...list, data: { items: list.data.items.filter(one => one.id !== id) } }
   )
+}
+
+/** The person was taken out of a conversation: nothing the phone holds of it stays, open or not. */
+export function dropConversation(
+  queries: QueryCache & { removeQueries(filters: { queryKey: readonly unknown[] }): void },
+  id: string
+) {
+  queries.setQueryData<HeldChannel>(
+    channelKeys.detail(id),
+    held => held && { channel: null, savedAt: null }
+  )
+  queries.removeQueries({ queryKey: messageKeys.pages(id) })
+  queries.removeQueries({ queryKey: messageKeys.changes(id) })
+  dropFromList(queries, id)
 }
