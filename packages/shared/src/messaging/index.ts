@@ -20,6 +20,7 @@ import { ECHO_OVERSIGHT_SUBJECT } from '../echo-oversight/index'
 import { messageSchema } from '../messages/index'
 import { CHAT_FACTS_SUBJECT, READ_CHAT_JOB, readChatPayloadSchema } from '../pause-reading/index'
 import { policiesConfigShape } from '../policies/index'
+import { CHECK_ACTIVE_JOB, checkActivePayloadSchema } from '../presence/index'
 import { reactionSchema } from '../reactions/index'
 import { reportsConfigShape } from '../reports/index'
 import { reviewerConfigShape } from '../reviewer/index'
@@ -193,5 +194,6 @@ export const messagingShared = {
     z.object({ type: z.literal(READ_CHAT_JOB), payload: readChatPayloadSchema }),
     z.object({ type: z.literal(NOTICE_JOB), payload: noticePayloadSchema }),
     z.object({ type: z.literal(EARLIER_ANSWER_JOB), payload: earlierAnswerPayloadSchema }),
+    z.object({ type: z.literal(CHECK_ACTIVE_JOB), payload: checkActivePayloadSchema }),
   ],
 } as const satisfies SharedDomain

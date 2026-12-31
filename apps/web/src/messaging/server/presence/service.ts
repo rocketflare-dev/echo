@@ -4,14 +4,16 @@ import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import {
   ACTIVE_AGAIN_MS,
   ACTIVE_MS,
+  CHECK_ACTIVE_JOB,
   type OwnPresence,
   type PersonPresence,
   type Presence,
   type SetHidden,
   STATUS_EMOJI,
   type setStatusSchema,
+  TOLD_MS,
 } from '@rocketflare/shared/presence/index'
-import { and, eq, gt, isNotNull, isNull, lt, or } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { messagingPresence } from '../../db/schema'
 import { belongsToWorkspace, requireWorkspaceMember } from '../access'
@@ -20,7 +22,7 @@ import { nudgePresence } from '../nudges'
 
 type Row = Pick<
   typeof messagingPresence.$inferSelect,
-  'userId' | 'activeUntil' | 'statusEmoji' | 'statusText' | 'statusUntil'
+  'userId' | 'activeUntil' | 'toldUntil' | 'statusEmoji' | 'statusText' | 'statusUntil'
 >
 
 /** One that has ended is none, though its row is still there. */
@@ -29,11 +31,27 @@ const statusOf = (row: Row, now: Date) =>
     ? { emoji: row.statusEmoji, text: row.statusText ?? '', until: row.statusUntil }
     : null
 
-const shown = (row: Row, now: Date): PersonPresence => ({
-  userId: row.userId,
-  activeFor: Math.max(0, (row.activeUntil?.getTime() ?? 0) - now.getTime()),
-  status: statusOf(row, now),
-})
+/** Active for as long as the others have been told, who hear when it ends sooner. */
+export const shown = (row: Row, now: Date): PersonPresence => {
+  const active = row.activeUntil && row.activeUntil > now ? row.activeUntil : null
+  const until = active && Math.max(active.getTime(), row.toldUntil?.getTime() ?? 0)
+  return {
+    userId: row.userId,
+    activeFor: until ? until - now.getTime() : 0,
+    status: statusOf(row, now),
+  }
+}
+
+/** Look again when their time is up. After the write: if this is lost, what the others were told ends by itself. */
+export function queueCheck(
+  { tenantId, enqueue }: Pick<RequestCtx, 'tenantId' | 'enqueue'>,
+  { userId, activeUntil, toldUntil }: Pick<Row, 'userId' | 'activeUntil' | 'toldUntil'>
+): Promise<unknown> | undefined {
+  if (!activeUntil || !toldUntil) return
+  const delaySeconds = Math.max(1, Math.ceil((activeUntil.getTime() - Date.now()) / 1000))
+  const payload = { tenantId, userId, toldUntil: toldUntil.toISOString() }
+  return enqueue({ type: CHECK_ACTIVE_JOB, payload }, { delaySeconds })
+}
 
 export async function getPresence(ctx: RequestCtx): Promise<Presence> {
   await requireWorkspaceMember(ctx)
@@ -44,6 +62,7 @@ export async function getPresence(ctx: RequestCtx): Promise<Presence> {
       userId: p.userId,
       hidden: p.hidden,
       activeUntil: p.activeUntil,
+      toldUntil: p.toldUntil,
       statusEmoji: p.statusEmoji,
       statusText: p.statusText,
       statusUntil: p.statusUntil,
@@ -76,20 +95,27 @@ export async function getPresence(ctx: RequestCtx): Promise<Presence> {
 }
 
 /**
- * Written, and told to the others, only when what is known is about to run out: each tab and device of
- * theirs says it by itself. Nothing is kept of someone who appears offline.
+ * Written only when the time kept is about to run out, as each tab and device of theirs says it by itself, and told
+ * to the others only when they were away: `./job.ts` tells them when it ends. Nothing is kept of someone who appears
+ * offline.
  */
 export async function sayActive(ctx: RequestCtx): Promise<void> {
   await requireWorkspaceMember(ctx)
   const p = messagingPresence
   const now = Date.now()
   const activeUntil = new Date(now + ACTIVE_MS)
+  const toldUntil = new Date(now + TOLD_MS)
+  const at = new Date(now).toISOString()
   const [row] = await ctx.db
     .insert(p)
-    .values({ tenantId: ctx.tenantId, userId: ctx.userId, activeUntil })
+    .values({ tenantId: ctx.tenantId, userId: ctx.userId, activeUntil, toldUntil })
     .onConflictDoUpdate({
       target: [p.tenantId, p.userId],
-      set: { activeUntil },
+      set: {
+        activeUntil,
+        toldUntil: sql`case when ${p.activeUntil} > ${at} and ${p.toldUntil} > ${at}
+          then ${p.toldUntil} else ${toldUntil.toISOString()} end`,
+      },
       setWhere: and(
         eq(p.hidden, false),
         or(
@@ -100,7 +126,10 @@ export async function sayActive(ctx: RequestCtx): Promise<void> {
       ),
     })
     .returning()
-  if (row) ctx.defer(() => nudgePresence(ctx, shown(row, new Date(now))))
+  // The time they had been told stands: they know.
+  if (row?.toldUntil?.getTime() !== toldUntil.getTime()) return
+  ctx.defer(() => nudgePresence(ctx, shown(row, new Date(now))))
+  ctx.defer(async () => queueCheck(ctx, row))
 }
 
 async function change(
@@ -124,7 +153,10 @@ export async function setHidden(ctx: RequestCtx, { hidden }: SetHidden): Promise
   const now = new Date()
   // Whoever turns it off is here now.
   const activeUntil = hidden ? null : new Date(now.getTime() + ACTIVE_MS)
-  return change(ctx, { hidden, activeUntil }, now)
+  const toldUntil = hidden ? null : new Date(now.getTime() + TOLD_MS)
+  const own = await change(ctx, { hidden, activeUntil, toldUntil }, now)
+  ctx.defer(async () => queueCheck(ctx, { userId: ctx.userId, activeUntil, toldUntil }))
+  return own
 }
 
 export async function setStatus(

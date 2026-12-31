@@ -20,6 +20,7 @@ import {
   PUSH_TEST_JOB,
 } from '@rocketflare/shared/messaging/index'
 import { CHAT_FACTS_SUBJECT, READ_CHAT_JOB } from '@rocketflare/shared/pause-reading/index'
+import { CHECK_ACTIVE_JOB } from '@rocketflare/shared/presence/index'
 import { NOTICE_JOB, NOTICING_SUBJECT } from '@rocketflare/shared/signals-reading/index'
 import { channelPictureTarget } from './server/channels/picture'
 import { finishAccountDeletions } from './server/delete-account/sweep'
@@ -91,6 +92,7 @@ export const messaging = defineDomain({
       () => import('./server/earlier-answers/job'),
       'handleEarlierAnswer'
     ),
+    [CHECK_ACTIVE_JOB]: lazyHandler(() => import('./server/presence/job'), 'handleCheckActive'),
     [PUSH_TEST_JOB]: lazyHandler(() => import('./server/notifications/job'), 'handlePushTest'),
   },
   // Hourly, with the kit's own hourly run.

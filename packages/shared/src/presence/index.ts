@@ -20,6 +20,21 @@ export const MESSAGING_PRESENCE_ENTITY = 'messaging:presence'
 export const ACTIVE_MS = 10 * 60_000
 /** and a page in use says so again after this long. */
 export const ACTIVE_AGAIN_MS = 4 * 60_000
+/**
+ * The others are told when someone becomes active and when they stop, and not in between. What they are told holds
+ * for this long, should the word that they stopped never come; someone active for longer is told of again.
+ */
+export const TOLD_MS = 60 * 60_000
+
+/** Look whether someone the others were told is active still is. It ends itself once they are away. Safe to run twice. */
+export const CHECK_ACTIVE_JOB = 'messaging.check-active'
+export const checkActivePayloadSchema = z.object({
+  tenantId: z.uuid(),
+  userId: z.uuid(),
+  /** What the others had been told when this was asked for. Told something else since, there is nothing to look at. */
+  toldUntil: z.iso.datetime(),
+})
+export type CheckActivePayload = z.infer<typeof checkActivePayloadSchema>
 
 export const STATUS_TEXT_MAX = 100
 /** For words with no emoji of their own. */
@@ -35,7 +50,10 @@ export type Status = z.infer<typeof statusSchema>
 
 export const personPresenceSchema = z.object({
   userId: z.uuid(),
-  /** Milliseconds they are active for yet, so a clock that is wrong does not matter. 0: away. */
+  /**
+   * Milliseconds to show them as active for, unless told sooner that they are away; so a clock that is wrong does not
+   * matter. 0: away.
+   */
   activeFor: z.number().int().min(0),
   status: statusSchema.nullable(),
 })

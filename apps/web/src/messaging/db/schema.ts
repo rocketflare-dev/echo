@@ -543,7 +543,9 @@ export const messagingPresence = pgTable(
     tenantId: tenantRef(tenants),
     userId: uuid('user_id').notNull(),
     activeUntil: timestamp('active_until', { withTimezone: true }),
-    /** They appear offline, and `active_until` is not kept. */
+    /** Until when the others have been told they are active. `null`: told they are away, or nothing yet. */
+    toldUntil: timestamp('told_until', { withTimezone: true }),
+    /** They appear offline, and neither time is kept. */
     hidden: boolean('hidden').notNull().default(false),
     /** `null`: no status. */
     statusEmoji: text('status_emoji'),
@@ -559,6 +561,7 @@ export const messagingPresence = pgTable(
       foreignColumns: [tenantUsers.tenantId, tenantUsers.userId],
     }).onDelete('cascade'),
     check('messaging_presence_hidden', sql`not ${table.hidden} or ${table.activeUntil} is null`),
+    check('messaging_presence_hidden_told', sql`not ${table.hidden} or ${table.toldUntil} is null`),
     tenantIsolation('messaging_presence'),
   ]
 )

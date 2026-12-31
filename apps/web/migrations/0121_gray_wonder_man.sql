@@ -1,0 +1,2 @@
+ALTER TABLE "messaging_presence" ADD COLUMN "told_until" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "messaging_presence" ADD CONSTRAINT "messaging_presence_hidden_told" CHECK (not "messaging_presence"."hidden" or "messaging_presence"."told_until" is null);
