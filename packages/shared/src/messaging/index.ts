@@ -20,6 +20,8 @@ import { ECHO_OVERSIGHT_SUBJECT } from '../echo-oversight/index'
 import { messageSchema } from '../messages/index'
 import { CHAT_FACTS_SUBJECT, READ_CHAT_JOB, readChatPayloadSchema } from '../pause-reading/index'
 import { policiesConfigShape } from '../policies/index'
+import { CHECK_ACTIVE_JOB, checkActivePayloadSchema } from '../presence/index'
+import { reactionSchema } from '../reactions/index'
 import { reportsConfigShape } from '../reports/index'
 import { reviewerConfigShape } from '../reviewer/index'
 import { NOTICE_JOB, NOTICING_SUBJECT, noticePayloadSchema } from '../signals-reading/index'
@@ -40,8 +42,11 @@ export const MESSAGING_CHANNELS_ENTITY = 'messaging:channels'
  * list instead of asking for it: a message arrived, or the person read further. Sent to the channel's
  * people alone. Without one, everything is read again.
  *
- * `message`: the new message itself, for the tabs that have its channel open. In a public channel only: someone
- * just removed from a private one could still be on the list it is sent to, so there it is asked for.
+ * `message`: the new message itself, for the tabs that have its channel open. Private ones too: the people it is sent
+ * to are read after it is saved, so each was in the channel when it was written. Never to a guest, nor in a
+ * community channel.
+ *
+ * `removed`: the reader may not open this channel any more. What is held of it is dropped, before anything is asked.
  */
 export const channelHintSchema = z.object({
   arrived: z
@@ -53,6 +58,7 @@ export const channelHintSchema = z.object({
     })
     .optional(),
   read: z.object({ channelId: z.uuid(), seq: z.number().int() }).optional(),
+  removed: z.object({ channelId: z.uuid() }).optional(),
 })
 export type ChannelHint = z.infer<typeof channelHintSchema>
 /** The loaded pages of messages. Never nudged: a nudge would read every loaded page again. */
@@ -61,6 +67,34 @@ export const MESSAGING_MESSAGES_ENTITY = 'messaging:messages'
 export const messagingChangesEntity = (channelId: string) => `messaging:changes.${channelId}`
 /** What its nudge may add: the one change is this `rev`, which a tab may have been sent already. */
 export const changesHintSchema = z.object({ rev: z.number().int() })
+export type ChangesHint = z.infer<typeof changesHintSchema>
+/**
+ * An edit or a reaction, sent to the channel's members before the nudge that gives its `rev`. It is told only in
+ * this, which an app that does not know it ignores, and then asks. What differs between readers is never in it:
+ * whose own a reaction is, each works out from `by`. A new kind of change needs an entity of its own, or an older
+ * app takes this for all there was.
+ */
+export const MESSAGING_CHANGED_ENTITY = 'messaging:changed'
+export const changedHintSchema = z.object({
+  channelId: z.uuid(),
+  messageId: z.uuid(),
+  rev: z.number().int(),
+  change: z.union([
+    z.object({
+      edit: messageSchema.pick({ body: true, card: true, editedAt: true, mentions: true }),
+    }),
+    z.object({
+      reacted: z.object({
+        by: z.uuid(),
+        emoji: z.string(),
+        on: z.boolean(),
+        /** All there are now. */
+        all: z.array(reactionSchema.omit({ mine: true })),
+      }),
+    }),
+  ]),
+})
+export type ChangedHint = z.infer<typeof changedHintSchema>
 /** A longer message is asked for by the tabs that show it, not sent to every member's. */
 export const PUSHED_BODY_MAX = 2000
 
@@ -160,5 +194,6 @@ export const messagingShared = {
     z.object({ type: z.literal(READ_CHAT_JOB), payload: readChatPayloadSchema }),
     z.object({ type: z.literal(NOTICE_JOB), payload: noticePayloadSchema }),
     z.object({ type: z.literal(EARLIER_ANSWER_JOB), payload: earlierAnswerPayloadSchema }),
+    z.object({ type: z.literal(CHECK_ACTIVE_JOB), payload: checkActivePayloadSchema }),
   ],
 } as const satisfies SharedDomain

@@ -83,7 +83,7 @@ export async function removeGuest(
     return forgetNoticedFor(tx, ctx.tenantId, channel.id, userId)
   })
   if (forgot) nudgeHome(ctx, [userId])
-  await nudgeMembership(ctx, channel, [userId])
+  await nudgeMembership(ctx, channel, [userId], { areGuests: true })
   nudgeGuestsPresent(ctx, channel)
   nudgeMentioned(ctx, waiting)
 }

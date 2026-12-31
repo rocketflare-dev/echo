@@ -14,7 +14,7 @@ import { type PrivateTo, privateLine } from '@rocketflare/shared/echo-tools/inde
 import type { Message } from '@rocketflare/shared/messages/index'
 import { REACTION_NAMES_MAX, type Reaction } from '@rocketflare/shared/reactions/index'
 import type { Kept } from '@rocketflare/shared/remember/index'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import {
   messagingChannels,
   messagingEarlierAnswers,
@@ -76,7 +76,10 @@ async function reactionsOf(db: Db, ctx: PersonCtx, messageIds: string[]) {
 }
 
 /** Names of this workspace's members only: an id from elsewhere stays an id. */
-export async function namesOf(db: Db, ctx: PersonCtx, userIds: string[]) {
+export const namesOf = (db: Db, ctx: PersonCtx, userIds: string[]) =>
+  memberNames(db, ctx.tenantId, userIds, knownTo({ ...ctx, db }, tenantUsers.userId))
+
+async function memberNames(db: Db, tenantId: string, userIds: string[], also?: SQL) {
   if (!userIds.length) return new Map<string, { id: string; name: string | null }>()
   const rows = await db
     .select({ id: users.id, name: users.name })
@@ -84,10 +87,10 @@ export async function namesOf(db: Db, ctx: PersonCtx, userIds: string[]) {
     .innerJoin(users, eq(users.id, tenantUsers.userId))
     .where(
       and(
-        eq(tenantUsers.tenantId, ctx.tenantId),
+        eq(tenantUsers.tenantId, tenantId),
         inArray(tenantUsers.userId, userIds),
         belongsToWorkspace,
-        knownTo({ ...ctx, db }, tenantUsers.userId)
+        also
       )
     )
   return new Map(rows.map(row => [row.id, row]))
@@ -278,6 +281,49 @@ function shownCard(kept: MessageCard & { asOf?: string }): MessageCard {
   return card
 }
 
+/** What a message says to every reader alike. */
+const plainOf = ({ message, author, authorIs, app }: Found) => ({
+  id: message.id,
+  channelId: message.channelId,
+  clientId: message.clientId,
+  rootId: message.rootId,
+  seq: message.seq,
+  rev: message.rev,
+  // An app's own name and picture, so that whatever knows no apps names it rightly.
+  author: app
+    ? {
+        id: app.id,
+        name: app.name,
+        avatarUrl: app.pictureVersion ? appPictureUrl(app.id, app.pictureVersion) : null,
+      }
+    : author,
+  ...(app && { app: { id: app.id } }),
+  ...(message.viaApp && { via: message.viaApp }),
+  ...(message.card && { card: shownCard(message.card) }),
+  ...(authorIs && !message.echoState && { authorIs }),
+  createdAt: message.createdAt,
+  editedAt: message.editedAt,
+  deletedAt: message.deletedAt,
+})
+
+/**
+ * An app's message as it was just posted, with nobody asking: no reply, reaction or file yet. For the channel's
+ * members and never a guest, who may not know of the people it names.
+ */
+export async function newAppMessage(db: Db, tenantId: string, found: Found): Promise<Message> {
+  const { people } = mentionsIn(found.message.body)
+  const names = await memberNames(db, tenantId, people)
+  return {
+    ...plainOf(found),
+    body: found.message.body,
+    echo: null,
+    thread: null,
+    reactions: [],
+    files: [],
+    mentions: people.flatMap(id => names.get(id) ?? []),
+  }
+}
+
 export async function toMessages(db: Db, ctx: PersonCtx, found: Found[]): Promise<Message[]> {
   if (!found.length) return []
   const guest = isGuest(ctx)
@@ -338,28 +384,12 @@ export async function toMessages(db: Db, ctx: PersonCtx, found: Found[]): Promis
   ])
   const opened = new Map(documents.open.map(one => [one.id, one]))
   const kept = new Map(saved.map(one => [one.id, one.entity]))
-  return found.map(({ message, author, authorIs, app }, i) => {
+  return found.map((one, i) => {
+    const { message } = one
     const read = reads.get(message.id)
     const about = message.deletedAt ? undefined : abouts.get(message.echoAboutId ?? '')
     return {
-      id: message.id,
-      channelId: message.channelId,
-      clientId: message.clientId,
-      rootId: message.rootId,
-      seq: message.seq,
-      rev: message.rev,
-      // An app's own name and picture, so that whatever knows no apps names it rightly.
-      author: app
-        ? {
-            id: app.id,
-            name: app.name,
-            avatarUrl: app.pictureVersion ? appPictureUrl(app.id, app.pictureVersion) : null,
-          }
-        : author,
-      ...(app && { app: { id: app.id } }),
-      ...(message.viaApp && { via: message.viaApp }),
-      ...(message.card && { card: shownCard(message.card) }),
-      ...(authorIs && !message.echoState && { authorIs }),
+      ...plainOf(one),
       ...echoOf(
         { message },
         privates.get(message.id),
@@ -371,9 +401,6 @@ export async function toMessages(db: Db, ctx: PersonCtx, found: Found[]): Promis
         quotes.get(message.echoQuestionId ?? '')
       ),
       ...(about && { about }),
-      createdAt: message.createdAt,
-      editedAt: message.editedAt,
-      deletedAt: message.deletedAt,
       thread:
         message.lastReplySeq > 0 && message.lastReplyAt
           ? {

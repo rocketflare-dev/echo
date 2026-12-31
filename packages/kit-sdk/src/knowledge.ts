@@ -42,6 +42,8 @@ import {
   type IngestResult,
   ingestFile,
   ingestText,
+  type PreparedVectors,
+  prepareTextVectors,
 } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import {
   ingestPlatformText,
@@ -211,7 +213,9 @@ async function checkGroups(ctx: Pick<PluginContext, 'db'>, input: IngestCommon):
  */
 export async function ingestDocument(
   ctx: IngestContext,
-  input: PluginIngestTextInput
+  input: PluginIngestTextInput,
+  /** App edit (Echo): from `prepareIngest`, for an ingest inside a transaction. */
+  prepared?: PreparedVectors
 ): Promise<PluginIngestResult> {
   requireKnowledge(ctx.units)
   checkDomain(ctx.units, input)
@@ -240,9 +244,22 @@ export async function ingestDocument(
       contracts: ctx.contracts,
       jobs: ctx.platform.jobs,
       storage: ctx.platform.storage,
+      prepared,
     }
   )
   return toResult(result)
+}
+
+/**
+ * App edit (Echo): ask the embeddings model for what `ingestDocument` will need, before opening a
+ * transaction around it. Give it the same text; one that differs is embedded by the ingest as usual.
+ */
+export async function prepareIngest(
+  ctx: IngestContext,
+  input: Pick<PluginIngestTextInput, 'tenantId' | 'userId' | 'text' | 'source' | 'externalId'>
+): Promise<PreparedVectors> {
+  requireKnowledge(ctx.units)
+  return prepareTextVectors(ctx.db, ctx.config, ctx.platform, input)
 }
 
 /**

@@ -34,13 +34,13 @@ import { createElement, lazy, Suspense } from 'react'
 import { RobotOutlineIcon } from '@/ask-echo/ui/public'
 import { DeleteAccountSection } from './account/DeleteAccountSection'
 import { BlockedPeople } from './blocking/BlockedPeople'
-import { takeChannelHint } from './channels/live'
+import { takeChannelHint, takeRemoval } from './channels/live'
 import { takeCommunity } from './community/live'
 import { AlwaysAllowed } from './echo/AlwaysAllowed'
 import type { EchoSettingsProps } from './echo/EchoSettings'
 import { takeSteps } from './echo/steps'
 import { noteForHome } from './home/live'
-import { takeMessage } from './messages/live'
+import { takeChanged, takeMessage } from './messages/live'
 import { OwnNoticing } from './noticing/OwnNoticing'
 import { DesktopBadge } from './notifications/DesktopBadge'
 import { noteForDesktop } from './notifications/desktop'
@@ -257,7 +257,9 @@ export const messagingUi = defineDomainUi({
     'realtime.handlers': [
       noteForDesktop,
       noteForHome,
+      takeRemoval,
       takeMessage,
+      takeChanged,
       takeChannelHint,
       takeCommunity,
       takeTyping,

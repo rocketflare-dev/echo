@@ -49,8 +49,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
   `meta: { refetchOnSocketOpen: true }` are refetched at the live connection's first opening too, where the kit does it
   only after a loss. Pinned in `apps/web/tests/ui/socket-catch-up.test.tsx`. A unit may also
   take an event itself (extension `realtime.handlers`): `messaging` moves its unread marks from the numbers a nudge
-  carries (`channelHintSchema`), with no request, and takes in a public channel's new message sent with it
-  (`packages/shared/src/messaging/live.ts`). Text goes to the channel's members only, and never for a private channel or direct message. Pinned in `apps/web/tests/ui/arrivals.test.tsx`
+  carries (`channelHintSchema`), with no request, and takes in a new message sent with it, an edit or a reaction
+  (`packages/shared/src/messaging/live.ts`). Text goes by name to the members read after the message was saved, never to a guest nor from a community channel. Who loses
+  a channel is told so (`removed`), and their app drops what it holds. Pinned in `apps/web/tests/ui/arrivals.test.tsx` and `apps/web/tests/messaging/api/scale.test.ts`
 - **The count of waiting approvals** has a root of its own, `agent-interrupt`, nudged when an ask is raised, answered or expires (kit edits:
   `nudgeInterrupts` in kit-agents' `interrupts/internal/interrupts.ts`, `agentRuns.awaiting` in kit-ui). Never put it back under `agent-run`, which is nudged
   at every row a run writes. Pinned in `apps/web/tests/ui/approvals-count.test.tsx` and `apps/web/tests/messaging/api/echo-tools.test.ts`

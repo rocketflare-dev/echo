@@ -4,5 +4,6 @@ export {
   NOTHING,
   noteArrived,
   openLists,
+  takeChanged,
   takeMessage,
 } from '@rocketflare/shared/messaging/live'

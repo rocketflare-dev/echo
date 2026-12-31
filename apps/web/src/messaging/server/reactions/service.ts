@@ -18,7 +18,7 @@ import { refuseClosedDirectMessage } from '../blocking/rules'
 import { limitGuest } from '../community/limits'
 import { hasEmoji } from '../custom-emoji/names'
 import { toMessage } from '../extras'
-import { nudgeMessages } from '../nudges'
+import { nudgeChanged } from '../nudges'
 import { findMessage, inChannel, lockChannel, takeNext } from '../store'
 
 const ofMessage = (tenantId: string, messageId: string) =>
@@ -74,19 +74,31 @@ export async function setReaction(ctx: RequestCtx, { emoji, on }: SetReaction): 
         .returning({ userId: r.userId })
       changed = removed.length > 0
     }
-    if (!changed) return { channel, changed }
+    if (!changed) return null
 
     const { rev } = await takeNext(tx, ctx, channelId)
     await tx
       .update(messagingMessages)
       .set({ rev })
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
-    return { channel, changed }
+    return { channel, rev }
   })
 
-  if (result.changed) ctx.defer(() => nudgeMessages(ctx, result.channel))
   // Built after the commit: nobody waits in line for this answer.
-  return toMessage(ctx.db, ctx, await findMessage(ctx.db, ctx, channelId, messageId))
+  const answer = findMessage(ctx.db, ctx, channelId, messageId).then(found =>
+    toMessage(ctx.db, ctx, found)
+  )
+  if (result)
+    ctx.defer(() =>
+      nudgeChanged(
+        ctx,
+        result.channel,
+        result.rev,
+        ({ reactions }) => ({ reacted: { by: ctx.userId, emoji, on, all: reactions } }),
+        answer
+      )
+    )
+  return answer
 }
 
 /** Everyone behind each emoji, in the order they reacted. */

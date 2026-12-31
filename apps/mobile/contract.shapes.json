@@ -1,5 +1,5 @@
 {
-  "version": "2.8.0",
+  "version": "2.9.0",
   "routes": {
     "channels": {
       "method": "GET",
@@ -9409,6 +9409,16 @@
             },
             "required": ["channelId", "seq"],
             "type": "object"
+          },
+          "removed": {
+            "properties": {
+              "channelId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": ["channelId"],
+            "type": "object"
           }
         },
         "type": "object"
@@ -9432,6 +9442,270 @@
           }
         },
         "required": ["rev"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "live.messaging:changed": {
+      "method": "LIVE",
+      "path": "messaging:changed",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "properties": {
+                  "edit": {
+                    "properties": {
+                      "body": {
+                        "type": "string"
+                      },
+                      "card": {
+                        "properties": {
+                          "above": {
+                            "type": "string"
+                          },
+                          "actions": {
+                            "items": {
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "url": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["label", "url"],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "fields": {
+                            "items": {
+                              "properties": {
+                                "icon": {
+                                  "enum": [
+                                    "alert",
+                                    "branch",
+                                    "bug",
+                                    "build",
+                                    "calendar",
+                                    "chart",
+                                    "check",
+                                    "clock",
+                                    "comment",
+                                    "commit",
+                                    "company",
+                                    "deploy",
+                                    "document",
+                                    "draft",
+                                    "issue",
+                                    "merge",
+                                    "money",
+                                    "person",
+                                    "priority",
+                                    "project",
+                                    "pull-request",
+                                    "release",
+                                    "repository",
+                                    "search",
+                                    "security",
+                                    "server",
+                                    "tag",
+                                    "team"
+                                  ],
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "url": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["name", "value"],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "icon": {
+                            "enum": [
+                              "alert",
+                              "branch",
+                              "bug",
+                              "build",
+                              "calendar",
+                              "chart",
+                              "check",
+                              "clock",
+                              "comment",
+                              "commit",
+                              "company",
+                              "deploy",
+                              "document",
+                              "draft",
+                              "issue",
+                              "merge",
+                              "money",
+                              "person",
+                              "priority",
+                              "project",
+                              "pull-request",
+                              "release",
+                              "repository",
+                              "search",
+                              "security",
+                              "server",
+                              "tag",
+                              "team"
+                            ],
+                            "type": "string"
+                          },
+                          "source": {
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["name"],
+                            "type": "object"
+                          },
+                          "status": {
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              },
+                              "tone": {
+                                "default": "neutral",
+                                "enum": ["good", "warning", "bad", "info", "done", "neutral"],
+                                "type": "string"
+                              }
+                            },
+                            "required": ["label", "tone"],
+                            "type": "object"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["fields", "actions"],
+                        "type": "object"
+                      },
+                      "editedAt": {
+                        "anyOf": [
+                          {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "mentions": {
+                        "items": {
+                          "properties": {
+                            "id": {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": ["string", "null"]
+                            }
+                          },
+                          "required": ["id", "name"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": ["body", "editedAt", "mentions"],
+                    "type": "object"
+                  }
+                },
+                "required": ["edit"],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "reacted": {
+                    "properties": {
+                      "all": {
+                        "items": {
+                          "properties": {
+                            "count": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "emoji": {
+                              "type": "string"
+                            },
+                            "names": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "maxItems": 10,
+                              "type": "array"
+                            }
+                          },
+                          "required": ["emoji", "count", "names"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "by": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "emoji": {
+                        "type": "string"
+                      },
+                      "on": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": ["by", "emoji", "on", "all"],
+                    "type": "object"
+                  }
+                },
+                "required": ["reacted"],
+                "type": "object"
+              }
+            ]
+          },
+          "channelId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "messageId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rev": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": ["channelId", "messageId", "rev", "change"],
         "type": "object"
       },
       "events": {}

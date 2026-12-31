@@ -9,13 +9,14 @@ import { type EchoStep, echoStepsHintSchema } from '@rocketflare/shared/echo-ste
 import { noteThreadRead, type QueryCache } from '@rocketflare/shared/messaging/cache'
 import {
   channelHintSchema,
+  MESSAGING_CHANGED_ENTITY,
   MESSAGING_CHANNELS_ENTITY,
   MESSAGING_ECHO_STEPS_ENTITY,
   MESSAGING_THREADS_ENTITY,
   MESSAGING_TYPING_ENTITY,
   threadReadHintSchema,
 } from '@rocketflare/shared/messaging/index'
-import { takeMessage } from '@rocketflare/shared/messaging/live'
+import { takeChanged, takeMessage } from '@rocketflare/shared/messaging/live'
 import {
   channelKeys,
   echoStepKeys,
@@ -27,7 +28,7 @@ import { MESSAGING_PRESENCE_ENTITY } from '@rocketflare/shared/presence/index'
 import { typingHintSchema } from '@rocketflare/shared/typing/index'
 import { heardTyping, type Typist } from '@rocketflare/shared/typing/typists'
 import { z } from 'zod'
-import { personPresenceReader, readMessage } from '../server/read'
+import { personPresenceReader, type ReadMessage, readMessage } from '../server/read'
 import { changeChannel } from './list'
 
 /** The kit's `RealtimeEvent`, by shape. */
@@ -107,6 +108,13 @@ export function takeEvent(event: LiveEvent, queries: QueryCache, me: string): bo
     if (whole && !whole.newer) takeMessage(event, { queryClient: queries })
     return takeChannel(payload, queries, me)
   }
+  if (entity === MESSAGING_CHANGED_ENTITY)
+    // One it read only in part is saved as it was sent, so it is asked for again.
+    return takeChanged(
+      event,
+      { queryClient: queries, userId: me },
+      message => (message as ReadMessage).raw === undefined
+    )
   if (entity === MESSAGING_PRESENCE_ENTITY) return takePresence(payload, queries)
   if (entity === MESSAGING_THREADS_ENTITY) return takeThreadRead(payload, queries)
   if (entity === MESSAGING_TYPING_ENTITY) return takeTyping(payload, queries, me)

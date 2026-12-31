@@ -6,6 +6,7 @@ import {
   createTestSession,
   createTestUser,
   json,
+  runQueuedJobs,
   sessionCookieHeader,
   setupTestDatabase,
   stubs,
@@ -13,11 +14,13 @@ import {
 import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import {
   ACTIVE_MS,
+  CHECK_ACTIVE_JOB,
   MESSAGING_PRESENCE_ENTITY,
   type Presence,
   presenceSchema,
   type SetStatus,
   STATUS_TEXT_MAX,
+  TOLD_MS,
 } from '@rocketflare/shared/presence/index'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -54,6 +57,17 @@ const events = () =>
 /** Nudges leave after the answer. */
 const nudged = (n: number) => vi.waitFor(() => expect(stubs(env).hub.broadcasts).toHaveLength(n))
 
+const isCheck = (m: { body: unknown }) => (m.body as { type: string }).type === CHECK_ACTIVE_JOB
+const checks = () => stubs(env).queue.messages.filter(isCheck)
+/** The one that waits is taken from the queue and run now. */
+const check = () => runQueuedJobs(env, db, CHECK_ACTIVE_JOB)
+/** As if so many minutes of theirs were left. */
+const lasting = (minutes: number) =>
+  db
+    .update(messagingPresence)
+    .set({ activeUntil: new Date(Date.now() + minutes * 60_000) })
+    .where(eq(messagingPresence.userId, w.ann.id))
+
 async function guest(): Promise<Person> {
   const user = await createTestUser(db)
   await db.insert(tenantUsers).values({ tenantId: w.tenantId, userId: user.id, role: GUEST_ROLE })
@@ -67,8 +81,7 @@ describe('who is active', () => {
     const visiting = await person(w.tenantId, 'support', true)
     await active(w.ann)
     const shown = await of(w.ben, w.ann)
-    expect(shown?.activeFor).toBeGreaterThan(ACTIVE_MS - 60_000)
-    expect(shown?.activeFor).toBeLessThanOrEqual(ACTIVE_MS)
+    expect(shown?.activeFor).toBeGreaterThan(0)
     expect((await seen(other.ann)).items).toEqual([])
     await nudged(1)
     expect(toldAnyone(env)).toEqual(ids(w.owner, w.admin, w.ann, w.ben, w.cat))
@@ -80,18 +93,84 @@ describe('who is active', () => {
     expect((await call({ ...w.ann, headers: {} }, 'GET', URL)).status).toBe(401)
   })
 
-  it('is written and told once, however many tabs say so, and again when it runs low', async () => {
+  it('is told once, however many devices say so and however long it lasts', async () => {
     await active(w.ann)
     await nudged(1)
+    const first = await row(w.ann)
     await active(w.ann)
+    expect(await row(w.ann)).toEqual(first)
+    // Running low, it is written again, and nobody is told: they know.
+    await lasting(6)
     await active(w.ann)
+    const second = await row(w.ann)
+    expect(second?.activeUntil?.getTime()).toBeGreaterThan(Date.now() + ACTIVE_MS - 60_000)
+    expect(second?.toldUntil).toEqual(first?.toldUntil)
+    expect(checks()).toHaveLength(1)
     expect(stubs(env).hub.broadcasts).toHaveLength(1)
+  })
+
+  it('is looked at when their time is up, and the others are told once that they are away', async () => {
+    await active(w.ann)
+    await nudged(1)
+    const [asked] = checks()
+    expect(asked?.options).toEqual({ delaySeconds: ACTIVE_MS / 1000 })
+    // Another device of theirs kept it going: looked at again, and nobody told.
+    await lasting(6)
+    await check()
+    expect(checks()).toHaveLength(1)
+    expect(stubs(env).hub.broadcasts).toHaveLength(1)
+
+    await lasting(-1)
+    const twice = checks()[0]
+    await check()
+    await nudged(2)
+    expect(toldAnyone(env)).toEqual(ids(w.owner, w.admin, w.ann, w.ben, w.cat))
+    expect(events()[1]).toEqual({
+      entity: MESSAGING_PRESENCE_ENTITY,
+      person: { userId: w.ann.id, activeFor: 0, status: null },
+    })
+    expect(checks()).toEqual([])
+    if (twice) stubs(env).queue.messages.push(twice)
+    await check()
+    expect(stubs(env).hub.broadcasts).toHaveLength(2)
+
+    // Back again.
+    await active(w.ann)
+    await nudged(3)
+    expect(checks()).toHaveLength(1)
+  })
+
+  it('is told of again before an hour is up, so that a lost check does not leave them active', async () => {
+    await active(w.ann)
+    await nudged(1)
+    const shownFor = (await of(w.ben, w.ann))?.activeFor
+    expect(shownFor).toBeGreaterThan(TOLD_MS - 60_000)
+    expect(shownFor).toBeLessThanOrEqual(TOLD_MS)
+    const soon = new Date(Date.now() + 12 * 60_000)
     await db
       .update(messagingPresence)
-      .set({ activeUntil: new Date(Date.now() + 6 * 60_000) })
+      .set({ toldUntil: soon })
       .where(eq(messagingPresence.userId, w.ann.id))
-    await active(w.ann)
+    const [asked] = checks()
+    if (asked)
+      (asked.body as { payload: { toldUntil: string } }).payload.toldUntil = soon.toISOString()
+    await check()
     await nudged(2)
+    expect((await row(w.ann))?.toldUntil?.getTime()).toBeGreaterThan(Date.now() + TOLD_MS - 60_000)
+    expect(checks()).toHaveLength(1)
+  })
+
+  it('has nobody told by a check left over from before they appeared offline', async () => {
+    await active(w.ann)
+    await nudged(1)
+    await hide(w.ann, true)
+    await nudged(3)
+    await check()
+    expect(checks()).toEqual([])
+    expect(stubs(env).hub.broadcasts).toHaveLength(3)
+    // Shown again: one check, not two.
+    await hide(w.ann, false)
+    await vi.waitFor(() => expect(checks()).toHaveLength(1))
   })
 
   it('ends by itself', async () => {

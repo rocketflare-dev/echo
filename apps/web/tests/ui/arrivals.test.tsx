@@ -14,6 +14,7 @@ import {
 } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import {
+  MESSAGING_CHANGED_ENTITY,
   MESSAGING_CHANNELS_ENTITY,
   messagingChangesEntity,
 } from '@rocketflare/shared/messaging/index'
@@ -249,4 +250,69 @@ it('leaves a message to be asked for while an answer is on its way, or the chann
   await out
   unmount()
   expect(arrives(queryClient, message(2, { rev: rev + 1 }))).toBe(false)
+})
+
+it('closes a channel the reader was taken out of, and forgets its messages, before any answer', async () => {
+  const { queryClient, unmount } = show({ items: [message(1), message(2)] })
+  await messages()
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  queryClient.setQueryData(channelKeys.list(), { items: [channel()] })
+  const removed = { channelId: CHANNEL }
+  // Not taken: the lists are read again as well.
+  expect(offer(queryClient, { entity: MESSAGING_CHANNELS_ENTITY, removed })).toBe(false)
+  await waitFor(() => expect(screen.queryByText('message 2')).toBeNull())
+  expect(queryClient.getQueryData(messageKeys.pages(CHANNEL))).toBeUndefined()
+  expect(queryClient.getQueryData(channelKeys.detail(CHANNEL))).toBeNull()
+  expect(queryClient.getQueryData(channelKeys.list())).toEqual({ items: [] })
+  // One still on its way to them is not taken in.
+  expect(arrives(queryClient, message(3, { rev: 3 }))).toBe(false)
+  expect(screen.queryByText('message 3')).toBeNull()
+  unmount()
+})
+
+it('takes in an edit and a reaction with no request, and keeps which reactions are the reader’s own', async () => {
+  const mine = { emoji: '🎉', count: 1, mine: true, names: ['Me'] }
+  const { queryClient, sent, unmount } = show({
+    items: [message(1), message(2, { reactions: [mine] })],
+  })
+  await messages()
+  await waitFor(() => expect(sent('GET', `${BASE}/changes`)).not.toHaveLength(0))
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  const asked = sent('GET', `${BASE}/changes`).length
+  let rev = revHeld(queryClient)
+  /** Whether the nudge after it leaves nothing to ask for. */
+  const changes = (change: object, at = ++rev) => {
+    const hint = { channelId: CHANNEL, messageId: message(2).id, rev: at, change }
+    expect(offer(queryClient, { entity: MESSAGING_CHANGED_ENTITY, ...hint })).toBe(true)
+    return offer(queryClient, { entity: messagingChangesEntity(CHANNEL), rev: at })
+  }
+  const held = () =>
+    queryClient
+      .getQueryData<MessageWindow>(messageKeys.pages(CHANNEL))
+      ?.pages[0]?.items.find(one => one.id === message(2).id)
+  const { mine: _, ...party } = mine
+  const thumb = { emoji: '👍', count: 1, names: ['Sam'] }
+
+  expect(changes({ edit: { body: 'put right', editedAt: new Date(), mentions: [] } })).toBe(true)
+  expect(await screen.findByText('put right')).toBeVisible()
+  const by = (id: string, emoji: string, on: boolean, all: object[]) => ({
+    reacted: { by: id, emoji, on, all },
+  })
+  expect(changes(by(SAM.id, '👍', true, [party, thumb]))).toBe(true)
+  expect(held()?.reactions.map(r => [r.emoji, r.mine])).toEqual([
+    ['🎉', true],
+    ['👍', false],
+  ])
+  // The reader's own, from another tab.
+  expect(changes(by(IDS.user, '👍', true, [party, { ...thumb, count: 2 }]))).toBe(true)
+  expect(held()?.reactions[1]).toMatchObject({ count: 2, mine: true })
+  expect(changes(by(IDS.user, '🎉', false, [{ ...thumb, count: 2 }]))).toBe(true)
+  expect(held()?.reactions.map(r => r.emoji)).toEqual(['👍'])
+  expect(sent('GET', `${BASE}/changes`)).toHaveLength(asked)
+
+  // Out of turn, or of a kind this page does not know: asked for.
+  expect(changes({ edit: { body: 'too soon', editedAt: null, mentions: [] } }, rev + 2)).toBe(false)
+  expect(changes({ pinned: true })).toBe(false)
+  expect(screen.queryByText('too soon')).toBeNull()
+  unmount()
 })

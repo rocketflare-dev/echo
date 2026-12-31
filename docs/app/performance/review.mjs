@@ -9,7 +9,7 @@ export const review = {
   target:
     'Sized for one workspace of 500 people: 200 of a busy channel’s 300 members online, 40 of them reading it, a million messages.',
   summary:
-    'The number of messages is not the problem: pages and unread marks stay quick at a million. People are. Each message made every online member’s tab ask for its channels again, and each send kept its channel to itself while it was saved. Both are fixed, and a public channel’s readers are now sent each new message instead of asking for it. What is left is each reader reporting that they have read it.',
+    'The number of messages is not the problem: pages and unread marks stay quick at a million. People are. Each message made every online member’s tab ask for its channels again, and each send kept its channel to itself while it was saved. Both are fixed, and a channel’s readers are now sent each new message instead of asking for it. What is left is each reader reporting that they have read it.',
   /** Shown large at the top. */
   headline: ['fan-out.requests', 'send.per-second', 'send.p50', 'fan-out.settled'],
   findings: [
@@ -26,7 +26,7 @@ export const review = {
       status: 'fixed',
       grows: 'People reading × messages',
       what: 'Readers were told “something changed”, and each asked what. All of them got the same answer.',
-      fix: 'In a public channel the new message is sent to its members down the live connection, as Slack routes its events. A tab that missed the one before still asks. Private channels and direct messages always ask: someone removed a moment earlier must not be sent the text. Replies, edits, reactions and messages over 2,000 characters are asked for too.',
+      fix: 'The new message is sent to its members down the live connection, as Slack routes its events. A tab that missed the one before still asks. The members are read after the message is saved, so nobody removed before it is sent the text. Guests and community channels ask. An edit or a reaction is sent as what it changed. Replies, deletions and messages over 2,000 characters are asked for.',
       metrics: ['fan-out.requests', 'fan-out.settled', 'fan-out.hub-calls'],
     },
     {

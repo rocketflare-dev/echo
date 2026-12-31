@@ -2,7 +2,9 @@
  * One thread as one document of the knowledge index, or none when nothing in it is left.
  *
  * Runs of one thread take turns (an advisory lock held to the commit), and each reads the thread
- * after taking its turn, so a slow run cannot put old text over new. The document, and the mark's
+ * after taking its turn, so a slow run cannot put old text over new. The text is embedded before that, with
+ * no transaction open: a model takes a second, and a connection held for it is one nobody else has. A
+ * thread that changed meanwhile is embedded again. The document, and the mark's
  * removal, commit together. Sending never waits for a run: the lock is not on the message's row.
  *
  * With no embeddings provider, or while one fails, the thread stays marked and has no document: the
@@ -11,7 +13,11 @@
 import { tenantDatabase, transaction } from '@rocketflare/kit-sdk/db'
 import { ApiError } from '@rocketflare/kit-sdk/errors'
 import { type JobHandler, jobCtx } from '@rocketflare/kit-sdk/jobs'
-import { deleteIngestedDocument, ingestDocument } from '@rocketflare/kit-sdk/knowledge'
+import {
+  deleteIngestedDocument,
+  ingestDocument,
+  prepareIngest,
+} from '@rocketflare/kit-sdk/knowledge'
 import { tenants } from '@rocketflare/kit-sdk/schema-symbols'
 import type { PluginContext } from '@rocketflare/kit-sdk/types'
 import {
@@ -33,6 +39,9 @@ type HeldJob = Parameters<Jobs['sendBatch']>[0] extends Iterable<infer Job> ? Jo
 
 /** `waiting`: a long thread the kit's own job finishes indexing; the next sweep clears its mark. */
 export type IndexOutcome = 'indexed' | 'removed' | 'current' | 'waiting' | 'no_embeddings'
+
+/** How often a thread that keeps changing is embedded by one run, before it is left to the next. */
+const MAX_TRIES = 3
 
 const takeTurn = (tx: Db, rootId: string) =>
   tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${rootId}, 0))`)
@@ -124,21 +133,25 @@ export async function indexThread(
     },
   }
 
-  try {
-    const outcome = await transaction(ctx.db, async (tx): Promise<IndexOutcome> => {
+  /** `changed`: the thread no longer says what was embedded, and nothing was written. */
+  const attempt = async (): Promise<IndexOutcome | 'changed'> => {
+    const embedded = await threadText(ctx.db, tenantId, thread)
+    const prepared = embedded
+      ? await prepareIngest(ctx, { ...document, userId: null, text: embedded })
+      : undefined
+    return transaction(ctx.db, async tx => {
       const inside = { ...ctx, db: tx, platform: { ...ctx.platform, jobs: holding } }
       await takeTurn(tx, rootId)
       const due = await dueRev(tx, tenantId, thread)
       if (due == null) return 'current'
       const text = await threadText(tx, tenantId, thread)
+      if (text && text !== embedded) return 'changed'
       if (text) {
-        const { status } = await ingestDocument(inside, {
-          ...document,
-          ...shared,
-          userId: null,
-          text,
-          domain: MESSAGING_ID,
-        })
+        const { status } = await ingestDocument(
+          inside,
+          { ...document, ...shared, userId: null, text, domain: MESSAGING_ID },
+          prepared
+        )
         if (status === 'failed') throw new Error('messaging: a thread could not be embedded')
         if (status === 'pending') return 'waiting'
       } else {
@@ -157,6 +170,14 @@ export async function indexThread(
         )
       return text ? 'indexed' : 'removed'
     })
+  }
+
+  try {
+    let outcome = await attempt()
+    for (let tries = 1; outcome === 'changed' && tries < MAX_TRIES; tries++)
+      outcome = await attempt()
+    // Still marked. The queue tries again, and the old document goes, as when embedding fails.
+    if (outcome === 'changed') throw new Error('messaging: a thread kept changing while embedded')
     if (held.length) await jobs?.sendBatch(held)
     return outcome
   } catch (err) {
