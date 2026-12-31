@@ -136,13 +136,24 @@ describe('your flings', () => {
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 
+  it('opens the settings of a fling of yours on Fling, and offers none for one shared with you', async () => {
+    const { user } = show()
+    const settings = await screen.findByRole('link', { name: 'Settings for pitch on Fling' })
+    expect(settings).toHaveAttribute('href', `${ADDRESS}/sites/pitch`)
+    expect(settings).toHaveAttribute('target', '_blank')
+    await user.click(screen.getByRole('tab', { name: 'Shared with me' }))
+    expect(await screen.findByRole('heading', { name: 'theirs' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Settings for/ })).toBeNull()
+  })
+
   it('R1. copies a fling’s link', async () => {
     const { user } = show()
     const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
     await user.click(await screen.findByRole('button', { name: 'Copy link to pitch' }))
     expect(write).toHaveBeenCalledWith('https://pitch.flings.example.com/')
     const button = screen.getByRole('button', { name: 'Copy link to pitch' })
-    await waitFor(() => expect(button).toHaveTextContent('Copied'))
+    await waitFor(() => expect(button).toHaveAttribute('title', 'Copied'))
+    expect(screen.getByText('Copied')).toHaveAttribute('role', 'status')
   })
 
   it('R1. says how a fling is published when you have none', async () => {

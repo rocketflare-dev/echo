@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
+import { Cog6ToothIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { EmptyState, timeAgo } from '@rocketflare/kit-sdk/ui-kit'
 import { type FlingSite, flingHref, flingThumbnailUrl } from '@rocketflare/shared/fling/index'
 import { useState } from 'react'
@@ -10,13 +10,14 @@ import { NoAnswer } from './states'
 import { useFlingSites, useSignInLost } from './useFling'
 
 const GRID = 'grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(16rem,100%),1fr))]'
+const PICTURE = 'aspect-video w-full border-[color:var(--border-subtle)] border-b'
 const BUTTON = 'btn btn-sm pointer-coarse:min-h-11'
 
 function Thumbnail({ site }: { site: FlingSite }) {
   const [broken, setBroken] = useState(false)
   if (!site.thumbnailAt || broken) {
     return (
-      <div className="surface-inset grid aspect-video place-items-center">
+      <div className={`${PICTURE} grid place-items-center bg-[color:var(--surface-inset)]`}>
         <FlingMark className="h-10 w-10 opacity-60" />
       </div>
     )
@@ -26,28 +27,55 @@ function Thumbnail({ site }: { site: FlingSite }) {
       src={flingThumbnailUrl(site.name, site.thumbnailAt)}
       alt=""
       loading="lazy"
-      className="aspect-video w-full object-cover object-top"
+      className={`${PICTURE} object-cover object-top`}
       onError={() => setBroken(true)}
     />
   )
 }
 
-function SiteCard({ site, shared }: { site: FlingSite; shared: boolean }) {
+/** Its own page on Fling, where its owner says who can open it and more. */
+function SettingsLink({ name, address }: { name: string; address: string }) {
+  return (
+    <a
+      href={`${address}/sites/${encodeURIComponent(name)}`}
+      target="_blank"
+      rel="noreferrer"
+      className={`${BUTTON} btn-ghost btn-square pointer-coarse:min-w-11`}
+      aria-label={`Settings for ${name} on Fling`}
+      title="Settings on Fling"
+    >
+      <Cog6ToothIcon aria-hidden="true" className="h-4 w-4" />
+    </a>
+  )
+}
+
+/** `address`: the workspace's Fling, for a fling of the reader's own. */
+function SiteCard({
+  site,
+  shared,
+  address,
+}: {
+  site: FlingSite
+  shared: boolean
+  address: string | null
+}) {
   const { pathname, search } = useLocation()
   // So the viewer's way back returns to this tab and search.
   const state = { from: pathname + search }
   return (
-    <li className="surface-panel flex min-w-0 flex-col overflow-hidden">
+    <li className="surface-panel flex min-w-0 flex-col overflow-hidden p-0">
       <Link to={flingHref(site.name)} state={state} tabIndex={-1} aria-hidden="true">
         <Thumbnail site={site} />
       </Link>
-      <div className="flex flex-1 flex-col gap-1 p-3">
-        <h2 className="truncate font-semibold text-sm">{site.name}</h2>
+      <div className="flex flex-1 flex-col gap-1 p-4">
+        <h2 className="truncate font-semibold text-sm" title={site.name}>
+          {site.name}
+        </h2>
         <p className="text-muted text-xs">
           {shared && site.owner && <span className="break-words">From {site.owner} · </span>}
           Updated {timeAgo(site.updatedAt)}
         </p>
-        <div className="mt-auto flex flex-wrap items-center gap-1 pt-2">
+        <div className="mt-auto flex items-center gap-1 pt-3">
           <Link
             to={flingHref(site.name)}
             state={state}
@@ -66,7 +94,10 @@ function SiteCard({ site, shared }: { site: FlingSite; shared: boolean }) {
               Review
             </Link>
           )}
-          <CopyLink url={site.url} label={`Copy link to ${site.name}`} />
+          <div className="ml-auto flex items-center">
+            <CopyLink url={site.url} label={`Copy link to ${site.name}`} />
+            {!shared && address && <SettingsLink name={site.name} address={address} />}
+          </div>
         </div>
       </div>
     </li>
@@ -77,17 +108,25 @@ function Loading() {
   return (
     <div className={GRID} role="status" aria-label="Loading flings">
       {[0, 1, 2].map(n => (
-        <div key={n} className="surface-panel space-y-2 overflow-hidden pb-3">
+        <div key={n} className="surface-panel space-y-2 overflow-hidden p-0 pb-4">
           <div className="skeleton aspect-video rounded-none" />
-          <div className="skeleton mx-3 h-4 w-1/2" />
-          <div className="skeleton mx-3 h-3 w-1/3" />
+          <div className="skeleton mx-4 h-4 w-1/2" />
+          <div className="skeleton mx-4 h-3 w-1/3" />
         </div>
       ))}
     </div>
   )
 }
 
-export function SiteList({ list, q }: { list: 'mine' | 'shared'; q: string }) {
+export function SiteList({
+  list,
+  q,
+  address,
+}: {
+  list: 'mine' | 'shared'
+  q: string
+  address: string | null
+}) {
   const sites = useFlingSites(list, q)
   const lost = useSignInLost(sites.error)
 
@@ -118,7 +157,7 @@ export function SiteList({ list, q }: { list: 'mine' | 'shared'; q: string }) {
     <div className="space-y-4">
       <ul className={GRID}>
         {items.map(site => (
-          <SiteCard key={site.name} site={site} shared={list === 'shared'} />
+          <SiteCard key={site.name} site={site} shared={list === 'shared'} address={address} />
         ))}
       </ul>
       {sites.isFetchNextPageError && (
