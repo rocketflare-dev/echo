@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 
-export const appServiceSchema = z.enum(['github', 'linear'])
+export const appServiceSchema = z.enum(['github', 'linear', 'fling'])
 export type AppService = z.infer<typeof appServiceSchema>
 
 export interface AppServiceEvent {
@@ -43,6 +43,17 @@ export const APP_SERVICES: Record<
     events: [
       { id: 'issues', label: 'Issues', short: 'Issues', first: true },
       { id: 'project_updates', label: 'Project updates', short: 'Project updates', first: true },
+    ],
+  },
+  // Added from the fling itself (`../fling`), by one of its owners.
+  fling: {
+    name: 'Fling',
+    events: [
+      { id: 'publishes', label: 'New versions and rollbacks', short: 'Versions', first: true },
+      { id: 'comments', label: 'Comments', short: 'Comments', first: true },
+      { id: 'suggestions', label: 'Suggested edits', short: 'Suggestions', first: false },
+      // An answer may be personal.
+      { id: 'responses', label: 'Answers to forms', short: 'Answers', first: false },
     ],
   },
 }

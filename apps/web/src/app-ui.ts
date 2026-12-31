@@ -6,6 +6,7 @@
 
 import type { AnyUiDomain } from '@rocketflare/kit-sdk/plugin-types'
 import { askEchoUi } from './ask-echo/ui'
+import { flingUi } from './fling/ui'
 import { joiningUi } from './joining/ui'
 import { messagingUi } from './messaging/ui'
 
@@ -13,4 +14,5 @@ export const APP_DOMAIN_UIS = [
   messagingUi,
   joiningUi,
   askEchoUi,
+  flingUi,
 ] as const satisfies readonly AnyUiDomain[]

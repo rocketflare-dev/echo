@@ -20,6 +20,13 @@ asked for everything, or that they were mentioned, the page waits four seconds a
 - What is said while the computer sleeps or has no connection is not notified later. It is unread in the list
 - After Quit, nothing arrives. Closing the window keeps the app running
 
+## Another site in a frame
+
+A Mac asks the app about each frame's address as it does about the page's, and a page of another site opens in the browser.
+So a page that shows one, as a fling's does (`fling.md`), calls `holdFrame()` first and ends it when it goes. An installed app
+from before 0.2.0 does not know the call: the page then offers to open the site instead. Pinned in
+`apps/web/tests/fling/ui/desktop-frame.test.ts`.
+
 ## Try it against a local server
 
 ```bash

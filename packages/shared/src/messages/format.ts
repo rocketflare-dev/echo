@@ -435,6 +435,22 @@ export function writeMessage(blocks: readonly Block[]): string {
     .join('\n')
 }
 
+/** The addresses a body links to, each once and in order. What is written as code links nowhere. */
+export function linksOf(body: string): string[] {
+  if (!/https?:\/\/|www\./i.test(body)) return []
+  const lines = parseMessage(body).flatMap(block =>
+    block.kind === 'line'
+      ? [block.content]
+      : block.kind === 'quote'
+        ? block.lines
+        : block.kind === 'code'
+          ? []
+          : block.items
+  )
+  const links = lines.flat().flatMap(part => (part.kind === 'text' && part.href) || [])
+  return [...new Set(links)]
+}
+
 /** The same message, each link with words of its own written out: `words (address)`. */
 export function withoutNamedLinks(body: string): string {
   let found = false

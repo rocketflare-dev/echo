@@ -11,6 +11,25 @@
           "callers": ["messaging"]
         }
       ]
+    },
+    {
+      "unit": "messaging",
+      "kind": "domain",
+      "file": "apps/web/src/messaging/public.ts",
+      "functions": [
+        {
+          "name": "appsOfKeys",
+          "callers": ["fling"]
+        },
+        {
+          "name": "createApp",
+          "callers": ["fling"]
+        },
+        {
+          "name": "revokeApp",
+          "callers": ["fling"]
+        }
+      ]
     }
   ]
 }

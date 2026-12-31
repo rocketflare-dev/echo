@@ -6,6 +6,7 @@ import { compatResponseSchema } from './client-api'
 
 export * from './bridge'
 export * from './client-api'
+export * from './frame'
 export * from './notify'
 export * from './sign-in'
 export * from './title-bar'

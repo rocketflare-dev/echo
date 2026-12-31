@@ -1,6 +1,6 @@
 //! What a page of the app may ask of the window it is in. The messages are those of
-//! `src/contracts/bridge.ts`, the same as the phone app's, and the desktop's own `notify` and
-//! `titleBar` (`src/contracts/{notify,title-bar}.ts`).
+//! `src/contracts/bridge.ts`, the same as the phone app's, and the desktop's own `notify`,
+//! `titleBar` and `frame` (`src/contracts/{notify,title-bar,frame}.ts`).
 //!
 //! The capability lets only the app's origin send one. The secret is for what that leaves open: Tauri
 //! cannot tell a frame from its page on every system, and only the script in the page has the secret.
@@ -17,7 +17,7 @@ const MAX_MESSAGE: usize = 16_384;
 /// Calls already taken, so that one delivered twice acts once.
 const REMEMBERED: usize = 100;
 /// `share` is not one: a page then offers its own way, such as copying the link.
-const CALLS: [&str; 4] = ["openExternal", "badge", "notify", "titleBar"];
+const CALLS: [&str; 5] = ["openExternal", "badge", "notify", "titleBar", "frame"];
 
 #[derive(Deserialize)]
 struct Request {
@@ -39,6 +39,7 @@ pub enum Call {
         path: String,
     },
     TitleBar(Color),
+    Frame(bool),
     Capabilities,
 }
 
@@ -122,6 +123,7 @@ fn read(call: &str, args: &Value) -> Result<Call, Refusal> {
             .parse()
             .map(Call::TitleBar)
             .map_err(|_| "invalid"),
+        "frame" => args["on"].as_bool().map(Call::Frame).ok_or("invalid"),
         _ => Err("unavailable"),
     }
 }
@@ -138,6 +140,7 @@ fn perform(window: &WebviewWindow, shell: &Shell, call: Call) -> Result<Value, R
         // Each window has the same page in it: one speaks for all.
         Call::Badge(_) | Call::Notify { .. } if !main => return Err("refused"),
         Call::TitleBar(color) => windows::set_title_bar(window, color),
+        Call::Frame(on) => windows::set_framing(window, on),
         Call::Badge(count) => windows::set_badge(window, count),
         // The page in front shows it already.
         Call::Notify { .. } if in_front => {}
@@ -170,6 +173,7 @@ mod tests {
             read("titleBar", &json!({ "color": "#3b2824" })),
             Ok(Call::TitleBar(Color(59, 40, 36, 255)))
         );
+        assert_eq!(read("frame", &json!({ "on": true })), Ok(Call::Frame(true)));
         assert_eq!(read("capabilities", &json!({})), Ok(Call::Capabilities));
         let notify = json!({ "id": "1", "title": "Hi", "path": "/x" });
         let expected = Call::Notify {
@@ -196,6 +200,7 @@ mod tests {
                 "{url}"
             );
         }
+        assert_eq!(read("frame", &json!({ "on": "yes" })), Err("invalid"));
         assert_eq!(read("badge", &json!({ "count": -1 })), Err("invalid"));
         assert_eq!(read("badge", &json!({ "count": "4" })), Err("invalid"));
         assert_eq!(

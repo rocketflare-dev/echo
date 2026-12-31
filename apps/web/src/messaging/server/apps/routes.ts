@@ -56,7 +56,8 @@ appsRouter.delete('/apps/:id/channels/:channelId', async c => {
 })
 
 appsRouter.delete('/apps/:id', async c => {
-  await revokeApp(requestCtx(c))
+  const ctx = requestCtx(c)
+  await revokeApp(ctx, ctx.uuid('id'))
   return c.body(null, 204)
 })
 

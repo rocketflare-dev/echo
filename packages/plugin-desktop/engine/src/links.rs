@@ -67,6 +67,12 @@ pub fn route(url: &Url, config: &Config) -> Target {
     outside(url)
 }
 
+/// What a frame of another site may show, itself or in frames of its own. Never the app's own address:
+/// `route` answers those, sign-in included.
+pub fn fits_a_frame(url: &Url, config: &Config) -> bool {
+    matches!(url.scheme(), "http" | "https" | "blob") && !is_own(url, config)
+}
+
 /// For an address that must not open in the app, one of the app's own included.
 pub fn outside(url: &Url) -> Target {
     if OUTSIDE.contains(&url.scheme()) {
@@ -219,6 +225,23 @@ mod tests {
             "https://evil.test/login",
         ] {
             assert_eq!(to(url), browser(url));
+        }
+    }
+
+    #[test]
+    fn a_frame_shows_web_pages_and_nothing_else() {
+        let fits = |url: &str| fits_a_frame(&Url::parse(url).unwrap(), &sample());
+        assert!(fits("https://deck.sites.test/a"));
+        assert!(fits("blob:https://deck.sites.test/1"));
+        for url in [
+            "https://app.acme.test/login",
+            "mailto:a@b.test",
+            "zoommtg://join",
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "data:text/html,x",
+        ] {
+            assert!(!fits(url), "{url}");
         }
     }
 

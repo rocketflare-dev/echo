@@ -24,6 +24,14 @@
  * kit's services check by instance and never a role name.
  */
 
+import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
+import type { PersonStanding } from '@rocketflare/kit-integrations/client/acting'
+import type { ContextIntegrations } from '@rocketflare/kit-integrations/client/context'
+import { boundIntegrations } from './context-integrations'
+
+export type { PersonStanding }
+
 /**
  * `ctx.integrations`: the client a tool, a job, an event handler or an agent run reaches an
  * integration through, so a plugin or a domain never builds one. `client({ integration })` answers
@@ -136,3 +144,52 @@ export {
 } from '@rocketflare/kit-integrations/standard-webhooks'
 export type { WebhookTarget } from '@rocketflare/kit-integrations/webhooks-receive'
 export { integrationWebhookRouter } from '@rocketflare/kit-integrations/webhooks-router'
+
+/** The signed-in person a page's request or a search list answers, as `RequestCtx` holds them. */
+export interface IntegrationPerson {
+  readonly db: unknown
+  readonly config: unknown
+  readonly units: readonly unknown[]
+  readonly tracer?: Tracer
+  readonly actor: Actor
+  readonly userId: string
+  readonly tenantId: string
+  readonly features: readonly string[]
+}
+
+/**
+ * App edit (Echo): `ctx.integrations` for a page's own request or a search list, which have none.
+ * It acts as the signed-in person: their own connection, else the organisation's where the
+ * integration allows it, by the same rules a tool of theirs goes by.
+ */
+export function requestIntegrations(person: IntegrationPerson): ContextIntegrations {
+  return boundIntegrations(
+    {
+      db: person.db,
+      config: person.config,
+      units: person.units,
+      ...(person.tracer && { tracer: person.tracer }),
+      who: () => ({ actor: person.actor, requesterUserId: person.userId }),
+      features: async () => person.features,
+    },
+    person.tenantId
+  )
+}
+
+/** App edit (Echo): whether an integration is on, its address, and how this person stands with it. */
+export async function integrationStanding(
+  person: IntegrationPerson,
+  integration: string
+): Promise<PersonStanding> {
+  if (!person.features.includes('integrations')) return { state: 'off', address: null }
+  const { personStanding } = await import('@rocketflare/kit-integrations/client/acting')
+  return personStanding(
+    { db: person.db as never, units: person.units as never },
+    {
+      actor: person.actor,
+      tenantId: person.tenantId,
+      integrationId: integration,
+      requesterUserId: person.userId,
+    }
+  )
+}

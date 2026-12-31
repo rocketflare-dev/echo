@@ -20,6 +20,7 @@ import type { Context } from 'hono'
 import { type FoundApp, findByKey } from './keys'
 import { type AppCtx, appMe, deleteAsApp, postAsApp, postToEach } from './post'
 import type { ServiceCard } from './services/common'
+import { readFling } from './services/fling'
 import { readGitHub } from './services/github'
 import { readLinear } from './services/linear'
 import { readSlack, slackPayload } from './slack'
@@ -154,6 +155,7 @@ function serviceRoute(
       await withinLimit(c, caller.app)
       await postToEach(caller.ctx, caller.app, post.data, {
         onlyChange: !found.makes,
+        keeps: found.keeps,
         asOf: found.asOf,
         final: found.final,
         ends: found.ends,
@@ -169,3 +171,4 @@ serviceRoute('github', (request, payload, chosen) =>
   readGitHub(request.headers.get('X-GitHub-Event') ?? '', payload, chosen)
 )
 serviceRoute('linear', (_, payload) => readLinear(payload))
+serviceRoute('fling', (_, payload) => readFling(payload))

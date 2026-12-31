@@ -53,6 +53,9 @@ pub fn create(app: &AppHandle, label: &str, url: WebviewUrl) -> tauri::Result<We
             true
         })
         .on_page_load(|window, page| {
+            if page.event() == PageLoadEvent::Started {
+                set_framing(&window, false);
+            }
             if page.event() == PageLoadEvent::Started && links::is_screen(page.url()) {
                 let colors = &window.state::<Shell>().config.colors;
                 let dark = window.theme().is_ok_and(|theme| theme == Theme::Dark);
@@ -120,7 +123,25 @@ fn dress_buttons(window: &WebviewWindow, dark: bool) {
     }
 }
 
+/// Whether the page in this window shows another site in a frame. A new page starts without one.
+pub fn set_framing(window: &WebviewWindow, on: bool) {
+    let shell = window.state::<Shell>();
+    let mut framing = shell.framing.lock().unwrap();
+    if on {
+        framing.insert(window.label().to_owned());
+    } else {
+        framing.remove(window.label());
+    }
+}
+
 fn navigate(app: &AppHandle, label: &str, url: &Url) -> bool {
+    // A Mac does not say whether a frame or the page is going there. The page's own links to other
+    // sites ask for a window, and its frame is sandboxed, so neither takes the page away.
+    if app.state::<Shell>().framing.lock().unwrap().contains(label)
+        && links::fits_a_frame(url, &app.state::<Shell>().config)
+    {
+        return true;
+    }
     match links::route(url, &app.state::<Shell>().config) {
         Target::Here => true,
         Target::Browser(url) => {

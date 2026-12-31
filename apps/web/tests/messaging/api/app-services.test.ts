@@ -24,7 +24,7 @@ const db = setupTestDatabase()
 const t = conversation(db)
 const HOOKS = '/api/hooks/messaging/apps'
 
-async function makeApp(service: 'github' | 'linear' | undefined, events?: string[]) {
+async function makeApp(service: 'github' | 'linear' | 'fling' | undefined, events?: string[]) {
   const { tenantId, owner, ann } = await t.workspace()
   const first = await t.channel(tenantId, 'public', [ann], owner)
   const second = await t.channel(tenantId, 'public', [ann], owner)
@@ -257,5 +257,146 @@ describe('R10: ready-made apps', () => {
     })
     expect(status).toBe(201)
     expect(await rows(app.first)).toHaveLength(2)
+  })
+})
+
+describe('R5: a fling’s updates', () => {
+  const EVERY = ['publishes', 'comments', 'suggestions', 'responses']
+  let sent = 0
+  const message = (type: string, data: object, at = '2026-02-01T10:00:00Z', change = {}) => ({
+    id: `evt_${++sent}`,
+    type,
+    timestamp: at,
+    site: { name: 'my-site', url: 'https://my-site.flings.example.com/' },
+    path: null,
+    page: 'PAY-412',
+    actor: { kind: 'user', name: 'Priya', email: 'priya@example.com' },
+    data,
+    ...change,
+  })
+  const fling = (key: string, payload: unknown) =>
+    send(`/fling?key=${key}`, JSON.stringify(payload))
+
+  interface Said {
+    title?: string
+    text?: string
+    url?: string
+    status?: { label: string }
+    fields: { name: string; value: string }[]
+  }
+  const cards = async (channelId: string) =>
+    (await rows(channelId)).map(row => row.card as unknown as Said)
+  const fields = (card: Said | undefined) =>
+    Object.fromEntries((card?.fields ?? []).map(one => [one.name, one.value]))
+
+  it('R5: each version that goes live is a card, a rollback one of its own, and a retry changes nothing', async () => {
+    const app = await makeApp('fling', EVERY)
+    const live = message(
+      'version.live',
+      { versionId: 'v2', cause: 'publish', previousVersionId: 'v1' },
+      undefined,
+      { path: 'PAY-412', page: null }
+    )
+    expect(await fling(app.key, live)).toEqual([200, 'ok'])
+    await fling(app.key, live)
+    const [made] = await rows(app.first)
+    await fling(app.key, message('version.live', { versionId: 'v1', cause: 'rollback' }))
+    const all = await cards(app.first)
+    expect(all.map(card => card.status?.label)).toEqual(['Published', 'Rolled back'])
+    expect(fields(all[0])).toEqual({ By: 'Priya', Path: 'PAY-412' })
+    expect(all[0]?.url).toBe('https://my-site.flings.example.com/PAY-412')
+    expect((await rows(app.first))[0]?.rev).toBe(made?.rev)
+  })
+
+  const first = {
+    commentId: 'c1',
+    threadId: 'c1',
+    body: 'The total is wrong',
+    url: 'https://f.example.com/a',
+  }
+
+  it('R5: a thread is a card, a reply another, and resolving it keeps its words', async () => {
+    const app = await makeApp('fling')
+    await fling(app.key, message('comment.created', first))
+    await fling(
+      app.key,
+      message('comment.created', { ...first, commentId: 'c2', body: 'Agreed' }, undefined, {
+        actor: { kind: 'guest' },
+      })
+    )
+    // An older Fling sends no words.
+    await fling(
+      app.key,
+      message('comment.resolved', { commentId: 'c1', url: first.url }, '2026-02-01T11:00:00Z')
+    )
+    const all = await cards(app.first)
+    expect(all.map(card => card.text)).toEqual(['The total is wrong', 'Agreed'])
+    expect(all[0]?.status?.label).toBe('Resolved')
+    expect(fields(all[0])).toEqual({ By: 'Priya', 'Resolved by': 'Priya' })
+    expect(fields(all[1])).toEqual({ By: 'A guest' })
+    expect((await rows(app.first))[0]?.body).toContain('The total is wrong')
+  })
+
+  it('R5: a suggestion is one card, changed in place, and keeps what was suggested', async () => {
+    const app = await makeApp('fling', EVERY)
+    const suggested = message('suggestion.created', {
+      suggestionId: 's1',
+      before: 'colour',
+      after: 'color',
+    })
+    await fling(app.key, suggested)
+    await fling(
+      app.key,
+      message('suggestion.rejected', { suggestionId: 's1', author: 'x' }, '2026-02-01T11:00:00Z')
+    )
+    await fling(app.key, suggested)
+    const all = await cards(app.first)
+    expect(all).toHaveLength(1)
+    expect(all[0]?.status?.label).toBe('Rejected')
+    expect(fields(all[0])).toEqual({
+      By: 'Priya',
+      Before: 'colour',
+      After: 'color',
+      'Rejected by': 'Priya',
+    })
+  })
+
+  it('R5: an answer to a form is its summary line alone, one card for each response', async () => {
+    const app = await makeApp('fling', EVERY)
+    const data = { responseId: 'r1', summary: 'Rated 4 of 5', answers: { secret: 'personal' } }
+    await fling(app.key, message('response.created', data))
+    await fling(
+      app.key,
+      message('response.updated', { ...data, summary: 'Rated 5 of 5' }, '2026-02-01T11:00:00Z')
+    )
+    const all = await rows(app.first)
+    expect(all).toHaveLength(1)
+    expect(all[0]?.body).toContain('Rated 5 of 5')
+    expect(JSON.stringify(all[0]?.card)).not.toContain('personal')
+  })
+
+  it('R5: a test, the unknown, what was not chosen and a long name post nothing or fit', async () => {
+    const app = await makeApp('fling')
+    for (const payload of [
+      message('webhook.test', { webhookId: 'w1' }),
+      message('site.renamed', {}),
+      message('response.created', { responseId: 'r1', summary: 'Yes' }),
+      { type: 'version.live' },
+      'nonsense',
+    ])
+      expect(await fling(app.key, payload)).toEqual([200, 'ok'])
+    expect(await rows(app.first)).toHaveLength(0)
+    const long = 'a'.repeat(63)
+    await fling(
+      app.key,
+      message(
+        'comment.created',
+        { ...first, commentId: 'b'.repeat(80), threadId: 'b'.repeat(80) },
+        undefined,
+        { site: { name: long, url: `https://${long}.flings.example.com` } }
+      )
+    )
+    expect(await rows(app.first)).toHaveLength(1)
+    expect((await fling('nope', message('webhook.test', {})))[0]).toBe(404)
   })
 })

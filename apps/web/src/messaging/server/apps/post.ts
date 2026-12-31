@@ -14,7 +14,8 @@ import {
   type AppMe,
   type Posted,
 } from '@rocketflare/shared/apps/index'
-import type { MessageCard } from '@rocketflare/shared/cards/index'
+import { CARD_FIELDS_MAX, type MessageCard } from '@rocketflare/shared/cards/index'
+import { cardBody } from '@rocketflare/shared/cards/text'
 import { openMessagePath } from '@rocketflare/shared/notifications/index'
 import { and, asc, count, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import {
@@ -217,6 +218,8 @@ const messageUrl = (
 export interface FromService {
   /** Nothing is posted where there is no message of this `key`. */
   onlyChange?: boolean
+  /** A change tells only what changed: the rest of the card there stays. */
+  keeps?: boolean
   /** When the service last changed the thing. Kept in the card: one that is older changes nothing. */
   asOf?: string
   /** A status that nothing takes back. */
@@ -226,6 +229,14 @@ export interface FromService {
 }
 
 type Kept = MessageCard & { asOf?: string }
+
+/** `next` over what the message's card said, its fields by name. */
+function keptOver({ asOf: _, ...was }: Kept, next: MessageCard): MessageCard {
+  const said = Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
+  const renamed = new Set(next.fields.map(one => one.name))
+  const fields = [...was.fields.filter(one => !renamed.has(one.name)), ...next.fields]
+  return { ...was, ...(said as MessageCard), fields: fields.slice(0, CARD_FIELDS_MAX) }
+}
 
 /** A delivery that came late: older than what the card shows, or behind its last status. */
 const isLate = (kept: Kept | null, next: MessageCard | null, { asOf, final }: FromService) =>
@@ -256,13 +267,16 @@ async function send(
   const sent = await transaction(ctx.db, async tx => {
     const channel = await lockFor(tx, app, channelId)
     const people = await peopleAt(tx, app, channelId, addressesIn(post))
-    const { body, card } = written(post, people)
+    let { body, card } = written(post, people)
+    let before = key ? await ownMessage(tx, app, channelId, key) : undefined
+    const last = (before?.card ?? null) as Kept | null
+    if (from.keeps && last && card) {
+      card = keptOver(last, card)
+      body = cardBody(card)
+    }
     // Only those resolved: nothing else in an app's words is a mention.
     const here = new Set(people.values())
     const named = mentionsIn(body).people.filter(id => here.has(id))
-
-    let before = key ? await ownMessage(tx, app, channelId, key) : undefined
-    const last = (before?.card ?? null) as Kept | null
     if (before && from.ends && last?.status?.label === from.ends && !isLate(last, card, from)) {
       const again = card?.status?.label === from.ends
       const later: Kept = { ...last, asOf: from.asOf }

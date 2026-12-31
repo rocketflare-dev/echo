@@ -212,7 +212,8 @@ function Changing({ app, from, channelId }: { app: App; from: From; channelId?: 
                   navigate(from.back)
                 }}
               />
-              <KeyPart app={app} onKey={setMade} />
+              {/* Its key is in the webhook on the fling: a new one would leave that posting nowhere. */}
+              {app.service !== 'fling' && <KeyPart app={app} onKey={setMade} />}
             </>
           )}
           <StopPart app={app} channelId={channelId} back={from.back} />

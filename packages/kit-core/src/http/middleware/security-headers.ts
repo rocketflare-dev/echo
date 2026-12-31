@@ -58,6 +58,31 @@ export const CONTENT_SECURITY_POLICY = [...CSP_BASE, "frame-ancestors 'none'"].j
  */
 export const EMBEDDABLE_CONTENT_SECURITY_POLICY = [...CSP_BASE, "frame-ancestors 'self'"].join('; ')
 
+/** One https origin, or every host of one domain (`https://*.sites.example.com`). */
+const FRAMED_ORIGIN =
+  /^https:\/\/(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})(?::\d{1,5})?$/
+
+/**
+ * App edit (Echo): the policy of a page the server writes to hold a frame of another service whose
+ * address each organisation chooses (`c.set('framePage', origins)`), so the app's own policy never
+ * names it. It runs no script and loads nothing but those frames, and only this app may frame it.
+ * Throws on anything but https origins, so nothing in one can add to the policy.
+ */
+export function framePagePolicy(origins: readonly string[]): string {
+  const bad = origins.find(origin => !FRAMED_ORIGIN.test(origin))
+  if (bad !== undefined || origins.length === 0) {
+    throw new Error(`framePage: '${bad ?? ''}' is not an https origin`)
+  }
+  return [
+    "default-src 'none'",
+    "style-src 'unsafe-inline'",
+    `frame-src ${origins.join(' ')}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'self'",
+  ].join('; ')
+}
+
 /**
  * A declared source that would weaken the public CSP: inline or eval script (a hash or nonce is
  * inline script too), a wildcard, `data:`, or anything that could smuggle in another source or
@@ -289,7 +314,8 @@ export function createSecurityHeaders(units: readonly CspSourcesUnit[] = [], app
     ) {
       c.header('Cache-Control', 'no-store')
     }
-    const embeddable = c.get('embeddable') === true
+    const framePage = c.get('framePage')
+    const embeddable = c.get('embeddable') === true || framePage !== undefined
     c.header('X-Frame-Options', embeddable ? 'SAMEORIGIN' : 'DENY')
     c.header(
       'Referrer-Policy',
@@ -303,6 +329,7 @@ export function createSecurityHeaders(units: readonly CspSourcesUnit[] = [], app
     c.header(
       'Content-Security-Policy',
       c.get('publicSiteCsp') ??
+        (framePage && framePagePolicy(framePage)) ??
         (embeddable ? policies.embeddable : devHtml ? policies.developmentHtml : policies.strict)
     )
   })

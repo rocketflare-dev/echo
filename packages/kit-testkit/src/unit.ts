@@ -479,6 +479,9 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     },
 
     page: <T>(items: T[], total: number, query: PaginationQuery) => paginated(items, total, query),
+    framePage: () => {
+      framed = true
+    },
     // The same decision as the real adapter, recorded on `framed` instead of a header.
     embeddable: contentType => {
       const type = contentType.split(';')[0]?.trim().toLowerCase() ?? ''

@@ -10,7 +10,7 @@ the kit's text; where the app differs from KIT.md, say so here. -->
 will run at echo.rocketflare.dev. The design is signed off: `docs/design/` holds the decisions, the stages and the
 rules for the screens (`DESIGN.md`). Read it before building.
 
-- Domains: `messaging` (channels, direct messages, threads, reactions, mentions, unread state), `ask-echo` and `joining`
+- Domains: `messaging` (channels, direct messages, threads, reactions, mentions, unread state), `fling`, `ask-echo` and `joining`
   (which company's people join which workspace when they sign in: `docs/app/joining.md`)
 - The kit's Chat is off, by one switch (`apps/web/src/chat-switch.ts`, `docs/app/chat.md`). Ask Echo is not it. AI uses the kit's own
   settings; with none, Cloudflare Workers AI answers (no Anthropic key on the live site)
@@ -96,6 +96,10 @@ rules for the screens (`DESIGN.md`). Read it before building.
   authors must allow for that; one with a card keeps it whole as words in `body`. An app's words are only words (`withoutTokens`), and Echo asks before changing
   anything once it has read some. GitHub and Linear are ready-made. The SDK `packages/echo-sdk` is published from here by the tag `sdk-v…`: never make a
   GitHub Release of it. Kit edit: `ToolCallInfo.appName`, for "via Claude". Pinned in `apps/web/tests/messaging/api/{apps,app-services,echo-apps,mcp}.test.ts`
+- **Fling** (`docs/app/fling.md`): the domain `fling`, one a workspace, each person connected once. All of it is asked of Fling as the person
+  looking and kept nowhere: never use one person's connection for another, nor put a card's words in a message. Cards come under a message by the
+  extension `messages.link-cards`. A fling in the page is sandboxed: never `allow-top-navigation`. Kit edits, listed there: `requestIntegrations`,
+  `integrationStanding`, `ctx.framePage`, `holdFrame`. Pinned in `apps/web/tests/fling/{api,ui}` and `tests/ui/shell/panel-flings.test.tsx`
 - **Search** is the kit's (`/api/search`, ⌘K and `/search`). Messaging's lists are `messaging/server/search/lists.ts`; `src/kit.ts` puts its
   people in the place of the kit's and keeps agents for admins. Threads are found as messages, never as documents. Installed phones ask
   `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons in

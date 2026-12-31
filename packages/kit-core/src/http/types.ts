@@ -140,6 +140,11 @@ export interface AppVariables {
    * defence and a path allowlist would relax it for the `text/html` we deliberately download.
    */
   embeddable?: boolean
+  /**
+   * App edit (Echo): this response is a page of the server's own that only holds frames of these
+   * origins, for a same-origin page to frame (`framePagePolicy` in `middleware/security-headers.ts`).
+   */
+  framePage?: readonly string[]
   /** The public CSP of a site host, set by `middleware/public-sites.ts`; applied on hits and misses. */
   publicSiteCsp?: string
   /**

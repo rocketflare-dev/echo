@@ -18,6 +18,8 @@ export interface ServiceCard {
   card: NewCard
   /** False: it only changes a card that is there. */
   makes: boolean
+  /** It tells only what changed: what the card there said and this one does not is kept. */
+  keeps?: boolean
   /** When the service last changed the thing: an older delivery changes nothing. */
   asOf: string
   /** A status nothing takes back. */
