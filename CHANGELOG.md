@@ -5,6 +5,8 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Making a thread searchable no longer holds a database connection while the AI model reads it
+
 ## 0.32.0 (2026-12-30)
 
 - Guests can be invited to public channels, by any member in one. They read that channel and no other. Echo answers there from that channel

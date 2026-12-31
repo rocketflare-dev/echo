@@ -398,6 +398,33 @@ describe('the index', () => {
     expect(await dueIn(tenantId)).toEqual([])
   })
 
+  it('holds no transaction while the model embeds, and embeds again what changed meanwhile', async () => {
+    const env = createTestEnv()
+    const { tenantId, ann } = await workspace()
+    const channelId = await channel(tenantId, 'public', [ann])
+    const root = await send(ann, channelId, 'first', undefined, env)
+    const ai = aiOf(env)
+    const answer = ai.respond
+    const turnsFree: unknown[] = []
+    ai.respond = async (model, inputs) => {
+      // Free only while no run has its transaction open.
+      const [turn] = await db
+        .select({ free: sql<boolean>`pg_try_advisory_xact_lock(hashtextextended(${root.id}, 0))` })
+        .from(messagingMessages)
+        .where(eq(messagingMessages.id, root.id))
+      turnsFree.push(turn?.free)
+      if (turnsFree.length === 1) await send(ann, channelId, 'second', root.id, env)
+      return answer(model, inputs)
+    }
+    const thread = { channelId, rootId: root.id }
+    expect(await indexThread(makeJobCtx({ db, env }), tenantId, thread)).toBe('indexed')
+    expect(turnsFree).toEqual([true, true])
+    expect(await threadDocs(tenantId)).toMatchObject([
+      { content: 'first\n\nsecond', status: 'indexed', chunkCount: 1 },
+    ])
+    expect(await dueIn(tenantId)).toEqual([])
+  })
+
   it('a slow run never leaves old text behind a newer change', async () => {
     const env = createTestEnv()
     const { tenantId, ann } = await workspace()

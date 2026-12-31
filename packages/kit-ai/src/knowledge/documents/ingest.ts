@@ -152,6 +152,14 @@ interface IngestDeps {
    * tracer — so its embeddings batches nest under something. Absent and nothing active = untraced.
    */
   tracer?: Tracer
+  /** App edit (Echo): vectors `prepareTextVectors` made for this text, so none are asked for here. */
+  prepared?: PreparedVectors
+}
+
+/** App edit (Echo): vectors asked for ahead of an ingest, by the exact text that was embedded. */
+export interface PreparedVectors {
+  model: string
+  byInput: ReadonlyMap<string, number[]>
 }
 
 /** Thrown by `ingestFile` for a binary upload on a platform with no `converter`. */
@@ -229,6 +237,71 @@ export async function embedInBatches(
   return out
 }
 
+/**
+ * Embed in batches, one `embeddings <model>` span each, under the active span (an agent run, the
+ * `document.index` job) — untraced where nothing is active. `onTokens` hears of each batch that answered.
+ */
+const embedTexts = (
+  embeddings: ResolvedEmbeddings,
+  inputs: string[],
+  onTokens: (tokens: number) => void
+) =>
+  embedInBatches(
+    texts =>
+      traceEmbed(embeddings, texts, async () => {
+        const counted = await embedCounted(embeddings.client, texts)
+        onTokens(counted.inputTokens)
+        return counted.vectors
+      }),
+    inputs
+  )
+
+/**
+ * App edit (Echo): the vectors `ingestText` would ask for, asked for before the caller opens a transaction
+ * around it, so no connection is held while a model answers. Writes only the usage. Empty where the ingest
+ * embeds nothing itself: a text already indexed, or one long enough for the `document.index` job.
+ */
+export async function prepareTextVectors(
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
+  input: Pick<IngestTextInput, 'tenantId' | 'userId' | 'text' | 'source' | 'externalId'>
+): Promise<PreparedVectors> {
+  const { tenantId } = input
+  const text = normalizeDocumentText(input.text)
+  const embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
+  const { model } = embeddings
+  const none = { model, byInput: new Map<string, number[]>() }
+  const external = externalKey(input)
+  const previous = external ? await findExternal(db, tenantId, external) : undefined
+  const hash = await contentHash(text)
+  if (!previous?.fileId && (await isUnchanged(db, tenantId, previous, hash, model))) return none
+  const pieces = chunkText(text)
+  if (pieces.length > INLINE_CHUNK_LIMIT) return none
+  // No situating contexts: `upsertExternal` deletes the old chunks, and theirs, before the index reads them.
+  const inputs = [...new Set(pieces.map(piece => embeddingInput(piece)))]
+  let inputTokens = 0
+  try {
+    const vectors = await embedTexts(embeddings, inputs, tokens => {
+      inputTokens += tokens
+    })
+    return { model, byInput: new Map(inputs.map((of, i) => [of, vectors[i] as number[]])) }
+  } finally {
+    if (inputTokens > 0) {
+      await recordKnowledgeUsage(db, [
+        {
+          tenantId,
+          userId: input.userId,
+          feature: KNOWLEDGE_USAGE_FEATURES.embeddings,
+          provider: embeddings.provider,
+          model,
+          inputTokens,
+        },
+      ])
+    }
+  }
+}
+
 /** Record why a document could not be indexed (redacted, bounded). Never throws. */
 export async function markDocumentFailed(
   db: AiKnowledgeDatabase,
@@ -264,6 +337,7 @@ export async function indexDocument(
     chunks?: TextChunk[]
     embeddings?: ResolvedEmbeddings
     markFailedOnError?: boolean
+    prepared?: PreparedVectors
   } = {}
 ): Promise<DocumentRow> {
   const row = await db.query.documents.findFirst({
@@ -284,17 +358,15 @@ export async function indexDocument(
     const hash = await contentHash(row.content ?? '')
     const embeddings = options.embeddings ?? (await resolveEmbeddings(db, cfg, platform, tenantId))
     embedder = embeddings
-    const vectors = await embedInBatches(
-      // One `embeddings <model>` span per batch, under the active span (an agent run, the
-      // `document.index` job) — untraced where nothing is active.
-      texts =>
-        traceEmbed(embeddings, texts, async () => {
-          const counted = await embedCounted(embeddings.client, texts)
-          embeddedTokens += counted.inputTokens
-          return counted.vectors
-        }),
-      pieces.map((p, i) => embeddingInput(p, kept[i]?.context))
-    )
+    const inputs = pieces.map((p, i) => embeddingInput(p, kept[i]?.context))
+    // App edit (Echo): what was embedded beforehand, by this same model, is not embedded again.
+    const ready = options.prepared?.model === embeddings.model ? options.prepared.byInput : null
+    const missing = ready ? inputs.filter(input => !ready.has(input)) : inputs
+    const made = await embedTexts(embeddings, missing, tokens => {
+      embeddedTokens += tokens
+    })
+    let next = 0
+    const vectors = inputs.map(input => ready?.get(input) ?? made[next++])
     const [updated] = await db.transaction(async tx => {
       // Two runs over one document take turns here: unlocked, both insert the same `seq`, and the
       // loser marks a document that is indexed `failed`.
@@ -469,7 +541,11 @@ async function indexOrEnqueue(
   }
   try {
     const document = await traceInlineIndex(deps.tracer, tenantId, row, pieces.length, () =>
-      indexDocument(db, cfg, platform, tenantId, row.id, { chunks: pieces, embeddings })
+      indexDocument(db, cfg, platform, tenantId, row.id, {
+        chunks: pieces,
+        embeddings,
+        prepared: deps.prepared,
+      })
     )
     if (textChanged) await afterTextIndexed(db, cfg, deps.jobs, deps, document)
     return { document, mode: 'inline', deduplicated: false }
