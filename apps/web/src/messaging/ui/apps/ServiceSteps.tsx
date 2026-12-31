@@ -8,6 +8,8 @@ const Said = ({ children }: { children: ReactNode }) => (
 )
 
 function steps(service: AppService, events: readonly string[]): ReactNode[] {
+  // Echo sets Fling's webhook up itself.
+  if (service === 'fling') return []
   if (service === 'github')
     return [
       <>
@@ -50,12 +52,14 @@ export function ServiceSteps({
   service: AppService
   events: readonly string[]
 }) {
+  const all = steps(service, events)
+  if (all.length === 0) return null
   return (
     <ol
       aria-label={`Setting up ${APP_SERVICES[service].name}`}
       className="list-decimal space-y-1 pl-5 text-sm"
     >
-      {steps(service, events).map((step, i) => (
+      {all.map((step, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the steps do not move
         <li key={i}>{step}</li>
       ))}

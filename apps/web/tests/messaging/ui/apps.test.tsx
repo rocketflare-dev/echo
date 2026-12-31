@@ -195,6 +195,13 @@ describe('Settings, Apps', () => {
     ).toBeInTheDocument()
   })
 
+  it('gives a fling’s app no new key and no steps of another service', async () => {
+    mount(<Pages />, list([app({ service: 'fling', events: ['publishes'] })]), ONE)
+    expect(await screen.findByText(/remove it on the fling and add it again/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New key' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/webhook, tick/)).not.toBeInTheDocument()
+  })
+
   it('an app’s page says who added it, when it last posted, and how its key ends', async () => {
     mount(<Pages />, list([app()]), ONE)
     expect(await screen.findByText(/Added by Sam Other/)).toHaveTextContent('Never posted.')

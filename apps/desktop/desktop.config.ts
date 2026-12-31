@@ -10,7 +10,7 @@ export const desktop: DesktopConfig = {
   ...identity,
   /** The system knows the app by this for good: settle it before the first release. */
   id: 'dev.rocketflare.echo.desktop',
-  version: '0.1.0',
+  version: '0.2.0',
   /** Where the app is deployed. `DESKTOP_ORIGIN` points one build at another server. */
   origin: process.env.DESKTOP_ORIGIN ?? 'https://echo.rocketflare.dev',
   /** Of the few screens the app brings itself: signing in, no connection, an update. */

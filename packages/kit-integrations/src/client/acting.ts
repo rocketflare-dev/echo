@@ -318,3 +318,44 @@ export async function revokeActAsAs(
     data: { integrationId: input.integrationId, triggerKey, granted: false },
   })
 }
+
+/** App edit (Echo): how a person stands with an integration, for a page that offers what is missing. */
+export interface PersonStanding {
+  /** `off`: not turned on, or with no address yet. `reconnect`: their sign-in has ended. */
+  readonly state: 'off' | 'not_connected' | 'reconnect' | 'connected'
+  /** The address an admin entered; null while off. */
+  readonly address: string | null
+}
+
+export async function personStanding(
+  env: Pick<ClientEnv, 'db' | 'units'>,
+  req: ActingRequest & { readonly requesterUserId: string }
+): Promise<PersonStanding> {
+  const [[installation], rows] = await Promise.all([
+    env.db
+      .select({
+        enabled: integrationInstallations.enabled,
+        policy: integrationInstallations.policy,
+        baseUrl: integrationInstallations.baseUrl,
+      })
+      .from(integrationInstallations)
+      .where(
+        and(
+          eq(integrationInstallations.tenantId, req.tenantId),
+          eq(integrationInstallations.integrationId, req.integrationId)
+        )
+      ),
+    connectionsActingFor(env.db, req.tenantId, req.requesterUserId, [req.integrationId]),
+  ])
+  const definition = registeredIntegration(env.units, req.integrationId)?.definition
+  if (!definition || !installation?.enabled || (definition.baseUrl && !installation.baseUrl)) {
+    return { state: 'off', address: null }
+  }
+  const found = await resolveFrom(env, req, { installation, rows })
+  const state = found.ok
+    ? 'connected'
+    : rows.some(row => row.state === 'needs_reconnect')
+      ? 'reconnect'
+      : 'not_connected'
+  return { state, address: installation.baseUrl }
+}

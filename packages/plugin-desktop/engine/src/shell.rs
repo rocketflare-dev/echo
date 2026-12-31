@@ -2,7 +2,7 @@
 use crate::config::Config;
 use crate::{server, sign_in, updates, windows};
 use serde::Serialize;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32};
@@ -32,6 +32,8 @@ pub struct Shell {
     pub pending: Mutex<Option<sign_in::Pending>>,
     pub redeem: Mutex<Option<sign_in::Redeem>>,
     pub taken: Mutex<VecDeque<String>>,
+    /// The windows whose page shows another site in a frame now.
+    pub framing: Mutex<HashSet<String>>,
     /// Where each download under way is written: macOS does not say at the end.
     pub downloads: Mutex<HashMap<String, PathBuf>>,
     pub opened_windows: AtomicU32,
@@ -51,6 +53,7 @@ impl Shell {
             pending: Mutex::default(),
             redeem: Mutex::default(),
             taken: Mutex::default(),
+            framing: Mutex::default(),
             downloads: Mutex::default(),
             opened_windows: AtomicU32::new(0),
             has_tray: AtomicBool::new(false),

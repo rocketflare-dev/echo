@@ -33,6 +33,7 @@ import { PERSON_NAME, PersonButton } from '../../people/PersonButton'
 import { StatusEmoji } from '../../presence/Presence'
 import { ReactionChips } from '../../reactions/ReactionChips'
 import type { Unsent } from '../hooks/useLocalState'
+import { LinkCards } from './LinkCards'
 
 export interface Author {
   id: string
@@ -299,6 +300,7 @@ export const MessageRow = memo(function MessageRow({
           </div>
         )
       )}
+      {!deleted && !message.card && <LinkCards body={message.body} />}
       {!deleted && <MessageFiles files={message.files} sent />}
       {chip && !message.body && !message.editedAt && <div className="pt-1 pl-9">{chip}</div>}
       {!deleted && (

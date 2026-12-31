@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { compatFor } from '../../src/compat'
 import { CLIENT_API_VERSION, compatVerdict } from '../../src/contracts/client-api'
+import { FRAME_CALL } from '../../src/contracts/frame'
 import { OPEN_EVENT } from '../../src/contracts/notify'
 import { RETURN_LINK, SIGNED_IN_PATH } from '../../src/contracts/return-link'
 import { signedInPage } from '../../src/signed-in-page'
@@ -23,6 +24,10 @@ describe('the app and the server', () => {
     expect(signIn).toContain(`"${new URL(RETURN_LINK).pathname}"`)
     expect(signIn).toContain(`"${SIGNED_IN_PATH}"`)
     expect(read('engine/src/windows.rs')).toContain(`"${OPEN_EVENT}"`)
+  })
+
+  it('both know the call for a frame of another site', () => {
+    expect(read('engine/src/bridge.rs')).toContain(`"${FRAME_CALL}" =>`)
   })
 
   it.each([

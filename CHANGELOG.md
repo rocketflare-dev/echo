@@ -5,6 +5,14 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.35.0 (2026-12-31)
+
+- Fling is part of Echo. An admin adds the workspace's Fling in Settings → Integrations, and each person connects their own account once
+- A Flings page lists the flings you made and those shared with you, with their pictures and a search. ⌘K finds them too
+- A fling opens inside Echo, as the site or in review mode. The desktop app does this from 0.2.0
+- A link to a fling in a message shows its picture, title and who published it, to each reader who may open it. For anyone else it stays a link
+- The owner of a fling can have its publishes and comments posted in a channel
+
 ## 0.34.0 (2026-12-31)
 
 - A picture or file pasted anywhere in a conversation is added to its message, not only while the cursor is in the message box. So is a picture

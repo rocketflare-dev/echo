@@ -120,7 +120,8 @@ browser. No call throws. `share` answers `unavailable` here: offer a link to cop
 - **A page of the web app can do one thing to the app**: send the bridge's few messages. Only the configured origin
   can, not a frame in it, and no command of Tauri's is open to it.
 - **Links.** A page of the app stays in the window; one that asks for a window of its own gets one. Every other site opens
-  in the browser, frames too unless `frames` names their origin.
+  in the browser, frames too unless `frames` names their origin, or the page has called `holdFrame()`
+  (`@rocketflare/plugin-desktop/ui/page`, an app edit of Echo's) before it draws a sandboxed one.
 - **The title bar** on macOS takes the colour of the web app's menu (`--rail-surface`).
 - **Versions.** The app asks `/api/hooks/desktop/compat` at its start and each hour. A server that does not answer
   stops nobody.

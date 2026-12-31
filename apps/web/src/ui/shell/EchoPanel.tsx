@@ -47,6 +47,10 @@ export interface EchoPanelProps {
 }
 
 const noRow = () => null
+const noneHidden = (): readonly string[] => []
+
+/** Knowledge and what belongs after it, at the end of the first group in this order. */
+const LAST: readonly string[] = [KIT_NAV.knowledge.to, '/flings']
 
 function PanelRow({
   item,
@@ -118,13 +122,16 @@ export function EchoPanel({ drawer, footer }: EchoPanelProps) {
   const drawerOpen = drawer.open && window.innerWidth < LG
   const panel = useDrawerFocus(drawerOpen)
   const guest = useIsGuest()
+  // Rows a unit has no use for just now. One assembly, so the hook is the same on every render.
+  const useHidden = (useUiExtensions('nav.hidden')[0] ?? noneHidden) as typeof noneHidden
+  const hidden = useHidden()
 
   // Every entry of this app's nav is a link; one without a page has nothing to open here.
   const groups = filterNavConfig(nav, canAccess).map(node =>
     navItems([node]).filter(
       (item): item is NavItem & { to: string } =>
         // A guest has their conversations and their mentions.
-        item.to !== undefined && (!guest || item.to === '/mentions')
+        item.to !== undefined && !hidden.includes(item.to) && (!guest || item.to === '/mentions')
     )
   )
   // One assembly for the app's life, so the hook is the same on every render.
@@ -132,8 +139,7 @@ export function EchoPanel({ drawer, footer }: EchoPanelProps) {
   const activeTo = openRow ?? activeNavTarget(location, groups.flat())
   const [first = [], ...rest] = groups
   // The units' items join the group behind Knowledge, which belongs after them.
-  const isKnowledge = (item: NavItem) => item.to === KIT_NAV.knowledge.to
-  const top = [...first.filter(item => !isKnowledge(item)), ...first.filter(isKnowledge)]
+  const top = [...first].sort((a, b) => LAST.indexOf(a.to) - LAST.indexOf(b.to))
   const rows = (items: typeof top) => (
     <ul>
       {items.map(item => (

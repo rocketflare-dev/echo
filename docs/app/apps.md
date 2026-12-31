@@ -68,6 +68,12 @@ for each thing, changed in place. The key in the address proves the sender, so t
 - They, and the Slack-style address, post to every channel of the app, since neither names one
 - GitHub's samples in the tests are its own published ones. Linear publishes none, so its are written from its SDK's types
 
+**Fling** is added from the fling itself, by one of its owners (`apps/web/src/fling/server/updates/`): Echo makes the app and, as that person,
+the webhook on the fling that posts to it, and takes both away together. Nothing more is stored: the webhook is known by the key in its address,
+so a key replaced in Settings leaves it behind. A thread of comments is one card and each reply another; a suggestion's card keeps what was
+suggested when it is closed (`keeps`). What it posts is read by everyone in the channel, whoever may open the site. A workspace with MCP servers
+turned off is offered none.
+
 **To add another**: its events in `services.ts`, a reader beside the others, a route in `public-routes.ts`, its steps in
 `ui/apps/ServiceSteps.tsx`, and samples from the real service. Not Notion: its webhooks carry only ids.
 

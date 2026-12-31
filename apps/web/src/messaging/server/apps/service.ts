@@ -26,9 +26,9 @@ import {
   type NewKey,
   type UpdateApp,
 } from '@rocketflare/shared/apps/index'
-import { areEventsOf, firstEvents } from '@rocketflare/shared/apps/services'
+import { type AppService, areEventsOf, firstEvents } from '@rocketflare/shared/apps/services'
 import { MESSAGING_CHANNEL_SUBJECT, MESSAGING_ID } from '@rocketflare/shared/messaging/index'
-import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm'
 import {
   type MessagingChannelRow,
   messagingAppChannels,
@@ -42,7 +42,7 @@ import { mayRead, shownKind } from '../community/open'
 import { pictureType } from '../files/sniff'
 import { hasGuest, refuseGuest } from '../guests/rules'
 import type { Db } from '../store'
-import { newKey } from './keys'
+import { hashOf, newKey } from './keys'
 import { mayAddApps, runsWorkspace } from './rights'
 
 const a = messagingApps
@@ -389,9 +389,42 @@ export async function removeFromChannel(ctx: RequestCtx, channelId: string): Pro
   ctx.nudge(MESSAGING_APPS_ENTITY)
 }
 
-export async function revokeApp(ctx: RequestCtx): Promise<void> {
+/**
+ * The live app each of these keys is of, as the caller sees it; null for a key of no app here, and for an app
+ * they may not know of.
+ */
+export async function appsOfKeys(ctx: RequestCtx, keys: string[]): Promise<(App | null)[]> {
   const role = await requireColleague(ctx)
-  const { row, app } = await findApp(ctx, role, ctx.uuid('id'))
+  if (!keys.length) return []
+  const hashes = await Promise.all(keys.map(hashOf))
+  const found = await ctx.db
+    .select()
+    .from(a)
+    .where(
+      and(
+        live(ctx.tenantId),
+        or(
+          inArray(a.keyHash, hashes),
+          and(inArray(a.oldKeyHash, hashes), gt(a.oldKeyUntil, sql`now()`))
+        )
+      )
+    )
+  const seen = new Map(
+    (await toApps(ctx, role, found))
+      .filter(app => runsWorkspace(role) || app.channels.length)
+      .map(app => [app.id, app])
+  )
+  return hashes.map(hash => {
+    const row = found.find(one => one.keyHash === hash || one.oldKeyHash === hash)
+    return (row && seen.get(row.id)) ?? null
+  })
+}
+
+/** `service`: one of another, or of none, is not found. */
+export async function revokeApp(ctx: RequestCtx, id: string, service?: AppService): Promise<void> {
+  const role = await requireColleague(ctx)
+  const { row, app } = await findApp(ctx, role, id)
+  if (service && row.service !== service) ctx.notFound('App not found')
   if (!app.canRevoke) ctx.forbidden('You cannot revoke this app', APP_NOT_YOURS)
   await ctx.db
     .update(a)

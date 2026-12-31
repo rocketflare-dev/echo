@@ -25,6 +25,7 @@
  * error surfaces in whatever file next touches it rather than here.
  */
 
+import { framePagePolicy } from '@rocketflare/kit-core/http/middleware/security-headers'
 import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/kit-contracts/files'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { GroupRef } from '@rocketflare/kit-contracts/org/groups'
@@ -179,6 +180,13 @@ export interface RequestCtx extends PersonCtx {
    */
   embeddable(contentType: string): boolean
 
+  /**
+   * App edit (Echo): this response is an HTML page of yours that only holds a frame of another
+   * service, at one of `origins` (`https://host`, or `https://*.host`). It gets a policy of its own
+   * that allows those frames and nothing else, no script included, and this app alone may frame it.
+   */
+  framePage(origins: readonly string[]): void
+
   // ---- escaping ------------------------------------------------------------------------------
 
   /**
@@ -251,6 +259,10 @@ export function requestCtx(c: AppContext): RequestCtx {
       if (!isEmbeddableMimeType(type) && !isEmbeddableImageMimeType(type)) return false
       c.set('embeddable', true)
       return true
+    },
+    framePage: (origins: readonly string[]) => {
+      framePagePolicy(origins)
+      c.set('framePage', origins)
     },
     detached: (): DetachedCtx => ({
       db: person.db,

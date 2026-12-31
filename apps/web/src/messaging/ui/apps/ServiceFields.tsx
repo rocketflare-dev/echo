@@ -42,6 +42,9 @@ export function ServiceChoice({
           )
         })}
       </div>
+      <p className="pt-2 text-muted text-xs">
+        For a fling’s updates, open the fling and choose Post updates.
+      </p>
     </fieldset>
   )
 }
@@ -83,7 +86,13 @@ export function EventChoices({
           </label>
         ))}
       </div>
-      {changing && chosen.length > 0 && (
+      {changing && service === 'fling' && (
+        <p className="text-muted text-xs">
+          Fling sends what was chosen when this was added. To get more, remove it on the fling and
+          add it again.
+        </p>
+      )}
+      {changing && service !== 'fling' && chosen.length > 0 && (
         <p className="text-muted text-xs">
           In {name}’s webhook, tick <strong>{boxesFor(service, chosen)}</strong>
           {service === 'github' && chosen.includes('deployments') && ' (not “Deployments”)'}.

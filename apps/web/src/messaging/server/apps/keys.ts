@@ -12,7 +12,7 @@ import { MESSAGING_ID } from '@rocketflare/shared/messaging/index'
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { messagingApps } from '../../db/schema'
 
-const hashOf = async (key: string) =>
+export const hashOf = async (key: string) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))]
     .map(byte => byte.toString(16).padStart(2, '0'))
     .join('')
