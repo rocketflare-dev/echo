@@ -278,6 +278,51 @@ describe('files in messages', () => {
     const data = (text: string) => ({ files: [named], getData: () => text }) as never
     expect(pastedFiles(data('some words'))).toEqual([])
     expect(pastedFiles(data('holiday.png'))).toEqual([named])
+    // What some apps put beside a picture: where it came from.
+    expect(pastedFiles(data('https://x.test/holiday.png?w=2'))).toEqual([named])
+    expect(pastedFiles(data('/Users/ann/My shots/holiday.png'))).toEqual([named])
+    expect(pastedFiles(data('see https://x.test/holiday.png'))).toEqual([])
+    const accent = file('caf\u00e9.png', 'image/png')
+    expect(pastedFiles({ files: [accent], getData: () => 'cafe\u0301.png' } as never)).toEqual([
+      accent,
+    ])
+  })
+
+  it('a paste while nothing is being written in goes to the conversation, and one in another field does not', async () => {
+    show({ items: [message(1)] })
+    const store = storage()
+    const field = await box()
+    act(() => field.blur())
+    const image = () => ({
+      clipboardData: { files: [file('image.png', 'image/png')], getData: () => '' },
+    })
+    const other = document.body.appendChild(document.createElement('input'))
+    fireEvent.paste(other, image())
+    expect(screen.queryByRole('list', { name: 'Files to send' })).not.toBeInTheDocument()
+    other.remove()
+    fireEvent.paste(document.body, image())
+    expect(within(await toSend()).getByText(/^Pasted image /)).toBeInTheDocument()
+    await waitFor(() => expect(store.asked).toHaveLength(1))
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('beside a thread, a paste goes to the one last clicked in', async () => {
+    show({
+      route: `/channels/${message(1).channelId}?thread=${uuid(1)}`,
+      items: [rootWith(0)],
+    })
+    const store = storage()
+    const panel = await thread()
+    const reply = await within(panel).findByRole('combobox', { name: 'Reply in thread' })
+    fireEvent.pointerDown(within(panel).getByTestId('message-scroll'))
+    act(() => reply.blur())
+    fireEvent.paste(document.body, {
+      clipboardData: { files: [file('in-thread.pdf')], getData: () => '' },
+    })
+    const chosen = await within(panel).findByRole('list', { name: 'Files to send' })
+    expect(within(chosen).getByText('in-thread.pdf')).toBeInTheDocument()
+    expect(screen.getAllByRole('list', { name: 'Files to send' })).toHaveLength(1)
+    await waitFor(() => expect(store.asked).toHaveLength(1))
   })
 
   it('a file whose name cannot be kept is refused by name, not silently', async () => {

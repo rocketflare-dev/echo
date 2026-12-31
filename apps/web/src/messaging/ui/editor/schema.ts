@@ -1,6 +1,12 @@
 /** What the message box can hold: exactly what a message can say (`messages/format.ts`), and nothing more. */
 import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { CustomEmoji } from '@rocketflare/shared/custom-emoji/index'
+import {
+  emoticon,
+  SIGNS_TYPED,
+  WORDS_LAST,
+  WORDS_TYPED,
+} from '@rocketflare/shared/reactions/emoticons'
 import { type EmojiList, loadEmoji } from '@rocketflare/shared/reactions/names'
 import { Extension, InputRule, markInputRule, mergeAttributes, Node } from '@tiptap/core'
 import { Blockquote } from '@tiptap/extension-blockquote'
@@ -15,11 +21,11 @@ import { Paragraph } from '@tiptap/extension-paragraph'
 import { Strike } from '@tiptap/extension-strike'
 import { Text } from '@tiptap/extension-text'
 import { UndoRedo } from '@tiptap/extensions'
-import { type EditorState, Plugin } from '@tiptap/pm/state'
+import { type EditorState, Plugin, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { STANDARD } from '../custom-emoji/standard'
 import { Link } from './link'
-import { OwnEmoji } from './own-emoji'
+import { inCode, OwnEmoji } from './own-emoji'
 
 /** `sign`words`sign` just closed, at the edge of a word. */
 const closed = (sign: string, times = 1) => {
@@ -70,12 +76,38 @@ export const readyEmoji = () =>
     () => undefined
   )
 
+/** `:)` or `:D ` just typed, `match[2]` being what ended the word. Backspace right after gives the signs back. */
+const face = (find: RegExp) =>
+  new InputRule({
+    find,
+    handler: ({ state, range, match }) => {
+      const found = emoticon(match[1] ?? '')
+      const { parent, parentOffset } = state.doc.resolve(range.from)
+      if (!found || inCode(parent.textBetween(0, parentOffset, undefined, '\ufffc'))) return null
+      state.tr.insertText(found + (match[2] ?? ''), range.from, range.to)
+    },
+  })
+
+/** The `:D` at the caret, as a new line ends its word. */
+export function lastFace({ selection, schema, tr }: EditorState): Transaction | null {
+  const { $from, empty, from } = selection
+  if (!empty || $from.parent.type.spec.code || schema.marks.code?.isInSet($from.marks()))
+    return null
+  const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc')
+  const typed = WORDS_LAST.exec(before)?.[1]
+  const found = typed && emoticon(typed)
+  if (!found || inCode(before)) return null
+  return tr.insertText(found, from - typed.length, from)
+}
+
 /** Words that turn into something as they are finished. */
 const Typed = Extension.create<{ asksEcho: (from: number) => boolean }>({
   name: 'typed',
   addOptions: () => ({ asksEcho: () => false }),
   addInputRules() {
     return [
+      face(SIGNS_TYPED),
+      face(WORDS_TYPED),
       new InputRule({
         find: /(?<![^\s(\ufffc]):([a-z0-9_+-]+):$/i,
         handler: ({ state, range, match }) => {

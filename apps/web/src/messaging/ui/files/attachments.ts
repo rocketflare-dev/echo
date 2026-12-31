@@ -10,6 +10,7 @@ import {
   type MessageFile,
   messageFileSchema,
 } from '@rocketflare/shared/files/index'
+import { ECHO_READS_TEXT } from '@rocketflare/shared/files/refused'
 import { MESSAGING_MESSAGES_ENTITY } from '@rocketflare/shared/messaging/index'
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -105,6 +106,17 @@ async function upload(box: Box, { key, source }: Attachment) {
   } catch (error) {
     changeOne(box, key, { status: 'failed', reason: (error as Error).message })
   }
+}
+
+/** To a conversation's box, or a line that says why it takes none. */
+export function shareFiles(
+  box: Box,
+  channel: { withEcho?: boolean; mayUpload?: boolean },
+  files: Iterable<File>
+) {
+  if (channel.withEcho) refuseFiles(box, ECHO_READS_TEXT)
+  else if (channel.mayUpload === false) refuseFiles(box, FILES_NOT_ALLOWED)
+  else addFiles(box, files)
 }
 
 /** Take what fits and refuse the rest by name; each one taken starts uploading at once. */

@@ -212,6 +212,36 @@ describe('emoji by name', () => {
     expect(said(field)).toBe('\u{1f389} at 10:30:15 :nosuch:')
   })
 
+  it('a face turns as it is typed, and Backspace gives it back', async () => {
+    show()
+    const field = await box()
+    typeIn(field, 'hi :)')
+    expect(said(field)).toBe('hi \u{1f642}')
+    typeIn(field, ' :D')
+    expect(said(field)).toBe('hi \u{1f642} :D')
+    typeIn(field, ' ')
+    expect(said(field)).toBe('hi \u{1f642} \u{1f604} ')
+    fireEvent.keyDown(field, { key: 'Backspace' })
+    expect(said(field)).toBe('hi \u{1f642} :D ')
+  })
+
+  it('no face in code, a time, an address or a word', async () => {
+    show()
+    const field = await box()
+    const words = 'f(x:) at 10:30 http://a.test `:) '
+    typeIn(field, words)
+    expect(said(field)).toBe(words)
+  })
+
+  it('a message sent on its last face sends the emoji', async () => {
+    const { sent } = show({ routes })
+    const field = await box()
+    typeIn(field, 'great :D')
+    pressEnter(field)
+    await waitFor(() => expect(sent('POST', `${BASE}/messages`)).toHaveLength(1))
+    expect(body(sent('POST', `${BASE}/messages`)[0]?.[1]).body).toBe('great \u{1f604}')
+  })
+
   it('R2 the picker finds any emoji by name', async () => {
     const { user } = show()
     await box()

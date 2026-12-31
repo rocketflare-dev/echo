@@ -5,6 +5,13 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.34.0 (2026-12-31)
+
+- A picture or file pasted anywhere in a conversation is added to its message, not only while the cursor is in the message box. So is a picture
+  copied together with its address. Where files cannot be added, a pasted one says why
+- Android: a pasted picture is added to the message
+- `:)`, `:D`, `<3` and other typed faces turn into emoji
+
 ## 0.33.0 (2026-12-31)
 
 - Making a thread searchable no longer holds a database connection while the AI model reads it

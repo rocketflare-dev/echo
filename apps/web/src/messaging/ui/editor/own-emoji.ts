@@ -20,7 +20,7 @@ export const EMOJI_LISTED = 'emojiListed'
 type Find = (name: string) => CustomEmoji | undefined
 
 /** After a backtick that is not closed yet: code being typed. */
-const inCode = (before: string) => before.split('`').length % 2 === 0
+export const inCode = (before: string) => before.split('`').length % 2 === 0
 
 /** Each name in ordinary words made a picture: not in code or a link, as in a message. */
 function drawn({ doc, schema, tr }: EditorState, find: Find): Transaction | null {

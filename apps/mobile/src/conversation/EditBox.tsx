@@ -1,9 +1,11 @@
 /** In the message box's place while a message is being changed. Give it `key={message.id}`. */
 import { ErrorText, messageOf, useColors, useMutation } from '@rocketflare/plugin-mobile/native'
 import type { Channel } from '@rocketflare/shared/channels/index'
+import { NOT_IN_AN_EDIT } from '@rocketflare/shared/files/refused'
 import { bodyOf, htmlOf } from '@rocketflare/shared/messages/html'
 import { MESSAGE_BODY_MAX, type Message } from '@rocketflare/shared/messages/index'
-import { useEffect, useRef } from 'react'
+import { withEmoticons } from '@rocketflare/shared/reactions/emoticons'
+import { useEffect, useRef, useState } from 'react'
 import { BackHandler, Text, View } from 'react-native'
 import { MentionBox } from './MentionBox'
 import { RoundTool } from './RoundTool'
@@ -33,6 +35,7 @@ export function EditBox({
       if ((error as { code?: string }).code === 'message_deleted') onDone()
     },
   })
+  const [noFiles, setNoFiles] = useState(false)
   const tooLong = body.length > MESSAGE_BODY_MAX
 
   // The first Back closes the keyboard, the next one this, and only then the conversation.
@@ -65,12 +68,14 @@ export function EditBox({
         </Text>
         <SmallButton quiet label="Cancel" said="Cancel editing" onPress={onDone} />
       </View>
-      {tooLong || save.isError ? (
+      {tooLong || save.isError || noFiles ? (
         <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}>
           <ErrorText>
             {tooLong
               ? 'This message is too long. Shorten it to save.'
-              : `Not saved. ${messageOf(save.error)}`}
+              : save.isError
+                ? `Not saved. ${messageOf(save.error)}`
+                : NOT_IN_AN_EDIT}
           </ErrorText>
         </View>
       ) : null}
@@ -79,7 +84,11 @@ export function EditBox({
         state={state}
         label="Edit your message"
         echo={false}
-        onText={state.onText}
+        onText={text => {
+          setNoFiles(false)
+          state.onText(text)
+        }}
+        onPictures={() => setNoFiles(true)}
       >
         <RoundTool
           solid
@@ -87,10 +96,11 @@ export function EditBox({
           icon={{ android: 'check', ios: 'checkmark' }}
           disabled={state.empty || tooLong || save.isPending}
           onPress={async () => {
-            const { body: now } = await state.read()
+            const { body: typed } = await state.read()
             // As the box writes it, which may be another way to say the same.
             const before = bodyOf(htmlOf(message.body, message.mentions))
-            if (now === message.body || now === before) onDone()
+            const now = withEmoticons(typed)
+            if (typed === message.body || typed === before) onDone()
             else if (now.trim() && now.length <= MESSAGE_BODY_MAX) save.mutate(now)
           }}
         />

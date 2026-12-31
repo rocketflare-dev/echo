@@ -21,7 +21,7 @@ import { type Draft, toDoc, toDraft } from './body'
 import { LINK, pasteOver } from './link'
 import { EMOJI_LISTED } from './own-emoji'
 import { SuggestionList } from './SuggestionList'
-import { extensions, readyEmoji } from './schema'
+import { extensions, lastFace, readyEmoji } from './schema'
 import { SelectionToolbar } from './Toolbar'
 import {
   type MentionChannel,
@@ -174,8 +174,11 @@ export function MessageInput({
     if (enter && shown?.q && loading) return true
     if (onKey?.(event)) return true
     if (event.key !== 'Enter') return false
-    if (event.shiftKey && editor) newLine(editor)
-    else onEnter()
+    if (event.shiftKey && editor) {
+      const face = lastFace(editor.state)
+      if (face) editor.view.dispatch(face)
+      newLine(editor)
+    } else onEnter()
     return true
   }
 

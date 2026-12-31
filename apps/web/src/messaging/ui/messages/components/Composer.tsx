@@ -4,20 +4,14 @@ import type { Channel } from '@rocketflare/shared/channels/index'
 import type { MessageFile } from '@rocketflare/shared/files/index'
 import { MESSAGE_BODY_MAX } from '@rocketflare/shared/messages/index'
 import { aboutWords } from '@rocketflare/shared/messages/words'
+import { withLastEmoticon } from '@rocketflare/shared/reactions/emoticons'
 import { type RefObject, useEffect, useState } from 'react'
 import { ChannelIcon } from '../../channels/ChannelIcon'
 import { useChannelMembers } from '../../channels/hooks/useChannels'
 import { channelTitle } from '../../channels/names'
 import { EMPTY_DRAFT } from '../../editor/body'
 import type { MessageBox } from '../../editor/MessageInput'
-import {
-  addFiles,
-  attachmentsOf,
-  clearFiles,
-  FILES_NOT_ALLOWED,
-  refuseFiles,
-  useAttachments,
-} from '../../files/attachments'
+import { attachmentsOf, clearFiles, shareFiles, useAttachments } from '../../files/attachments'
 import { AttachButton, ComposerFiles } from '../../files/ComposerFiles'
 import { pastedFiles } from '../../files/paste'
 import { useIsGuest } from '../../guests/useIsGuest'
@@ -68,7 +62,7 @@ export function Composer({
     if (chosen.some(one => one.status !== 'done')) return
     const files = chosen.flatMap(one => (one.file ? [one.file] : []))
     if (draft.blank && !files.length) return
-    const body = draft.blank ? '' : draft.body
+    const body = draft.blank ? '' : withLastEmoticon(draft.body)
     if (body.length > MESSAGE_BODY_MAX) return setTooLong(true)
     const names = draft.names.map(one => ({
       id: one.id,
@@ -120,12 +114,8 @@ export function Composer({
           }
         }
         onPaste={e => {
-          // Echo reads text only.
-          const files = channel.withEcho ? [] : pastedFiles(e.clipboardData)
-          if (files.length) {
-            if (channel.mayUpload === false) refuseFiles(box, FILES_NOT_ALLOWED)
-            else addFiles(box, files)
-          }
+          const files = pastedFiles(e.clipboardData)
+          if (files.length) shareFiles(box, channel, files)
           return files.length > 0
         }}
         onKey={e => {

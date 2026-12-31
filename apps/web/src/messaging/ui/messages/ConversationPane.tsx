@@ -29,8 +29,9 @@ import { useDecisionMarks, useRemoveDecision, useSuggestions } from '../decision
 import { EchoStart } from '../echo/EchoStart'
 import type { MessageBox } from '../editor/MessageInput'
 import { FactsNotice } from '../facts/FactsNotice'
-import { addFiles, FILES_NOT_ALLOWED, refuseFiles } from '../files/attachments'
+import { FILES_NOT_ALLOWED, shareFiles } from '../files/attachments'
 import { useFileDrop } from '../files/useFileDrop'
+import { usePasteAnywhere } from '../files/usePasteAnywhere'
 import { standingOf } from '../guests/StandingBadge'
 import { useIsGuest } from '../guests/useIsGuest'
 import { OutsiderNotice } from '../mentions/OutsiderNotice'
@@ -390,14 +391,18 @@ export function ConversationPane({
   const closed = root?.deletedAt != null && !root.thread?.replyCount
 
   const mayUpload = channel.mayUpload !== false
-  const drop = useFileDrop(channel.isMember && !closed && !shut && !channel.withEcho, files => {
-    const into = { client, channelId: channel.id, rootId }
-    if (mayUpload) addFiles(into, files)
-    else refuseFiles(into, FILES_NOT_ALLOWED)
+  const share = (files: File[]) =>
+    shareFiles({ client, channelId: channel.id, rootId }, channel, files)
+  const writes = channel.isMember && !closed && !shut
+  const drop = useFileDrop(writes && !channel.withEcho, share)
+  const pane = useRef<HTMLDivElement>(null)
+  usePasteAnywhere(pane, { enabled: writes && !editing, first: !rootId }, files => {
+    share(files)
+    box.current?.focus()
   })
 
   return (
-    <div className="relative flex h-full min-h-0 flex-1 flex-col" {...drop.handlers}>
+    <div ref={pane} className="relative flex h-full min-h-0 flex-1 flex-col" {...drop.handlers}>
       {drop.over && (
         <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-lg border-2 border-primary border-dashed bg-base-100/90 p-4 text-center font-medium text-sm">
           {mayUpload
