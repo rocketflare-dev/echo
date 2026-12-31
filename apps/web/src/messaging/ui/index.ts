@@ -40,7 +40,7 @@ import { AlwaysAllowed } from './echo/AlwaysAllowed'
 import type { EchoSettingsProps } from './echo/EchoSettings'
 import { takeSteps } from './echo/steps'
 import { noteForHome } from './home/live'
-import { takeMessage } from './messages/live'
+import { takeChanged, takeMessage } from './messages/live'
 import { OwnNoticing } from './noticing/OwnNoticing'
 import { DesktopBadge } from './notifications/DesktopBadge'
 import { noteForDesktop } from './notifications/desktop'
@@ -259,6 +259,7 @@ export const messagingUi = defineDomainUi({
       noteForHome,
       takeRemoval,
       takeMessage,
+      takeChanged,
       takeChannelHint,
       takeCommunity,
       takeTyping,

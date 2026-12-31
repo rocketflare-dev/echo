@@ -37,7 +37,14 @@ import {
   queuePush,
   takeReply,
 } from '../messages/service'
-import { nudgeArrived, nudgeMentioned, nudgeMessages, sendsMessages } from '../nudges'
+import {
+  editOf,
+  nudgeArrived,
+  nudgeChanged,
+  nudgeMentioned,
+  nudgeMessages,
+  sendsMessages,
+} from '../nudges'
 import { markThreadDue, queueThread } from '../search/mark'
 import { type Db, inChannel, selectMessages, takeNext } from '../store'
 import { addThreadMembers } from '../threads/members'
@@ -265,7 +272,15 @@ async function send(
         .where(and(inChannel(ctx.tenantId, channelId), eq(m.id, before.id)))
       if (again) {
         const { id, rootId, seq } = before
-        return { id, rootId, seq, channel, created: false as const, changed: false, lost: [] }
+        return {
+          id,
+          rootId,
+          seq,
+          channel,
+          created: false as const,
+          changed: false as const,
+          lost: [],
+        }
       }
       before = undefined
     }
@@ -285,13 +300,14 @@ async function send(
           .set({ card: stored })
           .where(and(inChannel(ctx.tenantId, channelId), eq(m.id, before.id)))
       const change = differs ? await takeNext(tx, ctx, channelId) : null
-      if (!change) return { ...place, channel, created: false as const, changed: false, lost: [] }
+      if (!change)
+        return { ...place, channel, created: false as const, changed: false as const, lost: [] }
       const { rev } = change
       await tx
         .update(m)
         .set({ body, card: stored, rev, editedAt: new Date() })
         .where(and(inChannel(ctx.tenantId, channelId), eq(m.id, before.id)))
-      await touchQuestionsAbout(tx, ctx, channelId, before.id, rev)
+      const touched = await touchQuestionsAbout(tx, ctx, channelId, before.id, rev)
       await markThreadDue(tx, ctx, channelId, before.rootId ?? before.id, rev)
       const lost = await editAppMentions(
         tx,
@@ -299,7 +315,15 @@ async function send(
         { channel, messageId: before.id, rootId: before.rootId, seq: before.seq },
         named
       )
-      return { ...place, channel, created: false as const, changed: true, lost }
+      return {
+        ...place,
+        channel,
+        created: false as const,
+        changed: true as const,
+        lost,
+        rev,
+        touched,
+      }
     }
 
     let rootId: string | null = null
@@ -405,7 +429,16 @@ async function send(
     )
   } else {
     nudgeMentioned(ctx, sent.lost)
-    ctx.defer(() => nudgeMessages(ctx, sent.channel))
+    const { channel, rev, touched } = sent
+    ctx.defer(() =>
+      nudgeChanged(
+        ctx,
+        channel,
+        rev,
+        editOf,
+        touched || !sendsMessages(channel) ? undefined : asPosted(ctx, channelId, sent.id)
+      )
+    )
   }
   return answer
 }

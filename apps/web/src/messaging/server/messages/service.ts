@@ -65,7 +65,14 @@ import { addMentions, editMentions, notInChannel, removeMentions } from '../ment
 import { forgetNoticed, noteNoticedEdit, queueNotice } from '../noticing/note'
 import { nudgeNoticed } from '../noticing/nudge'
 import { sendsNotifications } from '../notifications/key'
-import { nudgeArrived, nudgeMentioned, nudgeMessages, nudgeOwnChannels } from '../nudges'
+import {
+  editOf,
+  nudgeArrived,
+  nudgeChanged,
+  nudgeMentioned,
+  nudgeMessages,
+  nudgeOwnChannels,
+} from '../nudges'
 import { markThreadDue, queueThread } from '../search/mark'
 import {
   cutPage,
@@ -383,7 +390,7 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
       .update(messagingMessages)
       .set({ body, rev, editedAt: new Date() })
       .where(and(inChannel(ctx.tenantId, channelId), eq(messagingMessages.id, messageId)))
-    await touchQuestionsAbout(tx, ctx, channelId, message.id, rev)
+    const touched = await touchQuestionsAbout(tx, ctx, channelId, message.id, rev)
     const { rootId, seq } = message
     if (isEchoConversation(channel) && body !== message.body)
       await keepRecord(tx, ctx.tenantId, 'edit', {
@@ -415,7 +422,7 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
         mentions.named,
         rootId ? seq - 1 : 0
       )
-    return { channel, mentions, rootId, reread, noticed }
+    return { channel, mentions, rootId, reread, noticed, rev, touched }
   })
 
   queueThread(ctx, channelId, edited.rootId ?? messageId)
@@ -426,9 +433,12 @@ export async function editMessage(ctx: RequestCtx, { body }: EditMessage): Promi
     ctx.defer(() => nudgeNoticed(ctx, edited.channel, noticed))
     queueDecisionLook(ctx, { channel: edited.channel, id: messageId, body })
   }
-  ctx.defer(() => nudgeMessages(ctx, edited.channel))
+  const { channel, rev } = edited
+  const answer = sentMessage(ctx.db, ctx, channelId, messageId, isEchoConversation(channel))
+  // Questions that show its words changed with it, so then it is not all there is to say.
+  ctx.defer(() => nudgeChanged(ctx, channel, rev, editOf, edited.touched ? undefined : answer))
   nudgeMentioned(ctx, [...edited.mentions.reached, ...edited.mentions.lost])
-  return sentMessage(ctx.db, ctx, channelId, messageId, isEchoConversation(edited.channel))
+  return answer
 }
 
 /** Whose question this answer of Echo's is. */

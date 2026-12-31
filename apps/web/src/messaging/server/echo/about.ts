@@ -38,18 +38,20 @@ export async function isInThread(
 /** In place of the words of a private message of somebody else's. */
 const PRIVATE_ELSEWHERE = 'A private reply'
 
-/** The questions about this message are to be read again: it changed, and they show its words. */
+/** The questions about this message are to be read again: it changed, and they show its words. True when there are any. */
 export async function touchQuestionsAbout(
   tx: Db,
   ctx: Pick<RequestCtx, 'tenantId'>,
   channelId: string,
   id: string,
   rev: number
-): Promise<void> {
-  await tx
+): Promise<boolean> {
+  const touched = await tx
     .update(m)
     .set({ rev })
     .where(and(inChannel(ctx.tenantId, channelId), eq(m.echoAboutId, id)))
+    .returning({ id: m.id })
+  return touched.length > 0
 }
 
 /** What questions of these ids are about, by the id asked about. The caller reads the questions already. */

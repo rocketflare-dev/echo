@@ -20,6 +20,7 @@ import { ECHO_OVERSIGHT_SUBJECT } from '../echo-oversight/index'
 import { messageSchema } from '../messages/index'
 import { CHAT_FACTS_SUBJECT, READ_CHAT_JOB, readChatPayloadSchema } from '../pause-reading/index'
 import { policiesConfigShape } from '../policies/index'
+import { reactionSchema } from '../reactions/index'
 import { reportsConfigShape } from '../reports/index'
 import { reviewerConfigShape } from '../reviewer/index'
 import { NOTICE_JOB, NOTICING_SUBJECT, noticePayloadSchema } from '../signals-reading/index'
@@ -66,6 +67,33 @@ export const messagingChangesEntity = (channelId: string) => `messaging:changes.
 /** What its nudge may add: the one change is this `rev`, which a tab may have been sent already. */
 export const changesHintSchema = z.object({ rev: z.number().int() })
 export type ChangesHint = z.infer<typeof changesHintSchema>
+/**
+ * An edit or a reaction, sent to the channel's members before the nudge that gives its `rev`. It is told only in
+ * this, which an app that does not know it ignores, and then asks. What differs between readers is never in it:
+ * whose own a reaction is, each works out from `by`. A new kind of change needs an entity of its own, or an older
+ * app takes this for all there was.
+ */
+export const MESSAGING_CHANGED_ENTITY = 'messaging:changed'
+export const changedHintSchema = z.object({
+  channelId: z.uuid(),
+  messageId: z.uuid(),
+  rev: z.number().int(),
+  change: z.union([
+    z.object({
+      edit: messageSchema.pick({ body: true, card: true, editedAt: true, mentions: true }),
+    }),
+    z.object({
+      reacted: z.object({
+        by: z.uuid(),
+        emoji: z.string(),
+        on: z.boolean(),
+        /** All there are now. */
+        all: z.array(reactionSchema.omit({ mine: true })),
+      }),
+    }),
+  ]),
+})
+export type ChangedHint = z.infer<typeof changedHintSchema>
 /** A longer message is asked for by the tabs that show it, not sent to every member's. */
 export const PUSHED_BODY_MAX = 2000
 

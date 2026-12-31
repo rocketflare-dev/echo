@@ -10,8 +10,11 @@ import type { EchoStepsHint } from '@rocketflare/shared/echo-steps/index'
 import { GUEST_ROLE, isGuestRole, MESSAGING_GUESTS_ENTITY } from '@rocketflare/shared/guests/index'
 import { type Message, messageSchema } from '@rocketflare/shared/messages/index'
 import {
+  type ChangedHint,
   type ChangesHint,
   type ChannelHint,
+  changedHintSchema,
+  MESSAGING_CHANGED_ENTITY,
   MESSAGING_CHANNELS_ENTITY,
   MESSAGING_ECHO_STEPS_ENTITY,
   MESSAGING_MENTIONS_ENTITY,
@@ -40,7 +43,7 @@ function nudgePeople(
   ctx: Nudger,
   userIds: string[],
   entity: string,
-  hint?: ChannelHint | ChangesHint
+  hint?: ChannelHint | ChangesHint | ChangedHint
 ): void {
   if (userIds.length)
     nudgeUsers(
@@ -164,6 +167,52 @@ export async function nudgeArrived(
     // The schema drops what only the author is told.
     { arrived: { ...arrived, ...(pushed && { message: messageSchema.parse(message) }) } }
   )
+  tellReaders(
+    ctx,
+    channel,
+    messagingChangesEntity(channel.id),
+    members,
+    pushed ? { rev } : undefined
+  )
+}
+
+/** What an edit changed, for `nudgeChanged`. */
+export const editOf = ({ body, card, editedAt, mentions }: Message): ChangedHint['change'] => ({
+  edit: { body, card, editedAt, mentions },
+})
+
+/**
+ * An edit or a reaction of this `rev`, sent to the channel's members as `nudgeArrived` sends a message, and to no
+ * guest. Told only that there is one: a community channel, a long text, or a message that has changed again since.
+ */
+export async function nudgeChanged(
+  ctx: Nudger,
+  channel: Told,
+  rev: number,
+  changeOf: (message: Message) => ChangedHint['change'],
+  /** As the API answers it. If that fails, or there is none, the tabs are told to ask. */
+  answer?: Promise<Message | undefined>
+): Promise<void> {
+  const [members, message] = await Promise.all([
+    membersNow(ctx, channel),
+    answer?.catch(() => undefined),
+  ])
+  const change = message?.rev === rev ? changeOf(message) : undefined
+  const pushed =
+    sendsMessages(channel) &&
+    message &&
+    change &&
+    !('edit' in change && change.edit.body.length > PUSHED_BODY_MAX)
+  if (pushed) {
+    const hint = { channelId: channel.id, messageId: message.id, rev, change }
+    // The schema drops what only one reader is told.
+    nudgePeople(
+      ctx,
+      colleagueIdsOf(members),
+      MESSAGING_CHANGED_ENTITY,
+      changedHintSchema.parse(hint)
+    )
+  }
   tellReaders(
     ctx,
     channel,

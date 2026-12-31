@@ -26,7 +26,7 @@ export const review = {
       status: 'fixed',
       grows: 'People reading × messages',
       what: 'Readers were told “something changed”, and each asked what. All of them got the same answer.',
-      fix: 'The new message is sent to its members down the live connection, as Slack routes its events. A tab that missed the one before still asks. The members are read after the message is saved, so nobody removed before it is sent the text. Guests and community channels ask. Replies, edits, reactions and messages over 2,000 characters are asked for too.',
+      fix: 'The new message is sent to its members down the live connection, as Slack routes its events. A tab that missed the one before still asks. The members are read after the message is saved, so nobody removed before it is sent the text. Guests and community channels ask. An edit or a reaction is sent as what it changed. Replies, deletions and messages over 2,000 characters are asked for.',
       metrics: ['fan-out.requests', 'fan-out.settled', 'fan-out.hub-calls'],
     },
     {

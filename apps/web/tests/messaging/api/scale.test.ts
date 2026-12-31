@@ -15,9 +15,11 @@ import {
   setupTestDatabase,
   stubs,
 } from '@rocketflare/kit-testkit/integration'
+import { GUEST_ROLE } from '@rocketflare/shared/guests/index'
 import type { SentMessage } from '@rocketflare/shared/messages/index'
 import {
   INDEX_THREAD_JOB,
+  MESSAGING_CHANGED_ENTITY,
   MESSAGING_CHANNELS_ENTITY,
   messagingChangesEntity,
   PUSHED_BODY_MAX,
@@ -189,18 +191,75 @@ describe('what a new message says', () => {
     expect(all.at(-1)).toHaveLength(2)
   })
 
-  it('has a long message, a reply and an edit asked for', async () => {
+  it('has a long message, a reply and an edit that is too long asked for', async () => {
     const id = await channel('public', [ann, ben])
     const env = createTestEnv()
     const root = await json<SentMessage>(
       await send(ann, id, { body: 'x'.repeat(PUSHED_BODY_MAX + 1) }, env)
     )
     await send(ann, id, { rootId: root.id }, env)
-    await call(ann, 'PATCH', `/channels/${id}/messages/${root.id}`, { body: 'secret words' }, env)
+    const long = 'secret words'.padEnd(PUSHED_BODY_MAX + 1, '.')
+    await call(ann, 'PATCH', `/channels/${id}/messages/${root.id}`, { body: long }, env)
     const said = stubs(env).hub.broadcasts.map(({ args }) => JSON.stringify(args))
     expect(said.filter(s => /xxxx|secret words|"rev"/.test(s))).toEqual([])
     expect(said.filter(s => s.includes(messagingChangesEntity(id)))).toHaveLength(3)
   })
+
+  it.each(['public', 'private'] as const)(
+    'sends an edit and a reaction in a %s channel to its colleagues, with nothing that is one reader’s own',
+    async kind => {
+      const id = await channel(kind, [ann, ben])
+      const guest = await createTestUser(db)
+      await linkUserToTenant(db, guest.id, tenantId, GUEST_ROLE as 'member')
+      await db.insert(messagingChannelMembers).values({ tenantId, channelId: id, userId: guest.id })
+      const { id: messageId } = await json<SentMessage>(await send(ann, id))
+      const colleagues = [ann.id, ben.id].sort()
+      const said = (env: ReturnType<typeof createTestEnv>) =>
+        stubs(env).hub.broadcasts.map(({ args }) => ({
+          to: args.length > 2 ? [args[1]].flat().map(String).sort() : 'everyone',
+          payload: JSON.parse(JSON.stringify(args.at(-1))).payload,
+        }))
+      const path = `/channels/${id}/messages/${messageId}`
+      const rest = kind === 'public' ? 'everyone' : colleagues
+
+      const edit = createTestEnv()
+      const edited = await json<SentMessage>(
+        await call(ann, 'PATCH', path, { body: 'other words' }, edit)
+      )
+      expect(edited.rev).toBe(2)
+      expect(said(edit)).toEqual([
+        {
+          to: colleagues,
+          payload: {
+            entity: MESSAGING_CHANGED_ENTITY,
+            channelId: id,
+            messageId,
+            rev: 2,
+            change: { edit: { body: 'other words', editedAt: edited.editedAt, mentions: [] } },
+          },
+        },
+        // A guest is given no number, so asks.
+        { to: [guest.id], payload: { entity: messagingChangesEntity(id) } },
+        { to: rest, payload: { entity: messagingChangesEntity(id), rev: 2 } },
+      ])
+
+      const reaction = createTestEnv()
+      expect(
+        (await call(ben, 'PUT', `${path}/reactions`, { emoji: '👍', on: true }, reaction)).status
+      ).toBe(200)
+      const [first, ...after] = said(reaction)
+      expect(first?.to).toEqual(colleagues)
+      expect(first?.payload.change).toEqual({
+        reacted: {
+          by: ben.id,
+          emoji: '👍',
+          on: true,
+          all: [{ emoji: '👍', count: 1, names: [expect.any(String)] }],
+        },
+      })
+      expect(after.map(one => one.to)).toEqual([[guest.id], rest])
+    }
+  )
 
   it('leaves the lists alone for a reply, and has them read again for a mention', async () => {
     const id = await channel('public', [ann, ben])

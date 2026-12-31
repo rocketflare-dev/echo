@@ -8,6 +8,7 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - Making a thread searchable no longer holds a database connection while the AI model reads it
 - A new message in a private channel or direct message arrives in its members' open windows at once, as in a public channel, without each
   one asking the server for it. So does an app's post
+- An edit, a reaction and a change to an app's card appear in members' open windows the same way
 - Someone removed from a private channel, and a guest removed from any, has its messages closed and cleared from their open windows at once.
   Android does the same from its next version, with the copy saved on the phone
 - Saying how far you have read a channel asks the database once, not three times

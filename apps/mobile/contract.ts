@@ -9,8 +9,10 @@
 import type { AppContract } from '@rocketflare/plugin-mobile/testing'
 import { echoStepsHintSchema } from '@rocketflare/shared/echo-steps/index'
 import {
+  changedHintSchema,
   changesHintSchema,
   channelHintSchema,
+  MESSAGING_CHANGED_ENTITY,
   MESSAGING_CHANNELS_ENTITY,
   MESSAGING_ECHO_STEPS_ENTITY,
   MESSAGING_THREADS_ENTITY,
@@ -27,6 +29,7 @@ export const contract: AppContract = {
   events: {
     [MESSAGING_CHANNELS_ENTITY]: channelHintSchema,
     [messagingChangesEntity(':id')]: changesHintSchema,
+    [MESSAGING_CHANGED_ENTITY]: changedHintSchema,
     [MESSAGING_THREADS_ENTITY]: threadReadHintSchema,
     [MESSAGING_TYPING_ENTITY]: typingHintSchema,
     [MESSAGING_PRESENCE_ENTITY]: presenceHintSchema,

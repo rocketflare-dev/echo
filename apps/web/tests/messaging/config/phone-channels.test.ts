@@ -124,6 +124,23 @@ describe('what this app cannot read in an event', () => {
   })
 })
 
+it('R1: an edit and a reaction go in at once, but not into a message this app read only in part', () => {
+  showMessages(message(4), message(5))
+  const change = (seq: number, rev: number, change: object) => {
+    nudge('messaging:changed', { channelId: CHANNEL, messageId: idOf(seq), rev, change })
+    return nudge(`messaging:changes.${CHANNEL}`, { rev })
+  }
+  const edit = { edit: { body: 'put right', editedAt: new Date(), mentions: [] } }
+  const all = [{ emoji: '👍', count: 1, names: ['Me'] }]
+  expect(change(5, 6, edit)).toBe(true)
+  expect(change(5, 7, { reacted: { by: ME, emoji: '👍', on: true, all } })).toBe(true)
+  const now = messagesOf(queries.getQueryData<FeedWindow>(messageKeys.pages(CHANNEL))).at(-1)
+  expect(now).toMatchObject({ body: 'put right', reactions: [{ emoji: '👍', mine: true }] })
+
+  showMessages({ ...message(5), raw: { id: idOf(5) } } as Message)
+  expect(change(5, 6, edit)).toBe(false)
+})
+
 it('R1: a thread read on another device stops saying "New" on its original', () => {
   const thread = {
     replyCount: 2,
