@@ -5,6 +5,10 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.35.2 (2026-12-31)
+
+- Each of your own flings has a cog that opens its settings on Fling. A fling's buttons stay on one row, and its picture fills the card
+
 ## 0.35.1 (2026-12-31)
 
 - Flings carry Fling's own logo in the panel, in search and where one has no picture

@@ -35,12 +35,12 @@ export default function FlingsPage() {
                   {
                     id: 'yours',
                     label: 'Yours',
-                    content: <SiteList key="mine" list="mine" q={q} />,
+                    content: <SiteList key="mine" list="mine" q={q} address={status.address} />,
                   },
                   {
                     id: 'shared',
                     label: 'Shared with me',
-                    content: <SiteList key="shared" list="shared" q={q} />,
+                    content: <SiteList key="shared" list="shared" q={q} address={status.address} />,
                   },
                 ]}
               />
