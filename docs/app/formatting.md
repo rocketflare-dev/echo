@@ -37,6 +37,9 @@ Echo and phones all work from the one text.
   have it hide an address
 - **Pasted text** keeps its lines, and any marks in it are shown as they are. Text pasted from a page keeps the formatting a message has
 - **Enter** sends, Shift+Enter starts a line or the next item, and an empty item ends the list
+- **Faces** (`packages/shared/src/reactions/emoticons.ts`): `:)` turns into its emoji as its last sign is typed; `:D` and `<3`, which could be the
+  start of something longer, once the word has ended or the message is sent. Backspace right after gives the signs back. Never in code, and only as
+  a word of its own. On the phone only those that start with a `:` and end with a sign turn at once, the others as the message is sent
 - **Emoji names** come from the `gemoji` package (MIT), fetched when the box is first used
 - **Echo's answers** are formatted as any message is. Its prompt says which marks there are, and `messaging/server/echo/marks.ts`
   turns the Markdown a model slips into (`**bold**`, `# heading`, `[words](address)`) into them

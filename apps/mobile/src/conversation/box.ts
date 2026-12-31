@@ -3,6 +3,7 @@ import { type About, aboutSchema } from '@rocketflare/shared/ask-about/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { channelTitle } from '@rocketflare/shared/channels/names'
 import { type Named, toWire } from '@rocketflare/shared/mentions/draft'
+import { emoticon, SIGNS_TYPED } from '@rocketflare/shared/reactions/emoticons'
 import { z } from 'zod'
 
 /** What the empty box says. Only a public channel has a `#`: a private one has a lock everywhere. */
@@ -34,6 +35,11 @@ export const emojiIn = (query: Query | null) =>
     : null
 /** `:tada:`, written out. */
 export const isClosed = (query: Query | null) => emojiIn(query) !== null && query?.q.at(-1) === ':'
+/** The emoji of a `:)` just typed. The box tells only of what follows a `:`; other faces turn as the message is sent. */
+export function faceIn(query: Query | null): string | undefined {
+  const typed = query?.indicator === ':' ? `:${query.q}` : ''
+  return SIGNS_TYPED.test(typed) ? emoticon(typed) : undefined
+}
 
 const draftSchema = z.object({
   body: z.string(),

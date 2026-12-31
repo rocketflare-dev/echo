@@ -4,10 +4,12 @@ import type { About } from '@rocketflare/shared/ask-about/index'
 import { ECHO_NAME } from '@rocketflare/shared/at-echo/index'
 import type { Channel } from '@rocketflare/shared/channels/index'
 import { MESSAGE_FILES_MAX } from '@rocketflare/shared/files/index'
+import { ECHO_READS_TEXT } from '@rocketflare/shared/files/refused'
 import type { Named } from '@rocketflare/shared/mentions/draft'
 import { asksEcho } from '@rocketflare/shared/mentions/index'
 import { MESSAGE_BODY_MAX } from '@rocketflare/shared/messages/index'
 import { aboutWords } from '@rocketflare/shared/messages/words'
+import { withEmoticons } from '@rocketflare/shared/reactions/emoticons'
 import { useEffect, useRef, useState } from 'react'
 import { Keyboard, Text, View } from 'react-native'
 import { useAsksEcho } from '../conversations/useAsksEcho'
@@ -92,7 +94,8 @@ export function Composer({
     if (sending.current) return
     sending.current = true
     try {
-      const { body, mentions } = await read()
+      const { body: typed, mentions } = await read()
+      const body = withEmoticons(typed)
       const { items, adding } = chosen.now()
       if (adding > 0 || !(body.trim() || items.length)) return
       if (body.length > MESSAGE_BODY_MAX)
@@ -144,6 +147,9 @@ export function Composer({
         label={labelOf(channel, rootId)}
         echo={echo}
         onText={onText}
+        onPictures={found =>
+          channel.withEcho ? chosen.say(ECHO_READS_TEXT) : void chosen.add(found)
+        }
         tools={
           channel.withEcho ? null : (
             <>

@@ -1,8 +1,11 @@
 import { CheckIcon } from '@heroicons/react/24/outline'
+import { NOT_IN_AN_EDIT } from '@rocketflare/shared/files/refused'
 import { MESSAGE_BODY_MAX, type Message } from '@rocketflare/shared/messages/index'
+import { withLastEmoticon } from '@rocketflare/shared/reactions/emoticons'
 import { type RefObject, useEffect, useState } from 'react'
 import type { Draft } from '../../editor/body'
 import type { MessageBox } from '../../editor/MessageInput'
+import { pastedFiles } from '../../files/paste'
 import { BoxFrame } from './BoxFrame'
 import type { RowChannel } from './MessageRow'
 
@@ -28,6 +31,7 @@ export function EditComposer({
     blank: !message.body.trim(),
   })
   const [changed, setChanged] = useState(false)
+  const [noFiles, setNoFiles] = useState(false)
   useEffect(() => {
     inputRef.current?.focus()
   }, [inputRef])
@@ -40,10 +44,16 @@ export function EditComposer({
       onDraft={next => {
         setDraft(next)
         setChanged(true)
+        setNoFiles(false)
       }}
       boxRef={inputRef}
       label="Edit your message"
       banner={{ says: 'Editing your message', stop: 'Cancel editing', onStop: onCancel }}
+      onPaste={e => {
+        const files = pastedFiles(e.clipboardData).length > 0
+        if (files) setNoFiles(true)
+        return files
+      }}
       onKey={e => {
         if (e.key !== 'Escape') return false
         e.stopPropagation()
@@ -54,9 +64,11 @@ export function EditComposer({
       onSubmit={() => {
         if (disabled) return
         if (!changed || draft.body === message.body) onCancel()
-        else onSave(message.id, draft.body)
+        else onSave(message.id, withLastEmoticon(draft.body))
       }}
-      problem={tooLong ? 'This message is too long. Shorten it to save.' : null}
+      problem={
+        tooLong ? 'This message is too long. Shorten it to save.' : noFiles ? NOT_IN_AN_EDIT : null
+      }
     />
   )
 }

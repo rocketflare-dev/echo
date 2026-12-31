@@ -6,9 +6,11 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { EnrichedTextInput, type HtmlStyle } from 'react-native-enriched-html'
 import { OwnPicture } from '../emoji/OwnPicture'
+import type { Found } from '../files/chosen'
+import { pastedPictures } from '../files/pasted'
 import { SymbolView } from '../symbol'
 import { CODE, MENTION } from '../theme'
-import { emojiIn, isClosed } from './box'
+import { emojiIn, faceIn, isClosed } from './box'
 import { FormatBar } from './FormatBar'
 import { RoundTool } from './RoundTool'
 import type { BoxState } from './useBox'
@@ -34,6 +36,7 @@ export function MentionBox({
   label,
   echo,
   onText,
+  onPictures,
   tools,
   children,
 }: {
@@ -43,6 +46,8 @@ export function MentionBox({
   /** Echo can be asked from here. */
   echo: boolean
   onText: (text: string) => void
+  /** Pictures were pasted in, from the clipboard or the keyboard. */
+  onPictures: (found: Found[]) => void
   /** Under the words: what can be added to them. */
   tools?: ReactNode
   /** Send, or save. */
@@ -55,7 +60,7 @@ export function MentionBox({
   const who = query?.indicator === '@' && !channel.withEcho ? query.q : null
   const options = useMentionOptions(channel, who, echo)
   const { found, named } = useEmojiOptions(emojiIn(query))
-  const written = isClosed(query) ? named : undefined
+  const written = isClosed(query) ? named : faceIn(query)
   useEffect(() => {
     if (written) emoji(written)
   }, [written, emoji])
@@ -139,6 +144,7 @@ export function MentionBox({
           linkRegex={null}
           onChangeText={({ nativeEvent }) => onText(nativeEvent.value)}
           onChangeState={({ nativeEvent }) => state.onStyle(nativeEvent)}
+          onPasteImages={({ nativeEvent }) => onPictures(pastedPictures(nativeEvent.images))}
           onStartMention={indicator => state.onQuery(indicator, '')}
           onChangeMention={({ indicator, text }) => state.onQuery(indicator, text)}
           onEndMention={state.onQueryEnd}
