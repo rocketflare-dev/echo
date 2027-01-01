@@ -101,6 +101,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
   looking and kept nowhere: never use one person's connection for another, nor put a card's words in a message. Cards come under a message by the
   extension `messages.link-cards`. A fling in the page is sandboxed: never `allow-top-navigation`. Kit edits, listed there: `requestIntegrations`,
   `integrationStanding`, `ctx.framePage`, `holdFrame`. Pinned in `apps/web/tests/fling/{api,ui}` and `tests/ui/shell/panel-flings.test.tsx`
+- Kit edit: the test kit's `fakeVendor` ends a call when its caller gives up, as a real `fetch` does, so no late answer writes in the middle of another
+  test. Pinned in kit-integrations' `integrations-testkit.test.ts` and `apps/web/tests/fling/api/fling.test.ts`
 - **Gantry** (`docs/app/gantry.md`): the domain `gantry`, as Fling is: one a workspace, each person by their own connection. Buttons under its cards
   and links come only from what Gantry says this person may do. Echo's calls ask for no approval, so what ends, starts or spends confirms on screen
 - **Search** is the kit's (`/api/search`, ⌘K and `/search`). Messaging's lists are `messaging/server/search/lists.ts`; `src/kit.ts` puts its
