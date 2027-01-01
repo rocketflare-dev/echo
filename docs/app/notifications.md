@@ -23,7 +23,8 @@ It has no browser push, and asks for what to show: `desktop.md`. Its rules, in `
 
 ## Phones
 
-In a phone's browser, Chrome on Android works as a computer does. On an iPhone, Echo must be on the home screen first.
+In a phone's browser, Chrome on Android works as a computer does. In an iPhone's, Echo must be on the home screen first. Both phone apps
+have notifications of their own, below.
 
 ## The Android app
 
@@ -44,3 +45,28 @@ A phone is one more device of `recipients.ts`, with `kind` `android`. Contracts:
 `FCM_SERVICE_ACCOUNT` is the key of the service account `echo-push`, whose one role is Firebase Cloud Messaging API Admin: its JSON file
 in base64. Without it the app offers no notifications. `apps/mobile/google-services.json` is the app's address at Google. It is
 public, as every copy of the app holds it. Another copy of Echo needs a Firebase project, and both files, of its own.
+
+## The iPhone app
+
+A phone with `kind` `ios`, by the same routes. Contracts: `packages/shared/src/apple-push/index.ts`.
+
+- **Apple passes a notification on and cannot read it.** `apns.ts` sends the fixed words "New message" and the bytes `encryptPush` made for
+  that phone alone. Never put anything else in `aps`: Apple reads it
+- iOS shows nothing of ours by itself, so a small extension, `EchoPush`, opens each one and puts the words in before it is shown, with the app
+  closed too. Where it cannot, "New message" is what is shown: signed out, or before the phone is first unlocked after it was started
+- `apps/mobile/modules/push/ios` (Swift): `shared/` is in both the app and the extension, `extension/` in the second alone.
+  `plugins/with-push-extension.ts` adds the extension at `prebuild`. They share the keys through the keychain, in a group no other app has
+- Its own test runs on a Mac, by the line at the top of `ios/tests/main.swift`; the gate does not run it
+- The notifications of a conversation are one stack. iOS's own setting says whether a locked screen shows words; the app's own lock hides them always
+- Apple answers 410, or 400 with `BadDeviceToken`, for a phone that no longer has the app, and the server forgets it
+- **It sends to TestFlight and App Store copies only.** One put on a phone from Xcode has a token of Apple's test service, which the real one refuses
+- Apple speaks HTTP/2 alone: a deployed Worker reaches it, a server on your machine does not
+
+`APNS_KEY` is made from the key Apple gives once as a file (developer.apple.com → Keys, with Apple Push Notifications service). Without it the app
+offers no notifications. From the root of the app:
+
+```bash
+pnpm -s exec tsx apps/mobile/scripts/apple-key.ts ~/Downloads/AuthKey_<its id>.p8 | pnpm --dir apps/web exec wrangler secret put APNS_KEY
+```
+
+Keep the file somewhere safe, never here. The key does not run out; to replace it, make another, run that again, then revoke the old one.

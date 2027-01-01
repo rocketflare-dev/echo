@@ -5,6 +5,9 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- iPhone app 0.11.0: notifications for direct messages, mentions and the channels you follow, also with the app closed. A tap opens the message.
+  Turn them on from the first tab or in More. Apple passes them on and cannot read them
+
 ## 0.38.0 (2027-01-01)
 
 - Android app 0.10.0: Gantry can be answered from the phone, under its cards and under links to it, as on the web. Connecting opens your account

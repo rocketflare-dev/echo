@@ -1,8 +1,9 @@
 /**
  * What the server sends notifications with: `WEB_PUSH_PRIVATE_KEY` to browsers, `FCM_SERVICE_ACCOUNT` to
- * phones. Light: sending a message asks only whether one is there.
+ * Android phones, `APNS_KEY` to iPhones. Light: sending a message asks only whether one is there.
  */
 import { type FcmAccount, readFcmAccount } from '@rocketflare/shared/android-push/index'
+import { type AppleKey, readAppleKey } from '@rocketflare/shared/apple-push/index'
 import { messagingConfigShape } from '@rocketflare/shared/messaging/index'
 import { z } from 'zod'
 
@@ -28,7 +29,13 @@ export function pushKey(config: object): PushKey | null {
   return { jwk: { kty: 'EC', crv: 'P-256', d, x, y }, publicKey }
 }
 
-/** `null`: this server sends nothing to phones. */
+/** `null`: this server sends nothing to iPhones. */
+export function appleKey(config: object): AppleKey | null {
+  const value = z.object(messagingConfigShape).parse(config).APNS_KEY
+  return value ? readAppleKey(value) : null
+}
+
+/** `null`: this server sends nothing to Android phones. */
 export function fcmAccount(config: object): FcmAccount | null {
   const value = z.object(messagingConfigShape).parse(config).FCM_SERVICE_ACCOUNT
   return value ? readFcmAccount(value) : null
@@ -36,4 +43,4 @@ export function fcmAccount(config: object): FcmAccount | null {
 
 /** Whether anything at all can be sent. */
 export const sendsNotifications = (config: object) =>
-  pushKey(config) !== null || fcmAccount(config) !== null
+  pushKey(config) !== null || fcmAccount(config) !== null || appleKey(config) !== null

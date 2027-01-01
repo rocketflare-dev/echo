@@ -96,7 +96,9 @@ pnpm dlx eas-cli workflow:run .eas/workflows/ios.yml   # builds, then puts it on
 - **Sign-in returns to a link that Apple checks with the live server**, in `.well-known/apple-app-site-association`. It names the team
   `appleTeam` in `mobile.config.ts`. After changing that, `pnpm cli mobile links` and release the server before building.
   `pnpm cli mobile links --check` says whether the live site has it
-- It needs iOS 17.4. It has no notifications yet: those are native Android code (`modules/push`), as is saving to Downloads
+- It needs iOS 17.4. Its notifications: `docs/app/notifications.md`. Their extension is a second target with an id and a profile of its own, so
+  after adding another the build must be started in a terminal once more, signed in to Apple
+- A file is given to another app and not saved to Downloads, which is native Android code
 - It has no Update button (`updateUrl`) until Echo is in the App Store: TestFlight offers updates itself
 - A setting for Apple alone in `app.config.ts` must be left out in `fingerprint.config.js`, or installed Android apps take no more updates
 - To try it in the simulator: `pnpm exec expo run:ios --port 8082`

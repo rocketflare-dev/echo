@@ -1,5 +1,5 @@
 {
-  "version": "2.10.0",
+  "version": "2.11.0",
   "routes": {
     "channels": {
       "method": "GET",
@@ -8270,6 +8270,9 @@
         "properties": {
           "enabled": {
             "type": "boolean"
+          },
+          "ios": {
+            "type": "boolean"
           }
         },
         "required": ["enabled"],
@@ -8299,6 +8302,10 @@
             },
             "required": ["p256dh", "auth"],
             "type": "object"
+          },
+          "kind": {
+            "enum": ["ios"],
+            "type": "string"
           },
           "token": {
             "pattern": "^[\\w:-]{32,1024}$",

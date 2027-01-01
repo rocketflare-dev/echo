@@ -578,7 +578,11 @@ export const messagingPresence = pgTable(
 )
 
 /** What a device is reached through: a browser's own push service, or Google's for the Android app. */
-export const messagingPushDeviceKind = pgEnum('messaging_push_device_kind', ['browser', 'android'])
+export const messagingPushDeviceKind = pgEnum('messaging_push_device_kind', [
+  'browser',
+  'android',
+  'ios',
+])
 
 /** One browser or phone of one person in one workspace. Leaving the workspace deletes it. */
 export const messagingPushDevices = pgTable(

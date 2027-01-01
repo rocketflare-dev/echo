@@ -24,8 +24,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
   and the names of tools a run holds. Every job that asks a model, and every tool call, is traced, private ones too, never what was read or answered. After changing a log
   line, regenerate its list (`docs/app/houston.md`)
 - Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`. The Android app's go through Google with
-  `FCM_SERVICE_ACCOUNT`, encrypted for the one phone: never put a word in what Google is sent. `docs/app/notifications.md`, pinned in
-  `apps/web/tests/messaging/api/android-push.test.ts`
+  `FCM_SERVICE_ACCOUNT`, the iPhone app's through Apple with `APNS_KEY`, both encrypted for the one phone: never put a word in what either is sent.
+  `docs/app/notifications.md`, pinned in `apps/web/tests/messaging/api/{android,apple}-push.test.ts`
 - A conversation shows a small copy of each picture, made by Cloudflare Images (`IMAGES`) and kept in R2: `docs/app/images.md`
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
 - A message's body is plain text with Slack-like marks, read and written only by `packages/shared/src/messages/format.ts`:
@@ -36,7 +36,7 @@ rules for the screens (`DESIGN.md`). Read it before building.
   `identity/delete-own-account.ts` and what it needs, pinned in `apps/web/tests/messaging/api/delete-account.test.ts`; kit-sdk's
   `aiDestinations` (`policies.test.ts` beside it); the mobile plugin's `underSignIn`. The extensions `login.footer`, `login.sent` and `admin.reports`
   let the app's pages draw messaging's parts
-- The Android app is `apps/mobile`, on the `mobile` plugin: `docs/app/mobile.md`. A changed route or live event it uses must keep
+- The Android and iPhone apps are `apps/mobile`, on the `mobile` plugin: `docs/app/mobile.md`. A changed route or live event it uses must keep
   installed phones working; the gate checks it against `apps/mobile/contract.shapes.json`.
   Kit edit: a decision made by Clef is sent as `typesafe` (`sentMethod` in kit-contracts), which phones know, until the mobile plugin
   takes `clef`; `provider` names it. Pinned in `background-work.test.ts`

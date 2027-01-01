@@ -143,7 +143,7 @@ describe('notifications in the Android app', () => {
 
   it('R2: a phone signs up, gets a test, and is removed by its owner alone', async () => {
     const r = await room()
-    expect(await json(await api(r.ben, 'GET', PHONES))).toEqual({ enabled: true })
+    expect(await json(await api(r.ben, 'GET', PHONES))).toEqual({ enabled: true, ios: false })
     const token = r.phone.endpoint
     const nonce = crypto.randomUUID()
     expect((await api(r.ann, 'POST', `${PHONES}/test`, { token, nonce })).status).toBe(404)
@@ -236,7 +236,7 @@ describe('notifications in the Android app', () => {
   it('without its secret phones are told so and get nothing, and a bad one is never printed', async () => {
     const r = await room()
     env = createTestEnv({ FCM_SERVICE_ACCOUNT: '', WEB_PUSH_PRIVATE_KEY: '' })
-    expect(await json(await api(r.ben, 'GET', PHONES))).toEqual({ enabled: false })
+    expect(await json(await api(r.ben, 'GET', PHONES))).toEqual({ enabled: false, ios: false })
     await send(r.ann, r.id, 'hello', undefined, env)
     expect(await run()).toEqual([])
     expect(posted).toEqual([])
