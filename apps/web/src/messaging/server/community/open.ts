@@ -31,3 +31,5 @@ export const isOpenToMembers = or(
 /** The kind a client is told: members treat a community channel as a public one. */
 export const shownKind = (channel: Openness): MessagingChannelRow['kind'] =>
   channel.isCommunity ? 'public' : channel.kind
+
+// A trial of CI. This never merges.
