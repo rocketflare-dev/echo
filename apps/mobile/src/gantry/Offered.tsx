@@ -46,6 +46,7 @@ export function Offered({
         alignItems: 'center',
         gap: 8,
         paddingTop: 6,
+        paddingBottom: 6,
       }}
     >
       {link ? <OpenIn {...link} /> : null}

@@ -108,19 +108,22 @@ function Question({
       {options.length ? (
         <View accessibilityRole="radiogroup">
           {options.map((option, place) => (
-            <Tick
-              // biome-ignore lint/suspicious/noArrayIndexKey: the options never move, and two may read the same
-              key={place}
-              role="radio"
-              label={`${option}${option === recommended ? ' (recommended)' : ''}`}
-              checked={given.option === place}
-              onPress={() => onChange({ ...given, option: place })}
-            />
+            // biome-ignore lint/suspicious/noArrayIndexKey: the options never move, and two may read the same
+            <View key={place}>
+              <Tick
+                role="radio"
+                label={`${option}${option === recommended ? ' (recommended)' : ''}`}
+                checked={given.option === place}
+                onPress={() => onChange({ ...given, option: place })}
+              />
+              {reason && option === recommended ? (
+                <Text style={{ paddingLeft: 36, fontSize: 14, lineHeight: 20, color: c.muted }}>
+                  {reason}
+                </Text>
+              ) : null}
+            </View>
           ))}
         </View>
-      ) : null}
-      {reason && options.length ? (
-        <Text style={{ fontSize: 14, lineHeight: 20, color: c.muted }}>{reason}</Text>
       ) : null}
       <Input
         multiline
