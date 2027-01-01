@@ -43,6 +43,7 @@
  * - `urgent` counts as a mention of everyone there, if the app `mayNotify`, for `APP_URGENT_AN_HOUR` new messages; past
  *   that it is an ordinary message. Muting and quiet hours still hold
  */
+ * - A card marked `waiting` needs a `key`, or nothing could settle it
 import { z } from 'zod'
 import { newCardSchema } from '../cards/index'
 import { channelKindSchema } from '../channels/index'
@@ -247,5 +248,9 @@ export const postedSchema = z.object({
 export type Posted = z.infer<typeof postedSchema>
 
 export const deletePostQuerySchema = z.object({
+  .refine(post => !post.card?.waiting || Boolean(post.key), {
+    path: ['key'],
+    message: 'A card that is waiting needs a `key`, to settle it with',
+  })
   channel: z.string().trim().min(1).max(100).optional(),
 })

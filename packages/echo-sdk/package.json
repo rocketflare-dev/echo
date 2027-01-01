@@ -1,6 +1,6 @@
 {
   "name": "@rocketflare/echo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Post messages and cards into Echo from Cloudflare Workers and Node, with no dependencies",
   "license": "MIT",
   "type": "module",

@@ -58,6 +58,16 @@ All are on until turned off: a person's in their account, under Privacy, and a w
   read. The agreement people are asked for names Cloudflare for this reason (`docs/app/policies.md`)
 - Spending is counted as `knowledge.extraction`, under `KNOWLEDGE_TENANT_DAILY_COST_USD`
 
+## Waiting for someone
+
+The one part of Home that is not the person's own: cards that apps marked `waiting` (`docs/app/apps.md`), in the channels they are in.
+
+- No model reads one, nothing is kept of it, and it is there with reading turned off. It is asked of the database at each visit
+  (`server/home/waiting.ts`), from an index that holds only such cards
+- It goes through `cardMayBeShown` in `noticing/shown.ts`, which is `mayBeShown` for an app's message. `mayBeShown` leaves apps out, as all that learns must
+- The oldest 50 are listed, and the page says when there are more. They do not count as "needs you", so they never open Home in place of the last conversation
+- Open Homes are told by `server/home/waits.ts` when one is posted, changed, settled or deleted, and when its app comes or goes. The nudge names nothing
+
 ## Private conversations
 
 - A private channel or direct message is read for the Home of the people in it, while at least one of them has it on. Someone who turned it off has nothing

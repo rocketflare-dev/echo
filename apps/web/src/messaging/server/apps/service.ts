@@ -47,6 +47,7 @@ import { mayAddApps, runsWorkspace } from './rights'
 
 const a = messagingApps
 const link = messagingAppChannels
+import { nudgeWaitingOf } from '../home/waits'
 
 type AppRow = typeof a.$inferSelect
 
@@ -398,6 +399,7 @@ export async function appsOfKeys(ctx: RequestCtx, keys: string[]): Promise<(App 
   if (!keys.length) return []
   const hashes = await Promise.all(keys.map(hashOf))
   const found = await ctx.db
+  ctx.defer(() => nudgeWaitingOf(ctx, row.id, channelId))
     .select()
     .from(a)
     .where(
@@ -411,6 +413,7 @@ export async function appsOfKeys(ctx: RequestCtx, keys: string[]): Promise<(App 
     )
   const seen = new Map(
     (await toApps(ctx, role, found))
+  ctx.defer(() => nudgeWaitingOf(ctx, row.id, channelId))
       .filter(app => runsWorkspace(role) || app.channels.length)
       .map(app => [app.id, app])
   )
@@ -447,3 +450,4 @@ export async function openAppPicture(
   if (!object || !row?.contentType) ctx.notFound('Picture not found')
   return { body: object.body, contentType: row.contentType }
 }
+  ctx.defer(() => nudgeWaitingOf(ctx, row.id))

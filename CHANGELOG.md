@@ -5,6 +5,11 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- Home lists what waits for someone: cards an app has marked as needing somebody, in the channels you are in, oldest first. Each stays, however
+  old, until the app says it is settled, and open windows follow at once. It works with Home's reading turned off
+- An app marks a card with `"waiting": true`, or `.waiting()` in the SDK (`@rocketflare/echo` 0.2.0)
+- Adding an app in Settings can create a channel for it in the same step: its name, public or private, and who is in it
+
 ## 0.35.2 (2026-12-31)
 
 - Each of your own flings has a cog that opens its settings on Fling. A fling's buttons stay on one row, and its picture fills the card

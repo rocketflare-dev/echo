@@ -59,7 +59,7 @@ const address = (url: string) => new URL(url).href
  * else a token is only words.
  */
 export function keptCard(
-  { icon, source, title, url, status, fields, actions }: z.output<typeof newCardSchema>,
+  { icon, source, title, url, status, fields, actions, waiting }: z.output<typeof newCardSchema>,
   { above, text }: { above?: string | undefined; text?: string | undefined }
 ): MessageCard {
   return {
@@ -85,6 +85,7 @@ export function keptCard(
       label: withoutTokens(action.label),
       url: address(action.url),
     })),
+    ...(waiting && { waiting }),
   }
 }
 

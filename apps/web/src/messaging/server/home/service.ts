@@ -45,6 +45,7 @@ import { notEchoConversation } from '../echo/conversation'
 import { refuseGuest } from '../guests/rules'
 import { ownNoticing, workspaceNoticing } from '../noticing/settings'
 import { mayBeShown, shownMessages } from '../noticing/shown'
+import { waitingForSomeone } from './waiting'
 
 const h = messagingHomeItems
 const m = messagingMessages
@@ -236,7 +237,7 @@ export async function home(ctx: RequestCtx): Promise<Home> {
   await requireWorkspaceMember(ctx)
   refuseGuest(ctx, GUESTS_HAVE_NO_HOME)
   const since = new Date(Date.now() - HOME_DAYS * 24 * 60 * 60 * 1000)
-  const [own, workspace, promise, waiting, asked, mention, direct] = await Promise.all([
+  const [own, workspace, promise, waiting, asked, mention, direct, cards] = await Promise.all([
     ownNoticing(ctx.db, ctx.tenantId, ctx.userId),
     workspaceNoticing(ctx.db, ctx.tenantId),
     read(ctx, 'promise', since),
@@ -244,6 +245,7 @@ export async function home(ctx: RequestCtx): Promise<Home> {
     read(ctx, 'asked', since),
     mentioned(ctx, since),
     unread(ctx, since),
+    waitingForSomeone(ctx),
   ])
   const reading = own.home && workspace.home
   const askedHere = reading ? asked : []
@@ -273,6 +275,7 @@ export async function home(ctx: RequestCtx): Promise<Home> {
     needsYou: items(needsYou),
     promised: items(promised),
     waiting: items(open),
+    waitingForSomeone: cards,
   }
 }
 

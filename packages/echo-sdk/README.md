@@ -64,6 +64,20 @@ await echo.post({ key: 'deploy-42', card: card('Deploy 42').status('Done', 'good
 await echo.remove('deploy-42') // no error if there is none; { channel } for an app with several
 ```
 
+## Waiting for someone
+
+`.waiting()` (or `waiting: true` on a plain card) says that the card needs somebody. Everyone in the channel finds it on
+their Home in Echo, under "Waiting for someone", however old it is. Post the same `key` without it to settle it for all of
+them; `remove` does too.
+
+```ts
+await echo.post({ key: 'order-7', card: card('Order 7 needs approval').link(order.url).waiting() })
+await echo.post({ key: 'order-7', card: card('Order 7').link(order.url).status('Approved', 'good') })
+```
+
+The post needs a `key`: without one nothing could settle it, and Echo refuses it. It notifies nobody by itself; add
+`urgent` for that. An Echo from before this leaves the mark out and shows the card as usual.
+
 ## Threads
 
 ```ts

@@ -61,6 +61,7 @@ import {
 } from '../facts/note'
 import { attachFiles, deleteBytes, removeFiles } from '../files/service'
 import { hasGuest, isGuest, refuseGuest } from '../guests/rules'
+import { nudgeWaitingIn } from '../home/waits'
 import { addMentions, editMentions, notInChannel, removeMentions } from '../mentions/write'
 import { forgetNoticed, noteNoticedEdit, queueNotice } from '../noticing/note'
 import { nudgeNoticed } from '../noticing/nudge'
@@ -540,7 +541,16 @@ async function eraseMessage(
   const noticed = await forgetNoticed(tx, ctx, message)
   const lost = await removeMentions(tx, ctx, channelId, message.id)
   const keys = await removeFiles(tx, ctx, message.id)
-  return { channel, lost, keys, rootId: message.rootId, messageId: message.id, reread, noticed }
+  return {
+    channel,
+    lost,
+    keys,
+    rootId: message.rootId,
+    messageId: message.id,
+    reread,
+    noticed,
+    waited: message.card?.waiting === true,
+  }
 }
 
 export type Erased = NonNullable<Awaited<ReturnType<typeof eraseMessage>>>
@@ -554,6 +564,7 @@ export async function afterErase(ctx: Eraser, erased: Erased): Promise<void> {
   }
   await deleteBytes(ctx, erased.keys)
   ctx.defer(() => nudgeNoticed(ctx, erased.channel, erased.noticed))
+  if (erased.waited) ctx.defer(() => nudgeWaitingIn(ctx, [erased.channel.id]))
   ctx.defer(() => nudgeMessages(ctx, erased.channel))
   nudgeMentioned(ctx, erased.lost)
 }

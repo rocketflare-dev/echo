@@ -95,7 +95,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - **Apps that post** (`docs/app/apps.md`): an app has a key and channels, and is nobody. A message of one has `app_id` and no author, so whatever reads
   authors must allow for that; one with a card keeps it whole as words in `body`. An app's words are only words (`withoutTokens`), and Echo asks before changing
   anything once it has read some. GitHub and Linear are ready-made. The SDK `packages/echo-sdk` is published from here by the tag `sdk-v…`: never make a
-  GitHub Release of it. Kit edit: `ToolCallInfo.appName`, for "via Claude". Pinned in `apps/web/tests/messaging/api/{apps,app-services,echo-apps,mcp}.test.ts`
+  GitHub Release of it. A card marked `waiting` is on Home for its whole channel until the app settles it. Kit edit: `ToolCallInfo.appName`, for "via Claude".
+  Pinned in `apps/web/tests/messaging/api/{apps,app-services,echo-apps,mcp,waiting-cards}.test.ts`
 - **Fling** (`docs/app/fling.md`): the domain `fling`, one a workspace, each person connected once. All of it is asked of Fling as the person
   looking and kept nowhere: never use one person's connection for another, nor put a card's words in a message. Cards come under a message by the
   extension `messages.link-cards`. A fling in the page is sandboxed: never `allow-top-navigation`. Kit edits, listed there: `requestIntegrations`,

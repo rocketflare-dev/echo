@@ -1,13 +1,15 @@
 /**
- * The reader's Home: what needs them, what they said they would do and what they are waiting on. Only
- * their own, and only colleagues' own words: nothing here is written by a model.
+ * The reader's Home: what needs them, what they said they would do and what they are waiting on, which are only
+ * their own, and the cards in their channels that wait for someone. Nothing here is written by a model.
  */
 import { SkeletonRows } from '@rocketflare/kit-sdk/ui-kit'
 import type { Home, HomeItem } from '@rocketflare/shared/home/index'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { HomeRow, UndoLine } from './HomeRow'
+import { HomeSection } from './HomeSection'
 import { HOME_LISTS, type HomeList, itemKey, useHome, useRestore, useSettle } from './useHome'
+import { WaitingForSomeone } from './WaitingForSomeone'
 
 /** Where the reading is turned on and off. */
 export const READING_SWITCH = '/profile?tab=privacy'
@@ -115,6 +117,37 @@ function Lists({ home }: { home: Home }) {
   }).filter(section => section.rows.length > 0)
   const waitingOnMe = sections.find(section => section.list === 'needsYou')?.count ?? 0
 
+  const cards = home.waitingForSomeone
+  /** What the line at the foot is about: apps' cards were not found by reading. */
+  const found = cards.items.length ? sections.length > 0 && 'the rest' : 'these'
+  const drawn = (list: HomeList) => {
+    const section = sections.find(one => one.list === list)
+    return (
+      section && (
+        <HomeSection id={list} title={TITLES[list]} count={section.count}>
+          {section.rows.map((row, index) =>
+            'saving' in row ? (
+              <UndoLine
+                key={itemKey(row.item)}
+                saving={row.saving}
+                error={row.failed ? FAILED : undefined}
+                onUndo={() => undo(row)}
+                onExpire={() => keep(itemKey(row.item), null)}
+              />
+            ) : (
+              <HomeRow
+                key={itemKey(row)}
+                item={row}
+                error={failed.has(itemKey(row)) ? FAILED : undefined}
+                onDone={() => done(list, row, index)}
+              />
+            )
+          )}
+        </HomeSection>
+      )
+    )
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-7">
       <header className="space-y-1">
@@ -128,8 +161,8 @@ function Lists({ home }: { home: Home }) {
 
       {!home.reading && (
         <p className="text-sm">
-          Echo is not reading your conversations, so this shows only mentions and unread direct
-          messages.{' '}
+          Echo is not reading your conversations, so this shows only mentions, unread direct
+          messages and what apps are waiting for.{' '}
           {home.readingAllowed ? (
             <Link to={READING_SWITCH} className="link">
               Turn reading on
@@ -140,44 +173,18 @@ function Lists({ home }: { home: Home }) {
         </p>
       )}
 
-      {sections.length === 0 && (
+      {sections.length === 0 && !cards.items.length && (
         <p className="text-muted">You're all caught up. Nothing needs you right now.</p>
       )}
 
-      {sections.map(({ list, rows, count }) => (
-        <section key={list} aria-labelledby={`home-${list}`}>
-          <div className="flex items-baseline gap-2 border-[color:var(--border-default)] border-b pb-1.5">
-            <h2 id={`home-${list}`} className="text-base font-semibold">
-              {TITLES[list]}
-            </h2>
-            {count > 0 && <span className="text-muted text-sm tabular-nums">{count}</span>}
-          </div>
-          <ul className="divide-y divide-[color:var(--border-subtle)]">
-            {rows.map((row, index) =>
-              'saving' in row ? (
-                <UndoLine
-                  key={itemKey(row.item)}
-                  saving={row.saving}
-                  error={row.failed ? FAILED : undefined}
-                  onUndo={() => undo(row)}
-                  onExpire={() => keep(itemKey(row.item), null)}
-                />
-              ) : (
-                <HomeRow
-                  key={itemKey(row)}
-                  item={row}
-                  error={failed.has(itemKey(row)) ? FAILED : undefined}
-                  onDone={() => done(list, row, index)}
-                />
-              )
-            )}
-          </ul>
-        </section>
-      ))}
+      {drawn('needsYou')}
+      <WaitingForSomeone cards={cards} />
+      {drawn('promised')}
+      {drawn('waiting')}
 
       <p className="text-muted text-xs">
-        Echo found these in conversations you can open. Only you see this page. It can miss things,
-        or get them wrong.{' '}
+        {found && `Echo found ${found} in conversations you can open. `}Only you see this page.
+        {found && ' It can miss things, or get them wrong.'}{' '}
         <Link to={READING_SWITCH} className="link">
           Choose what Echo reads
         </Link>

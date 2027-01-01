@@ -81,6 +81,7 @@ Tokens are in `apps/web/src/ui/theme.css` (`--sidebar-*`, `--mention-*`, `--link
 - A decision Echo noticed is a quiet box under its message, never a message of its own. It says who can see it. An earlier answer is an ordinary
   reply of Echo's; its eyes are on the question while it looks.
 - Home lists other people's messages in lines, not cards, each with Open and Done. An empty heading is not drawn.
+  What waits for someone is the same list for a whole channel, so its lines have Open alone.
 - The channel, thread, profile and message are in the URL, so any message can be linked.
 
 ## Keyboard

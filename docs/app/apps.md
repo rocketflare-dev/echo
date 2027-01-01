@@ -38,6 +38,18 @@ are `https` alone, and there are no pictures from other sites: every reader's br
 `api` 2.8 need to know nothing of cards. So a message with a card cannot be edited in Echo: its words would say one thing and its card another.
 
 ## What an app cannot do
+## A card that waits for someone
+
+`"waiting": true` in a card (`.waiting()` in the SDK, from 0.2.0) says that it needs somebody. Home lists it under "Waiting for someone", oldest
+first, for everyone in the channel but guests, and it notifies nobody by itself.
+
+- **It stays until the app settles it**: the same `key` posted without `waiting`. There is no limit of days. So a post with one needs a `key`, and
+  is refused without (400)
+- It goes too when the message is deleted, and when the app is revoked or taken out of the channel, since then nobody could settle it
+- Nobody can put one away for themselves: the list is the channel's, and a stop that each person hid would wait for ever
+- A server from before this leaves the mark out and shows the card. A phone shows the card, and has no such list
+- How it is read: `docs/app/noticing.md`
+
 
 - **Interrupt people, unless allowed.** A channel starts on "mentions only", so an ordinary post notifies nobody. With "May notify everyone in the
   channel" on, a post may say `urgent: true`, which counts as a mention of everyone there: six an hour, then as ordinary ones. Muting and quiet hours win
@@ -81,5 +93,5 @@ turned off is offered none.
 
 An app a person connected over MCP posts as them, marked "via Claude": `docs/app/mcp.md`. An app's key can never do that.
 
-Pinned in `apps/web/tests/messaging/api/{apps,apps-log,app-services,echo-apps}.test.ts`, `config/{cards,slack-post,app-services,echo-sdk}.test.ts`
+Pinned in `apps/web/tests/messaging/api/{apps,apps-log,app-services,echo-apps,waiting-cards}.test.ts`, `config/{cards,slack-post,app-services,echo-sdk}.test.ts`
 and `ui/apps.test.tsx`.

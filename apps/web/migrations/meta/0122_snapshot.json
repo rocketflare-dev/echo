@@ -1,6 +1,6 @@
 {
-  "id": "540a2c39-8149-4a3e-a023-b482ec456256",
-  "prevId": "5fe44a69-870e-45d5-81c4-0d51a418c8cb",
+  "id": "3f2162a1-a6d8-4718-9341-527bfa700ee7",
+  "prevId": "540a2c39-8149-4a3e-a023-b482ec456256",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16696,6 +16696,34 @@
           ],
           "isUnique": false,
           "where": "\"messaging_messages\".\"app_urgent\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "messaging_messages_waiting_idx": {
+          "name": "messaging_messages_waiting_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "channel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"messaging_messages\".\"card\" ->> 'waiting' = 'true'",
           "concurrently": false,
           "method": "btree",
           "with": {}
