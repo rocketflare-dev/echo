@@ -7,7 +7,7 @@ is the other direction, as the person looking. The routes and shapes: the header
 ## Setting it up
 
 1. In Gantry: the feature `mcp` is on, and an admin turns on Settings → MCP server with **all tools**. With reading only, the cards show and
-   every press says that Gantry does not let apps do this
+   every press says that Gantry does not let apps do this. Settings in Echo calls that no problem with the connection (`optional`)
 2. In Echo an admin adds Gantry in Settings → Integrations, with its address. One a workspace. *AI tool connections* must be on as well: that
    page says so, and turns it on
 3. Each person connects once, from the line under a card that waits or from My connections, and allows changes on Gantry's page

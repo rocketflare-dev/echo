@@ -16,15 +16,21 @@ export const ids = {
     '41:19:AA:DD:15:8C:A1:9C:3E:60:CC:98:53:07:13:42:C6:3A:E5:70:F6:40:30:E6:C8:E8:33:CE:76:32:D0:44',
   ] as string[],
   /** Your Apple team, ten letters and digits. For `mobile links`. */
-  appleTeam: '',
+  appleTeam: '42RKYP7N55',
 }
 
 export const mobile = {
   ...identity,
   /** Where the app is deployed. `EXPO_PUBLIC_ORIGIN` points one build at another server. */
   origin: process.env.EXPO_PUBLIC_ORIGIN ?? 'https://echo.rocketflare.dev',
-  /** The Update button opens it. Google Play lets an app from it be updated from nowhere else. */
-  updateUrl: `https://play.google.com/store/apps/details?id=${ids.android}`,
+  /**
+   * The Update button opens it. Google Play lets an app from it be updated from nowhere else. An iPhone has no
+   * button until Echo is in the App Store: Apple refuses an app that names another store.
+   */
+  updateUrl:
+    process.env.EXPO_OS === 'ios'
+      ? undefined
+      : `https://play.google.com/store/apps/details?id=${ids.android}`,
   colors: {
     background: '#f2f3ef',
     surface: '#fdfefc',

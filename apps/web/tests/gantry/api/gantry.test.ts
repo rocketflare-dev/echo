@@ -354,6 +354,23 @@ describe('whose connection it is', () => {
     expect(await me(w.ann)).toMatchObject({ state: 'reconnect' })
   })
 
+  it('finds nothing wrong with a Gantry that lets apps only read', async () => {
+    const w = await workspace()
+    const { id } = await connect(w.tenantId, w.ann, 'tok-ann')
+    const check = async (tools: string[]) => {
+      gantry.now.tools = tools
+      const path = `/api/integrations/connections/${id}/test`
+      return json(await call(w.ann, 'POST', path, undefined, env()))
+    }
+    const reading = (gantryIntegration.mcp?.tools ?? []).filter(t => t.reads).map(t => t.name)
+    expect(reading).toHaveLength(11)
+    expect(await check(reading)).toMatchObject({ state: 'healthy', problem: null })
+    expect(await check(reading.filter(name => name !== 'gantry_get_task'))).toMatchObject({
+      state: 'error',
+      problem: { message: 'Gantry no longer offers gantry_get_task.' },
+    })
+  })
+
   it('keeps two workspaces apart', async () => {
     await world()
     const other = await workspace()

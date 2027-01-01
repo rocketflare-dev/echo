@@ -5,14 +5,15 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
-- A Fling that leaves out tools by its own settings, or for a guest of it, is no longer shown as a connection with a problem
-
 ## 0.38.0 (2027-01-01)
 
 - Android app 0.10.0: Gantry can be answered from the phone, under its cards and under links to it, as on the web. Connecting opens your account
   page in the browser. A card whose status has no icon shows its app's picture
 - Approving more money in Gantry always asks first, also where the sum could not be read
 - A connection to Fling no longer shows "Fling no longer offers fling_keep" where Fling has no archive policy
+- The site tells Apple which iPhone app may sign people in, for the first iPhone app, on TestFlight
+- A Fling that leaves out tools by its own settings, or for a guest of it, is no longer shown as a connection with a problem
+- A Gantry that lets apps only read is no longer shown as a connection with a problem
 
 ## 0.37.0 (2027-01-01)
 
