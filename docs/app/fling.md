@@ -30,7 +30,8 @@ no copy. A fling that is missing, archived or not theirs gives the same answer.
 
 ## Cards
 
-Messaging offers the extension `messages.link-cards`: a component given the `links` of one message. Fling's is `ui/cards/FlingCards.tsx`.
+Messaging offers the extension `messages.link-cards`: a component given the `links` of one message, or a posted card's own link with the `card`,
+which Fling leaves alone. Fling's is `ui/cards/FlingCards.tsx`.
 Links written as code are left out (`linksOf` in `messages/format.ts`). Three a message at most, one request for all on the screen, kept
 five minutes. The space is held from the start, so messages do not jump. A conversation with no links asks nothing of Fling.
 

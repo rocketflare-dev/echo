@@ -10,7 +10,7 @@ the kit's text; where the app differs from KIT.md, say so here. -->
 will run at echo.rocketflare.dev. The design is signed off: `docs/design/` holds the decisions, the stages and the
 rules for the screens (`DESIGN.md`). Read it before building.
 
-- Domains: `messaging` (channels, direct messages, threads, reactions, mentions, unread state), `fling`, `ask-echo` and `joining`
+- Domains: `messaging` (channels, direct messages, threads, reactions, mentions, unread state), `fling`, `gantry`, `ask-echo` and `joining`
   (which company's people join which workspace when they sign in: `docs/app/joining.md`)
 - The kit's Chat is off, by one switch (`apps/web/src/chat-switch.ts`, `docs/app/chat.md`). Ask Echo is not it. AI uses the kit's own
   settings; with none, Cloudflare Workers AI answers (no Anthropic key on the live site)
@@ -101,6 +101,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
   looking and kept nowhere: never use one person's connection for another, nor put a card's words in a message. Cards come under a message by the
   extension `messages.link-cards`. A fling in the page is sandboxed: never `allow-top-navigation`. Kit edits, listed there: `requestIntegrations`,
   `integrationStanding`, `ctx.framePage`, `holdFrame`. Pinned in `apps/web/tests/fling/{api,ui}` and `tests/ui/shell/panel-flings.test.tsx`
+- **Gantry** (`docs/app/gantry.md`): the domain `gantry`, as Fling is: one a workspace, each person by their own connection. Buttons under its cards
+  and links come only from what Gantry says this person may do. Echo's calls ask for no approval, so what ends, starts or spends confirms on screen
 - **Search** is the kit's (`/api/search`, ⌘K and `/search`). Messaging's lists are `messaging/server/search/lists.ts`; `src/kit.ts` puts its
   people in the place of the kit's and keeps agents for admins. Threads are found as messages, never as documents. Installed phones ask
   `/api/global-search` (`api/routes/phone-search.ts`): keep it. Kit edits: `tabNames` in kit-ui's `SearchView`, three icons and
