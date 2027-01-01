@@ -6,6 +6,32 @@ Integrations (`kit:integrations`).
 
 The contents are in [`@rocketflare/kit-sdk/integrations`](integrations.md).
 
+## IntegrationWebhookContext
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What `toEvents` is handed with a verified delivery's payload.
+
+```ts
+interface IntegrationWebhookContext
+```
+
+- `readonly tenantId: string` — The organisation the delivery is for.
+- `readonly inboxId: string` — The inbox row; each event carries it, so a run leads back to the delivery.
+- `readonly deliveryId: string` — The vendor's delivery id (the inbox's dedupe key).
+- `readonly connection: IntegrationConnection | null` — The connection it is for; null for an `app` delivery with no organisation connection.
+- `readonly client: IntegrationClient | null` — The connection's client, pinned to `hosts`, acting as the integration's unit.
+
+## IntegrationWebhookEvent
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+One event `toEvents` hands back.
+
+```ts
+type IntegrationWebhookEvent<Events extends IntegrationEvents = IntegrationEvents> = { readonly [Name in keyof Events & string]: { readonly name: Name readonly payload: z.input<Events[Name]> } }[keyof Events & string]
+```
+
 ## IntegrationWebhookHandshake
 
 type. Declared in `packages/kit-integrations/src/define.ts`.
@@ -170,6 +196,7 @@ interface McpIntegrationTool
 - `readonly approval?: McpToolApproval` — `ask`.
 - `readonly approvalInRuns?: 'ask'` — With `approval: 'never'`.
 - `readonly reads?: true` — It only reads, so Settings can say so before anyone has connected and the server been asked.
+- `readonly optional?: true` — App edit (Echo).
 - `readonly alwaysAllowWarning?: string` — As a tool's own (`Tool.alwaysAllowWarning`).
 - `readonly surfaces?: readonly ToolSurface[]` — Where the model is offered it; absent.
 
@@ -283,6 +310,29 @@ interface OwnToolChooser
 - `readonly userId: string`
 - `readonly actor: Actor`
 - `can(action: 'update', subject: 'IntegrationConnection'): boolean` — Their ability's answer.
+
+## PersonStanding
+
+interface. Declared in `packages/kit-integrations/src/client/acting.ts`.
+
+App edit (Echo).
+
+```ts
+interface PersonStanding
+```
+
+- `readonly state: 'off' | 'not_connected' | 'reconnect' | 'connected'` — `off`.
+- `readonly address: string | null` — The address an admin entered; null while off.
+
+## requestIntegrations
+
+function.
+
+App edit (Echo).
+
+```ts
+function requestIntegrations(person: IntegrationPerson): ContextIntegrations
+```
 
 ## signStandardWebhook
 

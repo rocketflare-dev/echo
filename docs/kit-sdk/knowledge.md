@@ -4,7 +4,7 @@
 
 Putting text into the knowledge base from a plugin — how a connector makes a synced message, event or file something chat and agents can retrieve.
 
-**Functions:** [`defaultEntityResolver`](#defaultentityresolver) · [`deleteIngestedDocument`](#deleteingesteddocument) · [`ingestDocument`](#ingestdocument) · [`ingestDocumentFile`](#ingestdocumentfile) · [`ingestPlatformDocument`](#ingestplatformdocument) · [`knowledgeSearchTool`](#knowledgesearchtool) · [`listKnowledgeDocuments`](#listknowledgedocuments) · [`prunePlatformDocuments`](#pruneplatformdocuments) · [`readKnowledgeDocumentText`](#readknowledgedocumenttext) · [`searchKnowledge`](#searchknowledge)
+**Functions:** [`defaultEntityResolver`](#defaultentityresolver) · [`deleteIngestedDocument`](#deleteingesteddocument) · [`ingestDocument`](#ingestdocument) · [`ingestDocumentFile`](#ingestdocumentfile) · [`ingestPlatformDocument`](#ingestplatformdocument) · [`knowledgeSearchTool`](#knowledgesearchtool) · [`listKnowledgeDocuments`](#listknowledgedocuments) · [`prepareIngest`](#prepareingest) · [`prunePlatformDocuments`](#pruneplatformdocuments) · [`readKnowledgeDocumentText`](#readknowledgedocumenttext) · [`searchKnowledge`](#searchknowledge)
 
 **Constants:** [`DEFAULT_RESOLVE_MIN_SCORE`](#default_resolve_min_score)
 
@@ -101,7 +101,7 @@ function.
 Index text.
 
 ```ts
-async function ingestDocument( ctx: IngestContext, input: PluginIngestTextInput ): Promise<PluginIngestResult>
+async function ingestDocument( ctx: IngestContext, input: PluginIngestTextInput, /** App edit (Echo): from `prepareIngest`, for an ingest inside a transaction. */ prepared?: PreparedVectors ): Promise<PluginIngestResult>
 ```
 
 ## ingestDocumentFile
@@ -298,6 +298,16 @@ Inherited from `IngestCommon` (`packages/kit-sdk/src/knowledge.ts`):
 - `domain?: string` — Put the document in this UNIT's collection rather than the organisation's.
 - `reviewerUserId?: string | null` — The person who connected the integration.
 - `writtenAt?: Date` — When the item was written upstream.
+
+## prepareIngest
+
+function.
+
+App edit (Echo).
+
+```ts
+async function prepareIngest( ctx: IngestContext, input: Pick<PluginIngestTextInput, 'tenantId' | 'userId' | 'text' | 'source' | 'externalId'> ): Promise<PreparedVectors>
+```
 
 ## prunePlatformDocuments
 

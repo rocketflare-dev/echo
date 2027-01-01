@@ -60,9 +60,9 @@ The names units import and the guides name, by package and subpath (generated). 
 |events:{nudge,nudgeEntity,nudgeUsers,realtimeEvent,recordActivityAs}
 |http:{cookieJar,createRouter,pageWindow,PersonCtx,RATE_LIMITS_PER_MINUTE,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{accountDeletion,AccountDeletion,identityFor,memberInvitations,provisionFor,resolveOwnerTenant,updateMyProfile}
-|integrations:{alwaysAllowOwnTool,apiKeyAuth,defineIntegration,IntegrationAccount,IntegrationClient,IntegrationDefinition,IntegrationError,IntegrationHealth,integrationWebhookRouter,McpIntegrationServer,McpIntegrationTool,oauth2Auth,OwnChoice}
+|integrations:{alwaysAllowOwnTool,apiKeyAuth,defineIntegration,IntegrationAccount,IntegrationClient,IntegrationDefinition,IntegrationError,IntegrationHealth,IntegrationPerson,integrationStanding,integrationWebhookRouter,McpIntegrationServer,McpIntegrationTool,oauth2Auth,OwnChoice,requestIntegrations}
 |jobs:{backgroundMethods,cronCtx,jobCtx,JobCtx,JobHandler,perTenantTask,ScheduledTask,TenantCronCtx}
-|knowledge:{deleteIngestedDocument,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge,SearchKnowledgeHit}
+|knowledge:{deleteIngestedDocument,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,prepareIngest,searchKnowledge,SearchKnowledgeHit}
 |observability:{noopTracer,traceStep,withAgentTrace}
 |plugin-types:{AnyServerDomain,AnyServerPlugin,AnyUiDomain,AnyUiPlugin,PluginRouteTier,ServerPlugin,ServerUnit,UiPlugin,UiUnit}
 |public:{memberCan,PUBLIC_SITE_BY_VISITOR_HEADER,publicCtx,PublicCtx,publicSiteHosts,resolvePublicSiteTenant}
@@ -71,7 +71,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |secrets:{openSecret,sealSecret,signState,verifyState}
 |types:{Database,KitConfig,KitSchema,PluginConfig,PluginContext,PluginLogger,StorageService}
 |ui-chat:{ChatPanel,ChatPanelProps,useChatPanel}
-|ui-kit:{AccessBadge,AccessPicker,api,ApiError,Avatar,ChatCardProps,ConfirmModal,EmptyState,FieldError,fieldErrorFor,formatBytes,formatDate,formatDateTime,formatDuration,Markdown,Modal,notifyUnauthorized,PageHeader,PaginationControls,Provenance,SearchInput,SectionPanel,SectionPanelSkeleton,SettingToggle,showToast,SideNav,SkeletonRows,timeAgo,UnitSectionProps,UnitSections,UpdateBanner,useAuth,useCitationSources,useFeature,useNavigationEntries,usePermissions,useRoleLabel,useTenancyMode,useUiExtensions,VisibilityModal}
+|ui-kit:{AccessBadge,AccessPicker,api,ApiError,Avatar,ChatCardProps,ConfirmModal,EmptyState,FieldError,fieldErrorFor,formatBytes,formatDate,formatDateTime,formatDuration,Markdown,Modal,notifyUnauthorized,PageHeader,PaginationControls,Provenance,SearchInput,SectionPanel,SectionPanelSkeleton,SettingToggle,showToast,SideNav,SkeletonRows,timeAgo,UnitSectionProps,UnitSections,UpdateBanner,URLTabs,useAuth,useCitationSources,useFeature,useNavigationEntries,usePermissions,useRoleLabel,useTenancyMode,useUiExtensions,VisibilityModal}
 |ui-runs:{runOwesAnswer,RunStatusBadge,RunTimeline,useAgentRun,useLiveRun}
 |ui-wiring:{AgentForm,AgentFormProps,AgentOutput,AgentOutputProps,defineDomainUi,NavGuard,UiPlugin,useNavGuard,withPages}
 |units:{extensions,lazyHandler}

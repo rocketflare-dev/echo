@@ -6,6 +6,16 @@
 
 The contents are in [`@rocketflare/kit-testkit/unit`](unit.md).
 
+## makeEmailCtx
+
+function.
+
+One inbound message's context (`emailHandlers`), through the kit's own `emailCtx` adapter.
+
+```ts
+function makeEmailCtx(options: CronCtxOptions): FakeEmailCtx
+```
+
 ## makeJobCtx
 
 function.

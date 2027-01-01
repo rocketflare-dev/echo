@@ -266,6 +266,7 @@ interface RequestCtx extends PersonCtx
 - `uuid(name: string): string` — A `:id`-style parameter that must be a UUID.
 - `valid<T>(target: 'json' | 'query' | 'param' | 'form' | 'header' | 'cookie'): T` — The value `validate('json' | 'query' | 'param', schema)` already parsed.
 - `embeddable(contentType: string): boolean` — Let a same-origin page FRAME this one response (`X-Frame-Options: SAMEORIGIN` + CSP `frame-ancestors 'self'` instead of `DENY` + `'none'`) — the opt-in `/api/files/:id` uses for the document viewer's PDF embed.
+- `framePage(origins: readonly string[]): void` — App edit (Echo).
 - `detached(): DetachedCtx` — A snapshot of this context that outlives the handler.
 
 Inherited from [`PersonCtx`](ai-2.md#personctx).
