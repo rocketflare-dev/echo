@@ -33,7 +33,7 @@ function Elsewhere({ id, author }: { id: string; author: string }) {
   return channel ? placeName(channel, author) : 'A conversation'
 }
 
-function Place({ id, author }: { id: string; author: string }) {
+export function Place({ id, author }: { id: string; author: string }) {
   const list = useChannelList().data
   if (!list) return null
   const channel = list.items.find(one => one.id === id)

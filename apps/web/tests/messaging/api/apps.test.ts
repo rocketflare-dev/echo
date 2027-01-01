@@ -39,12 +39,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   messagingApps,
   messagingChannelMembers,
+  messagingChannels,
   messagingFactReading,
   messagingMentions,
   messagingMessages,
   messagingNoticeReading,
 } from '@/messaging/db/schema'
-import { conversation, type Person } from './conversation'
+import { conversation, type Person, told } from './conversation'
 import { browser } from './push-devices'
 
 const db = setupTestDatabase()
@@ -668,3 +669,90 @@ async function pushSecret() {
   const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey)
   return Buffer.from(JSON.stringify(jwk)).toString('base64url')
 }
+
+describe('R12: an app and its channel, made together', () => {
+  const create = (who: Person, body: object, env?: Env) =>
+    call(who, 'POST', `${API}/apps`, { name: 'Gantry', ...body }, env)
+  const own = (kind: 'public' | 'private', more: object = {}) => ({
+    newChannel: { kind, name: 'Gantry Stops', ...more },
+  })
+  const channelsOf = async (tenantId: string) =>
+    (await db.select().from(messagingChannels).where(eq(messagingChannels.tenantId, tenantId))).map(
+      one => one.name
+    )
+  const appsOf = (tenantId: string) =>
+    db.select().from(messagingApps).where(eq(messagingApps.tenantId, tenantId))
+
+  it.each(['public', 'private'] as const)('makes a %s one, with its people', async kind => {
+    const w = await world()
+    const env = createTestEnv()
+    const res = await create(w.owner, own(kind, { userIds: [w.ann.id] }), env)
+    const made = appKeySchema.parse(await answered(res, 201))
+    expect(made.app.channels).toMatchObject([{ name: 'gantry-stops', kind, canRemove: true }])
+    const channelId = made.app.channels[0]?.id ?? ''
+    const members = await db
+      .select({ userId: messagingChannelMembers.userId })
+      .from(messagingChannelMembers)
+      .where(eq(messagingChannelMembers.channelId, channelId))
+    expect(members.map(one => one.userId).sort()).toEqual([w.owner.id, w.ann.id].sort())
+    await posted(made.key, { text: 'hello' })
+    expect((await page(w.ann, channelId)).items).toHaveLength(1)
+    expect((await call(w.cat, 'GET', url(channelId))).status).toBe(kind === 'public' ? 200 : 404)
+    expect(told(env, 'messaging:channels')).toEqual(
+      expect.arrayContaining([w.owner.id, w.ann.id].sort())
+    )
+    expect(told(env, 'messaging:channels').includes('everyone')).toBe(kind === 'public')
+  })
+
+  it('takes one beside channels that are there', async () => {
+    const w = await world()
+    const res = await create(w.owner, { channelIds: [w.open], ...own('private') })
+    const { app } = appKeySchema.parse(await answered(res, 201))
+    expect(app.channels.map(one => one.name)).toContain('gantry-stops')
+    expect(app.channels).toHaveLength(2)
+  })
+
+  it('is refused by the rules of both: a member has a private one alone, a guest none', async () => {
+    const w = await world()
+    await refused(create(w.ann, own('public')), 403, 'app_channel_not_yours')
+    await answered(create(w.ann, own('private')), 201)
+    expect((await create(await guestOf(w.tenantId), own('private'))).status).toBe(403)
+    const other = await world()
+    const strangers = own('private', { userIds: [other.ann.id] })
+    await refused(create(w.owner, strangers), 400, 'unknown_person')
+    await refused(
+      create(w.owner, { channelIds: [other.open], ...own('private') }),
+      404,
+      'not_found'
+    )
+    expect((await create(w.owner, {})).status).toBe(400)
+    expect(await appsOf(w.tenantId)).toHaveLength(1)
+    expect((await channelsOf(w.tenantId)).filter(name => name === 'gantry-stops')).toHaveLength(1)
+  })
+
+  it('leaves neither when the channel cannot be made, nor when the app cannot', async () => {
+    const w = await world()
+    await answered(
+      call(w.owner, 'POST', `${API}/channels`, { kind: 'public', name: 'gantry-stops' }),
+      201
+    )
+    const env = createTestEnv()
+    await refused(
+      create(w.owner, { picture: png, ...own('public') }, env),
+      409,
+      'channel_name_taken'
+    )
+    expect(await appsOf(w.tenantId)).toEqual([])
+
+    // The channel is made first: the app failing takes it away again.
+    const before = await channelsOf(w.tenantId)
+    await makeApp(w.owner, [w.open])
+    const [there] = await appsOf(w.tenantId)
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue(there?.id as ReturnType<Crypto['randomUUID']>)
+    const clash = await create(w.owner, { newChannel: { kind: 'private', name: 'mine' } })
+    vi.restoreAllMocks()
+    expect(clash.status).toBeGreaterThanOrEqual(400)
+    expect(await channelsOf(w.tenantId)).toEqual(before)
+    expect(await appsOf(w.tenantId)).toHaveLength(1)
+  })
+})

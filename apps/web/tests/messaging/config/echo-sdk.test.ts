@@ -106,6 +106,7 @@ describe('what the SDK sends and reads', () => {
       .field('Value', '£12,000')
       .field('Owner', 'Ann', { url: 'https://crm.example/people/2' })
       .open('Open deal', 'https://crm.example/deals/1')
+      .waiting()
     await echo.post({
       channel: 'deals',
       text: 'News',
@@ -117,6 +118,7 @@ describe('what the SDK sends and reads', () => {
     const sent = body(calls[0])
     expect(postSchema.parse(sent)).toEqual(sent)
     expect(sent.card).toEqual(built.toJSON())
+    expect(sent.card.waiting).toBe(true)
     expect(sent.card.fields).toHaveLength(2)
     expect(calls[0]?.url).toBe(`${URL_}/api/hooks/messaging/apps/v1/messages`)
     expect(calls[0]?.init).toMatchObject({

@@ -5,7 +5,7 @@
 import type { PersonCtx } from '@rocketflare/kit-sdk/http'
 import { users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { Person } from '@rocketflare/shared/channels/index'
-import { and, eq, inArray, isNull, not } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, not } from 'drizzle-orm'
 import { messagingChannels, messagingMessages } from '../../db/schema'
 import { hasBlocked } from '../blocking/rules'
 import { personColumns } from '../channels/service'
@@ -34,17 +34,24 @@ export interface ShownMessage {
 
 const m = messagingMessages
 
-/** For a query with `messaging_messages` and `messaging_channels` in its `from`: a person's own words, which this reader may open. */
-export const mayBeShown = (ctx: Pick<PersonCtx, 'db' | 'tenantId' | 'userId'>) =>
+type Reader = Pick<PersonCtx, 'db' | 'tenantId' | 'userId'>
+
+const mayBeOpened = (ctx: Reader) =>
   and(
     eq(m.tenantId, ctx.tenantId),
     isNull(m.deletedAt),
     isNull(m.echoState),
-    isNull(m.appId),
     readableBy(ctx),
     notEchoConversation(),
     not(hasBlocked(ctx.db, ctx.tenantId, ctx.userId, m.authorUserId))
   )
+
+/** For a query with `messaging_messages` and `messaging_channels` in its `from`: a person's own words, which this reader may open. */
+export const mayBeShown = (ctx: Reader) => and(mayBeOpened(ctx), isNull(m.appId))
+
+/** The same, for an app's card. */
+export const cardMayBeShown = (ctx: Reader) =>
+  and(mayBeOpened(ctx), isNotNull(m.appId), isNotNull(m.card))
 
 /** Those of `ids` that may be shown. An id that is absent is gone, or not this person's to see. */
 export async function shownMessages(

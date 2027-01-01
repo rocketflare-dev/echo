@@ -5,6 +5,7 @@
  * - Links are `https` and are only opened. No picture from another site: every reader's browser would ask for it
  * - A field a newer SDK sends and this server does not know is left out, an unknown tone is `neutral`, and an unknown
  *   icon none
+ * - `waiting` says that the card needs somebody: Home lists it until the app sends the card without it (`../home`)
  * - The message's `body` always holds the same words (`./text`), for whatever draws no card: a phone, a
  *   notification, search
  */
@@ -96,6 +97,8 @@ export const cardSchema = z.object({
   status: statusSchema.optional(),
   fields: z.array(fieldSchema),
   actions: z.array(actionSchema),
+  /** It needs somebody. Absent: it does not, or no longer does. */
+  waiting: z.boolean().optional(),
 })
 export type Card = z.infer<typeof cardSchema>
 
@@ -127,6 +130,8 @@ export const newCardSchema = z
       .array(z.object({ label: line(60), url: cardUrlSchema }))
       .max(CARD_ACTIONS_MAX)
       .default([]),
+    /** It needs somebody. Sent with the post's `key`, by which the card is settled later. */
+    waiting: z.boolean().optional(),
   })
   .refine(card => Boolean(card.title || card.text || card.fields.length), {
     message: 'Give the card a title, some text or a field',

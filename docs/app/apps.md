@@ -3,7 +3,8 @@
 An app has a name, a picture, one key and the channels it may post to. It is not a person: it has no address, role or profile, and it reads
 nothing. Routes and who may do what: the header of `packages/shared/src/apps/index.ts`. The design: `docs/design/apps-that-post.md`.
 
-Add one in Settings → Apps, or in a channel's settings → Apps. The key is shown once.
+Add one in Settings → Apps, or in a channel's settings → Apps. The key is shown once. In Settings, "Create a channel for it" makes a channel
+with the app, in one transaction: both are there or neither is. It asks for the right to make a channel and the right to add an app to it.
 An app's page (`/settings/apps/<id>`, or `/channels/<channel>/apps/<id>`) changes its name, picture, events and channels, makes a new key and
 revokes it. Opened from a channel, it offers other channels to owners and admins only.
 
@@ -31,11 +32,23 @@ curl https://echo.example.com/api/hooks/messaging/apps/v1/messages \
 ## A card
 
 `packages/shared/src/cards/index.ts`: what it is about (`source`: the repository, project or team, always first), a title, an icon, a link, text, a status, up to ten fields and five links.
-Icons are ours, by name (`CARD_ICONS`): a field's stands in place of its name, which is still read out. Only `text` reads Echo's marks. Links
+Icons are ours, by name (`CARD_ICONS`): a field's stands in place of its name, which is still read out. A card whose status has no icon shows the app's picture there (the web only). Only `text` reads Echo's marks. Links
 are `https` alone, and there are no pictures from other sites: every reader's browser would load them.
 
 `body` always holds the whole card as words (`cards/text.ts`), so search, notifications and a phone with an app older than
 `api` 2.8 need to know nothing of cards. So a message with a card cannot be edited in Echo: its words would say one thing and its card another.
+
+## A card that waits for someone
+
+`"waiting": true` in a card (`.waiting()` in the SDK, from 0.2.0) says that it needs somebody. Home lists it under "Waiting for someone", oldest
+first, for everyone in the channel but guests, and it notifies nobody by itself.
+
+- **It stays until the app settles it**: the same `key` posted without `waiting`. There is no limit of days. So a post with one needs a `key`, and
+  is refused without (400)
+- It goes too when the message is deleted, and when the app is revoked or taken out of the channel, since then nobody could settle it
+- Nobody can put one away for themselves: the list is the channel's, and a stop that each person hid would wait for ever
+- A server from before this leaves the mark out and shows the card. A phone shows the card, and has no such list
+- How it is read: `docs/app/noticing.md`
 
 ## What an app cannot do
 
@@ -81,5 +94,5 @@ turned off is offered none.
 
 An app a person connected over MCP posts as them, marked "via Claude": `docs/app/mcp.md`. An app's key can never do that.
 
-Pinned in `apps/web/tests/messaging/api/{apps,apps-log,app-services,echo-apps}.test.ts`, `config/{cards,slack-post,app-services,echo-sdk}.test.ts`
+Pinned in `apps/web/tests/messaging/api/{apps,apps-log,app-services,echo-apps,waiting-cards}.test.ts`, `config/{cards,slack-post,app-services,echo-sdk}.test.ts`
 and `ui/apps.test.tsx`.

@@ -50,6 +50,11 @@ export interface Card {
   fields?: { name: string; value: string; url?: string; icon?: CardIcon }[]
   /** Buttons that open a link. At most 5. */
   actions?: { label: string; url: string }[]
+  /**
+   * It needs somebody: everyone in the channel finds it on their Home, under "Waiting for someone", until you
+   * post the same `key` without this. So the post needs a `key`. It notifies nobody by itself.
+   */
+  waiting?: boolean
 }
 
 /** Builds a `Card`, one part at a time. Give it to `post` as it is. */
@@ -103,6 +108,15 @@ export class CardBuilder {
   /** A button that opens a link. */
   open(label: string, url: string): this {
     this.#card.actions = [...(this.#card.actions ?? []), { label, url }]
+    return this
+  }
+
+  /**
+   * It needs somebody: on the Home of everyone in the channel until you post the same `key` without this.
+   * The post needs a `key`.
+   */
+  waiting(on = true): this {
+    this.#card.waiting = on
     return this
   }
 

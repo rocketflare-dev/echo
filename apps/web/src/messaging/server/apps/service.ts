@@ -37,10 +37,17 @@ import {
   messagingChannels,
 } from '../../db/schema'
 import { readableChannel, requireOwnerOrAdmin, requireWorkspaceMember } from '../access'
-import { refuseDirectMessage, removersOf } from '../channels/service'
+import {
+  channelMade,
+  checkNewChannel,
+  insertChannel,
+  refuseDirectMessage,
+  removersOf,
+} from '../channels/service'
 import { mayRead, shownKind } from '../community/open'
 import { pictureType } from '../files/sniff'
 import { hasGuest, refuseGuest } from '../guests/rules'
+import { nudgeWaitingOf } from '../home/waits'
 import type { Db } from '../store'
 import { hashOf, newKey } from './keys'
 import { mayAddApps, runsWorkspace } from './rights'
@@ -227,6 +234,19 @@ export async function requireAddingTo(ctx: RequestCtx, channelId: string): Promi
     ctx.forbidden('You cannot add or remove apps in this channel', APP_CHANNEL_NOT_YOURS)
 }
 
+/** A channel to be made with the app: what making one needs, and then what adding an app to one like it does. */
+async function checkOwnChannel(
+  ctx: RequestCtx,
+  role: string,
+  wanted: NonNullable<CreateApp['newChannel']>
+) {
+  const { userId } = ctx
+  const channel = { kind: wanted.kind, isCommunity: false, createdByUserId: userId }
+  if (!mayAddApps({ channel, inIt: true, role, userId, remover: userId }))
+    ctx.forbidden('Only owners and admins add apps to a public channel', APP_CHANNEL_NOT_YOURS)
+  return checkNewChannel(ctx, { ...wanted, userIds: wanted.userIds ?? [] })
+}
+
 const keyOf = (tenantId: string, appId: string, version: string) =>
   `tenants/${tenantId}/${MESSAGING_ID}/apps/${appId}/${version}`
 
@@ -263,17 +283,20 @@ function answerWithKey(ctx: RequestCtx, app: App, key: string): AppKey {
 
 export async function createApp(
   ctx: RequestCtx,
-  { name, picture, channelIds, mayNotify = false, service, events }: CreateApp
+  { name, picture, channelIds = [], newChannel, mayNotify = false, service, events }: CreateApp
 ): Promise<AppKey> {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   const role = await requireColleague(ctx)
   for (const channelId of channelIds) await requireAddingTo(ctx, channelId)
+  const wanted = newChannel && (await checkOwnChannel(ctx, role, newChannel))
   const id = crypto.randomUUID()
   const stored = picture ? await storePicture(ctx, id, picture) : null
   const { key, keyHash, keyHint } = await newKey()
+  let own: MessagingChannelRow | undefined
   try {
-    await transaction(ctx.db, async tx => {
+    own = await transaction(ctx.db, async tx => {
       await requireRoom(tx, ctx)
+      const made = wanted && (await insertChannel(tx, ctx, wanted))
       await tx.insert(a).values({
         id,
         tenantId: ctx.tenantId,
@@ -292,7 +315,7 @@ export async function createApp(
       // Apart, so that the first given stays the first.
       const now = Date.now()
       await tx.insert(link).values(
-        channelIds.map((channelId, i) => ({
+        [...channelIds, ...(made ? [made.id] : [])].map((channelId, i) => ({
           tenantId: ctx.tenantId,
           appId: id,
           channelId,
@@ -300,11 +323,13 @@ export async function createApp(
           createdAt: new Date(now + i),
         }))
       )
+      return made
     })
   } catch (err) {
     if (stored) await ctx.storage().delete(stored.key)
     throw err
   }
+  if (own) await channelMade(ctx, own)
   return answerWithKey(ctx, await answered(ctx, role, id), key)
 }
 
@@ -374,6 +399,7 @@ export async function addToChannel(ctx: RequestCtx, channelId: string): Promise<
       addedByUserId: ctx.userId,
     })
   })
+  ctx.defer(() => nudgeWaitingOf(ctx, row.id, channelId))
   return answered(ctx, role, row.id)
 }
 
@@ -387,6 +413,7 @@ export async function removeFromChannel(ctx: RequestCtx, channelId: string): Pro
       and(eq(link.tenantId, ctx.tenantId), eq(link.appId, row.id), eq(link.channelId, channelId))
     )
   ctx.nudge(MESSAGING_APPS_ENTITY)
+  ctx.defer(() => nudgeWaitingOf(ctx, row.id, channelId))
 }
 
 /**
@@ -431,6 +458,7 @@ export async function revokeApp(ctx: RequestCtx, id: string, service?: AppServic
     .set({ revokedAt: new Date(), oldKeyHash: null, oldKeyUntil: null })
     .where(and(live(ctx.tenantId), eq(a.id, row.id)))
   ctx.nudge(MESSAGING_APPS_ENTITY)
+  ctx.defer(() => nudgeWaitingOf(ctx, row.id))
 }
 
 /** To whoever is in the workspace, guests included: they read its messages. A revoked app keeps its picture. */

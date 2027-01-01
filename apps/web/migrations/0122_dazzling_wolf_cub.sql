@@ -1,0 +1,1 @@
+CREATE INDEX "messaging_messages_waiting_idx" ON "messaging_messages" USING btree ("tenant_id","channel_id","created_at") WHERE "messaging_messages"."card" ->> 'waiting' = 'true';

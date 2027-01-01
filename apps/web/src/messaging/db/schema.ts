@@ -33,6 +33,7 @@ import type { Report, ReportReason } from '@rocketflare/shared/reports/index'
 import { ANSWER_SURENESS, ANSWERS_A_DAY_DEFAULT } from '@rocketflare/shared/signals-reading/index'
 import { sql } from 'drizzle-orm'
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -315,6 +316,12 @@ export const messagingAppChannels = pgTable(
   ]
 )
 
+/**
+ * A card that needs somebody (`@rocketflare/shared/cards`). In words the partial index has too: Postgres uses it only
+ * for a query that says the same.
+ */
+export const cardWaits = (card: AnyPgColumn) => sql`${card} ->> 'waiting' = 'true'`
+
 export const messagingMessages = pgTable(
   'messaging_messages',
   {
@@ -455,6 +462,10 @@ export const messagingMessages = pgTable(
     index('messaging_messages_app_urgent_idx')
       .on(table.tenantId, table.appId, table.createdAt)
       .where(sql`${table.appUrgent}`),
+    // What Home lists as waiting for someone: a few rows of a large table, and read at each visit.
+    index('messaging_messages_waiting_idx')
+      .on(table.tenantId, table.channelId, table.createdAt)
+      .where(cardWaits(table.card)),
     // Whether a workspace has any: asked at each run of Echo's.
     index('messaging_messages_by_guest_idx').on(table.tenantId).where(sql`${table.byGuest}`),
     // Only a workspace being deleted takes an app away: one is revoked, and its messages stay.

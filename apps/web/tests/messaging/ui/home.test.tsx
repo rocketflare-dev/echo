@@ -14,6 +14,7 @@ import {
   type Home as HomeData,
   type HomeItem,
   MESSAGING_HOME_ENTITY,
+  type WaitingCard,
 } from '@rocketflare/shared/home/index'
 import { MESSAGING_MENTIONS_ENTITY } from '@rocketflare/shared/messaging/index'
 import { act, screen, waitFor, within } from '@testing-library/react'
@@ -79,6 +80,7 @@ const homeOf = (over: Partial<HomeData> = {}): HomeData => ({
   needsYou: [],
   promised: [],
   waiting: [],
+  waitingForSomeone: { items: [], more: false },
   ...over,
 })
 
@@ -400,5 +402,69 @@ describe('Home', () => {
     await waitFor(() => expect(asked()).toBe(before + 1))
     await act(() => view.queryClient.invalidateQueries({ queryKey: [MESSAGING_HOME_ENTITY] }))
     expect(asked()).toBe(before + 2)
+  })
+})
+
+describe('Waiting for someone', () => {
+  const mine = [channel(1)]
+  const card = (n: number, over: Partial<WaitingCard> = {}): WaitingCard => ({
+    channelId: id(1),
+    messageId: id(200 + n),
+    rootId: null,
+    seq: n,
+    app: { id: id(70), name: 'Gantry', pictureUrl: null },
+    source: 'acme/shop',
+    title: `card ${n}`,
+    sentAt: new Date(Date.now() - 3 * 24 * 3_600_000),
+    ...over,
+  })
+  const holding = (items: WaitingCard[], more = false, over: Partial<HomeData> = {}) => ({
+    [`${API}/home`]: homeOf({ waitingForSomeone: { items, more }, ...over }),
+  })
+  const section = async () =>
+    within(await screen.findByRole('region', { name: 'Waiting for someone' }))
+
+  it('R7: says what, where and how long, leads to the message, and offers no Done', async () => {
+    show('/home', holding([card(1), card(2, { rootId: id(7), source: null })]), mine)
+    const list = await section()
+    const [first, second] = list.getAllByRole('listitem')
+    for (const words of ['acme/shop', 'card 1', 'Gantry', '# channel-1', '3d ago'])
+      expect(within(first).getByText(words, { exact: false })).toBeInTheDocument()
+    expect(within(first).getByRole('link', { name: 'Open card 1' })).toHaveAttribute(
+      'href',
+      `/channels/${id(1)}?message=1`
+    )
+    expect(within(second).getByRole('link')).toHaveAttribute(
+      'href',
+      `/channels/${id(1)}?thread=${id(7)}&message=2`
+    )
+    expect(list.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByText(/all caught up/)).not.toBeInTheDocument()
+  })
+
+  it('R7: is there with reading off, and says when there are more than it lists', async () => {
+    show('/home', holding([card(1), card(2)], true, { reading: false }), mine)
+    const list = await section()
+    expect(list.getByText('2+')).toBeInTheDocument()
+    expect(screen.getByText(/the 2 oldest/)).toBeInTheDocument()
+  })
+
+  it('R7: goes when the app settles it, without a reload', async () => {
+    let items = [card(1)]
+    const view = show(
+      '/home',
+      { [`${API}/home`]: () => homeOf({ waitingForSomeone: { items, more: false } }) },
+      mine
+    )
+    await section()
+    items = []
+    await act(() => view.queryClient.invalidateQueries({ queryKey: [MESSAGING_HOME_ENTITY] }))
+    expect(await screen.findByText(/all caught up/)).toBeInTheDocument()
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+  })
+
+  it('R7: alone, it does not take the reader away from their conversation', async () => {
+    show('/', holding([card(1)]), mine)
+    await at(`REPLACE /channels/${id(1)}`)
   })
 })

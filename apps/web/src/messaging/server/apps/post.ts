@@ -29,6 +29,7 @@ import {
 import { belongsToWorkspace } from '../access'
 import { touchQuestionsAbout } from '../echo/about'
 import { newAppMessage } from '../extras'
+import { nudgeWaitingIn } from '../home/waits'
 import { mentionsIn } from '../mentions/parse'
 import { addAppMentions, editAppMentions } from '../mentions/write'
 import {
@@ -337,6 +338,8 @@ async function send(
         lost,
         rev,
         touched,
+        // Settled, marked now, or still waiting with other words.
+        waits: (kept?.waiting || card?.waiting) === true,
       }
     }
 
@@ -405,6 +408,7 @@ async function send(
       created: true as const,
       reached: mentions.reached,
       notified: counted,
+      waits: card?.waiting === true,
     }
   })
 
@@ -418,6 +422,7 @@ async function send(
   if (!sent.created && !sent.changed) return answer
 
   queueThread(ctx, channelId, sent.rootId ?? sent.id)
+  if (sent.waits) ctx.defer(() => nudgeWaitingIn(ctx, [channelId]))
   if (sent.created) {
     await ctx.db
       .update(a)

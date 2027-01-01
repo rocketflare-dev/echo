@@ -1,5 +1,5 @@
 /** Apps that post in: their cards and labels in a conversation, Settings → Apps, and a channel's Apps section. */
-import { renderWithProviders, stubFetch } from '@rocketflare/kit-testkit/integration'
+import { errorResponse, renderWithProviders, stubFetch } from '@rocketflare/kit-testkit/integration'
 import {
   type App,
   appKeySchema,
@@ -157,6 +157,19 @@ describe('an app’s message', () => {
     expect(screen.getByText('acme/shop')).toBeInTheDocument()
   })
 
+  it('R1 shows the app’s picture on a card whose status has no icon, and only there', async () => {
+    const author = { id: APP, name: 'Deploys', avatarUrl: '/deploys.png' }
+    const stopped = { ...card, status: { label: 'Stopped', tone: 'neutral' as const } }
+    const { container } = show({
+      items: [fromApp(1, { author, card: stopped }), fromApp(2, { author, card })],
+    })
+    await screen.findByText('Stopped')
+    const pictures = [...container.querySelectorAll('[data-card]')].map(one =>
+      one.querySelector('img')?.getAttribute('src')
+    )
+    expect(pictures).toEqual(['/deploys.png', undefined])
+  })
+
   it('R1 says App beside the name, opens no profile, and groups a second message', async () => {
     show({ items: [fromApp(1), fromApp(2)] })
     await screen.findByText('message 2')
@@ -250,6 +263,61 @@ describe('Settings, Apps', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.queryByText(KEY)).not.toBeInTheDocument()
     expect(screen.getByTestId('at')).toHaveTextContent('/settings?tab=apps')
+  })
+
+  describe('a channel for it', () => {
+    const start = async (answer: unknown) => {
+      const view = mount(
+        <Pages />,
+        {
+          ...list([]),
+          [`GET ${API}/people`]: { items: [SAM] },
+          [`POST ${APPS}`]: answer,
+        },
+        NEW
+      )
+      const { user } = view
+      await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Gantry Stops')
+      await user.click(screen.getByRole('checkbox', { name: 'Create a channel for it' }))
+      return view
+    }
+    const add = () => screen.getByRole('button', { name: 'Add app' })
+
+    it('R12 is made with the app, named after it until a name is typed, with its people', async () => {
+      const { user, sent } = await start(made)
+      const channelName = screen.getByRole('textbox', { name: 'Channel name' })
+      expect(channelName).toHaveValue('gantry-stops')
+      expect(screen.queryByRole('radio', { name: 'Community' })).not.toBeInTheDocument()
+      await user.click(screen.getByRole('radio', { name: 'Private' }))
+      await user.click(await screen.findByRole('checkbox', { name: /Sam Other/ }))
+      await user.clear(channelName)
+      await user.type(channelName, 'Stops')
+      await user.click(add())
+      await screen.findByText('Copy these now. They are shown once.')
+      expect(sent('POST', APPS)).toEqual([
+        {
+          name: 'Gantry Stops',
+          mayNotify: false,
+          channelIds: [],
+          newChannel: { kind: 'private', name: 'stops', userIds: [SAM.id] },
+        },
+      ])
+    })
+
+    it('R12 a name that is taken or wrong is said at its field, and can be put right', async () => {
+      const { user, sent } = await start(() =>
+        errorResponse(409, 'A public channel with this name already exists', 'channel_name_taken')
+      )
+      await user.click(add())
+      const channelName = screen.getByRole('textbox', { name: 'Channel name' })
+      await waitFor(() => expect(channelName).toBeInvalid())
+      expect(channelName).toHaveAccessibleDescription(/already exists/)
+      await user.type(channelName, '!')
+      expect(channelName).toBeValid()
+      await user.click(add())
+      expect(channelName).toBeInvalid()
+      expect(sent('POST', APPS)).toHaveLength(1)
+    })
   })
 
   it('R2 shows the Slack-style address, key and all, ready to paste', async () => {
