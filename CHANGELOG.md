@@ -5,6 +5,9 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+- The Rocketflare kit is 1.30.0. Its tests need one Postgres, and a pull request of only documents runs few of them
+- CI runs a pull request from a fork on GitHub's own machines
+
 ## 0.39.0 (2027-01-01)
 
 - iPhone app 0.11.0: notifications for direct messages, mentions and the channels you follow, also with the app closed. A tap opens the message.

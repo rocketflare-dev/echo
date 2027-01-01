@@ -239,12 +239,12 @@ RATE_LIMITS_PER_MINUTE http:216-225 const — The standard limits, in requests a
 rateLimit http:226-235 function — Rate-limit one of a unit's routes.
 readFlowCookie http:236-245 function — Read a unit's own flow cookie (`setFlowCookie` says which names).
 requestCtx http:246-255 function — Build a plugin's request context from the core one.
-RequestCtx http:256-272 interface — What a route handler is handed.
-RequestVisibility http:273-286 interface — Reading and writing who may see one of a plugin's own rows.
-setFlowCookie http:287-296 function — A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in a short-lived cookie the kit's own sign-in uses too.
-UnitCookieJar http:297-310 interface — A unit's own cookies, as cookieJar hands them out.
-UnitRateLimitOptions http:311-325 interface — A unit route's own rate limit.
-validate http:326-332 function
+RequestCtx http:256-273 interface — What a route handler is handed.
+RequestVisibility http:274-287 interface — Reading and writing who may see one of a plugin's own rows.
+setFlowCookie http:288-297 function — A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in a short-lived cookie the kit's own sign-in uses too.
+UnitCookieJar http:298-311 interface — A unit's own cookies, as cookieJar hands them out.
+UnitRateLimitOptions http:312-326 interface — A unit route's own rate limit.
+validate http:327-333 function
 accountDeletion identity:13-22 function — App edit (Echo).
 AccountDeletion identity:23-41 interface — App edit (Echo).
 ExternalInvitation identity:42-52 interface
@@ -295,37 +295,41 @@ IntegrationMcp integrations:359-371 interface — What `ctx.integrations.mcp(tar
 IntegrationOutboundContext integrations:372-386 interface — What an outbound handler is handed beside the event.
 IntegrationOutboundEvent integrations:387-400 interface — The event an outbound handler is run for, read back from the event log.
 IntegrationOutboundWebhook integrations:401-415 interface — One outbound webhook.
-IntegrationProduct integrations:416-431 interface — One product of an integration with ordinary tools (`IntegrationDefinition.products`).
-IntegrationRequestInit integrations:432-444 interface — A request to the vendor.
-IntegrationSdkHooks integrations:445-457 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
-IntegrationTarget integrations:458-468 interface
-IntegrationToolBuilder integrations:469-478 type — An integration's ordinary tools, for whoever asks.
-IntegrationWebhookContext integrations:479-494 interface — What `toEvents` is handed with a verified delivery's payload.
-IntegrationWebhookEvent integrations:495-503 type — One event `toEvents` hands back.
-IntegrationWebhookHandshake integrations-2:9-18 type — A vendor's URL validation, answered before the signature is verified.
-IntegrationWebhookHandshakeAnswer integrations-2:19-32 interface — What a handshake answers the vendor, as the vendor asked.
-IntegrationWebhookRequest integrations-2:33-46 interface — A vendor's request as the webhook hooks see it.
-integrationWebhookRouter integrations-2:47-56 function — A router answering `POST` at its mount's own path for one target, every other method the same 404.
-IntegrationWebhooks integrations-2:57-77 interface — Inbound webhooks.
-IntegrationWebhookSubscribeContext integrations-2:78-92 interface — What `subscribe` and `renew` are handed.
-IntegrationWebhookSubscription integrations-2:93-105 interface — What the vendor answered a subscribe or a renew.
-IntegrationWebhookVerdict integrations-2:106-115 type — A verifier's answer.
-IntegrationWebhookVerifier integrations-2:116-125 type — A provider's own signature check (an HMAC of its making), in place of Standard Webhooks.
-McpIntegrationDeclaration integrations-2:126-141 interface — A vendor's MCP server, declared in code.
-McpIntegrationServer integrations-2:142-158 interface — One of several MCP servers of a vendor behind one sign-in.
-McpIntegrationTool integrations-2:159-175 interface — One tool of a declared MCP integration the app uses, by its name on the server.
-McpToolApproval integrations-2:176-185 type — Whether a person approves each model call of a declared MCP tool.
-noAuth integrations-2:186-195 const — A connection with no credential (a public API, a webhook-only integration).
-NoAuth integrations-2:196-205 interface
-NotConnectedError integrations-2:206-217 class — No connection may act for this call (see `acting.ts`).
-oauth2Auth integrations-2:218-227 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
-OAuth2Auth integrations-2:228-250 interface — An OAuth 2 credential.
-on integrations-2:251-260 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
-OwnChoice integrations-2:261-270 type — Which tool a call of it is, for a person to choose of (`Tool.ownChoice`).
-OwnToolChooser integrations-2:271-286 interface — Who answered.
-signStandardWebhook integrations-2:287-296 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
-standardWebhooks integrations-2:297-306 const — For an outbound handler whose target expects Standard Webhooks.
-WebhookTarget integrations-2:307-318 interface — Which route a delivery came to, and the id in its path.
+IntegrationPerson integrations:416-434 interface — The signed-in person a page's request or a search list answers, as `RequestCtx` holds them.
+IntegrationProduct integrations:435-450 interface — One product of an integration with ordinary tools (`IntegrationDefinition.products`).
+IntegrationRequestInit integrations:451-463 interface — A request to the vendor.
+IntegrationSdkHooks integrations:464-476 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
+integrationStanding integrations:477-486 function — App edit (Echo).
+IntegrationTarget integrations:487-497 interface
+IntegrationToolBuilder integrations:498-506 type — An integration's ordinary tools, for whoever asks.
+IntegrationWebhookContext integrations-2:9-24 interface — What `toEvents` is handed with a verified delivery's payload.
+IntegrationWebhookEvent integrations-2:25-34 type — One event `toEvents` hands back.
+IntegrationWebhookHandshake integrations-2:35-44 type — A vendor's URL validation, answered before the signature is verified.
+IntegrationWebhookHandshakeAnswer integrations-2:45-58 interface — What a handshake answers the vendor, as the vendor asked.
+IntegrationWebhookRequest integrations-2:59-72 interface — A vendor's request as the webhook hooks see it.
+integrationWebhookRouter integrations-2:73-82 function — A router answering `POST` at its mount's own path for one target, every other method the same 404.
+IntegrationWebhooks integrations-2:83-103 interface — Inbound webhooks.
+IntegrationWebhookSubscribeContext integrations-2:104-118 interface — What `subscribe` and `renew` are handed.
+IntegrationWebhookSubscription integrations-2:119-131 interface — What the vendor answered a subscribe or a renew.
+IntegrationWebhookVerdict integrations-2:132-141 type — A verifier's answer.
+IntegrationWebhookVerifier integrations-2:142-151 type — A provider's own signature check (an HMAC of its making), in place of Standard Webhooks.
+McpIntegrationDeclaration integrations-2:152-167 interface — A vendor's MCP server, declared in code.
+McpIntegrationServer integrations-2:168-184 interface — One of several MCP servers of a vendor behind one sign-in.
+McpIntegrationTool integrations-2:185-202 interface — One tool of a declared MCP integration the app uses, by its name on the server.
+McpToolApproval integrations-2:203-212 type — Whether a person approves each model call of a declared MCP tool.
+noAuth integrations-2:213-222 const — A connection with no credential (a public API, a webhook-only integration).
+NoAuth integrations-2:223-232 interface
+NotConnectedError integrations-2:233-244 class — No connection may act for this call (see `acting.ts`).
+oauth2Auth integrations-2:245-254 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
+OAuth2Auth integrations-2:255-277 interface — An OAuth 2 credential.
+on integrations-2:278-287 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
+OwnChoice integrations-2:288-297 type — Which tool a call of it is, for a person to choose of (`Tool.ownChoice`).
+OwnToolChooser integrations-2:298-313 interface — Who answered.
+PersonStanding integrations-2:314-326 interface — App edit (Echo).
+requestIntegrations integrations-2:327-336 function — App edit (Echo).
+signStandardWebhook integrations-2:337-346 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
+standardWebhooks integrations-2:347-356 const — For an outbound handler whose target expects Standard Webhooks.
+WebhookTarget integrations-2:357-368 interface — Which route a delivery came to, and the id in its path.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:43-52 function — Adapt the core `TaskContext`.
@@ -365,13 +369,14 @@ PlatformEmbeddingsError knowledge:226-237 class — 503 `platform_embeddings_not
 PluginIngestFileInput knowledge:238-261 interface
 PluginIngestResult knowledge:262-276 interface — What an ingest answers.
 PluginIngestTextInput knowledge:277-301 interface
-prunePlatformDocuments knowledge:302-311 function — Delete the platform documents of `source` whose `externalId` is not in `keepExternalIds` — what a sync calls after ingesting the current set.
-readKnowledgeDocumentText knowledge:312-321 function — One document's whole text, read window by window through the kit's one reader under the caller's scope.
-searchKnowledge knowledge:322-331 function — The kit's hybrid knowledge search, for a plugin.
-SearchKnowledgeContext knowledge:332-347 type — What `searchKnowledge` reads of its context.
-SearchKnowledgeHit knowledge:348-370 interface
-SearchKnowledgeInput knowledge:371-385 interface
-SearchKnowledgeResult knowledge:386-396 interface
+prepareIngest knowledge:302-311 function — App edit (Echo).
+prunePlatformDocuments knowledge:312-321 function — Delete the platform documents of `source` whose `externalId` is not in `keepExternalIds` — what a sync calls after ingesting the current set.
+readKnowledgeDocumentText knowledge:322-331 function — One document's whole text, read window by window through the kit's one reader under the caller's scope.
+searchKnowledge knowledge:332-341 function — The kit's hybrid knowledge search, for a plugin.
+SearchKnowledgeContext knowledge:342-357 type — What `searchKnowledge` reads of its context.
+SearchKnowledgeHit knowledge:358-380 interface
+SearchKnowledgeInput knowledge:381-395 interface
+SearchKnowledgeResult knowledge:396-406 interface
 AgentTraceContext observability:15-24 interface
 noopTracer observability:25-34 const — What a context carries when no sink is reachable (a unit test, a bare router).
 SpanKind observability:35-44 type — What a span IS — it picks the GenAI operation name and the backend's observation type.

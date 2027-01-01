@@ -39,8 +39,8 @@ its changelog for the features you need before choosing it.
 Workers Paid is required: Workflows and `[limits]` need it, and Hyperdrive may.
 
 **Placement puts requests near the database.** A page makes several queries in turn, so a Worker far from its database
-pays that distance each time. `pnpm provision neon` writes `[placement] region = "aws:<region>"` into both tomls from
-the Neon region. For a database that is not Neon's, or a Neon project on Azure, write it by hand (`aws:`, `gcp:` or
+pays that distance each time. `pnpm provision database` writes `[placement] region = "aws:<region>"` into both tomls from
+the database's region. For a database that is not on AWS, write it by hand (`aws:`, `gcp:` or
 `azure:`): it replaces `mode = "smart"`, which may never decide on a quiet app. Check it on a deployed response: the
 `cf-placement` header reads `remote-<colo>` when placed.
 
@@ -62,8 +62,8 @@ request's CPU limit (30 s by default), so a heavy task sends its work to `JOBS_Q
 `DATA_JURISDICTION` names. It promises nothing about where data is processed.** Placement is for speed and is not a
 residency control.
 
-`DATA_JURISDICTION` is in `[vars]`, the same in both tomls: `eu`, `us`, `fedramp` or blank. `pnpm provision neon`
-writes `eu` for an EU or UK Neon region and blank for any other. **A bucket or a namespace cannot change jurisdiction
+`DATA_JURISDICTION` is in `[vars]`, the same in both tomls: `eu`, `us`, `fedramp` or blank. `pnpm provision database`
+writes `eu` for an EU or UK AWS region and blank for another AWS one; off AWS, set it yourself. **A bucket or a namespace cannot change jurisdiction
 once created**: choose the region before provisioning. Cloudflare's `eu` does not name the UK, and
 `aws-eu-west-2` (London) is not in the EU: check which one your contract means.
 
@@ -116,6 +116,28 @@ say `neon`. Locally `.dev.vars` overrides it. How the two differ for code:
 **Choose** `neon` for a Neon database, above all with many apps in one account. Choose `postgres` for any other
 Postgres.
 
+### Database host
+
+`pnpm provision --database <host>` says where the databases are. It is remembered in `apps/web/.provision.json`, so on
+another machine pass it again.
+
+| | `neon` (the default) | `url` |
+|---|---|---|
+| For | Neon | any other Postgres that Hyperdrive reaches: AWS, Google Cloud, Azure, Supabase, PlanetScale |
+| Provisioning makes | the project, a branch per environment, the passwords | nothing: you make two databases |
+| It needs | `NEON_API_KEY` | `PROVISION_DATABASE_URL_STAGING` and `_PRODUCTION` in `apps/web/.provision.env` |
+| Driver | either | `postgres` |
+| `--rotate` | resets the passwords | hands Hyperdrive the URL in the file, after you change the password |
+
+Under `url`, each string is the database's **direct** host with `?sslmode=require`, never a transaction pooler, as the
+user that will own the tables. `pnpm provision database` connects and names what is missing: Postgres 17, `vector` and
+`pg_trgm`, and the right to create roles, which row-level security needs. Of the
+hosts other than Neon, only PlanetScale has been deployed on. A database only a private network reaches needs Hyperdrive set up by
+hand.
+
+**Not D1.** It is SQLite: it has no interactive transactions, documents no row-level security and no vector search, holds
+10 GB a database and takes 100 parameters a query. The kit's tables, queries and tenant isolation rest on Postgres.
+
 **Three stores are called `DATABASE_URL`**: the Worker secret (`neon`, pooled), the GitHub Environment secret (the
 migrations, direct or pooled) and `.dev.vars` (the local database). Never copy one into another.
 
@@ -123,7 +145,8 @@ migrations, direct or pooled) and `.dev.vars` (the local database). Never copy o
 
 1. `pnpm provision secrets <env> --driver neon` sets the `DATABASE_URL` secret, which a `postgres` Worker ignores.
 2. `pnpm provision cloudflare <env> --driver neon` rewrites **both** tomls. Commit them.
-3. `GATE_SUITE_DRIVER=neon pnpm gate test` runs the whole suite under `neon`.
+3. `TEST_DATABASE_BRANCH=gate-<name>-<n> TEST_DATABASE_ENDPOINT=<the URL's ep-… id> DATABASE_URL=… pnpm test` runs the
+   whole suite under `neon`, on a throwaway Neon branch you delete afterwards: it truncates every table.
 4. Deploy, check `/api/ready`, and compare response times before production.
 5. **Keep the Hyperdrive configs for about a week**: rolling back to a `postgres` version needs its config to exist.
 
@@ -305,7 +328,7 @@ split the step.
 
 | Kind | Where | Names |
 |---|---|---|
-| Non-secret config | `[vars]` in both tomls, committed and public. Every var is documented beside its schema, with its default, in `packages/kit-{core,ai,agents,mcp}/src/config.ts` | Identity of the app: `APP_ENV`, `APP_URL`, `APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL`, `APP_FAVICON_URL`, `LOGIN_PANEL_ART`, `NO_INDEX`, `LOG_LEVEL`. Platform: `DATABASE_DRIVER`, the storage jurisdiction ("Data residency"), `R2_ACCOUNT_ID`, `FILES_BUCKET_NAME`, `EMAIL_SENDER`, `EMAIL_FROM`, `FEATURES_ENABLED`, `FEATURES_DISABLED`, `TENANT_SCOPE_MODE`. Who gets in: `TENANCY_MODE`, `SIGNUP_MODE`, `TENANT_CREATION`, `ALLOWED_EMAIL_DOMAINS`, `PUBLIC_SITE_ANY_EMAIL_HOSTS`, `TENANT_ADMIN_EMAILS` (or a secret), `AUTH_OIDC_ONLY`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_LABEL`, `OIDC_SCOPES`, `OIDC_TRUST_EMAIL`, `OIDC_MANAGED_TENANCY` and its claims (`SETUP.md` 2.3c). Limits and caps: `AGENT_MAX_TURNS`, `AGENT_MAX_OUTPUT_TOKENS`, `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`, `AGENT_INTERRUPT_TIMEOUT`, `CHAT_MAX_OUTPUT_TOKENS`, `PUBLIC_BODY_MAX_BYTES`, `REGISTRATION_EMAILS_PER_TENANT_PER_DAY`, the spending caps (`SETUP.md` 2.5), the retention and MCP vars. Tracing: `OBSERVABILITY_PRESET`, `OBSERVABILITY_CAPTURE_CONTENT` and the rest of "Tracing" below. Set by the deploy, never by hand: `RELEASE_VERSION`, `DEPLOYMENT_ID` |
+| Non-secret config | `[vars]` in both tomls, committed and public. Every var is documented beside its schema, with its default, in `packages/kit-{core,ai,agents,mcp}/src/config.ts` | Identity of the app: `APP_ENV`, `APP_URL`, `APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL`, `APP_FAVICON_URL`, `LOGIN_PANEL_ART`, `NO_INDEX`, `LOG_LEVEL`. Platform: `DATABASE_DRIVER`, the storage jurisdiction ("Data residency"), `R2_ACCOUNT_ID`, `FILES_BUCKET_NAME`, `EMAIL_SENDER`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `FEATURES_ENABLED`, `FEATURES_DISABLED`, `TENANT_SCOPE_MODE`. Who gets in: `TENANCY_MODE`, `SIGNUP_MODE`, `TENANT_CREATION`, `ALLOWED_EMAIL_DOMAINS`, `PUBLIC_SITE_ANY_EMAIL_HOSTS`, `TENANT_ADMIN_EMAILS` (or a secret), `AUTH_OIDC_ONLY`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_LABEL`, `OIDC_SCOPES`, `OIDC_TRUST_EMAIL`, `OIDC_MANAGED_TENANCY` and its claims (`SETUP.md` 2.3c). Limits and caps: `AGENT_MAX_TURNS`, `AGENT_MAX_OUTPUT_TOKENS`, `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`, `AGENT_INTERRUPT_TIMEOUT`, `CHAT_MAX_OUTPUT_TOKENS`, `PUBLIC_BODY_MAX_BYTES`, `REGISTRATION_EMAILS_PER_TENANT_PER_DAY`, the spending caps (`SETUP.md` 2.5), the retention and MCP vars. Tracing: `OBSERVABILITY_PRESET`, `OBSERVABILITY_CAPTURE_CONTENT` and the rest of "Tracing" below. Set by the deploy, never by hand: `RELEASE_VERSION`, `DEPLOYMENT_ID` |
 | Worker secrets | `wrangler secret put` per Worker; `apps/web/.dev.vars` locally | `SETUP.md` 3.5 |
 | CI secrets | the GitHub Environments | `SETUP.md` 3.3 |
 | Provisioning tokens | `apps/web/.provision.env` (git-ignored, 0600), or exported | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `NEON_API_KEY`, `NEON_ORG_ID` (only when the key belongs to several organisations), the full-access `RESEND_API_KEY`. **Never in `.dev.vars`** |
@@ -341,7 +364,7 @@ split the step.
 
 | Event | Runs |
 |---|---|
-| pull request | `ci.yml`: the secrets scan, then `pnpm gate` |
+| pull request | `ci.yml`: the secrets scan, then `pnpm gate --pull-request`: the full gate, or fewer tests for documents and versions alone (below) |
 | push to `main` | the same, without `pnpm gate` when the same files already passed it |
 | tag `X.Y.Z` | `deploy.yml` → **staging** |
 | GitHub Release published | `deploy.yml` → **production**, from the release's tag. It does not run the gate again |
@@ -356,11 +379,15 @@ with the version that is still running**: remove a column one release after the 
 - **The same files are gated once.** Merging a pull request that was up to date with `main` changes no file, so `main`
   takes that run's verdict, in about a minute. If `main` had moved, or the record is over 7 days old, it runs the gate.
   Running the job again by hand always does
+- **A pull request of documents or a release's version skips most tests**: Markdown outside the code, the pages and
+  pictures in `docs/`, `version` in a `package.json`. Lint, typecheck, the build and the tests that read those files
+  still run, the log says what was skipped, and `main` then runs every test. Any other file in the change, or a
+  document the app's code names (it may ship), means the full gate
 - **Production does not check for one**: a dispatch to production, or a Release on a tag staging never ran, deploys
   untested code
 - **`[skip ci]` on a commit also stops its tag from deploying.** Start it by hand:
   `gh workflow run deploy.yml --ref X.Y.Z -f environment=staging`
-- **Keep `ci.yml` one job that runs `pnpm gate`**, so that green there means what green means on your machine
+- **Keep `ci.yml` one job that runs the gate**, so that green there means what green means on your machine
 - **Runners**: every job uses the repository variable `RF_RUNNER`, or `ubuntu-latest`. Set it only to a label some
   runner answers: any other queues forever
 - **Plugins need no CI of their own in the app**: their files are committed, so the gate covers them

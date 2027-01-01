@@ -530,34 +530,34 @@ expectOwnContributions unit:77-86 function — Throws unless this plugin's own c
 FakeCronCtx unit:87-127 type
 FakeEmailCtx unit:128-167 type
 FakeJobCtx unit:168-209 type
-FakeRequestCtx unit:210-303 type — What a fake request context carries beyond the real one.
-FakeWorkflowCtx unit:304-327 type — The fake step recorder, so a test can assert the NAMES a run asked for and their order.
-InboundEmailInit unit:328-341 interface — An inbound message as a test describes it.
-isOwnContribution unit:342-351 function — Does `key` belong to plugin `pluginId` by the namespace rule (§16).
-makeAgentToolContext unit:352-361 function — The context a unit's `tools(ctx)` builder (and the kit's `buildAgentTools`) is handed, before the `toolCtx` adapter.
-makeCronCtx unit:362-369 function
-makeEmailCtx unit:370-378 function — One inbound message's context (`emailHandlers`), through the kit's own `emailCtx` adapter.
-makeJobCtx unit-2:9-18 function — One queue message's context, through the kit's own `jobCtx` adapter.
-makeRequestCtx unit-2:19-28 function — A `RequestCtx` with no request behind it.
-makeToolCtx unit-2:29-38 function — What `ServerPlugin.tools(ctx)` is handed, through the kit's own `toolCtx` adapter.
-makeWorkflowCtx unit-2:39-48 function — A `WorkflowCtx` over a recording step.
-MemoryInboundEmail unit-2:49-67 class
-MemoryLocks unit-2:68-83 class
-MemoryPublicSiteSwitches unit-2:84-95 class
-MemoryRateLimiter unit-2:96-107 class
-MemoryStorage unit-2:108-127 class
-ownContributions unit-2:128-137 function — The items of a SHARED list (a registry several plugins write to) that are this plugin's own.
-RecordedAgentRun unit-2:138-161 interface — One `ctx.startAgentRun` call, as a background builder recorded it.
-RecordedJob unit-2:162-172 interface
-RecordedSend unit-2:173-180 type
-RecordingConverter unit-2:181-193 class
-RecordingJobsQueue unit-2:194-205 class — A recording producer that validates against the app's job contracts (read at the first send), or the contracts given.
-RecordingMailer unit-2:206-220 class — A `Mailer` that keeps a copy of every message it accepted in `sent`, `bcc`, `replyTo` and `headers` included, answering ids `mail_1`, `mail_2`…; with `failWith` set, `send` rejects with it and keeps nothing.
-RecordingModelRuntime unit-2:221-233 class
-RecordingRealtimeHub unit-2:234-253 class
-RecordingRunEngine unit-2:254-283 class — A recording `RunEngine`.
-RecordsAgentRuns unit-2:284-295 interface — What a fake background context carries beyond the real one.
-RequestCtxOptions unit-2:296-331 interface
-testContracts unit-2:332-341 function — The app's contracts, as every context these builders make carries them (`ctx.contracts`).
-ToolCtxOptions unit-2:342-375 interface
-WorkflowCtxOptions unit-2:376-401 interface
+FakeRequestCtx unit:210-304 type — What a fake request context carries beyond the real one.
+FakeWorkflowCtx unit:305-328 type — The fake step recorder, so a test can assert the NAMES a run asked for and their order.
+InboundEmailInit unit:329-342 interface — An inbound message as a test describes it.
+isOwnContribution unit:343-352 function — Does `key` belong to plugin `pluginId` by the namespace rule (§16).
+makeAgentToolContext unit:353-362 function — The context a unit's `tools(ctx)` builder (and the kit's `buildAgentTools`) is handed, before the `toolCtx` adapter.
+makeCronCtx unit:363-369 function
+makeEmailCtx unit-2:9-18 function — One inbound message's context (`emailHandlers`), through the kit's own `emailCtx` adapter.
+makeJobCtx unit-2:19-28 function — One queue message's context, through the kit's own `jobCtx` adapter.
+makeRequestCtx unit-2:29-38 function — A `RequestCtx` with no request behind it.
+makeToolCtx unit-2:39-48 function — What `ServerPlugin.tools(ctx)` is handed, through the kit's own `toolCtx` adapter.
+makeWorkflowCtx unit-2:49-58 function — A `WorkflowCtx` over a recording step.
+MemoryInboundEmail unit-2:59-77 class
+MemoryLocks unit-2:78-93 class
+MemoryPublicSiteSwitches unit-2:94-105 class
+MemoryRateLimiter unit-2:106-117 class
+MemoryStorage unit-2:118-137 class
+ownContributions unit-2:138-147 function — The items of a SHARED list (a registry several plugins write to) that are this plugin's own.
+RecordedAgentRun unit-2:148-171 interface — One `ctx.startAgentRun` call, as a background builder recorded it.
+RecordedJob unit-2:172-182 interface
+RecordedSend unit-2:183-190 type
+RecordingConverter unit-2:191-203 class
+RecordingJobsQueue unit-2:204-215 class — A recording producer that validates against the app's job contracts (read at the first send), or the contracts given.
+RecordingMailer unit-2:216-230 class — A `Mailer` that keeps a copy of every message it accepted in `sent`, `bcc`, `replyTo` and `headers` included, answering ids `mail_1`, `mail_2`…; with `failWith` set, `send` rejects with it and keeps nothing.
+RecordingModelRuntime unit-2:231-243 class
+RecordingRealtimeHub unit-2:244-263 class
+RecordingRunEngine unit-2:264-293 class — A recording `RunEngine`.
+RecordsAgentRuns unit-2:294-305 interface — What a fake background context carries beyond the real one.
+RequestCtxOptions unit-2:306-341 interface
+testContracts unit-2:342-351 function — The app's contracts, as every context these builders make carries them (`ctx.contracts`).
+ToolCtxOptions unit-2:352-385 interface
+WorkflowCtxOptions unit-2:386-411 interface

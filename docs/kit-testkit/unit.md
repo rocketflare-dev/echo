@@ -4,7 +4,7 @@
 
 `@testkit/unit` — builders for the plugin context family.
 
-**Functions:** [`buildAgentTools`](#buildagenttools) · [`expectOwnContributions`](#expectowncontributions) · [`isOwnContribution`](#isowncontribution) · [`makeAgentToolContext`](#makeagenttoolcontext) · [`makeCronCtx`](#makecronctx) · [`makeEmailCtx`](#makeemailctx) · [`makeJobCtx`](unit-2.md#makejobctx) · [`makeRequestCtx`](unit-2.md#makerequestctx) · [`makeToolCtx`](unit-2.md#maketoolctx) · [`makeWorkflowCtx`](unit-2.md#makeworkflowctx) · [`ownContributions`](unit-2.md#owncontributions) · [`testContracts`](unit-2.md#testcontracts)
+**Functions:** [`buildAgentTools`](#buildagenttools) · [`expectOwnContributions`](#expectowncontributions) · [`isOwnContribution`](#isowncontribution) · [`makeAgentToolContext`](#makeagenttoolcontext) · [`makeCronCtx`](#makecronctx) · [`makeEmailCtx`](unit-2.md#makeemailctx) · [`makeJobCtx`](unit-2.md#makejobctx) · [`makeRequestCtx`](unit-2.md#makerequestctx) · [`makeToolCtx`](unit-2.md#maketoolctx) · [`makeWorkflowCtx`](unit-2.md#makeworkflowctx) · [`ownContributions`](unit-2.md#owncontributions) · [`testContracts`](unit-2.md#testcontracts)
 
 **Classes:** [`MemoryInboundEmail`](unit-2.md#memoryinboundemail) · [`MemoryLocks`](unit-2.md#memorylocks) · [`MemoryPublicSiteSwitches`](unit-2.md#memorypublicsiteswitches) · [`MemoryRateLimiter`](unit-2.md#memoryratelimiter) · [`MemoryStorage`](unit-2.md#memorystorage) · [`RecordingConverter`](unit-2.md#recordingconverter) · [`RecordingJobsQueue`](unit-2.md#recordingjobsqueue) · [`RecordingMailer`](unit-2.md#recordingmailer) · [`RecordingModelRuntime`](unit-2.md#recordingmodelruntime) · [`RecordingRealtimeHub`](unit-2.md#recordingrealtimehub) · [`RecordingRunEngine`](unit-2.md#recordingrunengine)
 
@@ -222,6 +222,7 @@ Members of `RequestCtx` (`packages/kit-sdk/src/http.ts`):
 - `uuid(name: string): string` — A `:id`-style parameter that must be a UUID.
 - `valid<T>(target: 'json' | 'query' | 'param' | 'form' | 'header' | 'cookie'): T` — The value `validate('json' | 'query' | 'param', schema)` already parsed.
 - `embeddable(contentType: string): boolean` — Let a same-origin page FRAME this one response (`X-Frame-Options: SAMEORIGIN` + CSP `frame-ancestors 'self'` instead of `DENY` + `'none'`) — the opt-in `/api/files/:id` uses for the document viewer's PDF embed.
+- `framePage(origins: readonly string[]): void` — App edit (Echo).
 - `detached(): DetachedCtx` — A snapshot of this context that outlives the handler.
 
 Inherited from `PersonCtx` (`packages/kit-sdk/src/person.ts`):
@@ -365,14 +366,4 @@ function.
 
 ```ts
 function makeCronCtx(options: CronCtxOptions): FakeCronCtx
-```
-
-## makeEmailCtx
-
-function.
-
-One inbound message's context (`emailHandlers`), through the kit's own `emailCtx` adapter.
-
-```ts
-function makeEmailCtx(options: CronCtxOptions): FakeEmailCtx
 ```
