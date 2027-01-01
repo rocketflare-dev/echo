@@ -53,8 +53,10 @@ export function Said({ thing }: { thing: GantryThing }) {
 const some = (...facts: (string | null | false | undefined)[]) =>
   facts.filter((fact): fact is string => !!fact)
 
-const ofTask = ({ stateText, step, costUsd }: GantryTask) =>
-  some(stateText, step, costUsd !== null && costUsd > 0 && `${dollars(costUsd)} so far`)
+const ofTask = ({ state, stateText, step, costUsd }: GantryTask) => {
+  const over = state === 'done' || state === 'ended'
+  return some(stateText, step, !!costUsd && `${dollars(costUsd)}${over ? '' : ' so far'}`)
+}
 
 /** `needs-human` as it is read. */
 const named = (word: string | null) =>

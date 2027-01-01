@@ -105,7 +105,10 @@ export async function gantryAnswer(
   } catch (err) {
     if (!(err instanceof Refused) || err.gantryCode !== 'STOP_ANSWERED') throw err
     const by = await readGantry(answeredSchema, ctx, 'gantry_get_task', { task }).catch(() => null)
-    throw new Refused(err.gantryCode, `${by?.slice(0, 200) ?? 'Somebody else'} answered first`)
+    throw new Refused(
+      err.gantryCode,
+      by ? `Already answered by ${by.slice(0, 200)}` : 'Somebody else answered first'
+    )
   }
   return { taskUrl: null }
 }

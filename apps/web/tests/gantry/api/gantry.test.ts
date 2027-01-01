@@ -260,7 +260,7 @@ describe('what the buttons do', () => {
     expect(await refusal(await post(ann, 'answer', answer()))).toEqual({
       status: 409,
       code: 'gantry_refused',
-      error: 'Ben, through Echo answered first',
+      error: 'Already answered by Ben, through Echo',
     })
     gantry.now.answers.gantry_get_task = new Refusal('not_found')
     expect((await refusal(await post(ann, 'answer', answer()))).error).toBe(

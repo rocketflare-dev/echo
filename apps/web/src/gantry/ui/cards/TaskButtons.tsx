@@ -48,7 +48,7 @@ function End({ stopId, ...on }: { stopId?: string } & On) {
           ? { route: 'answer', body: { stopId, answer: { decision: 'end' } } }
           : { route: 'end' }
       }
-      done="The task has ended."
+      done="Gantry is ending the task."
       {...on}
     />
   )
@@ -135,10 +135,12 @@ function StopButtons({ stop, task, busy, press }: { stop: GantryStop; task: Gant
         }
       />
     )
-  if (form.open === 'answer')
-    return <AnswerForm questions={questions} busy={busy} onClose={form.close} onSend={say} />
-
   const quick = decisions.includes('answer') ? buttonQuestion(stop) : null
+  if (form.open === 'answer') {
+    // What its buttons said already is not what they are after.
+    const asked = quick ? [{ ...quick, options: [] }] : questions
+    return <AnswerForm questions={asked} busy={busy} onClose={form.close} onSend={say} />
+  }
   return (
     <div className={ROW}>
       {decisions.includes('approve') && (

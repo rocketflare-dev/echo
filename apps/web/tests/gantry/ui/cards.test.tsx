@@ -158,7 +158,9 @@ describe('a card that waits with a question', () => {
     const { user, posted } = open([asks()])
     await user.click(await button('Something else…'))
     const own = screen.getByRole('textbox', { name: /Your own answer/ })
-    await user.type(own, 'Both of them')
+    expect(own).toHaveFocus()
+    expect(screen.queryByRole('radio')).toBeNull()
+    await user.keyboard('Both of them')
     await user.click(screen.getByRole('button', { name: 'Send the answer' }))
     await waitFor(() =>
       expect(posted('answer')[0].answer.answers).toEqual([
