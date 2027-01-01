@@ -18,6 +18,7 @@ import { memo, useCallback } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { MessageCard } from '../apps/MessageCard'
 import { MessageFiles } from '../files/MessageFiles'
+import { UnderLinks } from '../gantry/UnderLinks'
 import { isPartly, isUnknown } from '../server/read'
 import { LINK } from '../theme'
 import { AboutLine } from './AboutLine'
@@ -134,6 +135,7 @@ export const MessageRow = memo(function MessageRow({
         <Text style={small}>{PRIVATE_NOTE}</Text>
       ) : null}
       {unknown ? <NewerNote said={saidOf(message)} /> : <Words message={message} onMenu={menu} />}
+      {deleted || unknown ? null : <UnderLinks message={message} />}
       {deleted || files.length === 0 ? null : (
         <MessageFiles files={files} onPicture={onOpen} onLongPress={menu} />
       )}
@@ -185,6 +187,7 @@ function Words({ message, onMenu }: { message: Message; onMenu?: () => void }) {
         card={card}
         mentions={mentions}
         who={whoOf(message)}
+        picture={message.app && message.author?.avatarUrl}
         said={aloud(plainText(cardBody({ ...card, above: undefined }), mentions).slice(0, 300))}
         onMenu={onMenu}
       />

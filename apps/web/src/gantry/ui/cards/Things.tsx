@@ -1,20 +1,15 @@
 /** What is behind each link, read as this reader while it is on the screen. Loaded with the first link to Gantry. */
 import { ApiError } from '@rocketflare/kit-sdk/ui-kit'
 import type { Card } from '@rocketflare/shared/cards/index'
-import {
-  GANTRY_READ_ONLY,
-  GANTRY_REFUSED,
-  GANTRY_UNAVAILABLE,
-  type GantryThing,
-} from '@rocketflare/shared/gantry/index'
-import { underCard } from '@rocketflare/shared/gantry/words'
+import { GANTRY_READ_ONLY } from '@rocketflare/shared/gantry/index'
+import type { GantryAct } from '@rocketflare/shared/gantry/offer'
+import { problemWords, underCard } from '@rocketflare/shared/gantry/words'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useConnect } from '../useConnect'
-import { type Act, useAct, useThing } from '../useGantry'
+import { useAct, useThing } from '../useGantry'
 import { BUTTON, OpenIn } from './buttons'
+import { Offered } from './Offered'
 import { Said } from './Said'
-import { IssueButtons, RepositoryButtons } from './Starts'
-import { TaskButtons } from './TaskButtons'
 import { useOnScreen } from './useOnScreen'
 
 export default function Things({ urls, card }: { urls: readonly string[]; card?: Card }) {
@@ -35,19 +30,13 @@ interface Outcome {
   problem?: string
 }
 
-/** What is told in our words or Gantry's; anything else, such as a lost network, in these. */
-const TOLD = [GANTRY_REFUSED, GANTRY_READ_ONLY, GANTRY_UNAVAILABLE]
 const problemOf = (error: Error): Outcome => {
   const code = error instanceof ApiError ? error.code : undefined
-  return {
-    words:
-      code && TOLD.includes(code) ? error.message : 'That did not work. Try again in a moment.',
-    problem: code ?? 'unknown',
-  }
+  return { words: problemWords(code, error.message), problem: code ?? 'unknown' }
 }
 
 /** Does `act`, and says `done` in place. */
-export type Press = (act: Act, done: string) => void
+export type Press = (act: GantryAct, done: string) => void
 
 function Thing({ url, card }: { url: string; card?: Card }) {
   const place = useRef<HTMLLIElement>(null)
@@ -84,18 +73,19 @@ function Thing({ url, card }: { url: string; card?: Card }) {
         >
           {shows === 'all' && <Said thing={thing} />}
           {/* What was begun from here is not begun again. */}
-          {!outcome?.link && <Buttons thing={thing} busy={busy} press={press} />}
+          {!outcome?.link && (
+            <Offered
+              key={thing.kind === 'task' ? thing.stop?.id : undefined}
+              thing={thing}
+              busy={busy}
+              press={press}
+            />
+          )}
         </div>
       )}
       {outcome && <Result outcome={outcome} />}
     </li>
   )
-}
-
-function Buttons({ thing, ...on }: { thing: GantryThing; busy: boolean; press: Press }) {
-  if (thing.kind === 'task') return <TaskButtons key={thing.stop?.id} task={thing} {...on} />
-  if (thing.kind === 'issue') return <IssueButtons issue={thing} {...on} />
-  return <RepositoryButtons repository={thing} {...on} />
 }
 
 /** It takes the focus: the button that had it may be gone. */

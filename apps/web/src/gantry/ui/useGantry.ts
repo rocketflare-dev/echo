@@ -6,6 +6,7 @@ import {
   gantryDoneSchema,
   gantryStatusSchema,
 } from '@rocketflare/shared/gantry/index'
+import type { GantryAct } from '@rocketflare/shared/gantry/offer'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { loadThing } from './cards/load'
@@ -56,12 +57,6 @@ export function useThing(
   return found
 }
 
-export interface Act {
-  /** The route, `answer` of `/api/gantry/answer`. */
-  route: string
-  body?: object
-}
-
 /** One thing at a time with each link, wherever its buttons are: a second press while it is under way does nothing. */
 export function useAct(url: string) {
   const queryClient = useQueryClient()
@@ -69,7 +64,7 @@ export function useAct(url: string) {
   const mutationKey = gantryKeys.act(url)
   const act = useMutation({
     mutationKey,
-    mutationFn: ({ route, body }: Act): Promise<GantryDone> =>
+    mutationFn: ({ route, body }: GantryAct): Promise<GantryDone> =>
       api.post(
         `/api/gantry/${route}`,
         { url, ...body },
@@ -78,7 +73,7 @@ export function useAct(url: string) {
     // Also after a refusal: somebody was first, or it is over. The buttons wait until it is known.
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   })
-  const start = (what: Act, on?: Parameters<typeof act.mutate>[1]) => {
+  const start = (what: GantryAct, on?: Parameters<typeof act.mutate>[1]) => {
     if (queryClient.isMutating({ mutationKey })) return
     act.mutate(what, on)
   }

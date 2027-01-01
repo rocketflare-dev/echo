@@ -1,5 +1,5 @@
 {
-  "version": "2.9.0",
+  "version": "2.10.0",
   "routes": {
     "channels": {
       "method": "GET",
@@ -992,6 +992,9 @@
                     },
                     "url": {
                       "type": "string"
+                    },
+                    "waiting": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["fields", "actions"],
@@ -1707,6 +1710,9 @@
                     },
                     "url": {
                       "type": "string"
+                    },
+                    "waiting": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["fields", "actions"],
@@ -2374,6 +2380,9 @@
                   },
                   "url": {
                     "type": "string"
+                  },
+                  "waiting": {
+                    "type": "boolean"
                   }
                 },
                 "required": ["fields", "actions"],
@@ -3061,6 +3070,9 @@
                     },
                     "url": {
                       "type": "string"
+                    },
+                    "waiting": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["fields", "actions"],
@@ -3778,6 +3790,9 @@
               },
               "url": {
                 "type": "string"
+              },
+              "waiting": {
+                "type": "boolean"
               }
             },
             "required": ["fields", "actions"],
@@ -4474,6 +4489,9 @@
               },
               "url": {
                 "type": "string"
+              },
+              "waiting": {
+                "type": "boolean"
               }
             },
             "required": ["fields", "actions"],
@@ -5180,6 +5198,9 @@
               },
               "url": {
                 "type": "string"
+              },
+              "waiting": {
+                "type": "boolean"
               }
             },
             "required": ["fields", "actions"],
@@ -5850,6 +5871,9 @@
               },
               "url": {
                 "type": "string"
+              },
+              "waiting": {
+                "type": "boolean"
               }
             },
             "required": ["fields", "actions"],
@@ -6520,6 +6544,9 @@
               },
               "url": {
                 "type": "string"
+              },
+              "waiting": {
+                "type": "boolean"
               }
             },
             "required": ["fields", "actions"],
@@ -7209,6 +7236,9 @@
               },
               "url": {
                 "type": "string"
+              },
+              "waiting": {
+                "type": "boolean"
               }
             },
             "required": ["fields", "actions"],
@@ -8539,6 +8569,806 @@
       },
       "events": {}
     },
+    "gantry": {
+      "method": "GET",
+      "path": "/api/gantry/me",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": null,
+      "response": {
+        "properties": {
+          "address": {
+            "type": ["string", "null"]
+          },
+          "state": {
+            "enum": ["off", "not_connected", "reconnect", "connected"],
+            "type": "string"
+          }
+        },
+        "required": ["state", "address"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "gantry.links": {
+      "method": "POST",
+      "path": "/api/gantry/links",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "urls": {
+            "items": {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": ["urls"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "things": {
+            "items": {
+              "anyOf": [
+                {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "canEnd": {
+                          "type": "boolean"
+                        },
+                        "canNote": {
+                          "type": "boolean"
+                        },
+                        "canStartAgain": {
+                          "type": "boolean"
+                        },
+                        "cost": {
+                          "anyOf": [
+                            {
+                              "properties": {
+                                "asksBefore": {
+                                  "type": ["number", "null"]
+                                },
+                                "difficulty": {
+                                  "anyOf": [
+                                    {
+                                      "enum": ["easy", "hard"],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "easy": {
+                                  "type": ["number", "null"]
+                                },
+                                "hard": {
+                                  "type": ["number", "null"]
+                                }
+                              },
+                              "required": ["easy", "hard", "difficulty", "asksBefore"],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "costUsd": {
+                          "type": ["number", "null"]
+                        },
+                        "kind": {
+                          "const": "task",
+                          "type": "string"
+                        },
+                        "problem": {
+                          "type": ["string", "null"]
+                        },
+                        "pullRequestUrl": {
+                          "anyOf": [
+                            {
+                              "format": "uri",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "repository": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "enum": ["waiting", "working", "ended", "done", "other"],
+                          "type": "string"
+                        },
+                        "stateText": {
+                          "type": "string"
+                        },
+                        "step": {
+                          "type": ["string", "null"]
+                        },
+                        "stop": {
+                          "anyOf": [
+                            {
+                              "properties": {
+                                "decisions": {
+                                  "items": {
+                                    "enum": ["approve", "changes", "answer", "end"],
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                },
+                                "detail": {
+                                  "type": ["string", "null"]
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "inGantry": {
+                                  "type": "boolean"
+                                },
+                                "moreMoney": {
+                                  "type": ["string", "null"]
+                                },
+                                "questions": {
+                                  "items": {
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "options": {
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "type": "array"
+                                      },
+                                      "reason": {
+                                        "type": ["string", "null"]
+                                      },
+                                      "recommended": {
+                                        "type": ["string", "null"]
+                                      },
+                                      "text": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["id", "text", "options", "recommended", "reason"],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "spendsMore": {
+                                  "type": "boolean"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "whyNot": {
+                                  "type": ["string", "null"]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "title",
+                                "detail",
+                                "questions",
+                                "decisions",
+                                "whyNot",
+                                "inGantry",
+                                "moreMoney"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "format": "uri",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "url",
+                        "title",
+                        "repository",
+                        "state",
+                        "stateText",
+                        "step",
+                        "costUsd",
+                        "problem",
+                        "pullRequestUrl",
+                        "stop",
+                        "canNote",
+                        "canEnd",
+                        "canStartAgain",
+                        "cost"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "canTriage": {
+                          "type": "boolean"
+                        },
+                        "category": {
+                          "type": ["string", "null"]
+                        },
+                        "cost": {
+                          "anyOf": [
+                            {
+                              "properties": {
+                                "asksBefore": {
+                                  "type": ["number", "null"]
+                                },
+                                "difficulty": {
+                                  "anyOf": [
+                                    {
+                                      "enum": ["easy", "hard"],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "easy": {
+                                  "type": ["number", "null"]
+                                },
+                                "hard": {
+                                  "type": ["number", "null"]
+                                }
+                              },
+                              "required": ["easy", "hard", "difficulty", "asksBefore"],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "difficulty": {
+                          "type": ["string", "null"]
+                        },
+                        "kind": {
+                          "const": "issue",
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "number"
+                        },
+                        "open": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": ["string", "null"]
+                        },
+                        "repository": {
+                          "type": "string"
+                        },
+                        "security": {
+                          "type": "boolean"
+                        },
+                        "taskUrl": {
+                          "anyOf": [
+                            {
+                              "format": "uri",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "triaging": {
+                          "type": "boolean"
+                        },
+                        "url": {
+                          "format": "uri",
+                          "type": "string"
+                        },
+                        "work": {
+                          "anyOf": [
+                            {
+                              "enum": ["fix", "feature"],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "url",
+                        "title",
+                        "repository",
+                        "number",
+                        "open",
+                        "category",
+                        "difficulty",
+                        "security",
+                        "triaging",
+                        "reason",
+                        "taskUrl",
+                        "work",
+                        "canTriage",
+                        "cost"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "behind": {
+                          "type": ["number", "null"]
+                        },
+                        "cost": {
+                          "anyOf": [
+                            {
+                              "properties": {
+                                "asksBefore": {
+                                  "type": ["number", "null"]
+                                },
+                                "difficulty": {
+                                  "anyOf": [
+                                    {
+                                      "enum": ["easy", "hard"],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "easy": {
+                                  "type": ["number", "null"]
+                                },
+                                "hard": {
+                                  "type": ["number", "null"]
+                                }
+                              },
+                              "required": ["easy", "hard", "difficulty", "asksBefore"],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "const": "repository",
+                          "type": "string"
+                        },
+                        "newestVersion": {
+                          "type": ["string", "null"]
+                        },
+                        "problem": {
+                          "type": ["string", "null"]
+                        },
+                        "repository": {
+                          "type": "string"
+                        },
+                        "taskUrl": {
+                          "anyOf": [
+                            {
+                              "format": "uri",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "upgradeTo": {
+                          "type": ["string", "null"]
+                        },
+                        "url": {
+                          "format": "uri",
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "url",
+                        "title",
+                        "repository",
+                        "version",
+                        "newestVersion",
+                        "behind",
+                        "problem",
+                        "taskUrl",
+                        "upgradeTo",
+                        "cost"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": ["things"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "gantry.answer": {
+      "method": "POST",
+      "path": "/api/gantry/answer",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "answer": {
+            "oneOf": [
+              {
+                "properties": {
+                  "decision": {
+                    "const": "approve",
+                    "type": "string"
+                  }
+                },
+                "required": ["decision"],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "decision": {
+                    "const": "changes",
+                    "type": "string"
+                  },
+                  "note": {
+                    "maxLength": 8000,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": ["decision", "note"],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "answers": {
+                    "items": {
+                      "properties": {
+                        "questionId": {
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "text": {
+                          "maxLength": 8000,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": ["questionId", "text"],
+                      "type": "object"
+                    },
+                    "maxItems": 6,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "decision": {
+                    "const": "answer",
+                    "type": "string"
+                  }
+                },
+                "required": ["decision", "answers"],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "decision": {
+                    "const": "end",
+                    "type": "string"
+                  }
+                },
+                "required": ["decision"],
+                "type": "object"
+              }
+            ]
+          },
+          "stopId": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["url", "stopId", "answer"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "taskUrl": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["taskUrl"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "gantry.note": {
+      "method": "POST",
+      "path": "/api/gantry/note",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "text": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["url", "text"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "taskUrl": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["taskUrl"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "gantry.end": {
+      "method": "POST",
+      "path": "/api/gantry/end",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "url": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["url"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "taskUrl": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["taskUrl"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "gantry.again": {
+      "method": "POST",
+      "path": "/api/gantry/again",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "url": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["url"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "taskUrl": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["taskUrl"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "gantry.work": {
+      "method": "POST",
+      "path": "/api/gantry/work",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "url": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["url"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "taskUrl": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["taskUrl"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "gantry.triage": {
+      "method": "POST",
+      "path": "/api/gantry/triage",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "url": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["url"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "taskUrl": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["taskUrl"],
+        "type": "object"
+      },
+      "events": {}
+    },
+    "gantry.upgrade": {
+      "method": "POST",
+      "path": "/api/gantry/upgrade",
+      "auth": "signed-in",
+      "encoding": "json",
+      "answer": "json",
+      "query": null,
+      "body": {
+        "properties": {
+          "url": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["url", "version"],
+        "type": "object"
+      },
+      "response": {
+        "properties": {
+          "taskUrl": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["taskUrl"],
+        "type": "object"
+      },
+      "events": {}
+    },
     "uploads.create": {
       "method": "POST",
       "path": "/api/uploads",
@@ -8952,6 +9782,9 @@
                       },
                       "url": {
                         "type": "string"
+                      },
+                      "waiting": {
+                        "type": "boolean"
                       }
                     },
                     "required": ["fields", "actions"],
@@ -9603,6 +10436,9 @@
                           },
                           "url": {
                             "type": "string"
+                          },
+                          "waiting": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["fields", "actions"],

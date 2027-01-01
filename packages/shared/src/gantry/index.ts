@@ -113,6 +113,8 @@ export const gantryStopSchema = z.object({
   inGantry: z.boolean(),
   /** An approval that allows this much more money, `$10.00`. */
   moreMoney: z.string().nullable(),
+  /** It allows more money, also where `moreMoney` cannot say how much. Absent before 0.38.0. */
+  spendsMore: z.boolean().optional(),
 })
 export type GantryStop = z.infer<typeof gantryStopSchema>
 
@@ -217,3 +219,10 @@ export type GantryUpgrade = z.infer<typeof gantryUpgradeSchema>
 /** `taskUrl`: the task it began. Null: none, or Gantry begins it by itself once it has looked at the code. */
 export const gantryDoneSchema = z.object({ taskUrl: webAddress.nullable() })
 export type GantryDone = z.infer<typeof gantryDoneSchema>
+
+/** Under one message. */
+export const GANTRY_MOST = 3
+
+/** The pages of this workspace's Gantry among a message's links, each once. */
+export const gantryPages = (links: readonly string[], address: string | null): string[] =>
+  [...new Set(links.flatMap(link => gantryLink(link, address) ?? []))].slice(0, GANTRY_MOST)
