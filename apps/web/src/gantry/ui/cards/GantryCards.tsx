@@ -5,7 +5,7 @@
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import type { Card } from '@rocketflare/shared/cards/index'
-import { GANTRY_ID, gantryLink } from '@rocketflare/shared/gantry/index'
+import { GANTRY_ID, gantryPages } from '@rocketflare/shared/gantry/index'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { GANTRY_GUARD } from '../guard'
@@ -15,15 +15,11 @@ import { useOfferAway } from './away'
 
 const Things = lazy(() => import('./Things'))
 
-/** Under one message. */
-const MOST = 3
-
 export function GantryCards({ links, card }: { links: readonly string[]; card?: Card }) {
   const may = useNavGuard()([{ domain: GANTRY_ID }, GANTRY_GUARD])
   const { data: gantry } = useGantry(may)
   if (!may || !gantry || gantry.state === 'off') return null
-  const found = links.flatMap(link => gantryLink(link, gantry.address) ?? [])
-  const urls = [...new Set(found)].slice(0, MOST)
+  const urls = gantryPages(links, gantry.address)
   if (!urls.length) return null
   if (gantry.state === 'connected')
     return (

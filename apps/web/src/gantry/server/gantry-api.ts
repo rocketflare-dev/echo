@@ -54,7 +54,7 @@ const stopSchema = z.object({
   whyNot: words,
 })
 
-/** The stop for more money says by how much in its last words. Gantry has no field for it. */
+/** The stop for more money, told by its title, says by how much in its last words. Gantry has no field for either. */
 const MONEY_TITLE = 'The spending limit is reached'
 const MORE_MONEY = /^Approve for (\$\d+(?:\.\d\d)?) more\b/m
 
@@ -63,11 +63,13 @@ function stopOf(stop: z.infer<typeof stopSchema>): GantryStop {
   const decisions = GANTRY_DECISIONS.filter(one => canAnswer && stop.decisions.includes(one))
   const understood = questions !== null && (!canAnswer || decisions.some(one => one !== 'end'))
   const inGantry = detail === null || !understood
+  const spendsMore = title.trim() === MONEY_TITLE
   return {
     ...{ id, title, detail, whyNot, inGantry },
     questions: questions ?? [],
     decisions: inGantry ? [] : decisions,
-    moreMoney: (title === MONEY_TITLE && MORE_MONEY.exec(detail ?? '')?.[1]) || null,
+    spendsMore,
+    moreMoney: (spendsMore && MORE_MONEY.exec(detail ?? '')?.[1]) || null,
   }
 }
 
