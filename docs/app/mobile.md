@@ -90,9 +90,9 @@ From `apps/mobile`, and from `main`, as for Android:
 pnpm dlx eas-cli workflow:run .eas/workflows/ios.yml   # builds, then puts it on TestFlight
 ```
 
-- **The first time, run `pnpm dlx eas-cli build --platform ios --profile production --auto-submit` in a terminal instead.** It asks for the
-  Apple account, makes the certificate, the profile and the app in App Store Connect, and Expo keeps them. Put the app's number there in
-  `eas.json` as `ascAppId`: the workflow needs it
+- **Set up on 1 January 2027**: Expo holds the certificate and the profile, and `ascAppId` in `eas.json` is the app's number in App Store
+  Connect. To do it again, run `pnpm dlx eas-cli build --platform ios --profile production --auto-submit` in a terminal: it asks for the
+  Apple account
 - **Sign-in returns to a link that Apple checks with the live server**, in `.well-known/apple-app-site-association`. It names the team
   `appleTeam` in `mobile.config.ts`. After changing that, `pnpm cli mobile links` and release the server before building.
   `pnpm cli mobile links --check` says whether the live site has it
