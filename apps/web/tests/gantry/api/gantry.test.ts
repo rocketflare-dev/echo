@@ -159,12 +159,25 @@ describe('what is behind a link to Gantry', () => {
           decisions: ['approve', 'changes', 'end'],
         }),
       }),
-      { stop: { moreMoney: '$10.00', decisions: ['approve', 'changes', 'end'] } },
+      { stop: { spendsMore: true, moreMoney: '$10.00', decisions: ['approve', 'changes', 'end'] } },
     ],
     [
       'the same words under another title as no money',
       task({ stop: stop({ detail: 'Approve for $99.00 more.' }) }),
-      { stop: { moreMoney: null } },
+      { stop: { spendsMore: false, moreMoney: null } },
+    ],
+    [
+      'more money where its sum is said in other words',
+      task({
+        stop: stop({
+          kind: 'approval',
+          title: 'The spending limit is reached',
+          detail: 'It may go on for another ten dollars.',
+          questions: [],
+          decisions: ['approve', 'changes', 'end'],
+        }),
+      }),
+      { stop: { spendsMore: true, moreMoney: null, decisions: ['approve', 'changes', 'end'] } },
     ],
     [
       'a tool call as read in Gantry',

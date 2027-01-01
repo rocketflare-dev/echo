@@ -17,6 +17,15 @@ import {
   personSchema,
 } from '@rocketflare/shared/channels/index'
 import { type MessageFile, messageFileSchema } from '@rocketflare/shared/files/index'
+import {
+  type GantryThing,
+  gantryDoneSchema,
+  gantryIssueSchema,
+  gantryRepositorySchema,
+  gantryStatusSchema,
+  gantryStopSchema,
+  gantryTaskSchema,
+} from '@rocketflare/shared/gantry/index'
 import { type Message, messageSchema } from '@rocketflare/shared/messages/index'
 import { personPresenceSchema, statusSchema } from '@rocketflare/shared/presence/index'
 import { type Reaction, reactionPeopleResponseSchema } from '@rocketflare/shared/reactions/index'
@@ -366,3 +375,28 @@ export const deletionReader = z.object({
   leaves: workspacesSchema,
 })
 export type ReadDeletion = z.infer<typeof deletionReader>
+
+/** A state this app does not know offers nothing. */
+export const gantryStatusReader = gantryStatusSchema.extend({
+  state: gantryStatusSchema.shape.state.catch('off'),
+})
+const { element: decisionSchema } = gantryStopSchema.shape.decisions
+/** With a stop that cannot be read the task is not shown at all: its buttons would pass over a question. */
+const gantryThingReader = z.discriminatedUnion('kind', [
+  gantryTaskSchema.extend({
+    state: gantryTaskSchema.shape.state.catch('other'),
+    stop: gantryStopSchema
+      .extend({ decisions: z.array(z.unknown()).transform(all => some(decisionSchema, all)) })
+      .nullable(),
+  }),
+  gantryIssueSchema,
+  gantryRepositorySchema,
+])
+/** One for each link, in order. Null for one that this app cannot read, too. */
+export const gantryLinksReader = z.object({
+  things: z
+    .array(z.unknown())
+    .transform(all => all.map((one): GantryThing | null => by(gantryThingReader)(one))),
+})
+/** What was done is done, whatever this app makes of the answer. */
+export const gantryDoneReader = gantryDoneSchema.catch({ taskUrl: null })

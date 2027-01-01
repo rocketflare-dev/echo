@@ -1,6 +1,15 @@
 /** Answers in the reader's own words, in the place of the buttons. `Esc` closes either form. */
 import { FieldError } from '@rocketflare/kit-sdk/ui-kit'
 import { GANTRY_WORDS_MAX, type GantryQuestion } from '@rocketflare/shared/gantry/index'
+import {
+  answersOf,
+  type Given,
+  type GivenAnswers,
+  inOwnWords,
+  NO_ANSWER,
+  NO_WORDS,
+  NOT_GIVEN,
+} from '@rocketflare/shared/gantry/offer'
 import { plainWords } from '@rocketflare/shared/gantry/words'
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { BUTTON, ROW } from './buttons'
@@ -98,22 +107,11 @@ export function WordsForm({
           aria-describedby={missing ? `${id}-error` : undefined}
           onChange={event => setWords(event.target.value)}
         />
-        <FieldError id={`${id}-error`} message={missing ? 'Write something first' : null} />
+        <FieldError id={`${id}-error`} message={missing ? NO_WORDS : null} />
       </div>
     </Form>
   )
 }
-
-const OWN = 'own'
-/** `option` is a suggested answer's place, or `own` for the reader's words. */
-interface Given {
-  option?: number | typeof OWN
-  own: string
-}
-const NOTHING: Given = { own: '' }
-
-const textOf = ({ options }: GantryQuestion, { option, own }: Given) =>
-  (typeof option === 'number' ? options[option] : own)?.trim() ?? ''
 
 /** All the questions of one stop: Gantry takes an answer to each, or none. */
 export function AnswerForm({
@@ -122,16 +120,14 @@ export function AnswerForm({
   ...form
 }: {
   questions: readonly GantryQuestion[]
+  send: string
   busy: boolean
-  onSend: (answers: { questionId: string; text: string }[]) => void
+  onSend: (answers: GivenAnswers) => void
   onClose: () => void
 }) {
   const [given, setGiven] = useState<Record<string, Given>>({})
   const [checked, setChecked] = useState(false)
-  const answers = questions.map(question => ({
-    questionId: question.id,
-    text: textOf(question, given[question.id] ?? NOTHING),
-  }))
+  const answers = answersOf(questions, given)
   const submit = () => {
     setChecked(true)
     if (answers.some(answer => !answer.text)) return false
@@ -139,16 +135,12 @@ export function AnswerForm({
     return true
   }
   return (
-    <Form
-      send={questions.length > 1 ? 'Send the answers' : 'Send the answer'}
-      {...form}
-      onSubmit={submit}
-    >
+    <Form {...form} onSubmit={submit}>
       {questions.map((question, i) => (
         <Question
           key={question.id}
           question={question}
-          given={given[question.id] ?? NOTHING}
+          given={given[question.id] ?? NOT_GIVEN}
           missing={checked && !answers[i]?.text}
           onChange={next => setGiven(now => ({ ...now, [question.id]: next }))}
         />
@@ -210,14 +202,9 @@ function Question({
         maxLength={GANTRY_WORDS_MAX}
         value={given.own}
         {...(!options.length && invalid)}
-        onChange={({ target: { value } }) =>
-          onChange({ option: value.trim() ? OWN : undefined, own: value })
-        }
+        onChange={event => onChange(inOwnWords(event.target.value))}
       />
-      <FieldError
-        id={`${id}-error`}
-        message={missing ? 'Choose an answer, or write your own' : null}
-      />
+      <FieldError id={`${id}-error`} message={missing ? NO_ANSWER : null} />
     </fieldset>
   )
 }

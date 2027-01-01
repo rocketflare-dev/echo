@@ -42,6 +42,16 @@ import {
   messageFileSchema,
 } from '@rocketflare/shared/files/index'
 import {
+  gantryAnswerSchema,
+  gantryDoneSchema,
+  gantryLinkSchema,
+  gantryLinksRequestSchema,
+  gantryLinksSchema,
+  gantryNoteSchema,
+  gantryStatusSchema,
+  gantryUpgradeSchema,
+} from '@rocketflare/shared/gantry/index'
+import {
   editMessageSchema,
   markReadSchema,
   messageChangesQuerySchema,
@@ -65,6 +75,7 @@ import { typingSchema } from '@rocketflare/shared/typing/index'
 import { z } from 'zod'
 
 const MESSAGING = '/api/messaging'
+const GANTRY = '/api/gantry'
 const CHANNEL = `${MESSAGING}/channels/:id` as const
 const MESSAGE = `${CHANNEL}/messages/:messageId` as const
 
@@ -326,6 +337,69 @@ export const routes = {
     path: '/api/global-search',
     query: phoneSearchQuerySchema,
     response: phoneSearchResultSchema,
+  }),
+  /** Gantry, from Echo 0.37.0 on: `docs/app/gantry.md`. */
+  gantry: defineRoute({
+    id: 'gantry',
+    method: 'GET',
+    path: `${GANTRY}/me`,
+    response: gantryStatusSchema,
+  }),
+  gantryLinks: defineRoute({
+    id: 'gantry.links',
+    method: 'POST',
+    path: `${GANTRY}/links`,
+    body: gantryLinksRequestSchema,
+    response: gantryLinksSchema,
+  }),
+  gantryAnswer: defineRoute({
+    id: 'gantry.answer',
+    method: 'POST',
+    path: `${GANTRY}/answer`,
+    body: gantryAnswerSchema,
+    response: gantryDoneSchema,
+  }),
+  gantryNote: defineRoute({
+    id: 'gantry.note',
+    method: 'POST',
+    path: `${GANTRY}/note`,
+    body: gantryNoteSchema,
+    response: gantryDoneSchema,
+  }),
+  gantryEnd: defineRoute({
+    id: 'gantry.end',
+    method: 'POST',
+    path: `${GANTRY}/end`,
+    body: gantryLinkSchema,
+    response: gantryDoneSchema,
+  }),
+  gantryAgain: defineRoute({
+    id: 'gantry.again',
+    method: 'POST',
+    path: `${GANTRY}/again`,
+    body: gantryLinkSchema,
+    response: gantryDoneSchema,
+  }),
+  gantryWork: defineRoute({
+    id: 'gantry.work',
+    method: 'POST',
+    path: `${GANTRY}/work`,
+    body: gantryLinkSchema,
+    response: gantryDoneSchema,
+  }),
+  gantryTriage: defineRoute({
+    id: 'gantry.triage',
+    method: 'POST',
+    path: `${GANTRY}/triage`,
+    body: gantryLinkSchema,
+    response: gantryDoneSchema,
+  }),
+  gantryUpgrade: defineRoute({
+    id: 'gantry.upgrade',
+    method: 'POST',
+    path: `${GANTRY}/upgrade`,
+    body: gantryUpgradeSchema,
+    response: gantryDoneSchema,
   }),
   /** The kit's, with what it takes and answers for a message's file. The ticket says where the bytes go. */
   upload: defineRoute({

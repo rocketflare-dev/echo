@@ -257,6 +257,15 @@ describe('the other stops', () => {
     await waitFor(() => expect(posted('answer')).toHaveLength(1))
   })
 
+  it('asks again about more money where the sum is not known', async () => {
+    things[TASK] = task({ stop: approval({ spendsMore: true }) })
+    const { user, posted } = open([TASK])
+    await user.click(await button('Approve more money'))
+    expect(posted('answer')).toEqual([])
+    await sure(user, 'Let this task spend more?', 'Approve more money')
+    await waitFor(() => expect(posted('answer')[0].answer).toEqual({ decision: 'approve' }))
+  })
+
   it('has one form for several questions, by keyboard alone', async () => {
     things[TASK] = task({ stop: stop({ questions: [EMAIL, KEEP] }) })
     const { user, posted } = open([asks({ title: 'Fix for issue 41 has 2 questions' })])

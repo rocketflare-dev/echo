@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { contract } from '../../../../mobile/contract'
 import recorded from '../../../../mobile/contract.shapes.json' with { type: 'json' }
 import { originalOf, routes, to } from '../../../../mobile/src/server/routes'
+import { gantryRouter } from '../../../src/gantry/server/routes'
 import { messagingRouter } from '../../../src/messaging/server/routes'
 import { idOf } from './phone'
 
@@ -51,14 +52,19 @@ describe('every request of the phone app is declared', () => {
   })
 
   it('R6: the server has every one of Echo’s own routes they name', () => {
-    const served = new Set(messagingRouter.routes.map(({ method, path }) => `${method} ${path}`))
     const shape = (path: string) => path.replace(/:\w+/g, ':')
-    const has = new Set([...served].map(shape))
-    const own = Object.values(routes).filter(route => route.path.startsWith('/api/messaging/'))
-    expect(own.length).toBeGreaterThan(15)
-    const missing = own
-      .map(({ method, path }) => `${method} ${path.replace('/api/messaging', '')}`)
-      .filter(route => !has.has(shape(route)))
+    const missingOf = (root: string, router: { routes: { method: string; path: string }[] }) => {
+      const has = new Set(router.routes.map(({ method, path }) => shape(`${method} ${path}`)))
+      const own = Object.values(routes).filter(route => route.path.startsWith(`${root}/`))
+      expect(own.length).toBeGreaterThan(8)
+      return own
+        .filter(({ method, path }) => !has.has(shape(`${method} ${path.replace(root, '')}`)))
+        .map(({ method, path }) => `${method} ${path}`)
+    }
+    const missing = [
+      ...missingOf('/api/messaging', messagingRouter),
+      ...missingOf('/api/gantry', gantryRouter),
+    ]
     if (missing.length > 0)
       expect.fail(
         `Installed phone apps call these, and the server has them no more:\n  ${missing.join('\n  ')}\nPut each back beside what replaces it, for 90 days: docs/app/mobile.md`

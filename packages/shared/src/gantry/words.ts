@@ -1,6 +1,14 @@
 /** What is said of Gantry's work, the same on the web and on a phone. Pure. */
 import type { Card } from '../cards/index'
-import type { GantryCost, GantryQuestion, GantryStop, GantryThing } from './index'
+import {
+  GANTRY_READ_ONLY,
+  GANTRY_REFUSED,
+  GANTRY_UNAVAILABLE,
+  type GantryCost,
+  type GantryQuestion,
+  type GantryStop,
+  type GantryThing,
+} from './index'
 
 export const dollars = (amount: number) => `$${amount.toFixed(2)}`
 
@@ -68,3 +76,8 @@ export function underCard(card: Card, thing: GantryThing): 'nothing' | 'buttons'
   if (!stop || !card.waiting) return 'nothing'
   return stop.inGantry || cardAsks(card, stop) ? 'buttons' : 'all'
 }
+
+/** Told in our words or Gantry's; anything else that went wrong, such as a lost network, in the same few. */
+const TOLD = [GANTRY_REFUSED, GANTRY_READ_ONLY, GANTRY_UNAVAILABLE]
+export const problemWords = (code: string | undefined, message: string) =>
+  code && TOLD.includes(code) ? message : 'That did not work. Try again in a moment.'
