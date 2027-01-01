@@ -5,6 +5,10 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.37.1 (2027-01-01)
+
+- A Fling that leaves out a tool by its own settings, or for a guest of it, is no longer shown as a connection with a problem
+
 ## 0.37.0 (2027-01-01)
 
 - Gantry can be answered from Echo. An admin adds it in Settings → Integrations, and each person connects their own account once

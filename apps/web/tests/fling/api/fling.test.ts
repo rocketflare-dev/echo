@@ -48,6 +48,7 @@ const fling = {
   capabilities: {} as Record<string, boolean>,
   embed: '',
   sitesDomain: SITES,
+  tools: [] as string[],
   picture: { type: 'image/png', bytes: PNG as Uint8Array },
 }
 
@@ -99,6 +100,27 @@ const vendor = fakeVendor({
           headers: { 'content-type': fling.picture.type, 'set-cookie': 'a=b' },
         })
     ),
+    // Its MCP server, as an older client meets it: it knows nothing newer than `initialize`.
+    'POST /mcp': answering(request => {
+      const { id, method, params } = JSON.parse(request.body ?? '{}')
+      if (id === undefined) return new Response(null, { status: 202 })
+      const result = {
+        initialize: {
+          protocolVersion: params?.protocolVersion,
+          capabilities: { tools: {} },
+          serverInfo: { name: 'fling', version: '1' },
+        },
+        'tools/list': {
+          tools: fling.tools.map(name => ({ name, inputSchema: { type: 'object' } })),
+        },
+      }[method as string]
+      return result
+        ? { jsonrpc: '2.0', id, result }
+        : Response.json(
+            { jsonrpc: '2.0', id, error: { code: -32601, message: 'no' } },
+            { status: 400 }
+          )
+    }),
     'POST /oauth/revoke': answering(() => new Response(null, { status: 200 })),
     'POST /api/embed': answering(() =>
       Response.json({ url: fling.embed, expiresAt: WHEN }, { status: 201 })
@@ -112,6 +134,7 @@ beforeEach(() => {
     slow: false,
     capabilities: { connectedApps: true, embed: true, webhooks: true, comments: true },
     sitesDomain: SITES,
+    tools: [],
     embed: `${ADDRESS}/auth/embed?t=a&x="<b>`,
     picture: { type: 'image/png', bytes: PNG },
   })
@@ -285,6 +308,32 @@ describe('flings', () => {
       .set({ state: 'needs_reconnect' })
       .where(eq(integrationConnections.id, connection.id))
     expect(await me(w.ann)).toMatchObject({ state: 'reconnect' })
+  })
+
+  it('finds nothing wrong with a Fling that lists fewer tools, by its settings or to a guest of it', async () => {
+    const w = await world()
+    const connection = await connect(w.tenantId, w.cat, 'tok-cat')
+    const check = async (tools: string[]) => {
+      fling.tools = tools
+      const path = `/api/integrations/connections/${connection.id}/test`
+      const res = await call(w.cat, 'POST', path, undefined, w.env)
+      expect(res.status).toBe(200)
+      return json<{ state: string; problem: { message: string } | null }>(res)
+    }
+    const all = flingIntegration.mcp?.tools.map(tool => tool.name) ?? []
+    expect(all).toContain('fling_keep')
+    // Where sites are not archived by themselves there is nothing to keep.
+    expect(await check(all.filter(name => name !== 'fling_keep'))).toMatchObject({
+      state: 'healthy',
+      problem: null,
+    })
+    expect(await check(['fling_whoami', 'fling_list', 'fling_comments_list'])).toMatchObject({
+      state: 'healthy',
+    })
+    expect(await check(['fling_whoami'])).toMatchObject({
+      state: 'error',
+      problem: { message: 'Fling no longer offers fling_list.' },
+    })
   })
 
   it('ends the access at Fling too when a person disconnects', async () => {
