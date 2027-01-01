@@ -5,6 +5,16 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.37.0 (2027-01-01)
+
+- Gantry can be answered from Echo. An admin adds it in Settings → Integrations, and each person connects their own account once
+- A card from Gantry that waits has its answers under it: a button for each suggestion, a form for several questions, or Approve, Ask for changes
+  and End the task. Spending more, ending and starting ask once more, and say about what it costs
+- A link to a task, an issue or a repository in Gantry shows how it stands, and what you may do: send a note, start again, have an issue fixed
+  or built, upgrade
+- `@echo` can read Gantry for you, and asks before it changes anything there
+- A conversation stays at its newest message while cards under links are still loading
+
 ## 0.36.0 (2027-01-01)
 
 - Home lists what waits for someone: cards an app has marked as needing somebody, in the channels you are in, oldest first. Each stays, however

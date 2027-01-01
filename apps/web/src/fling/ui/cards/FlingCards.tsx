@@ -28,7 +28,12 @@ const KEPT_MS = 5 * 60 * 1000
 /** The same with its picture, without one and while it loads, so that messages stay where they are. */
 const BOX = 'surface-inset relative flex h-20 w-full max-w-md overflow-hidden rounded-lg'
 
-export function FlingCards({ links }: { links: readonly string[] }) {
+/** An app's card says itself what it is about. */
+export function FlingCards({ links, card }: { links: readonly string[]; card?: object }) {
+  return card ? null : <Linked links={links} />
+}
+
+function Linked({ links }: { links: readonly string[] }) {
   const may = useNavGuard()([{ domain: FLING_ID }, FLING_GUARD])
   const { data: fling } = useFling(may)
   if (!may || !fling || fling.state === 'off') return null

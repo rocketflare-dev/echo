@@ -304,7 +304,7 @@ export const MessageRow = memo(function MessageRow({
           </div>
         )
       )}
-      {!deleted && !message.card && <LinkCards body={message.body} />}
+      {!deleted && <LinkCards body={message.body} card={message.card} />}
       {!deleted && <MessageFiles files={message.files} sent />}
       {chip && !message.body && !message.editedAt && <div className="pt-1 pl-9">{chip}</div>}
       {!deleted && (

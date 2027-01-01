@@ -82,28 +82,48 @@ export function useScrollPlace({
     measure()
   }, [content, loaded, measure])
 
-  // The list changes size when the box grows, or the thread beside it is dragged: stay at the bottom,
-  // or on the row being read.
+  /** At the bottom, or on the row being read, once sizes have changed. */
+  const stay = useCallback((follows: boolean, rewrapped: boolean) => {
+    const el = ref.current
+    if (!el || !landed.current || el.clientHeight === 0) return
+    if (follows) el.scrollTop = el.scrollHeight
+    else if (anchor.current) {
+      const { key, delta, height } = anchor.current
+      const row = [...rowsOf(el)].find(one => one.dataset.row === key)
+      if (!row) return
+      // A row cut by the top edge wraps anew: keep the same part of it there.
+      const ratio = rewrapped && delta < 0 && height > 0 ? row.offsetHeight / height : 1
+      el.scrollTop = row.offsetTop - delta * ratio
+      held.current = el.scrollTop
+    }
+  }, [])
+
+  // The list changes size when the box grows, or the thread beside it is dragged.
   useEffect(() => {
     const el = ref.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
-      if (!landed.current || el.clientHeight === 0) return
-      width.current = el.clientWidth
-      if (atBottom.current) el.scrollTop = el.scrollHeight
-      else if (anchor.current) {
-        const { key, delta, height } = anchor.current
-        const row = [...rowsOf(el)].find(one => one.dataset.row === key)
-        if (!row) return
-        // A row cut by the top edge wraps anew: keep the same part of it there.
-        const rewrapped = delta < 0 && height > 0 ? row.offsetHeight / height : 1
-        el.scrollTop = row.offsetTop - delta * rewrapped
-        held.current = el.scrollTop
-      }
+      if (landed.current && el.clientHeight > 0) width.current = el.clientWidth
+      stay(atBottom.current, true)
     })
     observer.observe(el)
     return () => observer.disconnect()
-  }, [atBottom])
+  }, [atBottom, stay])
+
+  // What is under a message comes after it, and a form opens there. Whoever is at work in the list keeps what
+  // they are at where it is.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `content` says there may be other lists
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !loaded || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      // Another width wraps the rows anew, which is the observer's above.
+      if (el.clientWidth !== width.current) return
+      stay(atBottom.current && !el.contains(document.activeElement), false)
+    })
+    for (const list of el.children) observer.observe(list)
+    return () => observer.disconnect()
+  }, [content, loaded, atBottom, stay])
 
   const toBottom = useCallback(() => {
     held.current = null
