@@ -41,11 +41,22 @@ posted, the card's own link and the `card`. What goes under which: `underCard` i
 - It is read again when the card changes, after a press and when the window comes back; never for a message off the screen
 
 **Everything Gantry says is read leniently** (`server/gantry-api.ts`): what is missing or new counts as not said, and a question that was not
-understood is answered in Gantry. The sum in "Approve $10.00 more" is read from Gantry's sentence, since it has no field for it.
+understood is answered in Gantry. A stop for more money is known by its title, and the sum in "Approve $10.00 more" is read from Gantry's
+sentence, since it has a field for neither. Without the sum, Approve still asks first and says that the sum could not be read.
+
+## On the phone
+
+The same routes, and the same words and rules: what is said about a thing is `said.ts` in `packages/shared/src/gantry`, which buttons there are and
+what they ask first is `offer.ts`. Change them there, never in one of the two. Drawn in `apps/mobile/src/gantry`, with a form as a sheet.
+
+- **Connecting is done in the browser.** Gantry's page comes back to Echo's web address and needs its sign-in there, which the app does not share.
+  So the app says so, opens My connections in the browser, and asks again when the person comes back
+- Only messages that rest on the screen are asked about (`src/conversation/on-screen.ts`)
+- With a server that has no Gantry, or with it off, nothing is asked and nothing shows
 
 ## For the assistant
 
 `@echo` has the same tools as the asker. Reading runs; all seven that change something ask first, and *Always allow* warns that Echo would then
 approve work and spending in Gantry without asking.
 
-Pinned in `apps/web/tests/gantry/{api,ui}`
+Pinned in `apps/web/tests/gantry/{api,ui}`, the phone's part in `apps/web/tests/messaging/config/phone-gantry.test.ts`
