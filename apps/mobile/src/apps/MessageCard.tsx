@@ -10,6 +10,7 @@ import { plainText } from '@rocketflare/shared/messages/format'
 import { Pressable, Text, View } from 'react-native'
 import { MENU, MessageText } from '../conversation/MessageText'
 import { aloud } from '../conversation/spoken'
+import { PersonPhoto } from '../files/PersonPhoto'
 import { LINK, TONE } from '../theme'
 import { CardIcon } from './CardIcon'
 import { linksOf, shortFirst } from './links'
@@ -17,12 +18,14 @@ import { linksOf, shortFirst } from './links'
 const SMALL = { fontSize: 13, lineHeight: 19 } as const
 /** The icon and the status stand on the first line. */
 const FIRST = 21
+const ICON = 18
 
 export function MessageCard({
   card,
   mentions,
   who,
   said,
+  picture,
   onMenu,
 }: {
   card: Card
@@ -31,6 +34,8 @@ export function MessageCard({
   who: string
   /** What a screen reader says of the card itself. */
   said: string
+  /** The app's own, shown where the card has a status that no icon stands for. */
+  picture?: string | null
   onMenu?: () => void
 }) {
   const c = useColors()
@@ -94,9 +99,19 @@ export function MessageCard({
           overflow: 'hidden',
         }}
       >
-        {icon ? (
-          <View style={{ height: FIRST, justifyContent: 'center' }}>
-            <CardIcon name={icon} size={18} color={ink} />
+        {icon || (title && status) ? (
+          // Without a picture the place is kept, so that titles line up with the cards around it.
+          <View style={{ width: ICON, height: FIRST, justifyContent: 'center' }}>
+            {icon ? (
+              <CardIcon name={icon} size={ICON} color={ink} />
+            ) : picture ? (
+              <PersonPhoto
+                key={picture}
+                url={picture}
+                style={{ width: ICON, height: ICON, borderRadius: 3 }}
+                otherwise={null}
+              />
+            ) : null}
           </View>
         ) : null}
         <View style={{ flex: 1, gap: 2 }}>

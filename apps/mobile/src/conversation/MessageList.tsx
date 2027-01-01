@@ -3,6 +3,7 @@
  * whatever loads around it. At the bottom it follows new messages.
  */
 import { TextButton, useColors } from '@rocketflare/plugin-mobile/native'
+import { useIsFocused } from 'expo-router'
 import {
   type ReactElement,
   type Ref,
@@ -14,6 +15,7 @@ import {
   useState,
 } from 'react'
 import { ActivityIndicator, FlatList, type ListViewToken, View } from 'react-native'
+import { createOnScreen, OnScreen } from './on-screen'
 import { type Measured, runningOut, staysAtBottom } from './place'
 import { newestShown, type Row } from './rows'
 
@@ -161,8 +163,16 @@ export function MessageList({
     if (landed && atBottom.current) onShown(newestShown(rows))
   }, [landed, atBottom, rows, onShown])
 
+  // Another screen over this one covers them all.
+  const focused = useIsFocused()
+  const [visible] = useState(createOnScreen)
+  useEffect(() => visible.uncover(landed && focused), [visible, landed, focused])
+  useEffect(() => visible.stop, [visible])
+
   const [onViewable] = useState(() => ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
-    onScreen.current = newestShown(viewableItems.map(token => token.item as Row))
+    const shown = viewableItems.map(token => token.item as Row)
+    visible.show(shown.flatMap(row => ('message' in row ? [row.message.id] : [])))
+    onScreen.current = newestShown(shown)
     if (isLanded.current) latest.current.onShown(onScreen.current)
   })
 
@@ -179,55 +189,57 @@ export function MessageList({
   )
 
   return (
-    <FlatList
-      ref={list}
-      data={rows}
-      keyExtractor={row => row.key}
-      renderItem={({ item }) => renderRow(item)}
-      style={{
-        flex: 1,
-        opacity: landed || rows.length === 0 ? 1 : 0,
-        backgroundColor: c.surface,
-      }}
-      contentContainerStyle={{ flexGrow: 1, paddingVertical: 8 }}
-      initialNumToRender={first.drawn}
-      maxToRenderPerBatch={DRAWN_AHEAD}
-      maintainVisibleContentPosition={HOLD}
-      // A tap on a button counts with the keyboard up; one beside them closes it.
-      keyboardShouldPersistTaps="handled"
-      scrollEventThrottle={16}
-      onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) =>
-        measure({
-          y: contentOffset.y,
-          viewport: layoutMeasurement.height,
-          content: contentSize.height,
-        })
-      }
-      onContentSizeChange={onContent}
-      onLayout={({ nativeEvent: { layout } }) => {
-        last.current = { ...last.current, viewport: layout.height }
-        if (isLanded.current && atBottom.current) stay()
-      }}
-      onScrollToIndexFailed={({ index, averageItemLength }) => {
-        list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false })
-        setTimeout(() => {
-          if (heading.current === index) toRow(index)
-        }, 50)
-      }}
-      onScrollBeginDrag={() => {
-        heading.current = null
-      }}
-      viewabilityConfig={SEEN}
-      onViewableItemsChanged={onViewable}
-      // A thread has its original above them, so there it is a row.
-      ListHeaderComponent={
-        rows[0]?.kind === 'day' && rows[1]?.kind === 'root' ? undefined : (
-          <EndOfList end={older} what="Older" />
-        )
-      }
-      ListFooterComponent={<EndOfList end={newer} what="Newer" />}
-      ListEmptyComponent={empty}
-    />
+    <OnScreen value={visible}>
+      <FlatList
+        ref={list}
+        data={rows}
+        keyExtractor={row => row.key}
+        renderItem={({ item }) => renderRow(item)}
+        style={{
+          flex: 1,
+          opacity: landed || rows.length === 0 ? 1 : 0,
+          backgroundColor: c.surface,
+        }}
+        contentContainerStyle={{ flexGrow: 1, paddingVertical: 8 }}
+        initialNumToRender={first.drawn}
+        maxToRenderPerBatch={DRAWN_AHEAD}
+        maintainVisibleContentPosition={HOLD}
+        // A tap on a button counts with the keyboard up; one beside them closes it.
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) =>
+          measure({
+            y: contentOffset.y,
+            viewport: layoutMeasurement.height,
+            content: contentSize.height,
+          })
+        }
+        onContentSizeChange={onContent}
+        onLayout={({ nativeEvent: { layout } }) => {
+          last.current = { ...last.current, viewport: layout.height }
+          if (isLanded.current && atBottom.current) stay()
+        }}
+        onScrollToIndexFailed={({ index, averageItemLength }) => {
+          list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false })
+          setTimeout(() => {
+            if (heading.current === index) toRow(index)
+          }, 50)
+        }}
+        onScrollBeginDrag={() => {
+          heading.current = null
+        }}
+        viewabilityConfig={SEEN}
+        onViewableItemsChanged={onViewable}
+        // A thread has its original above them, so there it is a row.
+        ListHeaderComponent={
+          rows[0]?.kind === 'day' && rows[1]?.kind === 'root' ? undefined : (
+            <EndOfList end={older} what="Older" />
+          )
+        }
+        ListFooterComponent={<EndOfList end={newer} what="Newer" />}
+        ListEmptyComponent={empty}
+      />
+    </OnScreen>
   )
 }
 

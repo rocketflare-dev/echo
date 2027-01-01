@@ -5,6 +5,7 @@ import { Pressable, Text } from 'react-native'
 export function SmallButton({
   label,
   said = label,
+  main,
   quiet,
   disabled,
   onPress,
@@ -12,6 +13,8 @@ export function SmallButton({
   label: string
   /** What a screen reader says, where the label alone does not say of what. */
   said?: string
+  /** The one of several that is likely wanted. */
+  main?: boolean
   quiet?: boolean
   disabled?: boolean
   onPress: () => void
@@ -28,17 +31,22 @@ export function SmallButton({
       style={{
         minHeight: 44,
         minWidth: 44,
+        maxWidth: '100%',
         paddingHorizontal: 14,
+        paddingVertical: 4,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: quiet ? 'transparent' : c.line,
+        borderColor: main ? c.brand : quiet ? 'transparent' : c.line,
+        backgroundColor: main ? c.brand : undefined,
         borderRadius: 10,
         overflow: 'hidden',
         opacity: disabled ? 0.5 : 1,
       }}
     >
-      <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }}>{label}</Text>
+      <Text style={{ fontSize: 15, fontWeight: '600', color: main ? c.onBrand : c.text }}>
+        {label}
+      </Text>
     </Pressable>
   )
 }

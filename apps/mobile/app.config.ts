@@ -12,7 +12,7 @@ const config: ExpoConfig = {
   name: mobile.name,
   slug: mobile.scheme,
   scheme: mobile.scheme,
-  version: '0.9.0',
+  version: '0.10.0',
   // An update sent over the air reaches only the apps built from the same native code: docs/app/mobile.md.
   runtimeVersion: { policy: 'fingerprint' },
   updates: { url: `https://u.expo.dev/${projectId}` },
@@ -22,7 +22,7 @@ const config: ExpoConfig = {
     package: ids.android,
     // Google's address for this app's notifications. It holds no secret: docs/app/notifications.md.
     googleServicesFile: './google-services.json',
-    versionCode: 12,
+    versionCode: 13,
     adaptiveIcon: {
       foregroundImage: './assets/icon-foreground.png',
       backgroundColor: iconBackground,
