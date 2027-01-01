@@ -568,6 +568,54 @@ setTimeout(() => process.exit(failed ? 1 : 0), 30)
     expect(of(lines, 'suite').at(-1)).toMatchObject({ result: 'skipped', ran: 'none' })
   })
 
+  // The steps run side by side from eight cores up: these hold on any machine, in turn or not.
+  const script = (name: string, body: string) => {
+    writeFileSync(path.join(root, `${name}.cjs`), body)
+    const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+    json('package.json', { ...pkg, scripts: { ...pkg.scripts, [name]: `node ${name}.cjs` } })
+  }
+  const SAYS = (word: string, ms: number, code = 0) =>
+    `console.log('${word} begins'); setTimeout(() => { console.log('${word} ends'); process.exit(${code}) }, ${ms})`
+
+  it('print one step after the other, whichever ends first', () => {
+    script('typecheck', SAYS('types', 1500))
+    script('test', SAYS('tests', 50))
+    const r = gate(STEPS, {})
+    expect(r.status, r.stderr).toBe(0)
+    const said = [...r.stdout.matchAll(/(types|tests) (?:begins|ends)$/gm)].map(m => m[0])
+    expect(said).toEqual(['types begins', 'types ends', 'tests begins', 'tests ends'])
+    expect(r.stdout).toMatch(/gate: lint .* · typecheck .* · test /)
+  })
+
+  it('stop the tests, and all they started, when typecheck fails', () => {
+    script('typecheck', SAYS('types', 500, 3))
+    script(
+      'test',
+      "require('node:child_process').spawn(process.execPath, ['-e', \"setTimeout(() => require('fs').writeFileSync('late', ''), 3000)\"]); setTimeout(() => {}, 60000)"
+    )
+    const started = Date.now()
+    const r = gate(STEPS, {})
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('pnpm gate failed: typecheck')
+    expect(Date.now() - started).toBeLessThan(20_000)
+    expect(of(linesOf(local()), 'step')).toMatchObject([
+      { name: 'lint', result: 'passed' },
+      { name: 'typecheck', result: 'failed' },
+      { name: 'test', result: 'skipped' },
+    ])
+    spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 3500)'])
+    expect(existsSync(path.join(root, 'late'))).toBe(false)
+  })
+
+  it('run both to their end when every failure is asked for', () => {
+    script('typecheck', SAYS('types', 50, 3))
+    script('test', SAYS('tests', 500, 4))
+    const r = gate([...STEPS, '--keep-going'], {})
+    expect(r.status).toBe(1)
+    expect(r.stdout).toContain('tests ends')
+    expect(r.stderr).toContain('pnpm gate failed: typecheck, test')
+  })
+
   it('give a narrowed run its files and tests too', () => {
     expect(gate(['config'], { STUB: 'fail' }, 'test').status).toBe(1)
     const lines = linesOf(local())

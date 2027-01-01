@@ -63,6 +63,8 @@ rules for the screens (`DESIGN.md`). Read it before building.
   writes the membership and holds every refusal; `sign-in/{magic-link,oauth}-sign-in.ts`, `identity/admission.ts`,
   `admin/internal/admin.ts` and `org/internal/tenant-creation.ts` call it. Pinned in
   `apps/web/tests/joining/api/joining.test.ts`
+- `pnpm gate` runs typecheck beside the tests from eight cores up (kit edit: `stepsSideBySide` in kit-tools' `gate/gate-lib.mjs`, `bin/gate.mjs`), until
+  the kit does. Pinned in the package's own `gate.test.ts` and `timings.test.ts` (`pnpm test --kit kit-tools`)
 - **Private conversations in the knowledge index** (`docs/design/02-shape.md`) are kit edits, marked `App edit (Echo)`
   and pinned in `apps/web/tests/messaging/api/private-index.test.ts`. `messaging` is a members-only unit: admin rights and
   ownership open nothing in it, and a reader's current membership is asked of the database on every read
