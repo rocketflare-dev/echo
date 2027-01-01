@@ -287,7 +287,11 @@ export const MessageRow = memo(function MessageRow({
       ) : message.card ? (
         <div className={CARD}>
           {/* No "(edited)": keeping its card up to date is what an app is for. */}
-          <MessageCard card={message.card} mentions={message.mentions} />
+          <MessageCard
+            card={message.card}
+            mentions={message.mentions}
+            picture={message.author?.avatarUrl}
+          />
           {chip && <> {chip}</>}
         </div>
       ) : (

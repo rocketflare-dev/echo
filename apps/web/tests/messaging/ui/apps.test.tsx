@@ -157,6 +157,19 @@ describe('an app’s message', () => {
     expect(screen.getByText('acme/shop')).toBeInTheDocument()
   })
 
+  it('R1 shows the app’s picture on a card whose status has no icon, and only there', async () => {
+    const author = { id: APP, name: 'Deploys', avatarUrl: '/deploys.png' }
+    const stopped = { ...card, status: { label: 'Stopped', tone: 'neutral' as const } }
+    const { container } = show({
+      items: [fromApp(1, { author, card: stopped }), fromApp(2, { author, card })],
+    })
+    await screen.findByText('Stopped')
+    const pictures = [...container.querySelectorAll('[data-card]')].map(one =>
+      one.querySelector('img')?.getAttribute('src')
+    )
+    expect(pictures).toEqual(['/deploys.png', undefined])
+  })
+
   it('R1 says App beside the name, opens no profile, and groups a second message', async () => {
     show({ items: [fromApp(1), fromApp(2)] })
     await screen.findByText('message 2')

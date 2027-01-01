@@ -69,7 +69,16 @@ function Field({ field }: { field: Card['fields'][number] }) {
   )
 }
 
-export function MessageCard({ card, mentions }: { card: Card; mentions: readonly Named[] }) {
+export function MessageCard({
+  card,
+  mentions,
+  picture,
+}: {
+  card: Card
+  mentions: readonly Named[]
+  /** The app's own, shown where the card has a status that no icon stands for. */
+  picture?: string | null
+}) {
   const { above, source, title, status, text, fields, actions } = card
   const url = leadsTo(card)
   const ink = INK[status?.tone ?? 'neutral']
@@ -101,9 +110,14 @@ export function MessageCard({ card, mentions }: { card: Card; mentions: readonly
             <span className="sr-only">Open</span>
           </Out>
         )}
-        {icon && (
-          <span aria-hidden="true" className={`flex h-6 shrink-0 items-center ${ink}`}>
-            <CardIcon name={icon} />
+        {(icon || (title && status)) && (
+          <span aria-hidden="true" className={`flex h-6 w-4 shrink-0 items-center ${ink}`}>
+            {icon ? (
+              <CardIcon name={icon} />
+            ) : (
+              // Without a picture the place is kept, so that titles line up with the cards around it.
+              picture && <img src={picture} alt="" className="size-4 rounded-sm object-cover" />
+            )}
           </span>
         )}
         <div className="min-w-0 flex-1 space-y-0.5 py-0.5">

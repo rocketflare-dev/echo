@@ -32,7 +32,7 @@ curl https://echo.example.com/api/hooks/messaging/apps/v1/messages \
 ## A card
 
 `packages/shared/src/cards/index.ts`: what it is about (`source`: the repository, project or team, always first), a title, an icon, a link, text, a status, up to ten fields and five links.
-Icons are ours, by name (`CARD_ICONS`): a field's stands in place of its name, which is still read out. Only `text` reads Echo's marks. Links
+Icons are ours, by name (`CARD_ICONS`): a field's stands in place of its name, which is still read out. A card whose status has no icon shows the app's picture there (the web only). Only `text` reads Echo's marks. Links
 are `https` alone, and there are no pictures from other sites: every reader's browser would load them.
 
 `body` always holds the whole card as words (`cards/text.ts`), so search, notifications and a phone with an app older than
