@@ -19,7 +19,7 @@ export const openToMembers = (channel: Openness): boolean =>
  * is in it; the rest their members'.
  */
 export function mayRead(channel: Openness, guest: boolean, inIt: boolean): boolean {
-  return inIt || (openToMembers(channel) && !guest)
+  return !(inIt || (openToMembers(channel) && !guest))
 }
 
 /** `openToMembers`, for a query with `messaging_channels` in its `from`. */
