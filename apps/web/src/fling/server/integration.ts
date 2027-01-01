@@ -33,11 +33,7 @@ const reading = [
   'fling_webhooks',
 ]
 
-/**
- * Fling's administration, its site servers' data and logs, and its uploads by hand are left out. So is a tool that
- * Fling offers only by its settings, such as `fling_keep` with an archive policy: a declared tool that a Fling does not
- * list shows as an error on the connection.
- */
+/** Fling's administration, its site servers' data and logs, and its uploads by hand are left out. */
 const changing = [
   'fling_publish',
   'fling_rollback',
@@ -62,12 +58,22 @@ const changing = [
   'fling_webhook_remove',
   'fling_webhook_test',
   'fling_archive',
+  'fling_keep',
   'fling_delete',
 ]
 
+/** What every Fling gives everyone. It lists the others by its own settings, and few of them to a guest of it. */
+const always = new Set(['fling_whoami', 'fling_list'])
+const optional = (name: string) => (always.has(name) ? {} : { optional: true as const })
+
 const tools: McpIntegrationTool[] = [
-  ...reading.map(name => ({ name, approval: 'never' as const, reads: true as const })),
-  ...changing.map(name => ({ name, approval: 'ask' as const })),
+  ...reading.map(name => ({
+    name,
+    approval: 'never' as const,
+    reads: true as const,
+    ...optional(name),
+  })),
+  ...changing.map(name => ({ name, approval: 'ask' as const, ...optional(name) })),
 ]
 
 export const flingIntegration = defineIntegration({

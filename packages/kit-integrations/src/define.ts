@@ -761,6 +761,11 @@ export interface McpIntegrationTool {
    * never trusted: a call goes by what the server lists.
    */
   readonly reads?: true
+  /**
+   * App edit (Echo): the server lists it only for some people or with some of its own settings, so a list
+   * without it is no problem with the connection. It is not offered while it is not listed.
+   */
+  readonly optional?: true
   /** As a tool's own (`Tool.alwaysAllowWarning`): what to read before choosing Always allow for it. */
   readonly alwaysAllowWarning?: string
   /** Where the model is offered it; absent: chat and agent runs (never the app's own `/mcp`). */

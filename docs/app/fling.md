@@ -63,6 +63,7 @@ runs, everything that changes something asks first. Fling's admin tools are not 
 | `ctx.framePage(origins)`: one answer may frame the origins it names | kit-core `http/middleware/security-headers.ts`, `http/types.ts`, kit-sdk `http.ts`, kit-testkit `unit.ts` |
 | A unit's own icon in search, by the UI extension `search.icons` | kit-ui `components/search/search-parts.tsx` |
 | A fling's name kept out of the logs | kit-core `http/middleware/request-log.ts` |
+| A declared tool may be `optional`: a Fling lists some by its settings (`fling_keep` only where sites are archived by themselves) and few to a guest, and Settings calls that no problem | kit-integrations `define.ts`, `client/mcp-declared.ts` |
 | `holdFrame` and the bridge call `frame` | plugin-desktop |
 
 Pinned in `apps/web/tests/fling/{api,ui}`. The Android app has none of this but the updates' cards: a link there stays a link.

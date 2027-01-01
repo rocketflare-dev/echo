@@ -242,7 +242,9 @@ export async function probeDeclaredMcp(
   const servers = serversOn(definition, installation?.policy).filter(s => permits(row, s))
   const checked = (server: DeclaredMcpServer, listed: readonly IntegrationMcpTool[]) => {
     const names = new Set(listed.map(t => qualifiedTool(server.key, t.name)))
-    const missing = definition.mcp.tools.flatMap(({ name }) => {
+    // App edit (Echo): `optional`.
+    const missing = definition.mcp.tools.flatMap(({ name, optional }) => {
+      if (optional) return []
       const of = serverOfTool(definition, name)
       return of?.server.key === server.key && !names.has(name) ? [of.tool] : []
     })
