@@ -13,10 +13,13 @@ import {
   updateAppSchema,
 } from '@rocketflare/shared/apps/index'
 import { APP_SERVICES, type AppService, firstEvents } from '@rocketflare/shared/apps/services'
+import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useId, useRef, useState } from 'react'
 import { PersonAvatar } from '../people/PersonAvatar'
+import { channelKeys } from '../query-keys'
 import { ChannelChoices, type Choice } from './ChannelChoices'
 import { ChannelNotes } from './notes'
+import { OwnChannel, useOwnChannel } from './OwnChannel'
 import { appPicture, PICTURE_ACCEPT } from './picture'
 import { EventChoices, ServiceChoice } from './ServiceFields'
 import { servicePicture, servicePictureUrl } from './services'
@@ -25,7 +28,7 @@ import { appCalls, useChange } from './useApps'
 const BUTTON = 'btn btn-sm pointer-coarse:min-h-11'
 const SMALL = 'btn btn-ghost btn-xs pointer-coarse:min-h-11'
 
-type Errors = Partial<Record<'name' | 'channelIds' | 'events', string>>
+type Errors = Partial<Record<'name' | 'channelIds' | 'events' | 'newChannel', string>>
 
 /**
  * Its fields, then only the channels changed here: somebody else's change meanwhile stays. Tried again after a refusal,
@@ -80,6 +83,9 @@ export function AppForm({ app, channel, onDone, onCancel, pickChannels = true }:
   const removed = held.filter(had => !chosen.some(one => one.id === had.id))
   const [mayNotify, setMayNotify] = useState(app?.mayNotify ?? false)
   const [errors, setErrors] = useState<Errors>({})
+  const client = useQueryClient()
+  const own = useOwnChannel(name)
+  const nameTaken = change.code === 'channel_name_taken'
 
   const ownMark = !app && service ? servicePictureUrl(service) : null
   const src =
@@ -119,10 +125,16 @@ export function AppForm({ app, channel, onDone, onCancel, pickChannels = true }:
           ...fields,
           ...(service && { service }),
           channelIds: channel ? [channel.id] : chosen.map(one => one.id),
+          ...(own.asked && { newChannel: own.asked }),
         })
     if (!parsed.success) {
       const of = (field: string) => parsed.error.issues.find(i => i.path[0] === field)?.message
-      setErrors({ name: of('name'), channelIds: of('channelIds'), events: of('events') })
+      setErrors({
+        name: of('name'),
+        channelIds: of('channelIds'),
+        events: of('events'),
+        newChannel: of('newChannel'),
+      })
       return
     }
     setErrors({})
@@ -137,7 +149,9 @@ export function AppForm({ app, channel, onDone, onCancel, pickChannels = true }:
         createAppSchema.parse({ ...parsed.data, ...(mark && { picture: mark }) })
       )
     })
-    if (made) onDone(made.value)
+    if (!made) return
+    if (own.wanted) void client.invalidateQueries({ queryKey: channelKeys.all })
+    onDone(made.value)
   }
 
   return (
@@ -212,6 +226,16 @@ export function AppForm({ app, channel, onDone, onCancel, pickChannels = true }:
           <legend className="pb-1 font-medium text-base-content text-sm">
             Channels it posts to
           </legend>
+          {!app && (
+            <OwnChannel
+              channel={own}
+              error={errors.newChannel ?? (nameTaken ? change.error : undefined)}
+              onChange={() => {
+                setErrors(({ name, events }) => ({ name, events }))
+                change.reset()
+              }}
+            />
+          )}
           <ChannelChoices
             chosen={chosen}
             keep={held}
@@ -231,7 +255,11 @@ export function AppForm({ app, channel, onDone, onCancel, pickChannels = true }:
         </fieldset>
       )}
       <ChannelNotes
-        privately={channel ? channel.privately : added.some(one => one.kind === 'private')}
+        privately={
+          channel
+            ? channel.privately
+            : added.some(one => one.kind === 'private') || own.asked?.kind === 'private'
+        }
         outsiders={channel ? channel.outsiders : added.some(one => one.outsiders)}
       />
       <SettingToggle
@@ -249,7 +277,7 @@ export function AppForm({ app, channel, onDone, onCancel, pickChannels = true }:
           Cancel
         </button>
       </div>
-      {change.error && (
+      {change.error && !nameTaken && (
         <p role="alert" className="text-error text-sm">
           {change.error}
         </p>

@@ -69,6 +69,7 @@ import { forgetNoticedFor } from '../noticing/note'
 import { nudgeHome } from '../noticing/nudge'
 import { nudgeGuests, nudgeGuestsPresent, nudgeMembership, nudgeMentioned } from '../nudges'
 import { otherPeople } from '../places'
+import type { Db } from '../store'
 import { admit, memberRows, waitingFor } from './admit'
 
 const PEOPLE_LIMIT = 50
@@ -488,7 +489,8 @@ export async function browseChannels(
   }
 }
 
-export async function createChannel(ctx: PersonCtx, input: CreateChannel): Promise<Channel> {
+/** What may be made by this caller, checked: 400 or 403 otherwise. The first of three steps, then `insertChannel`, `channelMade`. */
+export async function checkNewChannel(ctx: PersonCtx, input: CreateChannel) {
   ctx.guard('create', MESSAGING_CHANNEL_SUBJECT)
   await requireWorkspaceMember(ctx)
   refuseGuest(ctx, 'Guests cannot create channels')
@@ -502,41 +504,59 @@ export async function createChannel(ctx: PersonCtx, input: CreateChannel): Promi
   const userIds = otherIds(ctx, input.userIds)
   const guests = await requirePeople(ctx, userIds)
   if (community) refuseGuestInCommunity(ctx, guests)
-  const create = ctx.db.transaction(async tx => {
-    if (input.kind === 'public' && (await nameIsTaken(tx, ctx.tenantId, input.name))) return null
-    const insert = tx.insert(messagingChannels).values({
-      tenantId: ctx.tenantId,
-      // Stored private, so whatever learns from public channels leaves it alone (`../community/open.ts`).
-      kind: community ? 'private' : input.kind,
-      name: input.name,
-      createdByUserId: ctx.userId,
-      ...(community && {
-        isCommunity: true,
-        communitySlug: community.slug,
-        communityAbout: community.about,
-      }),
-    })
-    // Only public names are unique, so a private channel's name is never given away here. A community
-    // channel's address clashing is the one conflict it can have, and is told below.
-    const [row] = community
-      ? await insert.returning()
-      : await insert.onConflictDoNothing().returning()
-    if (!row) return null
-    await tx
-      .insert(messagingChannelMembers)
-      .values(memberRows(ctx.tenantId, row, [ctx.userId, ...userIds]))
-    await joinAccessGroup(tx, ctx.tenantId, row, [ctx.userId, ...userIds])
-    return row
+  return { ...input, userIds, guests }
+}
+
+/** The channel with its people, the caller among them. Within `tx`, so whatever is made with it stands or falls with it. */
+export async function insertChannel(
+  tx: Db,
+  ctx: PersonCtx,
+  { kind, name, community, userIds }: Awaited<ReturnType<typeof checkNewChannel>>
+): Promise<MessagingChannelRow> {
+  const taken = (): never =>
+    ctx.conflict('A public channel with this name already exists', 'channel_name_taken')
+  if (kind === 'public' && (await nameIsTaken(tx, ctx.tenantId, name))) return taken()
+  const insert = tx.insert(messagingChannels).values({
+    tenantId: ctx.tenantId,
+    // Stored private, so whatever learns from public channels leaves it alone (`../community/open.ts`).
+    kind: community ? 'private' : kind,
+    name,
+    createdByUserId: ctx.userId,
+    ...(community && {
+      isCommunity: true,
+      communitySlug: community.slug,
+      communityAbout: community.about,
+    }),
   })
-  const channel = await create.catch(err => {
-    if (isUniqueViolation(err, 'messaging_channels_community_slug_key'))
-      ctx.conflict('Another channel already has this address', COMMUNITY_ADDRESS_TAKEN)
-    throw err
-  })
-  if (!channel) ctx.conflict('A public channel with this name already exists', 'channel_name_taken')
+  // Only public names are unique, so a private channel's name is never given away here. A community
+  // channel's address clashing is the one conflict it can have, and is told by `createChannel`.
+  const [row] = community
+    ? await insert.returning()
+    : await insert.onConflictDoNothing().returning()
+  if (!row) return taken()
+  const everyone = [ctx.userId, ...userIds]
+  await tx.insert(messagingChannelMembers).values(memberRows(ctx.tenantId, row, everyone))
+  await joinAccessGroup(tx, ctx.tenantId, row, everyone)
+  return row
+}
+
+/** After the commit: the open tabs. */
+export async function channelMade(ctx: PersonCtx, channel: MessagingChannelRow): Promise<void> {
   await nudgeMembership(ctx, channel)
   // People with Browse open are not in it yet.
   if (openToMembers(channel)) ctx.nudge(MESSAGING_CHANNELS_ENTITY)
+}
+
+export async function createChannel(ctx: PersonCtx, input: CreateChannel): Promise<Channel> {
+  const wanted = await checkNewChannel(ctx, input)
+  const channel = await ctx.db
+    .transaction(tx => insertChannel(tx, ctx, wanted))
+    .catch(err => {
+      if (isUniqueViolation(err, 'messaging_channels_community_slug_key'))
+        ctx.conflict('Another channel already has this address', COMMUNITY_ADDRESS_TAKEN)
+      throw err
+    })
+  await channelMade(ctx, channel)
   const [membership] = await ctx.db
     .select()
     .from(messagingChannelMembers)
@@ -551,8 +571,8 @@ export async function createChannel(ctx: PersonCtx, input: CreateChannel): Promi
     people: [],
     remover: channel.kind === 'private' && !channel.isCommunity ? ctx.userId : undefined,
     canMentionChannel: true,
-    guestIds: guests,
-    teamIds: community && [ctx.userId, ...userIds],
+    guestIds: wanted.guests,
+    teamIds: wanted.community && [ctx.userId, ...wanted.userIds],
   })
 }
 

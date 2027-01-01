@@ -133,12 +133,15 @@ export type BrowseChannel = z.infer<typeof browseChannelSchema>
 export const browseChannelsResponseSchema = paginatedResponse(browseChannelSchema)
 export type BrowseChannelsResponse = z.infer<typeof browseChannelsResponseSchema>
 
-export const createChannelSchema = z
-  .object({
-    kind: z.enum(['public', 'private']),
-    name: channelNameSchema,
-    /** People to add at once, the creator aside. */
-    userIds: z.array(z.uuid()).max(ADD_MEMBERS_MAX).default([]),
+/** An ordinary channel, which may be made with something else, as an app is (`../apps`). */
+export const newChannelSchema = z.object({
+  kind: z.enum(['public', 'private']),
+  name: channelNameSchema,
+  /** People to add at once, the creator aside. */
+  userIds: z.array(z.uuid()).max(ADD_MEMBERS_MAX).default([]),
+})
+export const createChannelSchema = newChannelSchema
+  .extend({
     /** Makes it a community channel: owners and admins only. 409 `community_address_taken`. */
     community: newCommunitySchema.optional(),
   })

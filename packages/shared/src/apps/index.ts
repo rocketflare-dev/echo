@@ -7,6 +7,7 @@
  *   GET    /apps                               every app → `appListSchema`. Owners and admins: else 403
  *   GET    /channels/:id/apps                  the apps of one channel → `channelAppsSchema`. Any member who reads it
  *   POST   /apps                               `createAppSchema` → 201 `appKeySchema`
+ *                                              With `newChannel` the app and its channel are made together, or neither is
  *   PATCH  /apps/:id                           `updateAppSchema` → `appSchema`
  *   POST   /apps/:id/key                       `newKeySchema` → `appKeySchema`
  *   PUT    /apps/:id/channels/:channelId       → `appSchema`
@@ -28,6 +29,9 @@
  * - a private one they are in: owners and admins, and whoever manages it (`canEdit` in `../channel-settings`)
  * - a community channel they read: owners and admins, and whoever made it. Never a direct message, never a guest
  *
+ * A channel made with the app (`newChannel`) asks for both rights: to make a channel, and to add an app to one like it
+ * that the caller is in. So a public one is for owners and admins. 409 `channel_name_taken` as in `../channels`
+ *
  * Who may change an app:
  * - `canEdit` (name, picture, key, whether it may notify): whoever may add apps in every one of its channels. A key
  *   writes to all of them, so nobody is handed one for a channel they are not in
@@ -39,14 +43,14 @@
  * What an app sends:
  * - `key` is the app's own name for a message in that channel. Sent again it changes that message, quietly: nothing
  *   turns unread and nobody is told
+ * - A card marked `waiting` needs a `key`, or nothing could settle it
  * - It never asks Echo. `<@channel>` is only words. `<@ann@example.com>` mentions that person if they are in the channel
  * - `urgent` counts as a mention of everyone there, if the app `mayNotify`, for `APP_URGENT_AN_HOUR` new messages; past
  *   that it is an ordinary message. Muting and quiet hours still hold
  */
- * - A card marked `waiting` needs a `key`, or nothing could settle it
 import { z } from 'zod'
 import { newCardSchema } from '../cards/index'
-import { channelKindSchema } from '../channels/index'
+import { channelKindSchema, newChannelSchema } from '../channels/index'
 import { MESSAGE_BODY_MAX } from '../messages/index'
 import { appServiceSchema, areEventsOf } from './services'
 
@@ -154,13 +158,23 @@ export const createAppSchema = z
     picture: picture.optional(),
     channelIds: z
       .array(z.uuid())
-      .min(1, 'Choose a channel')
       .max(APP_CHANNELS_MAX)
-      .refine(ids => new Set(ids).size === ids.length, 'Each channel once'),
+      .refine(ids => new Set(ids).size === ids.length, 'Each channel once')
+      .default([]),
+    /** Made with the app, which posts to it too. The caller is in it. */
+    newChannel: newChannelSchema.optional(),
     mayNotify: z.boolean().default(false),
     service: appServiceSchema.optional(),
     /** Left out: those ticked at first. */
     events: events.optional(),
+  })
+  .refine(app => app.newChannel || app.channelIds.length > 0, {
+    path: ['channelIds'],
+    message: 'Choose a channel',
+  })
+  .refine(app => !app.newChannel || app.channelIds.length < APP_CHANNELS_MAX, {
+    path: ['channelIds'],
+    message: `An app posts to at most ${APP_CHANNELS_MAX} channels`,
   })
   .refine(app => !app.events || (app.service && areEventsOf(app.service, app.events)), {
     path: ['events'],
@@ -234,6 +248,10 @@ export const postSchema = z
     path: ['text'],
     message: 'Write some text or send a card',
   })
+  .refine(post => !post.card?.waiting || Boolean(post.key), {
+    path: ['key'],
+    message: 'A card that is waiting needs a `key`, to settle it with',
+  })
 export type Post = z.input<typeof postSchema>
 
 export const postedSchema = z.object({
@@ -248,9 +266,5 @@ export const postedSchema = z.object({
 export type Posted = z.infer<typeof postedSchema>
 
 export const deletePostQuerySchema = z.object({
-  .refine(post => !post.card?.waiting || Boolean(post.key), {
-    path: ['key'],
-    message: 'A card that is waiting needs a `key`, to settle it with',
-  })
   channel: z.string().trim().min(1).max(100).optional(),
 })

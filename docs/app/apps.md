@@ -3,7 +3,8 @@
 An app has a name, a picture, one key and the channels it may post to. It is not a person: it has no address, role or profile, and it reads
 nothing. Routes and who may do what: the header of `packages/shared/src/apps/index.ts`. The design: `docs/design/apps-that-post.md`.
 
-Add one in Settings → Apps, or in a channel's settings → Apps. The key is shown once.
+Add one in Settings → Apps, or in a channel's settings → Apps. The key is shown once. In Settings, "Create a channel for it" makes a channel
+with the app, in one transaction: both are there or neither is. It asks for the right to make a channel and the right to add an app to it.
 An app's page (`/settings/apps/<id>`, or `/channels/<channel>/apps/<id>`) changes its name, picture, events and channels, makes a new key and
 revokes it. Opened from a channel, it offers other channels to owners and admins only.
 
@@ -37,7 +38,6 @@ are `https` alone, and there are no pictures from other sites: every reader's br
 `body` always holds the whole card as words (`cards/text.ts`), so search, notifications and a phone with an app older than
 `api` 2.8 need to know nothing of cards. So a message with a card cannot be edited in Echo: its words would say one thing and its card another.
 
-## What an app cannot do
 ## A card that waits for someone
 
 `"waiting": true` in a card (`.waiting()` in the SDK, from 0.2.0) says that it needs somebody. Home lists it under "Waiting for someone", oldest
@@ -50,6 +50,7 @@ first, for everyone in the channel but guests, and it notifies nobody by itself.
 - A server from before this leaves the mark out and shows the card. A phone shows the card, and has no such list
 - How it is read: `docs/app/noticing.md`
 
+## What an app cannot do
 
 - **Interrupt people, unless allowed.** A channel starts on "mentions only", so an ordinary post notifies nobody. With "May notify everyone in the
   channel" on, a post may say `urgent: true`, which counts as a mention of everyone there: six an hour, then as ordinary ones. Muting and quiet hours win

@@ -4,7 +4,7 @@
  * A change is not a mutation of the query client's: an answer that holds a key would be kept there. It is held by
  * the screen that shows it, and by nothing else.
  */
-import { api } from '@rocketflare/kit-sdk/ui-kit'
+import { ApiError, api } from '@rocketflare/kit-sdk/ui-kit'
 import {
   appKeySchema,
   appListSchema,
@@ -58,15 +58,18 @@ export const appCalls = {
 export function useChange() {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
+  const [refusal, setRefusal] = useState<{ message: string; code?: string }>()
   const run = async <T>(call: () => Promise<T>): Promise<{ value: T } | null> => {
     setBusy(true)
-    setError(undefined)
+    setRefusal(undefined)
     try {
       const value = await call()
       return { value }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'That did not work. Try again.')
+      setRefusal({
+        message: failure instanceof Error ? failure.message : 'That did not work. Try again.',
+        code: failure instanceof ApiError ? failure.code : undefined,
+      })
       return null
     } finally {
       // After a refusal too: of several steps, the first may have been made.
@@ -74,5 +77,11 @@ export function useChange() {
       setBusy(false)
     }
   }
-  return { busy, error, run, reset: () => setError(undefined) }
+  return {
+    busy,
+    error: refusal?.message,
+    code: refusal?.code,
+    run,
+    reset: () => setRefusal(undefined),
+  }
 }

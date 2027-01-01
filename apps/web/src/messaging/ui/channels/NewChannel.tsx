@@ -1,4 +1,4 @@
-import { ApiError, FieldError, fieldErrorFor } from '@rocketflare/kit-sdk/ui-kit'
+import { ApiError, fieldErrorFor } from '@rocketflare/kit-sdk/ui-kit'
 import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import {
   ADD_MEMBERS_MAX,
@@ -9,22 +9,18 @@ import { COMMUNITY_ADDRESS_TAKEN } from '@rocketflare/shared/community/index'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { CommunityFields, suggestedSlug } from '../community/CommunityFields'
+import { type ChannelKindChoice, ChannelKindField, ChannelNameField } from './ChannelFields'
 import { ColumnHeader } from './ColumnHeader'
 import { useCreateChannel } from './hooks/useChannels'
 import { PeoplePicker } from './PeoplePicker'
 
-const KINDS = [
-  { value: 'public', label: 'Public', hint: 'Anyone in the workspace can find and read it.' },
-  { value: 'private', label: 'Private', hint: 'Only the people added can see that it exists.' },
-  { value: 'community', label: 'Community', hint: 'Anyone on the internet can join.' },
-] as const
+const KINDS: ChannelKindChoice[] = ['public', 'private', 'community']
 
-type Kind = (typeof KINDS)[number]['value']
 type Errors = { name?: string; slug?: string; about?: string }
 
 export function NewChannel() {
   const [name, setName] = useState('')
-  const [kind, setKind] = useState<Kind>('public')
+  const [kind, setKind] = useState<ChannelKindChoice>('public')
   const [people, setPeople] = useState<Person[]>([])
   // Until it is typed in, the address follows the name.
   const [typedSlug, setTypedSlug] = useState<string>()
@@ -79,45 +75,23 @@ export function NewChannel() {
       </ColumnHeader>
       <form className="min-h-0 flex-1 overflow-y-auto p-4" onSubmit={submit} noValidate>
         <div className="max-w-md space-y-4">
-          <label className="block text-sm font-medium">
-            Name
-            <input
-              className="input input-bordered input-sm mt-1 block w-full pointer-coarse:min-h-11"
-              value={name}
-              // biome-ignore lint/a11y/noAutofocus: the person asked for this form
-              autoFocus
-              autoComplete="off"
-              aria-invalid={nameError ? true : undefined}
-              aria-describedby={nameError ? 'channel-name-error' : undefined}
-              onChange={e => {
-                setName(e.target.value)
-                changed()
-              }}
-            />
-          </label>
-          <FieldError id="channel-name-error" message={nameError} />
-          <fieldset className="space-y-1">
-            <legend className="text-sm font-medium">Who can see it</legend>
-            {KINDS.filter(option => mayOpen || option.value !== 'community').map(option => (
-              <label key={option.value} className="flex items-start gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="kind"
-                  className="radio radio-sm"
-                  checked={kind === option.value}
-                  onChange={() => {
-                    setKind(option.value)
-                    changed()
-                  }}
-                  aria-label={option.label}
-                />
-                <span>
-                  <span className="font-medium">{option.label}</span>
-                  <span className="block text-muted">{option.hint}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+          <ChannelNameField
+            value={name}
+            error={nameError}
+            autoFocus
+            onChange={next => {
+              setName(next)
+              changed()
+            }}
+          />
+          <ChannelKindField
+            kinds={mayOpen ? KINDS : KINDS.filter(one => one !== 'community')}
+            value={kind}
+            onChange={next => {
+              setKind(next)
+              changed()
+            }}
+          />
           {community && (
             <CommunityFields
               slug={slug}
