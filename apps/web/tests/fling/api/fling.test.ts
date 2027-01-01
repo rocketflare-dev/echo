@@ -44,7 +44,8 @@ const env = () =>
 /** What the stand-in is told to be. */
 const fling = {
   down: false,
-  slow: false,
+  /** When set, it answers only once this has ended. */
+  slow: null as Promise<void> | null,
   capabilities: {} as Record<string, boolean>,
   embed: '',
   sitesDomain: SITES,
@@ -54,7 +55,7 @@ const fling = {
 
 const token = (request: VendorCall) => request.headers.get('authorization')?.replace('Bearer ', '')
 const answering = (answer: (request: VendorCall) => unknown) => async (request: VendorCall) => {
-  if (fling.slow) await new Promise(done => setTimeout(done, 3_000))
+  await fling.slow
   return fling.down ? new Response('broken', { status: 500 }) : answer(request)
 }
 const site = (name: string, more: object = {}) => ({
@@ -131,7 +132,7 @@ const vendor = fakeVendor({
 beforeEach(() => {
   Object.assign(fling, {
     down: false,
-    slow: false,
+    slow: null,
     capabilities: { connectedApps: true, embed: true, webhooks: true, comments: true },
     sitesDomain: SITES,
     tools: [],
@@ -221,16 +222,28 @@ describe('flings', () => {
   })
 
   it('R2. ⌘K still answers, with no flings, when Fling is down, slow or not connected', async () => {
-    const { ann, cat } = await world()
+    const { tenantId, ann, cat } = await world()
     const nothing = { groups: [], unanswered: [] }
     expect(await ofFling(cat, 'bo')).toMatchObject(nothing)
     fling.down = true
     expect(await ofFling(ann, 'bo')).toMatchObject(nothing)
     fling.down = false
-    fling.slow = true
+    let answerNow = () => {}
+    fling.slow = new Promise(done => {
+      answerNow = done
+    })
     const started = Date.now()
     expect(await ofFling(ann, 'bo')).toMatchObject(nothing)
     expect(Date.now() - started).toBeLessThan(2_000)
+    // It was given up, not left running: an answer that comes now is no use of the connection.
+    answerNow()
+    await new Promise(done => setTimeout(done, 100))
+    const { integrationConnections } = allTables(db)
+    const used = await db
+      .select({ at: integrationConnections.lastUsedAt })
+      .from(integrationConnections)
+      .where(eq(integrationConnections.tenantId, tenantId))
+    expect(used).toEqual([{ at: null }, { at: null }])
   })
 
   it('R3. gives two readers of one address different cards, each asked with their own token', async () => {
