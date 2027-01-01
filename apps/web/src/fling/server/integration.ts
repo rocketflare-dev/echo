@@ -33,7 +33,11 @@ const reading = [
   'fling_webhooks',
 ]
 
-/** Fling's administration, its site servers' data and logs, and its uploads by hand are left out. */
+/**
+ * Fling's administration, its site servers' data and logs, and its uploads by hand are left out. So is a tool that
+ * Fling offers only by its settings, such as `fling_keep` with an archive policy: a declared tool that a Fling does not
+ * list shows as an error on the connection.
+ */
 const changing = [
   'fling_publish',
   'fling_rollback',
@@ -58,7 +62,6 @@ const changing = [
   'fling_webhook_remove',
   'fling_webhook_test',
   'fling_archive',
-  'fling_keep',
   'fling_delete',
 ]
 

@@ -5,6 +5,10 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.38.0 (2027-01-01)
+
+- A connection to Fling no longer shows "Fling no longer offers fling_keep" where Fling has no archive policy
+
 ## 0.37.0 (2027-01-01)
 
 - Gantry can be answered from Echo. An admin adds it in Settings → Integrations, and each person connects their own account once
