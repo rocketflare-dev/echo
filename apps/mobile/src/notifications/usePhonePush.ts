@@ -2,10 +2,11 @@
 import { messageOf, useMobile, useMutation, useQuery } from '@rocketflare/plugin-mobile/native'
 import { phonePushSchema } from '@rocketflare/shared/android-push/index'
 import { useState } from 'react'
+import { Platform } from 'react-native'
 import { routes } from '../server/routes'
 import { sendTest, turnOff, turnOn, usePhoneState } from './push'
 
-/** `none`: this phone or this server cannot. `blocked`: Android was told not to show them. */
+/** `none`: this phone or this server cannot. `blocked`: the phone was told not to show them. */
 export type PushStatus = 'none' | 'off' | 'on' | 'blocked'
 
 export function usePhonePush() {
@@ -19,7 +20,7 @@ export function usePhonePush() {
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
   })
-  const enabled = data?.enabled ?? false
+  const enabled = (Platform.OS === 'ios' ? data?.ios : data?.enabled) ?? false
   const [refused, setRefused] = useState(false)
   const change = useMutation({
     mutationFn: async (next: boolean) => {

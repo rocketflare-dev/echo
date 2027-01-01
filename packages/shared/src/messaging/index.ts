@@ -14,6 +14,7 @@ import {
   EARLIER_ANSWER_PROMPT,
   earlierAnswerPayloadSchema,
 } from '../answered-before/index'
+import { applePushConfigShape } from '../apple-push/index'
 import { ASK_ECHO_JOB, askEchoPayloadSchema, ECHO_AGENT, ECHO_PROMPT } from '../at-echo/index'
 import { DELETE_ACCOUNT_JOB, deleteAccountPayloadSchema } from '../delete-account/index'
 import { ECHO_OVERSIGHT_SUBJECT } from '../echo-oversight/index'
@@ -156,6 +157,7 @@ function isWebPushKey(value: string): boolean {
 
 export const messagingConfigShape = {
   ...androidPushConfigShape,
+  ...applePushConfigShape,
   ...policiesConfigShape,
   ...reportsConfigShape,
   ...reviewerConfigShape,

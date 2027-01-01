@@ -862,6 +862,13 @@
       "when": 1798786381659,
       "tag": "0122_dazzling_wolf_cub",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1798804525779,
+      "tag": "0123_normal_stepford_cuckoos",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TYPE "public"."messaging_push_device_kind" ADD VALUE 'ios';

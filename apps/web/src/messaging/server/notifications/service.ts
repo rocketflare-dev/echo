@@ -29,7 +29,7 @@ import { joinedChannel, requireWorkspaceMember } from '../access'
 import { channelView } from '../channels/service'
 import { nudgeOwnChannels } from '../nudges'
 import { ownMembership } from '../store'
-import { fcmAccount, pushKey } from './key'
+import { appleKey, fcmAccount, pushKey } from './key'
 
 const ownSettings = (tenantId: string, ctx: RequestCtx) =>
   and(
@@ -76,7 +76,7 @@ export const registerDevice = (ctx: RequestCtx, { endpoint, keys }: RegisterDevi
 
 async function keepDevice(
   ctx: RequestCtx,
-  kind: 'browser' | 'android',
+  kind: 'browser' | 'android' | 'ios',
   endpoint: string,
   keys: RegisterDevice['keys']
 ) {
@@ -119,19 +119,19 @@ async function queueTest(ctx: RequestCtx, endpoint: string, nonce: string, unkno
 
 export async function phonePush(ctx: RequestCtx): Promise<PhonePush> {
   await requireWorkspaceMember(ctx)
-  return { enabled: fcmAccount(ctx.config) !== null }
+  return { enabled: fcmAccount(ctx.config) !== null, ios: appleKey(ctx.config) !== null }
 }
 
 /** A phone already there becomes the caller's, as a browser does. */
-export const registerPhone = (ctx: RequestCtx, { token, keys }: RegisterPhone) =>
-  keepDevice(ctx, 'android', token, keys)
+export const registerPhone = (ctx: RequestCtx, { token, keys, kind }: RegisterPhone) =>
+  keepDevice(ctx, kind ?? 'android', token, keys)
 
 export const removePhone = (ctx: RequestCtx, { token }: RemovePhone) =>
   removeDevice(ctx, { endpoint: token })
 
 export async function testPhone(ctx: RequestCtx, { token, nonce }: TestPhone) {
   await requireWorkspaceMember(ctx)
-  if (!fcmAccount(ctx.config)) ctx.notFound('This phone is not signed up')
+  if (!fcmAccount(ctx.config) && !appleKey(ctx.config)) ctx.notFound('This phone is not signed up')
   await queueTest(ctx, token, nonce, 'This phone is not signed up')
 }
 

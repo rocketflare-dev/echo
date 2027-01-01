@@ -1,6 +1,6 @@
 {
-  "id": "3f2162a1-a6d8-4718-9341-527bfa700ee7",
-  "prevId": "540a2c39-8149-4a3e-a023-b482ec456256",
+  "id": "52ab8f5c-7682-4b48-b7ee-b5086364e10c",
+  "prevId": "3f2162a1-a6d8-4718-9341-527bfa700ee7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18579,7 +18579,8 @@
       "schema": "public",
       "values": [
         "browser",
-        "android"
+        "android",
+        "ios"
       ]
     },
     "public.messaging_report_kind": {

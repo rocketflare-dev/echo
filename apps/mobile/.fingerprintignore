@@ -5,3 +5,5 @@ mobile.config.ts
 # How it is built, not what is in it.
 eas.json
 .gitignore
+# Changes the iPhone app alone, and its code is compared where it is, in modules/push/ios.
+plugins/with-push-extension.ts

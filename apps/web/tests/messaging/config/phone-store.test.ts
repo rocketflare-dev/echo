@@ -209,10 +209,23 @@ it('settings for Apple alone do not stop installed Android apps taking updates',
     'expo-router',
     ['expo-image-picker', { cameraPermission: 'x', photosPermission }],
   ]
-  const before = JSON.stringify({ android: { package: 'a.b' }, ios, plugins: picker(false) })
+  const extra = { eas: { projectId: 'p' } }
+  const before = JSON.stringify({
+    android: { package: 'a.b' },
+    ios,
+    extra,
+    plugins: picker(false),
+  })
   const after = JSON.stringify({
     android: { package: 'a.b' },
-    ios: { appleTeamId: 'ABCDE12345', ...ios, config: { usesNonExemptEncryption: false } },
+    ios: {
+      appleTeamId: 'ABCDE12345',
+      ...ios,
+      config: { usesNonExemptEncryption: false },
+      entitlements: { 'aps-environment': 'production' },
+      infoPlist: { PushKeychainGroup: 'x' },
+    },
+    extra: { eas: { projectId: 'p', build: { experimental: {} } } },
     plugins: picker('Choose pictures to send'),
   })
   expect(fileHookTransform(source, after)).toBe(before)

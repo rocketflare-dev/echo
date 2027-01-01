@@ -1,4 +1,5 @@
 {
-  "platforms": ["android"],
-  "android": { "modules": ["dev.rocketflare.push.PushModule"] }
+  "platforms": ["android", "apple"],
+  "android": { "modules": ["dev.rocketflare.push.PushModule"] },
+  "apple": { "modules": ["PushModule"], "appDelegateSubscribers": ["PushAppDelegate"] }
 }

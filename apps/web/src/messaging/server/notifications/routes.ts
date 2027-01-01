@@ -100,7 +100,7 @@ notificationsRouter.post(
   }
 )
 
-/** The Android app's own, in `@rocketflare/shared/android-push/index`. */
+/** The phone apps' own, in `@rocketflare/shared/android-push/index`. */
 notificationsRouter.get('/notifications/phones', async c => c.json(await phonePush(requestCtx(c))))
 
 notificationsRouter.post(

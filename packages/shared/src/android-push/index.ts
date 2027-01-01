@@ -1,5 +1,5 @@
 /**
- * Notifications in the Android app: contracts. Served under `/api/messaging`, all of it the caller's own:
+ * Notifications in the phone apps: contracts. An iPhone's own part is `../apple-push/index.ts`. Served under `/api/messaging`, all of it the caller's own:
  *
  *   GET    /notifications/phones         → `phonePushSchema`
  *   POST   /notifications/phones         `registerPhoneSchema` → 204, new or already there
@@ -13,21 +13,28 @@
  * and a time.
  */
 import { z } from 'zod'
+import { APPLE_TOKEN } from '../apple-push/index'
 import { registerDeviceSchema } from '../notifications/index'
 
 /** What Google knows the phone's copy of the app by. Never an address: it cannot pass for a browser's. */
 const phoneTokenSchema = z.string().regex(/^[\w:-]{32,1024}$/, 'Not a phone’s push token')
 
 export const phonePushSchema = z.object({
-  /** Whether this server can send to phones at all. */
+  /** Whether this server can send to Android phones at all. */
   enabled: z.boolean(),
+  /** And to iPhones. A server from before them does not say. */
+  ios: z.boolean().optional(),
 })
 export type PhonePush = z.infer<typeof phonePushSchema>
 
-export const registerPhoneSchema = z.object({
-  token: phoneTokenSchema,
-  keys: registerDeviceSchema.shape.keys,
-})
+export const registerPhoneSchema = z
+  .object({
+    token: phoneTokenSchema,
+    keys: registerDeviceSchema.shape.keys,
+    /** Left out by an Android phone. */
+    kind: z.enum(['ios']).optional(),
+  })
+  .refine(({ kind, token }) => kind !== 'ios' || APPLE_TOKEN.test(token), 'Not an iPhone’s token')
 export type RegisterPhone = z.infer<typeof registerPhoneSchema>
 export const removePhoneSchema = z.object({ token: phoneTokenSchema })
 export type RemovePhone = z.infer<typeof removePhoneSchema>

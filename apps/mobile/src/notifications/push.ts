@@ -1,26 +1,28 @@
 /**
  * This phone's notifications: the native module (`modules/push`), and whether they are on. The phone makes its own
- * keys, so that Google, which passes a notification on, cannot read it.
+ * keys, so that Google or Apple, which passes a notification on, cannot read it.
  */
 import type { MobileApi } from '@rocketflare/plugin-mobile/native'
 import type { RegisterPhone } from '@rocketflare/shared/android-push/index'
 import { type NativeModule, requireOptionalNativeModule } from 'expo'
 import { randomUUID } from 'expo-crypto'
 import { useEffect, useSyncExternalStore } from 'react'
-import { AppState, Platform } from 'react-native'
+import { AppState } from 'react-native'
 import { routes } from '../server/routes'
 import { askPermission } from './ask-permission'
 
 interface PhoneState {
   /** This phone has keys. */
   on: boolean
-  /** Android would show one. */
+  /** The phone would show one. */
   allowed: boolean
   token: string | null
 }
 
 declare class PushNative extends NativeModule<{ onOpened(event: { url: string }): void }> {
   state(): PhoneState
+  /** An iPhone's alone: Android is asked in `ask-permission.android.ts`. */
+  askPermission?(): Promise<boolean>
   register(): Promise<RegisterPhone>
   forget(): Promise<void>
   hideWords(hide: boolean): void
@@ -29,7 +31,7 @@ declare class PushNative extends NativeModule<{ onOpened(event: { url: string })
   takeOpened(): string | null
 }
 
-const native = Platform.OS === 'android' ? requireOptionalNativeModule<PushNative>('Push') : null
+const native = requireOptionalNativeModule<PushNative>('Push')
 
 const NONE: PhoneState = { on: false, allowed: false, token: null }
 let state = native?.state() ?? NONE
@@ -76,9 +78,9 @@ export async function signUp(api: MobileApi) {
 
 export type Turned = 'on' | 'off' | 'refused'
 
-/** Asks the person, where Android has them asked. */
+/** Asks the person, where the phone has them asked. */
 export async function turnOn(api: MobileApi): Promise<Turned> {
-  await askPermission()
+  await (native?.askPermission?.() ?? askPermission())
   look()
   if (!state.allowed) return 'refused'
   const wasOn = state.on
@@ -93,7 +95,7 @@ export async function turnOn(api: MobileApi): Promise<Turned> {
 
 export async function turnOff(api: MobileApi): Promise<Turned> {
   const { token } = state
-  // Off at once. Google tells the server of a phone that it could not.
+  // Off at once. Google or Apple tells the server of a phone that it could not.
   await forget()
   if (token) await api.ask(routes.removePush, { body: { token } }).catch(() => {})
   return 'off'

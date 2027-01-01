@@ -27,9 +27,10 @@ import {
 } from '../../db/schema'
 import { plainText } from '../search/text'
 import { appOfMessage, type Db } from '../store'
+import { appleToken, postToApple } from './apns'
 import { pushPayload } from './content'
 import { type FcmAccess, fcmAccess, postToPhone } from './fcm'
-import { fcmAccount, type PushKey, pushKey } from './key'
+import { appleKey, fcmAccount, type PushKey, pushKey } from './key'
 import { isQuietAt } from './quiet'
 import { recipientDevices } from './recipients'
 import { encryptPush, postPush, vapidAuthorization } from './web-push'
@@ -118,6 +119,7 @@ type Outcome = 'sent' | 'gone' | 'retry' | 'refused'
 function senders(ctx: JobCtx) {
   const key = pushKey(ctx.config)
   const account = fcmAccount(ctx.config)
+  const apple = appleKey(ctx.config)
   let access: Promise<FcmAccess> | undefined
   return {
     browser: key && {
@@ -136,6 +138,13 @@ function senders(ctx: JobCtx) {
         if ('token' in allowed) return postToPhone(account, allowed.token, token, body)
         // Its own 404 would be read as a phone that is gone.
         return allowed.status >= 500 || allowed.status === 429 ? allowed.status : 403
+      },
+    },
+    ios: apple && {
+      hostOf: () => 'api.push.apple.com',
+      async post(token: string, body: Uint8Array<ArrayBuffer>) {
+        const signed = await appleToken(apple).catch(() => null)
+        return signed ? postToApple(apple, signed, token, body) : null
       },
     },
   }
@@ -182,7 +191,7 @@ async function deliver(
 export const handlePushMessage: JobHandler<typeof PUSH_MESSAGE_JOB> = async (job, raw) => {
   const base = jobCtx(raw)
   const by = senders(base)
-  if (!by.browser && !by.android) return
+  if (!by.browser && !by.android && !by.ios) return
   const stamped = job.actor?.kind === 'person' ? job.actor.tenantId : null
   const { channelId, messageId, deviceIds } = job.payload
   const tenantId = await workspaceOf(base, stamped, channelId)
@@ -282,7 +291,7 @@ export const handlePushTest: JobHandler<typeof PUSH_TEST_JOB> = async (job, raw)
   if (!device) return
   const payload = {
     title: 'Echo',
-    body: `Notifications work ${device.kind === 'android' ? 'on this phone' : 'in this browser'}.`,
+    body: `Notifications work ${device.kind === 'browser' ? 'in this browser' : 'on this phone'}.`,
     tag: testTag(job.payload.nonce),
     url: openMessagePath(tenantId, '/notification-settings'),
   }

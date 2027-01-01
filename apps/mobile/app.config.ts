@@ -1,6 +1,7 @@
 import { withReleaseBuild, withVerifiedReturn } from '@rocketflare/plugin-mobile/release-build'
 import type { ExpoConfig } from 'expo/config'
 import { ids, mobile } from './mobile.config.ts'
+import { withPushExtension } from './plugins/with-push-extension.ts'
 
 /** Behind the icon, on the home screen and while the app opens: the olive of the app's top bar. */
 const iconBackground = '#32371a'
@@ -12,7 +13,7 @@ const config: ExpoConfig = {
   name: mobile.name,
   slug: mobile.scheme,
   scheme: mobile.scheme,
-  version: '0.10.0',
+  version: '0.11.0',
   // An update sent over the air reaches only the apps built from the same native code: docs/app/mobile.md.
   runtimeVersion: { policy: 'fingerprint' },
   updates: { url: `https://u.expo.dev/${projectId}` },
@@ -89,4 +90,4 @@ const config: ExpoConfig = {
   ],
 }
 
-export default withReleaseBuild(withVerifiedReturn(config, mobile))
+export default withPushExtension(withReleaseBuild(withVerifiedReturn(config, mobile)))

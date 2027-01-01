@@ -194,6 +194,10 @@ WEB_PUSH_PRIVATE_KEY=
 # only send Firebase messages, in base64 (`base64 -i <file>`). Blank = phones get none.
 FCM_SERVICE_ACCOUNT=
 
+# Notifications in the iPhone app (docs/app/notifications.md): written by `apps/mobile/scripts/apple-key.ts` from the
+# .p8 key Apple gives. Blank = iPhones get none.
+APNS_KEY=
+
 # The one password sign-in, for an app store's reviewer (docs/app/policies.md): an address and a password of
 # 16 characters or more. Both blank = off. It opens a demo workspace only.
 REVIEWER_EMAIL=
