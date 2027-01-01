@@ -14,3 +14,6 @@
 # The service worker is asked for again each time, so a new one is taken at once.
 /sw.js
   Cache-Control: no-cache
+
+/.well-known/apple-app-site-association
+  Content-Type: application/json

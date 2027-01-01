@@ -1,0 +1,21 @@
+# Builds the iPhone app on Expo's servers and puts it on TestFlight.
+# Started by hand only: `eas workflow:run .eas/workflows/ios.yml`, or Run on expo.dev. docs/app/mobile.md
+name: iPhone to TestFlight
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    name: Build
+    type: build
+    params:
+      platform: ios
+      profile: production
+  submit:
+    name: Submit to TestFlight
+    type: submit
+    needs: [build]
+    params:
+      build_id: ${{ needs.build.outputs.build_id }}
+      profile: production

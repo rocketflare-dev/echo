@@ -5,4 +5,18 @@
  */
 module.exports = {
   sourceSkips: ['ExpoConfigVersions', 'PackageJsonAndroidAndIosScriptsIfNotContainRun'],
+  /**
+   * The Apple team, the answer about encryption and the reason for photos are for Apple, and change no native code.
+   * Expo compares the whole config for Android too: with them in it, the Android apps from before them would take no
+   * more updates.
+   */
+  fileHookTransform(source, chunk) {
+    if (source.type !== 'contents' || source.id !== 'expoConfig' || !chunk) return chunk
+    const config = JSON.parse(chunk.toString())
+    delete config.ios?.appleTeamId
+    delete config.ios?.config
+    for (const plugin of config.plugins ?? [])
+      if (plugin[0] === 'expo-image-picker') plugin[1].photosPermission = false
+    return JSON.stringify(config)
+  },
 }

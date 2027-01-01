@@ -38,7 +38,13 @@ const config: ExpoConfig = {
       'android.permission.SYSTEM_ALERT_WINDOW',
     ],
   },
-  ios: { bundleIdentifier: ids.ios, buildNumber: '1' },
+  ios: {
+    bundleIdentifier: ids.ios,
+    buildNumber: '1',
+    appleTeamId: ids.appleTeam,
+    // What is saved on the phone is encrypted by iOS's own code, which Apple does not ask about.
+    config: { usesNonExemptEncryption: false },
+  },
   owner: 'rocketflare',
   extra: {
     // Read by `mobile doctor`.
@@ -63,7 +69,8 @@ const config: ExpoConfig = {
       {
         cameraPermission: 'Take a photo to send',
         microphonePermission: false,
-        photosPermission: false,
+        // Never asked: the iPhone's own picker needs no leave. Apple refuses an app that could ask and says no reason.
+        photosPermission: 'Choose pictures to send',
       },
     ],
     // Plain HTTP only for a build that points at a development server.

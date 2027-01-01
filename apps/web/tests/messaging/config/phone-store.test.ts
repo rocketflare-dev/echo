@@ -190,3 +190,31 @@ it('R1: the Update button opens the app’s own page in Google Play', async () =
   const { mobile, ids } = await import(/* @vite-ignore */ config)
   expect(mobile.updateUrl).toBe(`https://play.google.com/store/apps/details?id=${ids.android}`)
 })
+
+it('the iPhone app names no other store', async () => {
+  vi.stubEnv('EXPO_OS', 'ios')
+  vi.resetModules()
+  const config = new URL('../../../../mobile/mobile.config.ts', import.meta.url).href
+  const { mobile } = await import(/* @vite-ignore */ `${config}?ios`)
+  vi.unstubAllEnvs()
+  expect(mobile.updateUrl).toBeUndefined()
+})
+
+it('settings for Apple alone do not stop installed Android apps taking updates', async () => {
+  const file = new URL('../../../../mobile/fingerprint.config.js', import.meta.url).href
+  const { fileHookTransform } = (await import(/* @vite-ignore */ file)).default
+  const source = { type: 'contents', id: 'expoConfig' }
+  const ios = { bundleIdentifier: 'a.b' }
+  const picker = (photosPermission: string | false) => [
+    'expo-router',
+    ['expo-image-picker', { cameraPermission: 'x', photosPermission }],
+  ]
+  const before = JSON.stringify({ android: { package: 'a.b' }, ios, plugins: picker(false) })
+  const after = JSON.stringify({
+    android: { package: 'a.b' },
+    ios: { appleTeamId: 'ABCDE12345', ...ios, config: { usesNonExemptEncryption: false } },
+    plugins: picker('Choose pictures to send'),
+  })
+  expect(fileHookTransform(source, after)).toBe(before)
+  expect(fileHookTransform(source, before)).toBe(before)
+})

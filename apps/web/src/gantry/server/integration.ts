@@ -38,7 +38,13 @@ const WARNING =
 
 const tools: McpIntegrationTool[] = [
   ...reading.map(name => ({ name, approval: 'never' as const, reads: true as const })),
-  ...changing.map(name => ({ name, approval: 'ask' as const, alwaysAllowWarning: WARNING })),
+  // Gantry lists these only where its admin lets apps change things, which is its own choice and no fault.
+  ...changing.map(name => ({
+    name,
+    approval: 'ask' as const,
+    alwaysAllowWarning: WARNING,
+    optional: true as const,
+  })),
 ]
 
 export const gantryIntegration = defineIntegration({

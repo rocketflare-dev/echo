@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "42RKYP7N55.dev.rocketflare.echo"
+        ],
+        "components": [
+          {
+            "/": "/api/hooks/mobile/return"
+          }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "42RKYP7N55.dev.rocketflare.echo"
+    ]
+  }
+}

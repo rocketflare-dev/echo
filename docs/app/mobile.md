@@ -1,4 +1,4 @@
-# The Android app and the server
+# The phone apps and the server
 
 An installed app keeps working for 90 days, whatever changes on the server. What it does not know shows "Update Echo to
 see this", and the rest of the page is as before. The app is `apps/mobile`, on the plugin `packages/plugin-mobile`.
@@ -81,6 +81,25 @@ Google service account that submits (`echo-play-submit`). To let somebody build,
 - **The service account's key**: Google's organisation policy `iam.managed.disableServiceAccountKeyCreation` refuses new ones. Override it for the
   Echo project alone, make the key, and inherit the policy again. Delete the file once Expo has it. In Play Console the account needs, for
   this app: see app information, edit draft apps, release to testing tracks and production, manage testing tracks, manage store presence
+
+## The iPhone app, on TestFlight
+
+From `apps/mobile`, and from `main`, as for Android:
+
+```bash
+pnpm dlx eas-cli workflow:run .eas/workflows/ios.yml   # builds, then puts it on TestFlight
+```
+
+- **The first time, run `pnpm dlx eas-cli build --platform ios --profile production --auto-submit` in a terminal instead.** It asks for the
+  Apple account, makes the certificate, the profile and the app in App Store Connect, and Expo keeps them. Put the app's number there in
+  `eas.json` as `ascAppId`: the workflow needs it
+- **Sign-in returns to a link that Apple checks with the live server**, in `.well-known/apple-app-site-association`. It names the team
+  `appleTeam` in `mobile.config.ts`. After changing that, `pnpm cli mobile links` and release the server before building.
+  `pnpm cli mobile links --check` says whether the live site has it
+- It needs iOS 17.4. It has no notifications yet: those are native Android code (`modules/push`), as is saving to Downloads
+- It has no Update button (`updateUrl`) until Echo is in the App Store: TestFlight offers updates itself
+- A setting for Apple alone in `app.config.ts` must be left out in `fingerprint.config.js`, or installed Android apps take no more updates
+- To try it in the simulator: `pnpm exec expo run:ios --port 8082`
 
 ## Send an update over the air
 
