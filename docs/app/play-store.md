@@ -1,6 +1,6 @@
 # Google Play listing
 
-The words and answers for Play Console, for the Android app 0.8.1. Change them when the app or the privacy policy does.
+The words and answers for Play Console, for the Android app 0.10.0. Change them when the app or the privacy policy does.
 
 ## App name (30)
 
@@ -11,52 +11,49 @@ Echo: Team Chat
 ## Short description (80)
 
 ```text short
-Team chat with channels, threads and an assistant that finds what was said.
+Team chat with a good memory. Ask what was decided and see who said it.
 ```
 
 ## Full description (4000)
 
 ```text full
-Echo keeps your team's conversations in one place and helps you find them again.
+Someone decided something in March. Echo knows where.
 
-Talk in channels or direct messages, keep side discussions in threads, and ask Echo when you can't remember what was decided. It answers from the messages you're allowed to read and links to where each answer came from.
-
-CONVERSATIONS
-• Public channels for the whole workspace, private channels for the people in them
-• Direct messages with one person or a small group
-• Threads, so a side discussion doesn't take over the channel
-• Reactions, and mentions of a person or a whole channel
-• Photos and files, from your camera, gallery or phone
+Echo is team chat with a good memory. Talk in channels, threads and direct messages as you normally would. When you can't remember what was agreed, ask. Echo answers in plain words and links to the messages it used, so you can check.
 
 ASK ECHO
-• Ask a question in your own words and get an answer with links to the messages behind it
+• "What did we decide about the launch date?" Ask it the way you'd ask a colleague
+• It only reads what you're allowed to read
 • Mention @echo in a conversation to bring it in
-• If your workspace connects a service such as Google Calendar, Echo can use your account for what you ask. It checks with you before it changes something, unless you or your admin chose to always allow it
-• Answers are written by AI and can be wrong. Open the links to check them
+• Connect a service such as Google Calendar and Echo can help there too. It asks before it changes anything, unless you or your admin chose to always allow it
+• Echo is AI, and it can be wrong. That's what the links are for
 
-SEARCH
-• Find messages by what they mean as well as the words they use
-• See everything that mentions you in one list
+TALK
+• Public channels for everyone, private ones for the people in them
+• Threads, so lunch plans don't bury the launch plan
+• Photos and files, from your camera, gallery or phone
+• Reactions, with your workspace's own emoji. Party parrots welcome
+
+FIND
+• Half-remember it? Search looks for meaning as well as exact words
+• Everything that mentions you, in one list
 
 ON YOUR PHONE
+• Notifications for direct messages, mentions and the channels you follow. They're encrypted for your phone, so Google delivers them without being able to read them
 • Recent conversations open without a signal
 • A message that couldn't be sent waits for you to try again
-• Lock the app with your fingerprint, face or screen lock
-• Switch between workspaces if you belong to more than one
+• Lock Echo with your fingerprint, face or screen lock
 
-PRIVATE CONVERSATIONS
-• Workspace owners and admins can't open private channels or direct messages they aren't in
-• Report a message, an answer from Echo or, on the web, a person
-• Block someone, and their direct messages to you stop
+PRIVATE MEANS PRIVATE
+• Owners and admins can't open private channels or direct messages they aren't in
+• Block people, and report messages or Echo's answers
 • Delete your account in the app, under More
 • No ads, and we don't sell your data
 
 BEFORE YOU INSTALL
-Echo is for teams, and you need an account to use it. Sign in with your work email. If your organisation already uses Echo, you may be let in straight away. If it doesn't, we look at your request first.
+Echo is for teams, and you need an account. Sign in with your work email. If your organisation already uses Echo, you may be let in straight away. If not, we look at your request first.
 
-This version doesn't send notifications to your phone. You'll see new messages when you open the app.
-
-Echo is made by Rocketflare. Its source code is public.
+Made by Rocketflare. The source code is public, so have a look.
 Privacy policy: https://rocketflare.dev/echo/privacy/
 Terms: https://rocketflare.dev/echo/terms/
 ```
@@ -74,18 +71,18 @@ The first Echo app on Google Play.
 
 ## Pictures
 
-Words for the feature graphic (1024 × 500): **Everything your team said, and where to find it.**
+Words for the feature graphic (1024 × 500): **Team chat with a good memory.**
 
 Phone screenshots, in this order, 1080 × 1920 (Google Play takes none taller than twice their width). Take them in Demo Kitchen, never in a real workspace.
 
 | Screen | Caption |
 |---|---|
-| A channel | Your team's conversations, in one place |
-| Ask Echo, with an answer and its links | Ask what was decided, and see where it was said |
-| A thread | Keep side discussions out of the way |
-| Search results | Find messages by what they mean |
-| Home, with channels and direct messages | Pick up where you left off |
-| More, with Lock the app | Lock Echo with your fingerprint, face or PIN |
+| Ask Echo, with an answer and its links | "What did we decide?" Just ask. |
+| A channel | All the talk, in one place |
+| A thread | Lunch plans, meet your own thread |
+| Search results | Half-remember it? Find it. |
+| Home, with channels and direct messages | Catch up before your coffee's ready |
+| More, with Lock the app | Locked. Even from your kids. |
 
 ## Store settings
 
