@@ -79,7 +79,11 @@ export function createNotificationsHub<Env = unknown>() {
     constructor(ctx: DurableObjectState, env: Env) {
       super(ctx, env)
       void this.ctx.blockConcurrencyWhile(async () => {
-        this.knownSince = (await this.ctx.storage.get<number>(SENT_UNTIL)) ?? this.knownSince
+        const stored = await this.ctx.storage.get<number>(SENT_UNTIL)
+        // The first time ever it can only say when it began, and keeps that: else a hub that sends nothing
+        // would know nothing at each waking.
+        if (stored === undefined) await this.ctx.storage.put(SENT_UNTIL, this.knownSince)
+        else this.knownSince = stored
       })
       // Keepalives are answered by the runtime; a hibernated object stays asleep.
       this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG))

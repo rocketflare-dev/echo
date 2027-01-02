@@ -79,7 +79,8 @@ describe('the hub tells a page what it missed', () => {
     const first = await running(stored)
     await first.instance.broadcast(named('lost'))
     await first.instance.broadcast(named('lost too'))
-    expect(first.ctx.storage.put).toHaveBeenCalledTimes(1)
+    // One at its first beginning, and one for both events.
+    expect(first.ctx.storage.put).toHaveBeenCalledTimes(2)
 
     // Replaced straight after, as by a deploy: what it sent is known only to have been sent.
     const second = hub(stored).instance
@@ -105,5 +106,19 @@ describe('the hub tells a page what it missed', () => {
     vi.useRealTimers()
     const fresh = await running(new Map())
     expect(await fresh.ask('u1', 120_000)).toBeNull()
+  })
+
+  it('a hub that never sent anything knows so once it has begun a second time', async () => {
+    const stored = new Map<string, unknown>()
+    await running(stored)
+    const { ask } = await running(stored)
+    expect(await ask('u1', 1000)).toEqual([])
+    vi.setSystemTime(START + 2000)
+    const ws = socket({ userId: 'u1' })
+    const again = hub(stored).instance
+    await vi.advanceTimersByTimeAsync(0)
+    await again.webSocketMessage(ws as unknown as WebSocket, '{"type":"catch_up","ageMs":1000}')
+    // Within what it cannot speak for, just after its first beginning.
+    expect(JSON.parse(ws.send.mock.calls[0]?.[0] as string).missed).toBeNull()
   })
 })
