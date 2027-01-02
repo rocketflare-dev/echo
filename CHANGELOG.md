@@ -5,6 +5,10 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
+## 0.40.1 (2027-01-02)
+
+- What a screen reads in one request is sent compressed
+
 ## 0.40.0 (2027-01-02)
 
 - The Rocketflare kit is 1.31.0. Its tests need one Postgres, and a pull request of only documents runs few of them

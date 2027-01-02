@@ -29,6 +29,7 @@ async function batch(who: Pick<Person, 'headers'> | null, paths: string[]) {
     { json: { paths } }
   )
   expect(res.status).toBe(200)
+  expect(res.headers.get('Content-Type')).toBe('text/plain; charset=utf-8')
   const lines = (await res.text()).trim().split('\n')
   const answers = lines.map(line => batchAnswerSchema.parse(JSON.parse(line)))
   expect(answers.map(one => one.i).sort((a, b) => a - b)).toEqual(paths.map((_, i) => i))
