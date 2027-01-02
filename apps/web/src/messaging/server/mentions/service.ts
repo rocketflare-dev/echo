@@ -11,7 +11,7 @@ import {
   messagingMentions,
   messagingMessages,
 } from '../../db/schema'
-import { requireWorkspaceMember } from '../access'
+import { requireMemberOfRequest } from '../access'
 import { hasBlocked, mentionNotBlocked } from '../blocking/rules'
 import { toMessages } from '../extras'
 import { placesOf } from '../places'
@@ -31,7 +31,7 @@ const ofMention = and(
 
 /** For the navigation badge: reads the unread ones alone. */
 export async function countUnreadMentions(ctx: RequestCtx): Promise<number> {
-  await requireWorkspaceMember(ctx)
+  requireMemberOfRequest(ctx)
   const n = messagingMentions
   const [found] = await ctx.db
     .select({ unread: count() })
@@ -53,7 +53,7 @@ export async function listMentions(
   ctx: RequestCtx,
   query: MentionListQuery
 ): Promise<{ items: Mention[]; total: number; unreadCount: number }> {
-  await requireWorkspaceMember(ctx)
+  requireMemberOfRequest(ctx)
   const n = messagingMentions
   const m = messagingMessages
   const mine = and(eq(n.tenantId, ctx.tenantId), eq(n.userId, ctx.userId))

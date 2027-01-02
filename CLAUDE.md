@@ -26,6 +26,9 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`. The Android app's go through Google with
   `FCM_SERVICE_ACCOUNT`, the iPhone app's through Apple with `APNS_KEY`, both encrypted for the one phone: never put a word in what either is sent.
   `docs/app/notifications.md`, pinned in `apps/web/tests/messaging/api/{android,apple}-push.test.ts`
+- Who belongs to the workspace is asked of the database (`requireWorkspaceMember` in `messaging/server/access.ts`), but for the
+  plain reads a page makes at once: `requireMemberOfRequest` takes the role the session's own query has just read. Never for a write
+  or an agent's tool. Pinned in `apps/web/tests/messaging/api/member-of-request.test.ts`
 - A conversation shows a small copy of each picture, made by Cloudflare Images (`IMAGES`) and kept in R2: `docs/app/images.md`
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
 - A message's body is plain text with Slack-like marks, read and written only by `packages/shared/src/messages/format.ts`:

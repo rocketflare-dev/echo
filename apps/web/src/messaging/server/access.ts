@@ -2,12 +2,12 @@
  * The one membership check for every channel, public ones included (docs/design/02-shape.md). Every
  * read or write of a channel, its people or its messages starts here.
  *
- * It asks the database who is in what. The caller's role opens nothing, so an owner, an admin or a
+ * It asks the database who is in what (`requireMemberOfRequest` says when the session has just asked). The caller's role opens nothing, so an owner, an admin or a
  * platform admin gets no exception; it only closes to a guest the public channels they are not in. A platform admin visiting a workspace they do not belong to opens
  * nothing, public channels included: the kit gives them no `tenant_users` row, or one whose role is
  * `support`, which it gives to nobody else.
  */
-import type { PersonCtx } from '@rocketflare/kit-sdk/http'
+import type { PersonCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
 import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
 import { isGuestRole } from '@rocketflare/shared/guests/index'
 import { MESSAGING_CHANNEL_SUBJECT } from '@rocketflare/shared/messaging/index'
@@ -113,6 +113,19 @@ export async function requireWorkspaceMember(
     .limit(1)
   if (!row) ctx.forbidden('Only members of this workspace can use its channels', 'not_a_member')
   return { placed: row.placed !== null, role: row.role }
+}
+
+/**
+ * As `requireWorkspaceMember`, with no query: the request's session or API key was resolved a moment ago, by a
+ * statement that read this same row. Only for a request that reads: an agent's run outlives the role it
+ * began with, which is why this takes no `PersonCtx`, and a write asks the database.
+ */
+export function requireMemberOfRequest(ctx: RequestCtx): { role: string } {
+  ctx.guard('read', MESSAGING_CHANNEL_SUBJECT)
+  const { role } = ctx
+  if (!role || role === 'support')
+    ctx.forbidden('Only members of this workspace can use its channels', 'not_a_member')
+  return { role }
 }
 
 /** Owners and admins, by the role the database holds: a platform admin has every right and no say here. */
