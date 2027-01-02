@@ -66,7 +66,8 @@ export function batchRouter(dispatch: Dispatch) {
       },
     })
     return c.body(body, 200, {
-      'Content-Type': 'application/x-ndjson',
+      // A JSON line each. Cloudflare compresses this type, and not `application/x-ndjson`.
+      'Content-Type': 'text/plain; charset=utf-8',
       'Cache-Control': 'no-store',
     })
   })
