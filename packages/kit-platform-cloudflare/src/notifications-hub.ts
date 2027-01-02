@@ -4,7 +4,12 @@
  * declaration, never `export const`, or `wrangler types` types the binding's stub as `any`. One
  * instance per tenant (`idFromName(tenantId)`). Hibernation API — sockets are accepted with `tenant:`/`user:`
  * tags, per-socket metadata lives in the attachment, and `setWebSocketAutoResponse` answers
- * `{"type":"ping"}` without waking the object. Stateless: no `ctx.storage`, so migrations are free.
+ * `{"type":"ping"}` without waking the object.
+ *
+ * App edit (Echo): a page says how old it is when its socket opens (`catch_up`) and is told what was sent
+ * to it since (`caught_up`), or `null` when this object cannot be sure, and then reads everything again. The
+ * last minute's events are kept in memory alone. What is stored is one time, past which nothing was sent
+ * before this instance began: without it an object that had slept could not say that nothing was missed.
  *
  * `fetch()` handles ONLY the WebSocket upgrade `accept` forwards (`./realtime.ts`, called by
  * `@rocketflare/kit-core/realtime/ws-router`). It trusts the `HUB_HEADERS` because the object is
@@ -30,6 +35,22 @@ interface HubAttachment {
   namedOnly?: boolean
 }
 
+/** App edit (Echo): how long an event is remembered, and how many are. */
+const REMEMBERED_MS = 60_000
+const REMEMBERED_MAX = 200
+/** The stored time runs this far ahead, so a burst writes once. Shorter than the 10 s an object is awake after its last event. */
+const SENT_AHEAD_MS = 5000
+/** A page's message was this long on its way, at most: what it hears twice it only reads again. */
+const TRANSIT_MS = 5000
+const SENT_UNTIL = 'sentUntil'
+
+/** An event, and the people it was sent to by name (`null`: the whole tenant). */
+interface RememberedEvent {
+  at: number
+  event: RealtimeEvent
+  to: ReadonlySet<string> | null
+}
+
 /** The close code for a socket whose membership or session has ended. */
 const SOCKET_REVOKED_CODE = 4001
 
@@ -50,8 +71,16 @@ function badRequest(error: string): Response {
  */
 export function createNotificationsHub<Env = unknown>() {
   return class NotificationsHub extends DurableObject<Env> {
+    /** App edit (Echo), these three: every event sent after `knownSince` is in `remembered`. */
+    private remembered: RememberedEvent[] = []
+    private knownSince = Date.now()
+    private sentUntil = 0
+
     constructor(ctx: DurableObjectState, env: Env) {
       super(ctx, env)
+      void this.ctx.blockConcurrencyWhile(async () => {
+        this.knownSince = (await this.ctx.storage.get<number>(SENT_UNTIL)) ?? this.knownSince
+      })
       // Keepalives are answered by the runtime; a hibernated object stays asleep.
       this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG))
     }
@@ -87,6 +116,7 @@ export function createNotificationsHub<Env = unknown>() {
 
     /** Every socket in this tenant's hub but those that hear by name alone. */
     async broadcast(event: RealtimeEvent): Promise<BroadcastResult> {
+      this.remember(event, null)
       const sockets = this.ctx
         .getWebSockets()
         .filter(ws => !(ws.deserializeAttachment() as HubAttachment | null)?.namedOnly)
@@ -94,10 +124,12 @@ export function createNotificationsHub<Env = unknown>() {
     }
 
     async broadcastToUser(userId: string, event: RealtimeEvent): Promise<BroadcastResult> {
+      this.remember(event, [userId])
       return this.deliver(this.ctx.getWebSockets(`user:${userId}`), event)
     }
 
     async broadcastToUsers(userIds: string[], event: RealtimeEvent): Promise<BroadcastResult> {
+      this.remember(event, userIds)
       const sockets = new Set<WebSocket>()
       for (const userId of new Set(userIds)) {
         for (const ws of this.ctx.getWebSockets(`user:${userId}`)) sockets.add(ws)
@@ -125,6 +157,36 @@ export function createNotificationsHub<Env = unknown>() {
     /** Every socket in this tenant's hub: the tenant was suspended. */
     async closeAll(): Promise<void> {
       this.close(this.ctx.getWebSockets())
+    }
+
+    /** App edit (Echo). */
+    private remember(event: RealtimeEvent, to: readonly string[] | null): void {
+      const at = Date.now()
+      this.remembered.push({ at, event, to: to && new Set(to) })
+      while (
+        this.remembered.length > REMEMBERED_MAX ||
+        (this.remembered[0] as RememberedEvent).at < at - REMEMBERED_MS
+      ) {
+        this.knownSince = Math.max(
+          this.knownSince,
+          (this.remembered.shift() as RememberedEvent).at
+        )
+      }
+      if (at < this.sentUntil) return
+      this.sentUntil = at + SENT_AHEAD_MS
+      // Not waited for: a nudge is not held back for it.
+      void this.ctx.storage.put(SENT_UNTIL, this.sentUntil, { allowUnconfirmed: true })
+    }
+
+    /** App edit (Echo): what this socket's person was sent in the last `ageMs`; `null`: not known. */
+    private missedBy(ws: WebSocket, ageMs: unknown): RealtimeEvent[] | null {
+      const who = ws.deserializeAttachment() as HubAttachment | null
+      if (!who || typeof ageMs !== 'number' || !(ageMs >= 0)) return null
+      const since = Date.now() - ageMs - TRANSIT_MS
+      if (since <= this.knownSince) return null
+      return this.remembered
+        .filter(({ at, to }) => at >= since && (to ? to.has(who.userId) : !who.namedOnly))
+        .map(({ event }) => event)
     }
 
     private close(sockets: WebSocket[]): void {
@@ -158,12 +220,15 @@ export function createNotificationsHub<Env = unknown>() {
 
     // ---- Hibernation handlers ----------------------------------------------------------------
 
-    /** Clients only ever send keepalives; `ping` is normally auto-answered before reaching here. */
+    /** Keepalives (`ping` is normally auto-answered before reaching here) and, in Echo, `catch_up`. */
     async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
       if (typeof message !== 'string') return
       try {
-        const data = JSON.parse(message) as { type?: unknown }
+        const data = JSON.parse(message) as { type?: unknown; ageMs?: unknown }
         if (data.type === 'ping') ws.send(PONG)
+        if (data.type === 'catch_up') {
+          ws.send(JSON.stringify({ type: 'caught_up', missed: this.missedBy(ws, data.ageMs) }))
+        }
       } catch {
         // ignore malformed frames
       }

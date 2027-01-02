@@ -6,6 +6,7 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 ## Unreleased
 
 - The Rocketflare kit is 1.30.0. Its tests need one Postgres, and a pull request of only documents runs few of them
+- Opening Echo no longer loads most things twice: it reads them again only if something changed while it was loading
 - CI runs a pull request from a fork on GitHub's own machines
 - `pnpm gate` checks the types while the tests run, on a machine with eight cores or more
 

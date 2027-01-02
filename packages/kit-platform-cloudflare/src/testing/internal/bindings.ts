@@ -530,7 +530,14 @@ export class HostedHubNamespace {
     if (existing) return existing
     const accepted: { socket: FakeWebSocket; tags: string[] }[] = []
     this.sockets.set(name, accepted)
+    const stored = new Map<string, unknown>()
     const ctx = {
+      // App edit (Echo): the hub stores when it last sent.
+      blockConcurrencyWhile: (work: () => Promise<unknown>) => work(),
+      storage: {
+        get: async (key: string) => stored.get(key),
+        put: async (key: string, value: unknown) => void stored.set(key, value),
+      },
       setWebSocketAutoResponse: () => {},
       acceptWebSocket: (socket: FakeWebSocket, tags: string[]) => {
         accepted.push({ socket, tags: [...tags] })

@@ -47,7 +47,10 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - The checkout folder is `quack`; the dev server is on port 3140 (`DEV_PORT` in `apps/web/.dev.vars`)
 - `packages/kit-ui/src/components/shell/WebSocketProvider.tsx` is edited: the queries marked
   `meta: { refetchOnSocketOpen: true }` are refetched at the live connection's first opening too, where the kit does it
-  only after a loss. Pinned in `apps/web/tests/ui/socket-catch-up.test.tsx`. A unit may also
+  only after a loss. A page under a minute old first asks the hub what it missed (`catch_up`; kit edits in `websocketClient.ts` and
+  kit-platform-cloudflare's `notifications-hub.ts`) and reads nothing again when that is nothing. An entity goes in `realtime.alone`
+  only if its events change no query but its own. Pinned in `apps/web/tests/ui/socket-catch-up.test.tsx` and
+  `apps/web/tests/api/hub-catch-up.test.ts`. A unit may also
   take an event itself (extension `realtime.handlers`): `messaging` moves its unread marks from the numbers a nudge
   carries (`channelHintSchema`), with no request, and takes in a new message sent with it, an edit or a reaction
   (`packages/shared/src/messaging/live.ts`). Text goes by name to the members read after the message was saved, never to a guest nor from a community channel. Who loses
