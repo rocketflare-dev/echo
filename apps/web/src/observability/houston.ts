@@ -135,6 +135,9 @@ export function tracedSelf<E extends { SELF?: Fetcher }>(env: E, cfg: AppConfig)
   return { ...env, SELF: { fetch: send } as unknown as Fetcher }
 }
 
+/** The active span, for a request the Worker makes of itself: its span is then under this one. */
+export const traceparentFor = (cfg: AppConfig) => houstonFor(cfg).traceparent()
+
 /** Whether the kit's relay sent it (`POST https://dispatch.internal/__internal/dispatch`). */
 function isRelayed(request: Request): boolean {
   if (request.method !== 'POST') return false

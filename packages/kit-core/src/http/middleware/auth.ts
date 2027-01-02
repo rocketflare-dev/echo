@@ -29,6 +29,7 @@ import { createMiddleware } from 'hono/factory'
 import { recordActivityAs } from '../../activity/activity'
 import type { CoreConfig } from '../../config'
 import { type KitDatabase, ownerDatabase, tenantDatabase } from '../../db/client'
+import { rememberForRequest } from '../../db/internal/request-memo'
 import { listFeatureFlagRows, primeFeatureFlagRows } from '../../features/internal/features'
 import { API_KEY_SESSION_PREFIX } from '../../identity/api-keys/internal/api-key-session'
 import {
@@ -129,6 +130,12 @@ export async function resolveCookieAuthAllowingSuspended(
 interface CredentialRead {
   db: KitDatabase
   touch: boolean
+  /**
+   * App edit (Echo): the session's row is read once on this client. Several reads may share one
+   * (`POST /api/batch`), and each still judges the row for itself. Only a mount's own check asks for it:
+   * a route that changes the session and resolves it again needs the new row.
+   */
+  once?: boolean
 }
 
 const REQUEST_READ = (c: AppContext): CredentialRead => ({ db: c.get('db'), touch: true })
@@ -141,7 +148,9 @@ async function resolveCookie(
 ): Promise<{ auth: AuthContext; suspendedTenant: SuspendedSelection | null } | null> {
   if (!token) return null
   const { db, touch } = read
-  const resolved = await resolveSession(db, token)
+  const resolved = await (read.once
+    ? rememberForRequest(db, `session:${token}`, () => resolveSession(db, token))
+    : resolveSession(db, token))
   if (!resolved) return null
 
   const { session, user, accessRequestStatus } = resolved
@@ -566,7 +575,12 @@ export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {
   const bearer = bearerToken(c)
   const auth = bearer
     ? await resolveBearerAuth(c, bearer, REQUEST_READ(c))
-    : await resolveCookieAuth(c)
+    : ((
+        await resolveCookie(c, readSessionToken(cookieJar(c)), 'refuse', {
+          ...REQUEST_READ(c),
+          once: true,
+        })
+      )?.auth ?? null)
   if (!auth) throw new UnauthorizedError('Authentication required')
   setAuth(c, auth)
   scopeToTenant(c, auth.tenantId)

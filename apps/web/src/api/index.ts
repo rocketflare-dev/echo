@@ -71,6 +71,7 @@ import { wsRouter } from '@rocketflare/kit-core/realtime/ws-router'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { assertMcpPrompts, mcpDeploymentGate, mcpRouter } from '@rocketflare/kit-mcp/mcp-router'
 import { oauthRouter, wellKnownRouter } from '@rocketflare/kit-mcp/oauth-router'
+import { BATCH_PATH } from '@rocketflare/shared/batch/index'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { kit } from '../kit'
 import { houstonRequests, houstonRoute } from '../observability/houston'
@@ -88,6 +89,7 @@ import { aiKnowledgeRouter } from './routes/ai-knowledge'
 import { aiPromptsRouter } from './routes/ai-prompts'
 import { aiUsageRouter } from './routes/ai-usage'
 import { authRouter } from './routes/auth/index'
+import { batchRouter, sharedDatabase } from './routes/batch'
 import { budgetOverridesRouter } from './routes/budget-overrides'
 import { chatRouter } from './routes/chat'
 import { domainGrantsRouter } from './routes/domain-grants'
@@ -224,7 +226,8 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   // 8. Per-request DB client — last of the globals because it is the first thing with real cost.
   app.use(
     '*',
-    databaseMiddleware(c => kit.database(c.env, c.get('config')))
+    // Echo: a read joined with others uses the handle of the request that carries them.
+    databaseMiddleware(c => sharedDatabase(c) ?? kit.database(c.env, c.get('config')))
   )
 
   // 9. Public site hosts: on a host a plugin claims, its router answers everything, so none of the
@@ -246,6 +249,12 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   app.route('/api', healthRouter)
   // Where the deployment's policies are: public, from the settings alone.
   app.route('/api', policiesRouter)
+  // Echo: several reads in one request. Each goes through this whole app again, its own mount's
+  // authentication included, so the batch itself has none and a confined role needs no way past it.
+  app.route(
+    BATCH_PATH,
+    batchRouter((request, env, ctx) => app.fetch(request, env, ctx))
+  )
   app.route('/auth', authRouter)
   // The OIDC issuer's signed identity events; the signature is the authentication.
   app.route('/api/identity', identityEventsRouter)

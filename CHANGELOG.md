@@ -8,6 +8,7 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 - The Rocketflare kit is 1.30.0. Its tests need one Postgres, and a pull request of only documents runs few of them
 - Opening Echo no longer loads most things twice: it reads them again only if something changed while it was loading
 - Home, mentions, presence, emoji and blocked people answer with one question less to the database
+- What a screen reads at the same moment is asked for in one request, and Home is read once when Echo opens
 - CI runs a pull request from a fork on GitHub's own machines
 - `pnpm gate` checks the types while the tests run, on a machine with eight cores or more
 

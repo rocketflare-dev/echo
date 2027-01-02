@@ -29,6 +29,10 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - Who belongs to the workspace is asked of the database (`requireWorkspaceMember` in `messaging/server/access.ts`), but for the
   plain reads a page makes at once: `requireMemberOfRequest` takes the role the session's own query has just read. Never for a write
   or an agent's tool. Pinned in `apps/web/tests/messaging/api/member-of-request.test.ts`
+- Reads a screen starts together go as one request, `POST /api/batch` (`apps/web/src/ui/joined-reads.ts`, `api/routes/batch.ts`), each through
+  the whole app with its own checks. A new read asked for beside others joins by its path in `packages/shared/src/batch/index.ts`. Kit edits,
+  marked `App edit (Echo)`: `setApiFetch` in kit-ui's `api-client.ts`, and `once` in kit-core's `middleware/auth.ts`, which reads the session
+  once for them all. Pinned in `apps/web/tests/messaging/api/batch.test.ts` and `apps/web/tests/ui/joined-reads.test.ts`
 - A conversation shows a small copy of each picture, made by Cloudflare Images (`IMAGES`) and kept in R2: `docs/app/images.md`
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
 - A message's body is plain text with Slack-like marks, read and written only by `packages/shared/src/messages/format.ts`:
