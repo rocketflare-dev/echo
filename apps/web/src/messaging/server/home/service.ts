@@ -39,7 +39,7 @@ import {
   messagingMentions,
   messagingMessages,
 } from '../../db/schema'
-import { requireWorkspaceMember } from '../access'
+import { requireMemberOfRequest, requireWorkspaceMember } from '../access'
 import { mentionNotBlocked } from '../blocking/rules'
 import { notEchoConversation } from '../echo/conversation'
 import { refuseGuest } from '../guests/rules'
@@ -234,7 +234,7 @@ async function unread(ctx: RequestCtx, since: Date): Promise<Found[]> {
 }
 
 export async function home(ctx: RequestCtx): Promise<Home> {
-  await requireWorkspaceMember(ctx)
+  requireMemberOfRequest(ctx)
   refuseGuest(ctx, GUESTS_HAVE_NO_HOME)
   const since = new Date(Date.now() - HOME_DAYS * 24 * 60 * 60 * 1000)
   const [own, workspace, promise, waiting, asked, mention, direct, cards] = await Promise.all([

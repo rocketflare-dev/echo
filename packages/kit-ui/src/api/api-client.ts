@@ -142,6 +142,15 @@ export async function parseErrorBody(response: Response): Promise<ApiErrorBody> 
   }
 }
 
+/**
+ * App edit (Echo): what sends the client's requests. The app may put its own in front of `fetch`
+ * (`apps/web/src/ui/joined-reads.ts`); it must answer as `fetch` would.
+ */
+let send: typeof fetch = (input, init) => fetch(input, init)
+export function setApiFetch(own: typeof fetch): void {
+  send = own
+}
+
 async function request<T>(
   url: string,
   options: ApiRequestOptions<T> & { body?: string } = {}
@@ -155,7 +164,7 @@ async function request<T>(
     ...fetchOptions
   } = options
 
-  const response = await fetch(url, {
+  const response = await send(url, {
     credentials: 'include',
     ...fetchOptions,
     headers: {

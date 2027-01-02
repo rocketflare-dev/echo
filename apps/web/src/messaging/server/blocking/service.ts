@@ -6,13 +6,23 @@ import { MESSAGING_BLOCKS_ENTITY } from '@rocketflare/shared/blocking/index'
 import type { Person } from '@rocketflare/shared/channels/index'
 import { and, asc, eq } from 'drizzle-orm'
 import { messagingBlocks } from '../../db/schema'
-import { belongsToWorkspace, requireWorkspaceMember } from '../access'
+import { belongsToWorkspace, requireMemberOfRequest, requireWorkspaceMember } from '../access'
 import { personColumns } from '../channels/service'
 import { knownTo } from '../guests/rules'
 import { nudgeMentioned } from '../nudges'
 
+/** For the caller's own request; an agent's tools ask `listBlocks`. */
+export async function ownBlocks(ctx: RequestCtx): Promise<Person[]> {
+  requireMemberOfRequest(ctx)
+  return blocksOf(ctx)
+}
+
 export async function listBlocks(ctx: PersonCtx): Promise<Person[]> {
   await requireWorkspaceMember(ctx)
+  return blocksOf(ctx)
+}
+
+async function blocksOf(ctx: PersonCtx): Promise<Person[]> {
   const b = messagingBlocks
   return ctx.db
     .select(personColumns(ctx))

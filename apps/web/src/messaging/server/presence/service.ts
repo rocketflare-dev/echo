@@ -16,7 +16,7 @@ import {
 import { and, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { messagingPresence } from '../../db/schema'
-import { belongsToWorkspace, requireWorkspaceMember } from '../access'
+import { belongsToWorkspace, requireMemberOfRequest, requireWorkspaceMember } from '../access'
 import { toldAboutTo } from '../guests/rules'
 import { nudgePresence } from '../nudges'
 
@@ -54,7 +54,7 @@ export function queueCheck(
 }
 
 export async function getPresence(ctx: RequestCtx): Promise<Presence> {
-  await requireWorkspaceMember(ctx)
+  requireMemberOfRequest(ctx)
   const p = messagingPresence
   const now = new Date()
   const found = await ctx.db

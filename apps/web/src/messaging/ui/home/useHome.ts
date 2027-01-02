@@ -25,6 +25,9 @@ function doneHere(client: QueryClient) {
   return keys
 }
 
+/** `Landing` has just read it to choose where to go: the page it opens takes that answer. */
+const JUST_READ_MS = 5000
+
 export function useHome({ enabled = true, retry }: { enabled?: boolean; retry?: false } = {}) {
   const hidden = doneHere(useQueryClient())
   return useQuery({
@@ -32,8 +35,11 @@ export function useHome({ enabled = true, retry }: { enabled?: boolean; retry?: 
     queryFn: () => api.get(BASE, { schema: homeSchema }),
     enabled,
     ...(retry === false && { retry }),
-    // Fresh each time it is opened.
-    refetchOnMount: 'always',
+    // Fresh each time it is opened. `Landing` waits for an answer of its own.
+    refetchOnMount: ({ state }) =>
+      retry !== false && !state.isInvalidated && Date.now() - state.dataUpdatedAt < JUST_READ_MS
+        ? false
+        : 'always',
     meta: { refetchOnSocketOpen: true },
     select: (home: Home): Home => ({
       ...home,

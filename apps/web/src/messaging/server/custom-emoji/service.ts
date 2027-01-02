@@ -25,7 +25,7 @@ import { MESSAGING_CHANNEL_SUBJECT, MESSAGING_ID } from '@rocketflare/shared/mes
 import { loadEmoji } from '@rocketflare/shared/reactions/names'
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
 import { messagingEmoji } from '../../db/schema'
-import { requireWorkspaceMember } from '../access'
+import { requireMemberOfRequest, requireWorkspaceMember } from '../access'
 import { pictureType } from '../files/sniff'
 import { slackEmoji, slackPicture } from './slack'
 
@@ -46,7 +46,7 @@ async function requireAdder(ctx: RequestCtx): Promise<string> {
 }
 
 export async function listEmoji(ctx: RequestCtx): Promise<CustomEmojiList> {
-  const { role } = await requireWorkspaceMember(ctx)
+  const { role } = requireMemberOfRequest(ctx)
   const guest = isGuestRole(role)
   const e = messagingEmoji
   const found = await ctx.db

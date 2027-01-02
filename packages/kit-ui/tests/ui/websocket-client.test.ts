@@ -97,6 +97,8 @@ describe('websocketUrl', () => {
 describe('websocketClient', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    // App edit (Echo): an old page, which does not ask what it missed (`apps/web/tests/ui/socket-catch-up.test.tsx`).
+    vi.spyOn(performance, 'timeOrigin', 'get').mockReturnValue(0)
     FakeSocket.instances = []
     websocketClient.setFactory(url => new FakeSocket(url) as unknown as WebSocket)
   })

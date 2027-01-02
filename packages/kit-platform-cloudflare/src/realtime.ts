@@ -60,7 +60,7 @@ function inJurisdiction(
 /**
  * The hub, or `null` without the binding (tests, zero-config dev): every nudge is then a no-op.
  * With `DATA_JURISDICTION` every hub object is created and runs inside it
- * (`namespace.jurisdiction(j)`). The hubs hold nothing at rest, so the objects addressed before
+ * (`namespace.jurisdiction(j)`). The hubs hold one time at rest, which may be lost, so the objects addressed before
  * the jurisdiction was set are simply never reached again.
  */
 export function cloudflareRealtime(

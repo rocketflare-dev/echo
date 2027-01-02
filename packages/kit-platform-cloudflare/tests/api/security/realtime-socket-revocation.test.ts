@@ -65,6 +65,9 @@ function realHubs() {
     if (existing) return existing
     const sockets: FakeSocket[] = []
     const ctx = {
+      // App edit (Echo): the hub stores when it last sent.
+      blockConcurrencyWhile: (work: () => Promise<unknown>) => work(),
+      storage: { get: async () => undefined, put: async () => {} },
       setWebSocketAutoResponse: vi.fn(),
       acceptWebSocket: (ws: FakeSocket, tags: string[]) => {
         ws.tags = tags

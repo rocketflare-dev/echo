@@ -414,6 +414,8 @@ const OPEN_TO_A_GUEST = [
   /^\S+ \/api\/(hooks\/|identity\/events|integrations\/(callback|client-metadata))/,
   /^\S+ \/api\/invite\/:token/,
   /^GET \/ws$/,
+  // Judges nobody: each read in it is a request of its own, refused as it is alone (`batch.test.ts`).
+  /^POST \/api\/batch$/,
   // Their own account and notices, and uploads (narrowed by the kit: `guest-kit.test.ts`).
   /^\S+ \/api\/me(\/|$)/,
   /^\S+ \/api\/notifications(\/|$)/,

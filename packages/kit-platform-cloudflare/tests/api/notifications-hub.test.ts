@@ -42,6 +42,9 @@ function socket(tags: string[], sendImpl?: () => void): FakeSocket {
 
 function fakeCtx(sockets: FakeSocket[]) {
   return {
+    // App edit (Echo): the hub stores when it last sent (`apps/web/tests/api/hub-catch-up.test.ts`).
+    blockConcurrencyWhile: (work: () => Promise<unknown>) => work(),
+    storage: { get: async () => undefined, put: async () => {} },
     autoResponse: null as unknown,
     setWebSocketAutoResponse: vi.fn(function (this: { autoResponse: unknown }, pair: unknown) {
       this.autoResponse = pair

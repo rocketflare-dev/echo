@@ -18,13 +18,16 @@ import { MESSAGING_HOME_ENTITY } from '@rocketflare/shared/home/index'
 import { unreadMentionsResponseSchema } from '@rocketflare/shared/mentions/index'
 import {
   MESSAGING_CHANNEL_SUBJECT,
+  MESSAGING_ECHO_STEPS_ENTITY,
   MESSAGING_ID,
+  MESSAGING_TYPING_ENTITY,
   messagingShared,
 } from '@rocketflare/shared/messaging/index'
 import {
   CHAT_FACTS_SUBJECT,
   MESSAGING_CHAT_FACTS_ENTITY,
 } from '@rocketflare/shared/pause-reading/index'
+import { MESSAGING_PRESENCE_ENTITY } from '@rocketflare/shared/presence/index'
 import { MESSAGING_REPORTS_ENTITY } from '@rocketflare/shared/reports/index'
 import {
   MESSAGING_NOTICING_ENTITY,
@@ -265,6 +268,13 @@ export const messagingUi = defineDomainUi({
       takeTyping,
       takeSteps,
       takePresence,
+    ],
+    // Each changes its own query alone, so a page that missed one reads nothing else again. One's own presence
+    // is told at every opening.
+    'realtime.alone': [
+      MESSAGING_PRESENCE_ENTITY,
+      MESSAGING_TYPING_ENTITY,
+      MESSAGING_ECHO_STEPS_ENTITY,
     ],
     // Under the sign-in options (`ui/pages/Login.tsx`).
     'login.footer': [SignInPolicyLinks],

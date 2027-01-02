@@ -26,6 +26,13 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - Browser notifications are the app's own, signed with the secret `WEB_PUSH_PRIVATE_KEY`. The Android app's go through Google with
   `FCM_SERVICE_ACCOUNT`, the iPhone app's through Apple with `APNS_KEY`, both encrypted for the one phone: never put a word in what either is sent.
   `docs/app/notifications.md`, pinned in `apps/web/tests/messaging/api/{android,apple}-push.test.ts`
+- Who belongs to the workspace is asked of the database (`requireWorkspaceMember` in `messaging/server/access.ts`), but for the
+  plain reads a page makes at once: `requireMemberOfRequest` takes the role the session's own query has just read. Never for a write
+  or an agent's tool. Pinned in `apps/web/tests/messaging/api/member-of-request.test.ts`
+- Reads a screen starts together go as one request, `POST /api/batch` (`apps/web/src/ui/joined-reads.ts`, `api/routes/batch.ts`), each through
+  the whole app with its own checks. A new read asked for beside others joins by its path in `packages/shared/src/batch/index.ts`. Kit edits,
+  marked `App edit (Echo)`: `setApiFetch` in kit-ui's `api-client.ts`, and `once` in kit-core's `middleware/auth.ts`, which reads the session
+  once for them all. Pinned in `apps/web/tests/messaging/api/batch.test.ts` and `apps/web/tests/ui/joined-reads.test.ts`
 - A conversation shows a small copy of each picture, made by Cloudflare Images (`IMAGES`) and kept in R2: `docs/app/images.md`
 - "Ann is typing…" (`@rocketflare/shared/typing`) is told to the channel's other members only, and stored nowhere
 - A message's body is plain text with Slack-like marks, read and written only by `packages/shared/src/messages/format.ts`:
@@ -47,7 +54,10 @@ rules for the screens (`DESIGN.md`). Read it before building.
 - The checkout folder is `quack`; the dev server is on port 3140 (`DEV_PORT` in `apps/web/.dev.vars`)
 - `packages/kit-ui/src/components/shell/WebSocketProvider.tsx` is edited: the queries marked
   `meta: { refetchOnSocketOpen: true }` are refetched at the live connection's first opening too, where the kit does it
-  only after a loss. Pinned in `apps/web/tests/ui/socket-catch-up.test.tsx`. A unit may also
+  only after a loss. A page under a minute old first asks the hub what it missed (`catch_up`; kit edits in `websocketClient.ts` and
+  kit-platform-cloudflare's `notifications-hub.ts`) and reads nothing again when that is nothing. An entity goes in `realtime.alone`
+  only if its events change no query but its own. Pinned in `apps/web/tests/ui/socket-catch-up.test.tsx` and
+  `apps/web/tests/api/hub-catch-up.test.ts`. A unit may also
   take an event itself (extension `realtime.handlers`): `messaging` moves its unread marks from the numbers a nudge
   carries (`channelHintSchema`), with no request, and takes in a new message sent with it, an edit or a reaction
   (`packages/shared/src/messaging/live.ts`). Text goes by name to the members read after the message was saved, never to a guest nor from a community channel. Who loses

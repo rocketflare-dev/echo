@@ -6,11 +6,14 @@
  * applies a payload as state — and a `notification.created` shows a toast. Components subscribe
  * to query state, never to the socket.
  *
- * An event sent while the socket was down is never sent again: when it opens, the queries marked
+ * An event sent while the socket was down is never delivered again: when it opens, the queries marked
  * `meta: { refetchOnSocketOpen: true }` are invalidated.
  *
  * App edit (Echo), twice. That happens at the first opening too, not only after a loss: a query that
- * loaded before it has missed what came between. And a unit may take an event itself (extension
+ * loaded before it has missed what came between. But a page just loaded is told what that was
+ * (`websocketClient.onGap`): after nothing, nothing is read again; after only entities a unit lists in
+ * `realtime.alone`, theirs are; after any other, every marked query is. No handler takes a missed event and
+ * no toast shows it, since what the page loaded may hold it already. And a unit may take an event itself (extension
  * `realtime.handlers`, a `RealtimeHandler`): one that answers `true` has already brought its own
  * queries up to date, and nothing is invalidated.
  */
@@ -20,7 +23,6 @@ import { type ReactNode, useEffect, useMemo } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { useContracts, useKitUi } from '../../kit-ui'
 import { websocketClient } from '../../streams/internal/websocketClient'
-import { useWebSocketStore } from '../../streams/internal/websocketStore'
 import { createRefresher } from '../../streams/refresher'
 import { uiExtensionsOf } from '../plugins/plugin-extensions'
 import { showToast } from '../shared/Toast'
@@ -42,6 +44,11 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   const { units } = useKitUi()
   const handlers = useMemo(
     () => uiExtensionsOf(units, 'realtime.handlers') as readonly RealtimeHandler[],
+    [units]
+  )
+  /** Entities whose events change nothing outside their own query key. */
+  const alone = useMemo(
+    () => new Set(uiExtensionsOf(units, 'realtime.alone') as readonly string[]),
     [units]
   )
   const queryClient = useQueryClient()
@@ -67,16 +74,21 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     })
   }, [queryClient, invalidationsFor, handlers, userId])
 
-  useEffect(
-    () =>
-      useWebSocketStore.subscribe((state, previous) => {
-        if (state.status !== 'open' || previous.status === 'open') return
-        void queryClient.invalidateQueries({
-          predicate: query => query.meta?.refetchOnSocketOpen === true,
-        })
-      }),
-    [queryClient]
-  )
+  useEffect(() => {
+    const refresh = createRefresher(queryClient)
+    return websocketClient.onGap(missed => {
+      const entities = missed?.map(({ type, payload }) =>
+        type === 'entity.changed' ? (payload as { entity?: unknown } | undefined)?.entity : null
+      )
+      if (entities?.every(entity => typeof entity === 'string' && alone.has(entity))) {
+        for (const entity of new Set(entities)) void refresh([entity])
+        return
+      }
+      void queryClient.invalidateQueries({
+        predicate: query => query.meta?.refetchOnSocketOpen === true,
+      })
+    })
+  }, [queryClient, alone])
 
   return <>{children}</>
 }
