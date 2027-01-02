@@ -5,7 +5,9 @@ Releases of this app. The kit releases it has absorbed are recorded in `.rocketf
 
 ## Unreleased
 
-- The Rocketflare kit is 1.30.0. Its tests need one Postgres, and a pull request of only documents runs few of them
+## 0.40.0 (2027-01-02)
+
+- The Rocketflare kit is 1.31.0. Its tests need one Postgres, and a pull request of only documents runs few of them
 - Opening Echo no longer loads most things twice: it reads them again only if something changed while it was loading
 - Home, mentions, presence, emoji and blocked people answer with one question less to the database
 - What a screen reads at the same moment is asked for in one request, and Home is read once when Echo opens
